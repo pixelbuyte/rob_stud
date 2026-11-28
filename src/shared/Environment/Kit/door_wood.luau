@@ -13,9 +13,9 @@ return {
 	boundsMin = Vector3.new(-2.3, 0, -0.56),
 	boundsMax = Vector3.new(2.3, 7.82, 0.56),
 	parts = {
-		["Frame"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 3.91, 0), size = Vector3.new(4.6, 7.82, 1.12), tris = 408, showIn = { 1, 2, 3 } },
+		["Frame"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 3.91, 0), size = Vector3.new(4.6, 7.82, 1.12), tris = 408, showIn = {  } },
 		["State0_Intact"] = { role = "leaf", pivot = Vector3.new(-1.98, 0, 0), centre = Vector3.new(-0.0375, 3.75, 0), size = Vector3.new(3.995, 7.46, 0.49), tris = 360, showIn = { 1 }, attach = "Leaf" },
-		["State1_Damaged"] = { role = "leaf", pivot = Vector3.new(-1.98, 0, 0), centre = Vector3.new(-0.1725, 3.75, 0), size = Vector3.new(3.725, 7.46, 0.49), tris = 312, showIn = { 2 }, attach = "Leaf" },
+		["State1_Damaged"] = { role = "leaf", pivot = Vector3.new(-1.98, 0, 0), centre = Vector3.new(-0.0375, 3.75, 0), size = Vector3.new(3.995, 7.46, 0.49), tris = 754, showIn = { 2 }, attach = "Leaf" },
 		["State2_Broken"] = { role = "leaf", pivot = Vector3.new(-1.98, 0, 0), centre = Vector3.new(-1.3275, 3.75, 0), size = Vector3.new(1.415, 7.46, 0.14), tris = 116, showIn = { 3 }, attach = "Leaf" },
 		["Debris_01"] = { role = "debris", pivot = Vector3.new(0.9131, 1.2484, -0.0078), centre = Vector3.new(0.9253, 1.2068, 0), size = Vector3.new(0.4327, 1.8729, 0.14), tris = 14, showIn = {  } },
 		["Debris_02"] = { role = "debris", pivot = Vector3.new(-1.033, 2.8311, -0.014), centre = Vector3.new(-1.021, 2.8279, 0), size = Vector3.new(1.08, 1.636, 0.14), tris = 16, showIn = {  } },
@@ -36,9 +36,6 @@ return {
 			effect = "splinter",
 			debris = {  },
 			collision = {
-				{ cf = CFrame.new(2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
-				{ cf = CFrame.new(-2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
-				{ cf = CFrame.new(0, 7.65, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4, 0.3, 1), attach = "Root", material = "Wood" },
 				{ cf = CFrame.new(0, 3.75, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.92, 7.46, 0.14), attach = "Leaf", material = "Wood" },
 			},
 		},
@@ -51,9 +48,6 @@ return {
 			effect = "splinter",
 			debris = { "Debris_01", "Debris_02" },
 			collision = {
-				{ cf = CFrame.new(2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
-				{ cf = CFrame.new(-2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
-				{ cf = CFrame.new(0, 7.65, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4, 0.3, 1), attach = "Root", material = "Wood" },
 				{ cf = CFrame.new(0, 3.75, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.92, 7.46, 0.14), attach = "Leaf", material = "Wood" },
 			},
 		},
@@ -65,14 +59,14 @@ return {
 			traversable = true,
 			effect = "splinter_large",
 			debris = { "Debris_03", "Debris_04", "Debris_05", "Debris_06", "Debris_07", "Debris_08" },
-			collision = {
-				{ cf = CFrame.new(2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
-				{ cf = CFrame.new(-2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
-				{ cf = CFrame.new(0, 7.65, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4, 0.3, 1), attach = "Root", material = "Wood" },
-			},
+			collision = {},
 		},
 	},
-	staticCollision = {},
+	staticCollision = {
+		{ cf = CFrame.new(2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
+		{ cf = CFrame.new(-2.15, 3.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 7.8, 1), attach = "Root", material = "Wood" },
+		{ cf = CFrame.new(0, 7.65, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4, 0.3, 1), attach = "Root", material = "Wood" },
+	},
 	debris = {
 		{ name = "Debris_01", offset = Vector3.new(0.9131, 1.2484, -0.0078), size = Vector3.new(0.4327, 1.8728, 0.14), mass = 0.068, lifetime = 8 },
 		{ name = "Debris_02", offset = Vector3.new(-1.033, 2.8311, -0.014), size = Vector3.new(1.0799, 1.636, 0.14), mass = 0.148, lifetime = 8 },
@@ -89,5 +83,5 @@ return {
 		HingeBottom = Vector3.new(-1.98, 0.5, 0),
 		Handle = Vector3.new(1.6, 3.4, 0),
 	},
-	hinge = { pivot = Vector3.new(-1.98, 0, 0), axis = Vector3.new(0, 1, 0), openAngle = 95, openToward = Vector3.new(0, 0, 1), openSeconds = 0.35, closeSeconds = 0.35 },
+	hinge = { pivot = Vector3.new(-1.98, 0, 0), axis = Vector3.new(0, 1, 0), openAngle = 100, openToward = Vector3.new(0, 0, 1), openSeconds = 0.45, closeSeconds = 0.4 },
 }

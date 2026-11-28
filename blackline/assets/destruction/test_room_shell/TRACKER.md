@@ -13,10 +13,10 @@ prefer not to have them overwritten).
 | 3 | Geometry (refined silhouette, separated exterior panels) | lane | ☑ | states: State0_Default; 0 debris |
 | 4 | Surface details (bevels, grooves, vents, markings) | lane | ☑ | chamfered edges, pocks/splinters/chips baked with the exact boolean in Blender (never at runtime), painted seams/cracks/marks in the atlas |
 | 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | one atlas per module: planar regions for big faces (continuous across states), fit-projected swatches elsewhere, 1.5 px padding, no cross-region overlap; shell uses tiling UVs |
-| 6 | Materials (PBR maps, palette, skins) | lane | ☑ | PBR base colour + ORM + normal, 1 material(s), one per object; house palette greys / wood browns, glow parts flat emissive |
+| 6 | Materials (PBR maps, palette, skins) | lane | ☑ | PBR base colour + ORM + normal, 5 material(s), one per object; house palette greys / wood browns, glow parts flat emissive |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | tris per state {'State0_Default': 380} (budget 3000); 14 collision boxes across states (data, not mesh) |
 | 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | no moving parts; sockets Center, PlayerStart; debris origins on centroids; hands render n/a for environment modules |
-| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_room_reacted.png, 02_room_breach_view.png, 03_plan_collision.png.  |
+| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_room_reacted.png, 02_room_breach_view.png, 03_plan_collision.png. Vs sheet: block walls, concrete floor, ceiling beams, pipes, red alarm light, breach / door / window layout all read; missing the sheet's wet floor, paper and cable clutter, electrical panel and haze; overall lighting is dimmer. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ |  |
 | 11 | Shop / loadout integration | main | ☐ | n/a for environment modules (no shop item); placement in maps instead |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ |  |

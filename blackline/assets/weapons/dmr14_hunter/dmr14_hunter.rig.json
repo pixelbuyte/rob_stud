@@ -203,6 +203,7 @@
       1.02
     ],
     "crossings": [],
+    "crossingsMoved": [],
     "clearance": {
       "distance": 0.068,
       "part": "Glow",

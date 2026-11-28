@@ -1067,16 +1067,19 @@ SIGHT_KINDS = ("iron", "optic", "scope")
 _SIGHT_MIN_CLEAR = {"iron": IRON_RISE - 0.005, "optic": 0.04, "scope": 0.0}
 
 
-def check_sight(gun, parts, kind):
+def check_sight(gun, parts, kind, moved=None):
     """ADS puts the camera on the line through the Sight socket along Y, about 0.55 behind the socket, looking
     toward the muzzle (-Y). Nothing may cross that line.
       iron   Sight is 0.05 above the rear sight's top edge, on the bore line (x = 0).
       optic  the window is an open frame with no face across the line; Sight is at the centre of the opening.
       scope  the game shows a full-screen overlay at full ADS and hides the model, so the tube may be closed;
              Sight is still on the tube's centre line.
-    Everything is measured on the final part meshes, not read from the spec. Returns (info, problems).
-    info: eye, crossings [(part, y)], clearance (smallest distance from the line to any surface between the eye and
-    the muzzle, with the part and y where it happens), and rearSightTop (iron) or opening (optic, scope)."""
+    Everything is measured on the final part meshes, not read from the spec. `moved` is the rig check's moved pose
+    {part: matrix}: the line must stay clear with the slide, bolt or pump back and the mag dropped too. (Slides,
+    bolts and pumps travel along Y, parallel to the line, so the end pose covers every position in between.)
+    Returns (info, problems). info: eye, crossings [(part, y)], crossingsMoved [part], clearance (smallest distance
+    from the line to any surface between the eye and the muzzle, with the part and y where it happens), and
+    rearSightTop (iron) or opening (optic, scope)."""
     info, problems = dict(kind=kind), []
     if kind not in SIGHT_KINDS:
         return info, [f"SIGHT_KIND {kind!r} is not one of {SIGHT_KINDS}"]
@@ -1101,6 +1104,11 @@ def check_sight(gun, parts, kind):
     info["crossings"] = crossings
     if crossings and kind != "scope":
         problems.append("the sight line is crossed by " + ", ".join(f"{n} at y {y:+.3f}" for n, y in crossings))
+    moved_hits = [n for n, m in (moved or {}).items()
+                  if n in parts and _bvh(parts[n], m).ray_cast(start, Vector((0, -1, 0)), reach)[0] is not None]
+    info["crossingsMoved"] = moved_hits
+    if moved_hits and kind != "scope":
+        problems.append("the sight line is crossed in the moved pose by " + ", ".join(moved_hits))
 
     # 2. how close anything comes to the line
     best = (None, None, None)

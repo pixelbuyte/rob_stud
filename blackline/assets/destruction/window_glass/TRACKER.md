@@ -16,7 +16,7 @@ prefer not to have them overwritten).
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | PBR base colour + ORM + normal, 2 material(s), one per object; house palette greys / wood browns, glow parts flat emissive |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | tris per state {'State0_Intact': 328, 'State1_Cracked': 328, 'State2_Shattered': 764, 'State3_Empty': 316} (budget 3000); 2 collision boxes across states (data, not mesh) |
 | 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | no moving parts; sockets Center; debris origins on centroids; hands render n/a for environment modules |
-| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_states_hero.png, 02_states_front_collision.png, 03_shattered_debris.png.  |
+| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_states_hero.png, 02_states_front_collision.png, 03_shattered_debris.png. Vs sheet: dark frame + jagged remnants match; the sheet's frame is heavier and its shards larger. Cracked is a texture swap (same pane geometry). |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ |  |
 | 11 | Shop / loadout integration | main | ☐ | n/a for environment modules (no shop item); placement in maps instead |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ |  |

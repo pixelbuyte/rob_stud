@@ -20,6 +20,23 @@ Last full build 2026-11-28: 1,060 tris, length 1.44 studs, all contract checks (
 | 11 | Shop / loadout integration | main | ☐ | |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ | |
 
+## Sight (ADS rule added 2026-11-28)
+
+The rule from the main session: in aim-down-sights the camera sits on the line through `Sight` along the gun's
+forward axis, about 0.55 studs behind the socket, and nothing may cross that line.
+
+- **Iron sights only.** This gun has no reflex or holo optic (the sheet shows plain top blocks), so the iron-sight
+  clause applies. `Sight` is now `[0, 0.21, 0.81]`: on the bore line, at the rear sight, 0.05 above its top edge
+  (measured top 0.76). It was at z 0.755, which put the camera line through the top of the front post.
+- From 0.70 behind the socket to past the muzzle nothing crosses the line, `Glow` included. The closest surface is the
+  front post's top (on `Slide`), 0.05 under it. The build measures this on the final meshes and fails otherwise
+  (`check_sight` in `wpn_lib.py`); the numbers are in the `sight` block of `titan12.rig.json`.
+- The sights are part of `Slide`. The socket is a fixed point in gun space; when the slide cycles the sight geometry
+  moves 0.25 back along the line and nothing rises into it.
+- `renders/titan12_ads.png` is the view from the eye, 0.55 behind the socket, at a 60° vertical field of view. The
+  magenta dot is 40 studs down the line, so it marks the exact centre and is only visible if the line is clear.
+- Only the socket moved. The GLB did not change by a byte; `rig.json` is the only file that changed.
+
 ## Differences from the sheet
 
 - The slide is a plain box shell with a black top rib. The sheet's white upper has a stepped profile with a raised
@@ -41,7 +58,8 @@ Last full build 2026-11-28: 1,060 tris, length 1.44 studs, all contract checks (
 - **Mag path.** The contract's moved pose (0.6 down, 25°) is clear of the grip, but the well is slanted, so a mag
   moved straight down passes through the grip wall on the way. Slide it out along Blender (0, 0.24, −0.97), which is
   Roblox (0, −0.97, 0.24), for about 0.6, then swing it. This is in the `notes` of `titan12.rig.json`.
-- The Sight socket is on the Slide's rear sight, so it moves 0.25 when the slide cycles.
+- The sights are part of `Slide`, so the sight picture moves 0.25 back when the slide cycles while the `Sight` socket
+  stays put. How that reads in ADS needs a Studio check.
 
 Reset for the next asset: when all 12 are ticked, note the time spent and anything worth reusing, then start the next
 tracker.

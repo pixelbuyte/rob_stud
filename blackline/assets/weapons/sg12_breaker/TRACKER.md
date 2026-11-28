@@ -20,6 +20,21 @@ Last full build 2026-11-28: 1,576 tris, length 2.80 studs, all contract checks (
 | 11 | Shop / loadout integration | main | ☐ | |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ | |
 
+## Sight (ADS rule added 2026-11-28)
+
+The rule from the main session: in aim-down-sights the camera sits on the line through `Sight` along the gun's
+forward axis, about 0.55 studs behind the socket, and nothing may cross that line.
+
+- **Iron sights only.** This gun has no reflex or holo optic (the sheet shows a plain top block), so the iron-sight
+  clause applies. `Sight` is now `[0, 0.02, 0.93]`: on the bore line, at the rear sight, 0.05 above its top edge
+  (measured top 0.88). It was at z 0.88, which put the camera line along the top face of the front post.
+- From 0.70 behind the socket to past the muzzle nothing crosses the line, `Glow` included. The closest surface is the
+  front post's top, 0.05 under it. The build measures this on the final meshes and fails otherwise (`check_sight` in
+  `wpn_lib.py`); the numbers are in the `sight` block of `sg12_breaker.rig.json`.
+- `renders/sg12_breaker_ads.png` is the view from the eye, 0.55 behind the socket, at a 60° vertical field of view.
+  The magenta dot is 40 studs down the line, so it marks the exact centre and is only visible if the line is clear.
+- Only the socket moved. The GLB did not change by a byte; `rig.json` is the only file that changed.
+
 ## Differences from the sheet
 
 - **No magazine.** The sheet shows neither a mag nor a pump. The lower fore-end with its white vented plates is the

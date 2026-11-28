@@ -184,6 +184,7 @@
       0.93
     ],
     "crossings": [],
+    "crossingsMoved": [],
     "clearance": {
       "distance": 0.05,
       "part": "Body",

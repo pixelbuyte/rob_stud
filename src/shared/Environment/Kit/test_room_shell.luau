@@ -13,11 +13,11 @@ return {
 	boundsMin = Vector3.new(-21, -1, -21),
 	boundsMax = Vector3.new(21, 12, 21),
 	parts = {
-		["Shell_Walls"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 5.5, 0), size = Vector3.new(42, 11, 42), tris = 144, showIn = { 1 } },
-		["Shell_Floor"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, -0.5, 0), size = Vector3.new(42, 1, 42), tris = 12, showIn = { 1 } },
-		["Shell_Ceiling"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 11.5, 0), size = Vector3.new(42, 1, 42), tris = 12, showIn = { 1 } },
-		["Shell_Trim"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(-0.0017, 10.0517, 0), size = Vector3.new(39.5966, 1.8966, 40), tris = 176, showIn = { 1 } },
-		["Shell_Markings"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 0.01, 0.15), size = Vector3.new(9, 0.05, 36.52), tris = 36, showIn = { 1 } },
+		["Shell_Walls"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 5.5, 0), size = Vector3.new(42, 11, 42), tris = 144, showIn = {  } },
+		["Shell_Floor"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, -0.5, 0), size = Vector3.new(42, 1, 42), tris = 12, showIn = {  } },
+		["Shell_Ceiling"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 11.5, 0), size = Vector3.new(42, 1, 42), tris = 12, showIn = {  } },
+		["Shell_Trim"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(-0.0017, 10.0517, 0), size = Vector3.new(39.5966, 1.8966, 40), tris = 176, showIn = {  } },
+		["Shell_Markings"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 0.01, 0.15), size = Vector3.new(9, 0.05, 36.52), tris = 36, showIn = {  } },
 	},
 	states = {
 		{

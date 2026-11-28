@@ -198,6 +198,7 @@
       0.81
     ],
     "crossings": [],
+    "crossingsMoved": [],
     "clearance": {
       "distance": 0.05,
       "part": "Slide",

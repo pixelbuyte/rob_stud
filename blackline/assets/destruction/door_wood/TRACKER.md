@@ -16,7 +16,7 @@ prefer not to have them overwritten).
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | PBR base colour + ORM + normal, 1 material(s), one per object; house palette greys / wood browns, glow parts flat emissive |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | tris per state {'State0_Intact': 768, 'State1_Damaged': 1162, 'State2_Broken': 524} (budget 3000); 2 collision boxes across states (data, not mesh) |
 | 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | moving parts State0_Intact, State1_Damaged, State2_Broken pivot on their hinge/rocker; sockets Center, HingeTop, HingeBottom, Handle; debris origins on centroids; hands render n/a for environment modules |
-| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_states_hero.png, 02_states_front_collision.png, 03_rig_leaf_open70.png, 04_rig_top.png.  |
+| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_states_hero.png, 02_states_front_collision.png, 03_rig_leaf_open70.png, 04_rig_top.png. Vs sheet: stained panelled door with lever and casing matches; the sheet's door is more weathered. The sheet shows no broken door; ours leaves two splintered hinge fragments. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ |  |
 | 11 | Shop / loadout integration | main | ☐ | n/a for environment modules (no shop item); placement in maps instead |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ |  |

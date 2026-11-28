@@ -140,7 +140,7 @@ def build_one(gid, do_export, do_renders):
         sight = {}
         problems.append(f"spec has no SIGHT_KIND (one of {W.SIGHT_KINDS})")
     else:
-        sight, sight_problems = W.check_sight(g, parts, sight_kind)
+        sight, sight_problems = W.check_sight(g, parts, sight_kind, moved)
         problems += sight_problems
         W.log(f"{gid}: sight {sight}")
     W.log(f"{gid}: {total}/{budget} tris {tris}, length {length:.2f}, bbox {lo}..{hi}")

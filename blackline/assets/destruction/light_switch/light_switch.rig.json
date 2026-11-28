@@ -39,9 +39,7 @@
    ],
    "tris": 96,
    "material": "M_light_switch",
-   "showIn": [
-    0
-   ],
+   "showIn": [],
    "role": "static"
   },
   "Toggle": {
@@ -119,11 +117,12 @@
   }
  ],
  "debris": [],
+ "staticCollision": [],
  "maxDurability": 0,
  "fullDestructionAllowed": true,
  "resetState": "State0_Default",
  "seed": 7101,
- "sourceHash": "0a9068100ab5bd7f",
+ "sourceHash": "a069abeed5cb6311",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "toggle": {
   "part": "Toggle",

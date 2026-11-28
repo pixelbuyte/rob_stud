@@ -20,6 +20,23 @@ Last full build 2026-11-28: 1,454 tris, length 3.80 studs, all contract checks (
 | 11 | Shop / loadout integration | main | ☐ | |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ | |
 
+## Sight (ADS rule added 2026-11-28)
+
+The rule from the main session: in aim-down-sights the camera sits on the line through `Sight` along the gun's
+forward axis, about 0.55 studs behind the socket, and nothing may cross that line. For this gun the game shows a
+full-screen scope overlay at full ADS and hides the model, so the tube was allowed to stay closed.
+
+- **Scope.** `Sight` stays at `[0, 0.30, 1.02]`: on the tube's centre line, inside the eyepiece, 0.1035 from each
+  side wall and 0.08 from top and bottom.
+- The tube is open end to end anyway (y −0.76 to 0.36), so from 0.70 behind the socket to past the muzzle nothing
+  crosses the line, `Glow` included. The closest surface is the glow strip on the tube floor, 0.068 under the line.
+  The build measures this on the final meshes (`check_sight` in `wpn_lib.py`); the numbers are in the `sight` block
+  of `dmr14_hunter.rig.json`. For a scope the build reports a crossing but does not fail on it.
+- `renders/dmr14_hunter_ads.png` is the view from the eye, 0.55 behind the socket, at a 60° vertical field of view,
+  without the game's overlay. The magenta dot is 40 studs down the line and marks the exact centre.
+- Nothing had to move for this gun. The GLB did not change by a byte; `rig.json` gained the `sight` block and a
+  reworded note.
+
 ## Differences from the sheet
 
 - **A magazine was added.** The sheet shows none. A short flush box mag sits ahead of the trigger guard because the

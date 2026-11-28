@@ -39,9 +39,7 @@
    ],
    "tris": 144,
    "material": "M_test_room_shell_walls",
-   "showIn": [
-    0
-   ],
+   "showIn": [],
    "role": "static"
   },
   "Shell_Floor": {
@@ -62,9 +60,7 @@
    ],
    "tris": 12,
    "material": "M_test_room_shell_floor",
-   "showIn": [
-    0
-   ],
+   "showIn": [],
    "role": "static"
   },
   "Shell_Ceiling": {
@@ -85,9 +81,7 @@
    ],
    "tris": 12,
    "material": "M_test_room_shell_ceiling",
-   "showIn": [
-    0
-   ],
+   "showIn": [],
    "role": "static"
   },
   "Shell_Trim": {
@@ -108,9 +102,7 @@
    ],
    "tris": 176,
    "material": "M_test_room_shell_trim",
-   "showIn": [
-    0
-   ],
+   "showIn": [],
    "role": "static"
   },
   "Shell_Markings": {
@@ -131,9 +123,7 @@
    ],
    "tris": 36,
    "material": "M_test_room_shell_marking",
-   "showIn": [
-    0
-   ],
+   "showIn": [],
    "role": "static",
    "textured": false
   }
@@ -438,11 +428,12 @@
   }
  ],
  "debris": [],
+ "staticCollision": [],
  "maxDurability": 0,
  "fullDestructionAllowed": true,
  "resetState": "State0_Default",
  "seed": 9001,
- "sourceHash": "a2cd4ba2d9e66201",
+ "sourceHash": "a069abeed5cb6311",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "size": [
   42.0,

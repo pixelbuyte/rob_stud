@@ -13,7 +13,7 @@ return {
 	boundsMin = Vector3.new(-0.225, 0, -0.14),
 	boundsMax = Vector3.new(0.225, 0.7, 0),
 	parts = {
-		["Plate"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 0.35, -0.04), size = Vector3.new(0.45, 0.7, 0.08), tris = 96, showIn = { 1 } },
+		["Plate"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 0.35, -0.04), size = Vector3.new(0.45, 0.7, 0.08), tris = 96, showIn = {  } },
 		["Toggle"] = { role = "moving", pivot = Vector3.new(0, 0.35, -0.06), centre = Vector3.new(0, 0.35, -0.105), size = Vector3.new(0.15, 0.27, 0.07), tris = 44, showIn = { 1 } },
 	},
 	states = {

@@ -20,6 +20,22 @@ Last full build 2026-11-28: 1,840 tris, length 3.03 studs, all contract checks (
 | 11 | Shop / loadout integration | main | ☐ | |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ | |
 
+## Sight (ADS rule added 2026-11-28)
+
+The rule from the main session: in aim-down-sights the camera sits on the line through `Sight` along the gun's
+forward axis, about 0.55 studs behind the socket, and nothing may cross that line.
+
+- **Open-frame optic.** The hood is a rectangular frame with no glass face, lens plane or panel. `Sight` stays at
+  `[0, 0.075, 1.02]`, the centre of the opening: 0.115 from each side wall and 0.065 from roof and floor. All four
+  walls run from y −0.10 to 0.31; ahead of that the roof slopes away and the frame is open on top.
+- From 0.70 behind the socket to past the muzzle nothing crosses the line, `Glow` included. The closest surface is the
+  glow strip on the hood floor, 0.053 under the line. The build measures this on the final meshes and fails otherwise
+  (`check_sight` in `wpn_lib.py`); the numbers are in the `sight` block of `r90_striker.rig.json`.
+- `renders/r90_striker_ads.png` is the view from the eye, 0.55 behind the socket, at a 60° vertical field of view.
+  The magenta dot is 40 studs down the line, so it marks the exact centre and is only visible if the line is clear.
+- Nothing had to move for this gun. The GLB did not change by a byte; `rig.json` gained the `sight` block and a
+  reworded note.
+
 ## Differences from the sheet
 
 - The optic is an open hood lit from a glow strip on its floor, so the ADS camera can look through it. The sheet draws

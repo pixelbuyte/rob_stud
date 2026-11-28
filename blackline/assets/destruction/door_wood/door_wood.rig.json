@@ -599,7 +599,7 @@
  "fullDestructionAllowed": true,
  "resetState": "State0_Intact",
  "seed": 3307,
- "sourceHash": "cf8eb24ef8a7ed22",
+ "sourceHash": "a069abeed5cb6311",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "size": [
   4.6,

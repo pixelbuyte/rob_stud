@@ -16,7 +16,7 @@ prefer not to have them overwritten).
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | PBR base colour + ORM + normal, 1 material(s), one per object; house palette greys / wood browns, glow parts flat emissive |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | tris per state {'State0_Intact': 12, 'State1_Damaged': 554, 'State2_Fractured': 1424, 'State3_Breached': 1014} (budget 3000); 24 collision boxes across states (data, not mesh) |
 | 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | no moving parts; sockets Center, Opening; debris origins on centroids; hands render n/a for environment modules |
-| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_states_hero.png, 02_states_front_collision.png, 03_breached_side.png, 04_breached_top.png, 05_debris_exploded.png.  |
+| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_states_hero.png, 02_states_front_collision.png, 03_breached_side.png, 04_breached_top.png, 05_debris_exploded.png. Vs sheet: same 4-step progression (pocks, exposed block behind missing chunks, ragged breach with rebar + rubble). Ours is stylised: bigger Voronoi chunks, an arch-shaped breach rather than the sheet's round crater, thinner rebar, no wet sheen or dust haze. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ |  |
 | 11 | Shop / loadout integration | main | ☐ | n/a for environment modules (no shop item); placement in maps instead |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ |  |

@@ -13,7 +13,7 @@ return {
 	boundsMin = Vector3.new(-3.15, 0, -0.7),
 	boundsMax = Vector3.new(3.15, 4, 0.3),
 	parts = {
-		["Frame"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 2, -0.2), size = Vector3.new(6.3, 4, 1), tris = 316, showIn = { 1, 2, 3, 4 } },
+		["Frame"] = { role = "static", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 2, -0.2), size = Vector3.new(6.3, 4, 1), tris = 316, showIn = {  } },
 		["State0_Intact"] = { role = "state", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 2, 0), size = Vector3.new(5.4, 3.4, 0.06), tris = 12, showIn = { 1 }, transparency = 0.55 },
 		["State1_Cracked"] = { role = "state", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 2, 0), size = Vector3.new(5.4, 3.4, 0.06), tris = 12, showIn = { 2 }, transparency = 0.45 },
 		["State2_Shattered"] = { role = "state", pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 2, 0), size = Vector3.new(5.4, 3.4, 0.06), tris = 448, showIn = { 3 }, transparency = 0.4 },
@@ -38,10 +38,6 @@ return {
 			effect = "glass_crack",
 			debris = {  },
 			collision = {
-				{ cf = CFrame.new(0, 0.15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(0, 3.85, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(-2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
 				{ cf = CFrame.new(0, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(5.4, 3.4, 0.1), attach = "Root", material = "Glass" },
 			},
 		},
@@ -54,10 +50,6 @@ return {
 			effect = "glass_crack",
 			debris = {  },
 			collision = {
-				{ cf = CFrame.new(0, 0.15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(0, 3.85, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(-2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
 				{ cf = CFrame.new(0, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(5.4, 3.4, 0.1), attach = "Root", material = "Glass" },
 			},
 		},
@@ -69,12 +61,7 @@ return {
 			traversable = true,
 			effect = "glass_shatter",
 			debris = { "Debris_01", "Debris_02", "Debris_03", "Debris_04", "Debris_05", "Debris_06", "Debris_07" },
-			collision = {
-				{ cf = CFrame.new(0, 0.15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(0, 3.85, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(-2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
-			},
+			collision = {},
 		},
 		{
 			name = "State3_Empty",
@@ -84,15 +71,15 @@ return {
 			traversable = true,
 			effect = "glass_shatter",
 			debris = { "Debris_08", "Debris_09", "Debris_10" },
-			collision = {
-				{ cf = CFrame.new(0, 0.15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(0, 3.85, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
-				{ cf = CFrame.new(-2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
-			},
+			collision = {},
 		},
 	},
-	staticCollision = {},
+	staticCollision = {
+		{ cf = CFrame.new(0, 0.15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
+		{ cf = CFrame.new(0, 3.85, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6, 0.3, 0.6), attach = "Root", material = "Metal" },
+		{ cf = CFrame.new(2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
+		{ cf = CFrame.new(-2.85, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.3, 3.4, 0.6), attach = "Root", material = "Metal" },
+	},
 	debris = {
 		{ name = "Debris_01", offset = Vector3.new(-1.827, 0.7878, 0), size = Vector3.new(0.2662, 0.2064, 0.06), mass = 0.002, lifetime = 8 },
 		{ name = "Debris_02", offset = Vector3.new(0.8562, 3.1262, 0), size = Vector3.new(0.3196, 0.1995, 0.06), mass = 0.002, lifetime = 8 },
