@@ -1,0 +1,143 @@
+--!strict
+-- Kit data access shared by server and client: the generated modules in ./Kit (from rig.json), the imported meshes
+-- (ReplicatedStorage.EnvKitMeshes.<kitId>.<PartName>), and the durability -> state rule.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local EnvConfig = require(script.Parent.EnvConfig)
+
+export type Box = { cf: CFrame, size: Vector3, attach: string, collide: boolean?, query: boolean?, material: string? }
+export type KitPart = {
+	role: string, -- "state" | "static" | "debris" | "leaf" | ...
+	pivot: Vector3,
+	centre: Vector3, -- bounding-box centre in model space (Roblox re-centres imported meshes on this)
+	size: Vector3,
+	tris: number,
+	showIn: { number }, -- 1-based state indices this part is visible in (empty = always for static parts)
+	attach: string?, -- "Root" (default) or "Leaf" (moves with the door hinge)
+	glowColor: Color3?,
+}
+export type KitState = {
+	name: string,
+	label: string,
+	parts: { string },
+	durability: number, -- damage this state absorbs before the next one
+	traversable: boolean,
+	effect: string,
+	debris: { string },
+	collision: { Box },
+}
+export type KitDebris = { name: string, offset: Vector3, size: Vector3, mass: number, lifetime: number }
+export type Kit = {
+	id: string,
+	displayName: string,
+	kind: string,
+	materialCategory: string,
+	origin: string,
+	maxDurability: number,
+	fullDestructionAllowed: boolean,
+	resetState: number,
+	parts: { [string]: KitPart },
+	states: { KitState },
+	staticCollision: { Box },
+	debris: { KitDebris },
+	sockets: { [string]: Vector3 },
+	hinge: { pivot: Vector3, axis: Vector3, openAngle: number, openToward: Vector3, openSeconds: number,
+		closeSeconds: number }?,
+	toggle: { part: string, pivot: Vector3, axis: Vector3, onAngle: number, offAngle: number }?,
+	light: { position: Vector3, color: Color3?, range: number, brightness: number }?,
+	slots: { { module: string, position: Vector3, rotationY: number, id: string?, group: string?, stack: number? } }?,
+	protected: { Box }?,
+}
+
+local EnvKit = {}
+
+local cache: { [string]: Kit | false } = {}
+
+local function kitFolder(): Instance
+	return script.Parent:WaitForChild("Kit")
+end
+
+function EnvKit.get(id: string): Kit?
+	local c = cache[id]
+	if c ~= nil then
+		return if c then c else nil
+	end
+	local m = kitFolder():FindFirstChild(id)
+	if m and m:IsA("ModuleScript") then
+		local ok, data = pcall(require, m)
+		if ok and type(data) == "table" then
+			cache[id] = data :: any
+			return data :: any
+		end
+		warn("[Env] kit module failed to load: " .. id)
+	end
+	cache[id] = false
+	return nil
+end
+
+function EnvKit.ids(): { string }
+	local idx = kitFolder():FindFirstChild("Index")
+	if idx and idx:IsA("ModuleScript") then
+		return require(idx) :: any
+	end
+	return {}
+end
+
+-- Imported mesh for a kit part, if the main session has imported the GLB (else nil -> callers build proxies).
+function EnvKit.meshTemplate(kitId: string, partName: string): BasePart?
+	local root = ReplicatedStorage:FindFirstChild(EnvConfig.MeshFolderName)
+	local kit = root and root:FindFirstChild(kitId)
+	if not kit then
+		return nil
+	end
+	local found = kit:FindFirstChild(partName, true)
+	if found and found:IsA("BasePart") then
+		return found
+	end
+	return nil
+end
+
+-- Cumulative damage thresholds: state k is active while damage < sum(durability[1..k]); the last state is terminal.
+function EnvKit.stateForDamage(kit: Kit, damage: number): number
+	local acc = 0
+	for i, s in kit.states do
+		if i == #kit.states then
+			return i
+		end
+		acc += s.durability
+		if damage < acc then
+			return i
+		end
+	end
+	return math.max(1, #kit.states)
+end
+
+-- Damage at which `state` begins (used to snap durability when a state is forced, e.g. by an explosive).
+function EnvKit.damageForState(kit: Kit, state: number): number
+	local acc = 0
+	for i = 1, state - 1 do
+		acc += kit.states[i].durability
+	end
+	return acc
+end
+
+-- Highest state the module may reach when full destruction is not allowed (last state that still blocks).
+function EnvKit.lastBlockingState(kit: Kit): number
+	local best = 1
+	for i, s in kit.states do
+		if not s.traversable then
+			best = i
+		end
+	end
+	return best
+end
+
+function EnvKit.surfaceOf(kit: Kit?): string
+	if kit and EnvConfig.Surfaces[kit.materialCategory] then
+		return kit.materialCategory
+	end
+	return "concrete"
+end
+
+return EnvKit

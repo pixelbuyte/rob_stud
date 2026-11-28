@@ -44,9 +44,9 @@ NOTES = (
     "All X dimensions carry a 1.15 width factor."
 )
 
-ARCH = [(-2.86, -0.12), (-2.92, 0.20), (-2.80, 0.36), (-2.50, 0.54), (-2.10, 0.66), (-1.60, 0.73), (-1.10, 0.75),
-        (-0.75, 0.73), (-0.75, 0.18), (-1.05, 0.30), (-1.45, 0.37), (-1.90, 0.34), (-2.28, 0.22), (-2.56, 0.04),
-        (-2.74, -0.12)]
+ARCH = [(-2.90, -0.20), (-2.93, 0.20), (-2.80, 0.36), (-2.50, 0.54), (-2.10, 0.66), (-1.60, 0.73), (-1.10, 0.75),
+        (-0.75, 0.73), (-0.75, 0.20), (-1.05, 0.36), (-1.45, 0.43), (-1.90, 0.40), (-2.28, 0.27), (-2.56, 0.08),
+        (-2.76, -0.20)]
 
 
 def build(g):
@@ -59,21 +59,21 @@ def build(g):
     g.box("Body", "frame", (-0.13, 0.13), (-2.98, -2.72), (0.20, 0.44), bevel=0.025, name="MuzzleBox")
     g.box("Body", "dark", (-0.07, 0.07), (-3.0, -2.80), (0.255, 0.385), cut=True, name="Bore")
     # receiver with an inset panel for the model number
-    g.prism("Body", "frame", [(-0.80, 0.10), (0.30, 0.10), (0.30, 0.80), (-0.70, 0.80), (-0.80, 0.70)], "x",
+    g.prism("Body", "frame", [(-0.80, 0.10), (0.30, 0.10), (0.30, 0.76), (-0.72, 0.76), (-0.80, 0.68)], "x",
             -0.205, 0.205, bevel=0.02, name="Receiver")
     g.prism("Body", "panel", [(-0.55, 0.42), (0.22, 0.42), (0.22, 0.66), (-0.47, 0.66)], "x", -0.213, 0.213,
             bevel=0.01, name="ReceiverPanel")
     # scope: mount, boxed tube with a flared objective, eyepiece; cut through so the camera can look along it
-    g.box("Body", "frame", (-0.07, 0.07), (-0.45, 0.15), (0.79, 0.89), bevel=0.01, name="ScopeMount")
+    g.box("Body", "frame", (-0.07, 0.07), (-0.45, 0.15), (0.75, 0.89), bevel=0.01, name="ScopeMount")
     g.box("Body", "frame", (-0.14, 0.14), (-0.62, 0.28), (0.88, 1.16), bevel=0.03, name="ScopeBody")
     g.box("Body", "frame", (-0.16, 0.16), (-0.76, -0.60), (0.86, 1.18), bevel=0.025, name="ScopeObjective")
     g.box("Body", "frame", (-0.125, 0.125), (0.26, 0.36), (0.905, 1.135), bevel=0.02, name="ScopeEyepiece")
     g.box("Body", "frame", (-0.05, 0.05), (-0.20, -0.06), (1.15, 1.21), bevel=0.012, name="ScopeTurret")
     g.box("Body", "dark", (-0.09, 0.09), (-0.80, 0.40), (0.94, 1.10), cut=True, name="ScopeBore")
     # stock with an inset panel
-    g.prism("Body", "frame", [(0.30, 0.14), (0.30, 0.80), (0.62, 0.80), (0.82, 0.66), (0.82, 0.04), (0.70, -0.04),
-                              (0.50, 0.10)], "x", -0.15, 0.15, bevel=0.025, name="Stock")
-    g.prism("Body", "panel", [(0.40, 0.22), (0.74, 0.14), (0.74, 0.60), (0.40, 0.60)], "x", -0.158, 0.158,
+    g.prism("Body", "frame", [(0.30, 0.20), (0.30, 0.74), (0.55, 0.74), (0.82, 0.60), (0.82, 0.02), (0.72, -0.06),
+                              (0.52, 0.12)], "x", -0.15, 0.15, bevel=0.025, name="Stock")
+    g.prism("Body", "panel", [(0.40, 0.24), (0.74, 0.14), (0.74, 0.56), (0.40, 0.56)], "x", -0.158, 0.158,
             bevel=0.01, name="StockPanel")
     # grip and trigger guard
     g.prism("Body", "frame", [(-0.19, 0.14), (0.10, 0.14), (0.27, -0.34), (0.24, -0.38), (0.0, -0.38),
@@ -84,9 +84,9 @@ def build(g):
     g.box("Body", "dark", (-0.12, 0.12), (-0.755, -0.495), (0.05, 0.17), cut=True, name="MagWell")
     g.box("Body", "dark", (-0.25, -0.165), (-0.74, -0.28), (0.24, 0.36), cut=True, name="Port")
     # charm under the rear of the arch, between the support hand and the mag
-    g.box("Body", "steel", (-0.018, 0.018), (-1.07, -1.03), (0.05, 0.32), bevel=0.006, name="CharmChain")
+    g.box("Body", "steel", (-0.018, 0.018), (-1.07, -1.03), (0.05, 0.38), bevel=0.006, name="CharmChain")
     g.cyl("Body", "frame", (0.0, -1.05, -0.04), "x", 0.10, 0.05, seg=8, bevel=0.008, name="CharmToken")
-    g.zone("charm", (-0.03, -1.15, -0.14), (0.03, -0.95, 0.30))
+    g.zone("charm", (-0.03, -1.15, -0.14), (0.03, -0.95, 0.36))
 
     # ---- moving parts -------------------------------------------------------------------------------------------------
     g.box("Mag", "panel", (-0.11, 0.11), (-0.745, -0.505), (-0.18, 0.16), bevel=0.02, name="MagBody")
@@ -102,17 +102,17 @@ def build(g):
     for i in range(3):
         y0 = -1.06 + i * 0.085
         g.glow_side((y0, y0 + 0.055), (0.50, 0.62), 0.20, lean=0.45)      # '///' on the arch, by the receiver
-    g.glow_side((0.36, 0.60), (0.70, 0.73), 0.15)                         # stock top line
+    g.glow_side((0.34, 0.54), (0.655, 0.685), 0.15)                       # stock top line
     g.glow_top((-0.07, 0.07), (-0.55, 0.20), 0.94, housing=False)         # scope tube floor
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, -1.75, 0.04))
+    g.socket("Support", (0.0, -1.75, 0.10))
     g.socket("Muzzle", (0.0, -2.98, 0.32))
     g.socket("Sight", (0.0, 0.30, 1.02))
     g.socket("MagWell", (0.0, -0.625, 0.16))
     g.socket("Eject", (-0.205, -0.42, 0.30))
-    g.socket("Charm", (0.0, -1.05, 0.31))
+    g.socket("Charm", (0.0, -1.05, 0.36))
     g.socket("Back", (0.0, -0.90, 0.50))
 
 
@@ -120,10 +120,10 @@ def paint(P):
     P.glow_housings()
     for dk, sx in P.sides():
         # wordmark following the arch (it climbs toward the receiver on both sides)
-        P.text("Body", dk, "BLACKLINE", (sx * -1.86, 0.50), 0.10, (222, 222, 214), shear=0.10, bold=0.03,
-               rot=sx * 12.0, only=("olive",))
-        # thin orange line under the arch's lower edge, dark panel seam above it
-        pts = [(-2.50, 0.14), (-2.20, 0.30), (-1.88, 0.39), (-1.46, 0.42), (-1.10, 0.36)]
+        P.text("Body", dk, "BLACKLINE", (sx * -1.84, 0.575), 0.085, (222, 222, 214), shear=0.10, bold=0.03,
+               rot=sx * 10.0, only=("olive",))
+        # thin orange line just above the arch's lower edge, dark seam on its foot
+        pts = [(-2.50, 0.20), (-2.20, 0.36), (-1.88, 0.45), (-1.46, 0.48), (-1.10, 0.42)]
         for (y0, z0), (y1, z1) in zip(pts, pts[1:]):
             P.line("Body", dk, (sx * y0, z0), (sx * y1, z1), 0.02, rgb=ORANGE, only=("olive",))
         P.line("Body", dk, (sx * -2.74, 0.26), (sx * -2.62, 0.02), 0.014, rgb=(52, 57, 36), height=-0.008,
@@ -132,12 +132,12 @@ def paint(P):
         P.text("Body", dk, "DMR-14", (sx * -0.165, 0.54), 0.10, (232, 232, 226), shear=0.10, only=("panel",))
         P.line("Body", dk, (sx * -0.62, 0.20), (sx * -0.50, 0.38), 0.022, rgb=ORANGE, only=("frame",))
         # stock: white triangle mark, orange edge lines
-        tri = [(sx * 0.57, 0.50), (sx * 0.57 - 0.11, 0.30), (sx * 0.57 + 0.11, 0.30)]
+        tri = [(sx * 0.57, 0.48), (sx * 0.57 - 0.11, 0.28), (sx * 0.57 + 0.11, 0.28)]
         P.poly("Body", dk, tri, rgb=(230, 230, 224), only=("panel",))
-        inner = [(sx * 0.57, 0.435), (sx * 0.57 - 0.062, 0.325), (sx * 0.57 + 0.062, 0.325)]
+        inner = [(sx * 0.57, 0.415), (sx * 0.57 - 0.062, 0.305), (sx * 0.57 + 0.062, 0.305)]
         P.poly("Body", dk, inner, rgb=(48, 50, 54), only=("panel",))
-        P.line("Body", dk, (sx * 0.66, 0.74), (sx * 0.78, 0.655), 0.022, rgb=ORANGE, only=("frame",))
-        P.line("Body", dk, (sx * 0.56, 0.02), (sx * 0.68, -0.07), 0.022, rgb=ORANGE, only=("frame",))
+        P.line("Body", dk, (sx * 0.60, 0.685), (sx * 0.78, 0.59), 0.022, rgb=ORANGE, only=("frame",))
+        P.line("Body", dk, (sx * 0.56, 0.12), (sx * 0.70, 0.0), 0.022, rgb=ORANGE, only=("frame",))
         # scope: orange ring line behind the objective, range marks
         P.line("Body", dk, (sx * -0.585, 0.90), (sx * -0.585, 1.14), 0.016, rgb=ORANGE, only=("frame",))
         for i in range(3):

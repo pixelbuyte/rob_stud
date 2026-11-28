@@ -18,14 +18,14 @@ The plan and its reasons are in `DEVELOPMENT.md`. Each asset has its own 12-step
 |---|---|---|---|
 | AR-47 Vandal | weapons | Guns | 10/12 (in game; held, fired, reloaded solo) |
 | R-90 Striker | weapons | Guns | 10/12 (imported; equip with /cwgun r90_striker) |
-| SG-12 Breaker | weapons | Guns | 0/12 |
-| DMR-14 Hunter | weapons | Guns | 0/12 |
+| SG-12 Breaker | weapons | Guns | 11/12 (in game: fires 9 pellets, pump racks with the left hand on it) |
+| DMR-14 Hunter | weapons | Guns | 11/12 (in game: scope overlay at full ADS, FOV 30) |
 | Titan-12 | weapons | Guns | 0/12 |
 | Shadow Tanto | melee | Gear | 10/12 (in game; held and swung solo) |
 | Phantom Karambit | melee | Gear | 10/12 (imported; renders finishing) |
 | Objective Breaching Charge | gadgets | Gear | 11/12 (in game: B mounts it on a wall; clamps, arming blink, breach) |
 | Recon Drone | gadgets | Gear | 11/12 (in game: G deploys; rotors spin, gimbal tilts, scans mark enemies) |
-| Test room kit (wall, glass, door, chair, switch, lamp, crate, desk) | destruction | Destruction | 0/12 |
+| Test room kit (9 modules) | destruction | Destruction (Blender) + Environment services (Luau) | 10/12 (all 9 imported to `BlacklineAssets.Destruction`; services being written) |
 
 ## Upcoming
 

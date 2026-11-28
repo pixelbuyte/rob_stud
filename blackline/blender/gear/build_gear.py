@@ -57,7 +57,8 @@ def renders(asset, spec, args):
     rdir = asset.out / "renders"
     shots = {}
     hero_dir = Vector(spec.get("hero_dir", (1.0, 0.30, 0.55))).normalized()
-    hero = gl.cam_look(scene, rc, "CAM_Hero", c + hero_dir * size * 1.9, c, up=spec.get("hero_up", (0, 0, 1)), lens=50)
+    dist = spec.get("hero_dist", 1.9)  # camera distance in multiples of the largest bbox side
+    hero = gl.cam_look(scene, rc, "CAM_Hero", c + hero_dir * size * dist, c, up=spec.get("hero_up", (0, 0, 1)), lens=50)
     gl.do_render(scene, hero, rdir / "hero.png")
     shots["hero"] = rdir / "hero.png"
     side = gl.cam_look(scene, rc, "CAM_Side", c + Vector((size * 3, 0, 0)), c, ortho=size * 1.15)
@@ -90,7 +91,9 @@ def renders(asset, spec, args):
     hcam_dir = Vector(spec.get("hands_dir", (1.0, -0.75, 0.55))).normalized()
     hc = Vector((c.x, (mn[1] + 1.6) / 2, c.z))
     span = (1.6 - mn[1])
-    hcam = gl.cam_look(scene, rc, "CAM_Hands", hc + hcam_dir * span * 1.7, hc, lens=40)
+    if "hands_target" in spec:  # items held from above (charge handle): aim at the item, not along the arm
+        hc = Vector(spec["hands_target"])
+    hcam = gl.cam_look(scene, rc, "CAM_Hands", hc + hcam_dir * span * spec.get("hands_dist", 1.7), hc, lens=40)
     gl.do_render(scene, hcam, rdir / "rigcheck_hands.png")
     for ob in hands:
         ob.hide_render = True
@@ -106,7 +109,7 @@ def renders(asset, spec, args):
             ob.matrix_world.to_3x3().to_4x4() @ rot)
     if moves:
         mcam = gl.cam_look(scene, rc, "CAM_Moved", c + Vector(spec.get("moved_dir", (1.0, 0.6, 0.9))).normalized()
-                           * size * 1.9, c, lens=50)
+                           * size * dist, c, lens=50)
         gl.do_render(scene, mcam, rdir / "rigcheck_moved.png")
         for name, m in saved.items():
             asset.objects[name].matrix_world = m

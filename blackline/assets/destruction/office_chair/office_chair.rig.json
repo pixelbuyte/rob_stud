@@ -1,0 +1,167 @@
+{
+ "id": "office_chair",
+ "displayName": "Office Chair",
+ "category": "destruction",
+ "kind": "prop",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "plastic",
+ "trisTotal": 724,
+ "trisPerState": {
+  "State0_Intact": 724
+ },
+ "bboxMin": [
+  -1.06,
+  -0.925,
+  0.0116
+ ],
+ "bboxMax": [
+  1.06,
+  1.2342,
+  3.8034
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.06,
+    -0.925,
+    0.0116
+   ],
+   "bboxMax": [
+    1.06,
+    1.2342,
+    3.8034
+   ],
+   "tris": 724,
+   "material": "M_office_chair",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   1.75
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.25
+     ],
+     "size": [
+      2.0,
+      2.0,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Plastic"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.05
+     ],
+     "size": [
+      0.4,
+      0.4,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Plastic"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.75
+     ],
+     "size": [
+      1.9,
+      1.85,
+      0.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Fabric"
+    },
+    {
+     "center": [
+      0.0,
+      1.0,
+      3.0
+     ],
+     "size": [
+      1.75,
+      0.3,
+      1.6
+     ],
+     "rotation": [
+      -8.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Fabric"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 5101,
+ "sourceHash": "02d212fc099f4a5b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "physics": {
+  "density": 0.35,
+  "friction": 0.4,
+  "elasticity": 0.05,
+  "maxSpeed": 40,
+  "note": "server-owned, velocity clamped, re-anchored when asleep"
+ },
+ "size": [
+  2.0,
+  2.0,
+  3.9
+ ]
+}

@@ -121,10 +121,12 @@ def build_one(gid, do_export, do_renders):
     proxies_coll = W._collection(f"PROXY_{gid}")
     rig_parts = {n: o for n, o in parts.items() if n != "Trigger"}
     proxies, forearms, sleeve_problems = W.build_proxy_hands(
-        g, proxies_coll, rig_parts, getattr(spec, "FOREARM_R", (20.0, 45.0)), getattr(spec, "FOREARM_L", (35.0, 25.0)))
+        g, proxies_coll, rig_parts, getattr(spec, "FOREARM_R", (20.0, 45.0)), getattr(spec, "FOREARM_L", (35.0, 25.0)),
+        cup=getattr(spec, "SUPPORT_CUPS", False))
     bpy.context.view_layer.update()
     problems += sleeve_problems
-    problems += W.check_hands(g, rig_parts, proxies, getattr(spec, "SUPPORT_PART", None))
+    problems += W.check_hands(g, rig_parts, proxies, getattr(spec, "SUPPORT_PART", None),
+                              getattr(spec, "SUPPORT_CUPS", False))
     W.log(f"{gid}: proxy forearms (yaw out, pitch down) R {forearms['R']}, L {forearms['L']}")
     W.log(f"{gid}: rig checks done at {time.time() - t0:.0f}s")
     moved = W.moved_matrices(g, parts, getattr(spec, "MAG_SWING", 1.0))
@@ -162,14 +164,20 @@ def build_one(gid, do_export, do_renders):
     W.add_lights(rcoll)
     cy = (lo[1] + hi[1]) / 2
     cz = (lo[2] + hi[2]) / 2
-    span = max(length, hi[2] - lo[2]) * 1.22
+    height = hi[2] - lo[2]
+    # ortho scale is the frame's width; a short, tall gun (the sidearm) is limited by the 16:9 frame's height instead
+    span = max(length, height * 16.0 / 9.0) * 1.22
+    short = length < 2.0
+    hands_cam = ((5.6, 3.4, 2.2), (0.0, 0.1, -0.35), 50.0) if short else \
+                ((5.2, cy + 5.6, 3.4), (0.3, cy + 0.4, -0.5), 38.0)
     cams = {
-        "hero": W.camera(rcoll, "CAM_hero", (4.6, cy - 5.0, cz + 2.3), (0, cy, cz), lens=62.0 * 3.3 / max(length, 1.3)
-                         if length < 2.0 else 62.0),
+        "hero": W.camera(rcoll, "CAM_hero", (4.6, cy - 5.0, cz + 2.3), (0, cy, cz),
+                         lens=62.0 * 3.3 / max(length, height * 1.9) if short else 62.0),
         "side": W.camera(rcoll, "CAM_side", (12, cy, cz), (0, cy, cz), ortho=span),
         "top": W.camera(rcoll, "CAM_top", (0, cy, 12), (0, cy, 0), ortho=span, rotation=(0, 0, math.radians(90))),
-        "rig_hands": W.camera(rcoll, "CAM_rig_hands", (5.2, cy + 5.6, 3.4), (0.3, cy + 0.4, -0.5), lens=38.0),
-        "rig_moved": W.camera(rcoll, "CAM_rig_moved", (-12, cy, cz - 0.3), (0, cy, cz - 0.3), ortho=span * 1.15),
+        "rig_hands": W.camera(rcoll, "CAM_rig_hands", hands_cam[0], hands_cam[1], lens=hands_cam[2]),
+        "rig_moved": W.camera(rcoll, "CAM_rig_moved", (-12, cy, cz - 0.3), (0, cy, cz - 0.3),
+                              ortho=span * (1.3 if short else 1.15)),
     }
     proxies_coll.hide_render = True
     blend_path = out_dir / f"{gid}.blend"

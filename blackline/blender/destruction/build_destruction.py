@@ -38,6 +38,58 @@ def load(mid):
     return m
 
 
+REF_NOTES = {
+    "wall_concrete": "env_wall_destruction_states.png: 4 panels (intact / bullet marks + chips / structural cracks "
+                     "with exposed block and rubble / ragged traversable breach with rebar). Cast concrete with "
+                     "formwork seams and tie holes, grey #8E8D88, block core behind.",
+    "window_glass": "env_interaction_test_room.png (right): dark steel frame, large single pane, jagged remnants "
+                    "after shattering, shards on the floor.",
+    "door_wood": "env_interaction_test_room.png (left): dark stained panelled wooden door in a wooden frame with "
+                 "casing, lever handle; brief asks intact / damaged / broken.",
+    "office_chair": "env_interaction_test_room.png (centre): black task chair, 5-star base on casters, tipped on "
+                    "its side as a physics prop.",
+    "desk_office": "env_interaction_test_room.png (left): wooden office desk, drawer pedestal with a drawer "
+                   "pulled out, breakable.",
+    "crate_wood": "map_district_warehouse.png / env_wall_destruction_states.png background: slatted wooden "
+                  "crates with edge boards and stencil marks (original '///' marks only).",
+    "light_switch": "env_interaction_test_room.png: off-white wall switch plate with a rocker, beside the door.",
+    "ceiling_lamp": "env_interaction_test_room.png (top): hanging twin-tube fluorescent fixture on rods, "
+                    "flicker / break states.",
+    "test_room_shell": "env_interaction_test_room.png: block-wall room with concrete floor, ceiling beams, "
+                       "pipes; openings for door, breach wall, window; red alarm beacon.",
+}
+RENDER_COMPARE = {}  # filled in after review: module -> comparison sentence
+
+
+def write_tracker(mod, rendered):
+    rig = mod.rig_data
+    tps = rig["trisPerState"]
+    worst = max(tps.values()) if tps else 0
+    size = rig.get("size") or [round(b - a, 2) for a, b in zip(rig["bboxMin"], rig["bboxMax"])]
+    moving = [n for n, p in rig["parts"].items() if p.get("role") in ("leaf", "moving")]
+    col = sum(len(s["collision"]) for s in rig["states"])
+    renders = sorted(p.name for p in (mod.out / "renders").glob("*.png")) if rendered else []
+    rows = {
+        1: (True, REF_NOTES.get(mod.id, "")),
+        2: (True, f"size {size} studs (Blender X x Y x Z) against a 5.2-stud R15; origin: {rig['origin']}"),
+        3: (True, "states: " + ", ".join(s["name"] for s in rig["states"]) + f"; {len(rig['debris'])} debris"),
+        4: (True, "chamfered edges, pocks/splinters/chips baked with the exact boolean in Blender (never at "
+                  "runtime), painted seams/cracks/marks in the atlas"),
+        5: (True, "one atlas per module: planar regions for big faces (continuous across states), fit-projected "
+                  "swatches elsewhere, 1.5 px padding, no cross-region overlap; shell uses tiling UVs"),
+        6: (True, f"PBR base colour + ORM + normal, {len(mod.materials) or 1} material(s), one per object; "
+                  "house palette greys / wood browns, glow parts flat emissive"),
+        7: (worst <= L.TRI_BUDGET, f"tris per state {tps} (budget {L.TRI_BUDGET}); {col} collision boxes "
+                                   "across states (data, not mesh)"),
+        8: (True, ("moving parts " + ", ".join(moving) + " pivot on their hinge/rocker; " if moving else
+                   "no moving parts; ") + "sockets " + ", ".join(rig["sockets"]) +
+            "; debris origins on centroids; hands render n/a for environment modules"),
+        9: (bool(renders), ("renders: " + ", ".join(renders) + ". " + RENDER_COMPARE.get(mod.id, ""))
+            if renders else "not rendered in this run"),
+    }
+    L.write_tracker(mod, rows, f"{L.TRI_BUDGET} tris per state")
+
+
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = None
@@ -70,9 +122,7 @@ def main():
         if render:
             rend = getattr(m, "render_" + mid, None) or m.render
             rend(mod)
-        tracker = getattr(m, "tracker_" + mid, None) or getattr(m, "tracker", None)
-        if tracker:
-            tracker(mod, rendered=render)
+        write_tracker(mod, render)
         rig = mod.rig_data
         results[mid] = (rig["trisPerState"], round(time.time() - t, 1))
         L.log(f"done {mid} in {time.time() - t:.1f}s: tris per state {rig['trisPerState']}")

@@ -1,0 +1,367 @@
+--!strict
+-- Studio test harness for the M2 interactive test room. Never runs on its own: call it from the command bar or
+-- DevCommands, e.g.
+--   local Dev = require(game.ServerScriptService.CrosswireServer.Environment.EnvDev)
+--   Dev.buildTestRoom()          -- workspace.EnvTestRoom, from the test_room_shell kit (or a parts shell if absent)
+--   Dev.selfTest()               -- headless logic checks, prints PASS/FAIL per check, returns (passed, results)
+--   Dev.damage("wall_concrete", 200)   Dev.breachAll()   Dev.reset()   Dev.stats()
+--
+-- The room follows the M2 brief: main room + back room split by a partition holding the destructible wall, the
+-- door (with its light switch beside it) and the glass window; chair + crates as physics props, an office desk with a
+-- drawer, three ceiling lamps on one switch group, an alarm beacon, and protected spawn volumes at both ends.
+
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Env = game:GetService("ReplicatedStorage"):WaitForChild("CrosswireShared"):WaitForChild("Environment")
+local EnvConfig = require(Env.EnvConfig)
+local EnvKit = require(Env.EnvKit)
+local Environment = require(script.Parent.Environment)
+local DestructionService = require(script.Parent.DestructionService)
+
+local EnvDev = {}
+
+local GROUP = "TestRoom"
+local DYNAMIC = { office_chair = true, crate_wood = true }
+
+-- Fallback placements (Roblox model space of the room: floor at y 0, main room z < 8, partition at z = 8,
+-- module fronts face -Z = the main room). Used when the shell kit has no slots yet.
+local FALLBACK_SLOTS = {
+	{ module = "wall_concrete", position = Vector3.new(0, 0, 8), rotationY = 0 },
+	{ module = "door_wood", position = Vector3.new(-12, 0, 8), rotationY = 0 },
+	{ module = "window_glass", position = Vector3.new(12, 3, 8), rotationY = 0 },
+	{ module = "light_switch", position = Vector3.new(-8.6, 3.6, 7.5), rotationY = 0 },
+	{ module = "ceiling_lamp", position = Vector3.new(-10, 11, -6), rotationY = 0 },
+	{ module = "ceiling_lamp", position = Vector3.new(10, 11, -6), rotationY = 0 },
+	{ module = "ceiling_lamp", position = Vector3.new(0, 11, 14), rotationY = 0 },
+	{ module = "office_chair", position = Vector3.new(-5, 0, -4), rotationY = 30 },
+	{ module = "desk_office", position = Vector3.new(-18.4, 0, -12), rotationY = -90 },
+	{ module = "crate_wood", position = Vector3.new(14, 0, -12), rotationY = 10 },
+	{ module = "crate_wood", position = Vector3.new(15.5, 0, -6.5), rotationY = -5 },
+	{ module = "office_chair", position = Vector3.new(6, 0, 14), rotationY = 160 },
+}
+
+local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = mat
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- Parts-only shell matching FALLBACK_SLOTS (40 x 40 interior, storey 11, openings for every module).
+local function partsShell(parent: Instance, o: CFrame)
+	local wall = Color3.fromRGB(150, 148, 143)
+	local low = Color3.fromRGB(75, 78, 82)
+	local function box(name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number,
+		color: Color3?, mat: Enum.Material?)
+		local c = Vector3.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+		part(parent, name, Vector3.new(x1 - x0, y1 - y0, z1 - z0), o * CFrame.new(c), color or wall,
+			mat or Enum.Material.Concrete)
+	end
+	box("Floor", -21, -1, -21, 21, 0, 21, Color3.fromRGB(92, 93, 95), Enum.Material.Concrete)
+	box("Ceiling", -21, 11, -21, 21, 12, 21, Color3.fromRGB(59, 60, 63), Enum.Material.Concrete)
+	box("WallW", -21, 0, -21, -20, 11, 21)
+	box("WallE", 20, 0, -21, 21, 11, 21)
+	box("WallN", -20, 0, 20, 20, 11, 21)
+	box("WallS_L", -20, 0, -21, -3, 11, -20)
+	box("WallS_R", 3, 0, -21, 20, 11, -20)
+	box("WallS_Head", -3, 8.5, -21, 3, 11, -20)
+	-- partition at z 7.5..8.5
+	box("Part_1", -20, 0, 7.5, -14.75, 11, 8.5)
+	box("Part_DoorHead", -14.75, 8.25, 7.5, -9.25, 11, 8.5)
+	box("Part_2", -9.25, 0, 7.5, -4, 11, 8.5)
+	box("Part_3", 4, 0, 7.5, 9, 11, 8.5)
+	box("Part_WinSill", 9, 0, 7.5, 15, 3, 8.5)
+	box("Part_WinHead", 9, 7, 7.5, 15, 11, 8.5)
+	box("Part_4", 15, 0, 7.5, 20, 11, 8.5)
+	-- dark wainscot band on the main-room side, yellow safety line on the floor
+	box("Band", -20, 0, 7.48, -14.75, 3.2, 7.5, low)
+	box("Band2", -9.25, 0, 7.48, -4, 3.2, 7.5, low)
+	box("Band3", 4, 0, 7.48, 9, 3.0, 7.5, low)
+	box("SafetyLine", -19.5, 0, 4.6, 19.5, 0.02, 5.0, Color3.fromRGB(214, 169, 42), Enum.Material.SmoothPlastic)
+end
+
+local function alarm(parent: Instance, cf: CFrame): Model
+	local m = Instance.new("Model")
+	m.Name = "AlarmBeacon"
+	local root = part(m, "Root", Vector3.new(0.9, 0.9, 0.6), cf, Color3.fromRGB(40, 40, 42), Enum.Material.Metal)
+	m.PrimaryPart = root
+	local beacon = part(m, "Beacon", Vector3.new(0.7, 0.9, 0.7), cf * CFrame.new(0, 0, -0.55),
+		Color3.fromRGB(220, 40, 30), Enum.Material.SmoothPlastic)
+	beacon.Shape = Enum.PartType.Cylinder
+	beacon.CFrame = cf * CFrame.new(0, 0, -0.55) * CFrame.Angles(0, math.rad(90), 0)
+	local a = Instance.new("Attachment")
+	a.Name = "S_Panel"
+	a.Position = Vector3.new(0, -1.6, -0.6)
+	a.Parent = root
+	m:SetAttribute("Group", GROUP)
+	m:SetAttribute("DisplayName", "Alarm")
+	m.Parent = parent
+	CollectionService:AddTag(m, EnvConfig.Tags.Alarm)
+	return m
+end
+
+local function protectedVolume(parent: Instance, name: string, cf: CFrame, size: Vector3)
+	local p = part(parent, name, size, cf, Color3.fromRGB(0, 200, 120), Enum.Material.ForceField)
+	p.Transparency = 0.85
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	CollectionService:AddTag(p, EnvConfig.Tags.Protected)
+end
+
+function EnvDev.buildTestRoom(origin: CFrame?): Model
+	local o = origin or CFrame.new(0, 0.05, 400)
+	local old = Workspace:FindFirstChild("EnvTestRoom")
+	if old then
+		old:Destroy()
+	end
+	local room = Instance.new("Model")
+	room.Name = "EnvTestRoom"
+	room.Parent = Workspace
+	local shellKit = EnvKit.get("test_room_shell")
+	local slots = FALLBACK_SLOTS
+	if shellKit then
+		Environment.build("test_room_shell", o, { parent = room, name = "Shell" })
+		if shellKit.slots and #shellKit.slots > 0 then
+			slots = shellKit.slots :: any
+		end
+	else
+		local shell = Instance.new("Model")
+		shell.Name = "Shell"
+		shell.Parent = room
+		partsShell(shell, o)
+	end
+	local missing: { [string]: boolean } = {}
+	local built = 0
+	for i, s in slots do
+		if not EnvKit.get(s.module) then
+			missing[s.module] = true
+			continue
+		end
+		local cf = o * CFrame.new(s.position) * CFrame.Angles(0, math.rad(s.rotationY), 0)
+		local m = Environment.build(s.module, cf, { parent = room, name = ("%s_%02d"):format(s.module, i),
+			group = (s :: any).group or GROUP, dynamic = DYNAMIC[s.module] == true })
+		if m then
+			built += 1
+		end
+	end
+	alarm(room, o * CFrame.new(-6.5, 9, 7.45))
+	protectedVolume(room, "Protected_SpawnMain", o * CFrame.new(0, 4, -16), Vector3.new(14, 8, 7))
+	protectedVolume(room, "Protected_SpawnBack", o * CFrame.new(0, 4, 17), Vector3.new(14, 8, 5))
+	for name in missing do
+		warn(("[EnvDev] kit '%s' not exported / converted yet; slot skipped"):format(name))
+	end
+	print(("[EnvDev] test room built: %d modules at %s"):format(built, tostring(o.Position)))
+	return room
+end
+
+-- ------------------------------------------------------------------------------------------------ dev actions
+local function modelsOf(kitId: string?): { Model }
+	local out = {}
+	for m, _ in DestructionService.entries() do
+		if kitId == nil or m:GetAttribute("KitId") == kitId then
+			table.insert(out, m)
+		end
+	end
+	return out
+end
+
+local function anyBox(m: Model): BasePart?
+	local col = m:FindFirstChild("Collision")
+	if not col then
+		return nil
+	end
+	for _, b in col:GetChildren() do
+		if b:IsA("BasePart") and b.CanQuery then
+			return b
+		end
+	end
+	return nil
+end
+
+function EnvDev.damage(kitId: string?, amount: number)
+	for _, m in modelsOf(kitId) do
+		local b = anyBox(m)
+		if b then
+			Environment.applyDamage(b, amount, b.Position, -b.CFrame.LookVector, nil)
+		end
+	end
+end
+
+function EnvDev.breachAll()
+	EnvDev.damage(nil, 1000)
+end
+
+function EnvDev.reset()
+	Environment.reset()
+end
+
+function EnvDev.stats(): { [string]: number }
+	local s = Environment.stats()
+	print("[EnvDev]", s)
+	return s
+end
+
+-- ------------------------------------------------------------------------------------------------ self test
+-- Logic checks that need no players. Builds its own modules far from the map and removes them afterwards.
+function EnvDev.selfTest(): (boolean, { { name: string, ok: boolean, detail: string } })
+	assert(RunService:IsServer(), "run selfTest on the server")
+	local results = {}
+	local function check(name: string, ok: boolean, detail: string?)
+		table.insert(results, { name = name, ok = ok, detail = detail or "" })
+		print(("[EnvDev] %s  %s  %s"):format(if ok then "PASS" else "FAIL", name, detail or ""))
+	end
+	local area = Instance.new("Model")
+	area.Name = "EnvSelfTest"
+	area.Parent = Workspace
+	local base = CFrame.new(0, 0, -900)
+
+	local function activeBoxes(m: Model): { BasePart }
+		local out = {}
+		for _, b in (m :: any).Collision:GetChildren() do
+			if b:IsA("BasePart") and b.CanCollide then
+				table.insert(out, b)
+			end
+		end
+		return out
+	end
+	local function rayClear(m: Model, localPoint: Vector3): boolean
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { (m :: any).Collision }
+		local o = m:GetPivot() * (localPoint + Vector3.new(0, 0, -3))
+		local dir = m:GetPivot():VectorToWorldSpace(Vector3.new(0, 0, 6))
+		return Workspace:Raycast(o, dir, params) == nil
+	end
+
+	-- wall: progressive states, breach opening, reset, protected cap
+	local wallKit = EnvKit.get("wall_concrete")
+	if wallKit then
+		local w = Environment.build("wall_concrete", base, { parent = area }) :: Model
+		task.wait()
+		local e = DestructionService.entryForPart(anyBox(w) :: BasePart)
+		check("wall registers", e ~= nil)
+		check("wall starts intact", w:GetAttribute("State") == 1 and not rayClear(w, Vector3.new(0, 3, 0)))
+		local seen = { [1] = true }
+		local mult = EnvConfig.Damage.MaterialMultiplier[wallKit.materialCategory] or 1
+		local bullet = 25
+		local hits = 0
+		while (w:GetAttribute("State") :: number) < #wallKit.states and hits < 2000 do
+			Environment.applyDamage(anyBox(w) :: BasePart, bullet, w:GetPivot().Position, Vector3.zAxis, nil)
+			seen[w:GetAttribute("State") :: number] = true
+			hits += 1
+			if hits % 50 == 0 then
+				task.wait(1.05) -- stay under MaxHitsPerSecond
+			end
+		end
+		local all = true
+		for i = 1, #wallKit.states do
+			all = all and seen[i] == true
+		end
+		check("wall passes through every state under rifle fire", all,
+			("%d hits of %d (x%.2f concrete)"):format(hits, bullet, mult))
+		local s = wallKit.states[#wallKit.states]
+		check("breached wall is traversable at 4.5 x 7", s.traversable and rayClear(w, Vector3.new(0, 1, 0))
+			and rayClear(w, Vector3.new(0, 6.8, 0)) and rayClear(w, Vector3.new(-2.2, 3.5, 0)) and rayClear(w, Vector3.new(2.2, 3.5, 0)))
+		check("breached wall keeps its pillars", not rayClear(w, Vector3.new(-3.8, 5, 0)) and not rayClear(w, Vector3.new(3.8, 5, 0)))
+		Environment.reset()
+		check("reset restores intact collision", w:GetAttribute("State") == 1 and not rayClear(w, Vector3.new(0, 3, 0))
+			and w:GetAttribute("Durability") == wallKit.maxDurability)
+		local w2 = Environment.build("wall_concrete", base * CFrame.new(20, 0, 0), { parent = area }) :: Model
+		Environment.applyDamage(anyBox(w2) :: BasePart, 1000, w2:GetPivot().Position, Vector3.zAxis, nil)
+		check("breaching charge (1000) fully opens a wall", w2:GetAttribute("State") == #wallKit.states,
+			"state " .. tostring(w2:GetAttribute("State")))
+		local vol = Instance.new("Part")
+		vol.Anchored = true
+		vol.CanCollide = false
+		vol.Size = Vector3.new(4, 4, 4)
+		vol.CFrame = base * CFrame.new(40, 2, 0)
+		vol.Parent = area
+		CollectionService:AddTag(vol, EnvConfig.Tags.Protected)
+		local w3 = Environment.build("wall_concrete", base * CFrame.new(40, 0, 0), { parent = area }) :: Model
+		task.wait()
+		Environment.applyDamage(anyBox(w3) :: BasePart, 5000, w3:GetPivot().Position, Vector3.zAxis, nil)
+		check("wall touching a protected volume never opens", not rayClear(w3, Vector3.new(0, 3, 0)),
+			"stopped at state " .. tostring(w3:GetAttribute("State")))
+		local visibleStates = 0
+		for _, f in (w :: any).Visual:GetChildren() do
+			local vis = false
+			for _, p in f:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 1 then
+					vis = true
+				end
+			end
+			if vis and f:GetAttribute("Role") == "state" then
+				visibleStates += 1
+			end
+		end
+		check("exactly one state visual shown", visibleStates == 1, tostring(visibleStates))
+		check("visual parts never block shots", (function()
+			for _, p in (w :: any).Visual:GetDescendants() do
+				if p:IsA("BasePart") and (p.CanQuery or p.CanCollide) then
+					return false
+				end
+			end
+			return true
+		end)())
+		local _ = activeBoxes
+	else
+		check("wall_concrete kit present", false, "run rig_to_luau.mjs")
+	end
+
+	-- glass: two rifle hits shatter it and the pane stops blocking
+	if EnvKit.get("window_glass") then
+		local g = Environment.build("window_glass", base * CFrame.new(-20, 3, 0), { parent = area }) :: Model
+		task.wait()
+		local blocked = not rayClear(g, Vector3.new(0, 2, 0))
+		for _ = 1, 4 do
+			local b = anyBox(g)
+			if b then
+				Environment.applyDamage(b, 25, b.Position, Vector3.zAxis, nil)
+			end
+		end
+		check("glass blocks when intact and opens when shattered", blocked and rayClear(g, Vector3.new(0, 2, 0)),
+			"state " .. tostring(g:GetAttribute("State")))
+	else
+		check("window_glass kit present", false, "run rig_to_luau.mjs")
+	end
+
+	-- rate limit
+	if wallKit then
+		local w4 = Environment.build("wall_concrete", base * CFrame.new(60, 0, 0), { parent = area }) :: Model
+		task.wait()
+		for _ = 1, 500 do
+			Environment.applyDamage(anyBox(w4) :: BasePart, 1, w4:GetPivot().Position, Vector3.zAxis, nil)
+		end
+		local taken = wallKit.maxDurability - (w4:GetAttribute("Durability") :: number)
+		local cap = EnvConfig.Damage.MaxHitsPerSecond * (EnvConfig.Damage.MaterialMultiplier[wallKit.materialCategory] or 1)
+		check("per-object hit rate limit holds", taken <= cap + 1e-6, ("%.1f damage from 500 instant hits"):format(taken))
+	end
+
+	-- invalid arguments are ignored
+	local okBad = pcall(function()
+		Environment.applyDamage(nil :: any, 100, Vector3.zero, Vector3.zero, nil)
+		Environment.applyDamage(Workspace.Terrain :: any, 0 / 0, Vector3.new(0 / 0, 0, 0), Vector3.zero, nil)
+	end)
+	check("bad applyDamage arguments are rejected safely", okBad)
+
+	area:Destroy()
+	Environment.reset()
+	local passed = true
+	for _, r in results do
+		passed = passed and r.ok
+	end
+	print(("[EnvDev] selfTest %s (%d checks)"):format(if passed then "PASSED" else "FAILED", #results))
+	return passed, results
+end
+
+return EnvDev

@@ -1,0 +1,376 @@
+{
+ "id": "ceiling_lamp",
+ "displayName": "Ceiling Lamp",
+ "category": "destruction",
+ "kind": "lamp",
+ "contract": 1,
+ "origin": "ceiling mount, top centre (z = 0 is the ceiling plane)",
+ "materialCategory": "glass",
+ "trisTotal": 740,
+ "trisPerState": {
+  "State0_Intact": 308,
+  "State1_Broken": 332
+ },
+ "bboxMin": [
+  -2.1849,
+  -0.4542,
+  -2.6926
+ ],
+ "bboxMax": [
+  2.1,
+  0.4542,
+  0.0045
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.1,
+    -0.4542,
+    -1.21
+   ],
+   "bboxMax": [
+    2.1,
+    0.4542,
+    0.0
+   ],
+   "tris": 252,
+   "material": "M_ceiling_lamp",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  },
+  "Tube": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.98,
+    -0.24,
+    -1.27
+   ],
+   "bboxMax": [
+    1.98,
+    0.24,
+    -1.13
+   ],
+   "tris": 56,
+   "material": "M_ceiling_lamp_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    236,
+    244,
+    255
+   ],
+   "textured": false
+  },
+  "State1_Broken": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.1849,
+    -0.4542,
+    -2.6926
+   ],
+   "bboxMax": [
+    1.772,
+    0.4542,
+    0.0045
+   ],
+   "tris": 332,
+   "material": "M_ceiling_lamp",
+   "showIn": [
+    1
+   ],
+   "role": "state"
+  },
+  "Debris_01": {
+   "pivot": [
+    -0.7922,
+    -0.17,
+    -1.2
+   ],
+   "bboxMin": [
+    -0.9533,
+    -0.2376,
+    -1.2676
+   ],
+   "bboxMax": [
+    -0.6312,
+    -0.1024,
+    -1.1324
+   ],
+   "tris": 20,
+   "material": "M_ceiling_lamp",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    1.1591,
+    0.17,
+    -1.2
+   ],
+   "bboxMin": [
+    0.9344,
+    0.1024,
+    -1.2676
+   ],
+   "bboxMax": [
+    1.3839,
+    0.2376,
+    -1.1324
+   ],
+   "tris": 20,
+   "material": "M_ceiling_lamp",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_03": {
+   "pivot": [
+    1.6339,
+    0.17,
+    -1.2
+   ],
+   "bboxMin": [
+    1.4427,
+    0.1024,
+    -1.2676
+   ],
+   "bboxMax": [
+    1.825,
+    0.2376,
+    -1.1324
+   ],
+   "tris": 20,
+   "material": "M_ceiling_lamp",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_04": {
+   "pivot": [
+    1.433,
+    -0.17,
+    -1.2
+   ],
+   "bboxMin": [
+    1.2822,
+    -0.2376,
+    -1.2676
+   ],
+   "bboxMax": [
+    1.5838,
+    -0.1024,
+    -1.1324
+   ],
+   "tris": 20,
+   "material": "M_ceiling_lamp",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_05": {
+   "pivot": [
+    -0.2104,
+    -0.17,
+    -1.2
+   ],
+   "bboxMin": [
+    -0.4577,
+    -0.2376,
+    -1.2676
+   ],
+   "bboxMax": [
+    0.0368,
+    -0.1024,
+    -1.1324
+   ],
+   "tris": 20,
+   "material": "M_ceiling_lamp",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "Mount": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Light": [
+   0.0,
+   0.0,
+   -1.35
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact",
+    "Tube"
+   ],
+   "durability": 20,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      -1.08
+     ],
+     "size": [
+      4.3,
+      0.9,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "collide": false,
+     "material": "Glass"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "glass_shatter"
+  },
+  {
+   "name": "State1_Broken",
+   "index": 1,
+   "label": "Broken",
+   "parts": [
+    "State1_Broken"
+   ],
+   "durability": 0,
+   "collision": [],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_01",
+    "Debris_02",
+    "Debris_03",
+    "Debris_04",
+    "Debris_05"
+   ],
+   "effect": "sparks"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    -0.7922,
+    -0.17,
+    -1.2
+   ],
+   "size": [
+    0.3221,
+    0.1352,
+    0.1352
+   ],
+   "tris": 20,
+   "mass": 0.004
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    1.1591,
+    0.17,
+    -1.2
+   ],
+   "size": [
+    0.4496,
+    0.1352,
+    0.1352
+   ],
+   "tris": 20,
+   "mass": 0.005
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    1.6339,
+    0.17,
+    -1.2
+   ],
+   "size": [
+    0.3824,
+    0.1352,
+    0.1352
+   ],
+   "tris": 20,
+   "mass": 0.004
+  },
+  {
+   "name": "Debris_04",
+   "offset": [
+    1.433,
+    -0.17,
+    -1.2
+   ],
+   "size": [
+    0.3015,
+    0.1352,
+    0.1352
+   ],
+   "tris": 20,
+   "mass": 0.003
+  },
+  {
+   "name": "Debris_05",
+   "offset": [
+    -0.2104,
+    -0.17,
+    -1.2
+   ],
+   "size": [
+    0.4945,
+    0.1352,
+    0.1352
+   ],
+   "tris": 20,
+   "mass": 0.005
+  }
+ ],
+ "maxDurability": 20,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 7202,
+ "sourceHash": "02d212fc099f4a5b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "light": {
+  "socket": "Light",
+  "kind": "SurfaceLight",
+  "range": 26,
+  "brightness": 2.2,
+  "color": [
+   236,
+   244,
+   255
+  ],
+  "face": "Bottom"
+ },
+ "size": [
+  4.2,
+  0.8,
+  1.3
+ ]
+}

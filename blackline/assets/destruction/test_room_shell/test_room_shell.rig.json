@@ -1,0 +1,612 @@
+{
+ "id": "test_room_shell",
+ "displayName": "Interactive Test Room Shell",
+ "category": "destruction",
+ "kind": "shell",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "concrete",
+ "trisTotal": 380,
+ "trisPerState": {
+  "State0_Default": 380
+ },
+ "bboxMin": [
+  -21.0,
+  -21.0,
+  -1.0
+ ],
+ "bboxMax": [
+  21.0,
+  21.0,
+  12.0
+ ],
+ "parts": {
+  "Shell_Walls": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -21.0,
+    -21.0,
+    0.0
+   ],
+   "bboxMax": [
+    21.0,
+    21.0,
+    11.0
+   ],
+   "tris": 144,
+   "material": "M_test_room_shell_walls",
+   "showIn": [
+    0
+   ],
+   "role": "static"
+  },
+  "Shell_Floor": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -21.0,
+    -21.0,
+    -1.0
+   ],
+   "bboxMax": [
+    21.0,
+    21.0,
+    0.0
+   ],
+   "tris": 12,
+   "material": "M_test_room_shell_floor",
+   "showIn": [
+    0
+   ],
+   "role": "static"
+  },
+  "Shell_Ceiling": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -21.0,
+    -21.0,
+    11.0
+   ],
+   "bboxMax": [
+    21.0,
+    21.0,
+    12.0
+   ],
+   "tris": 12,
+   "material": "M_test_room_shell_ceiling",
+   "showIn": [
+    0
+   ],
+   "role": "static"
+  },
+  "Shell_Trim": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -19.7966,
+    -20.0,
+    9.1034
+   ],
+   "bboxMax": [
+    19.8,
+    20.0,
+    11.0
+   ],
+   "tris": 176,
+   "material": "M_test_room_shell_trim",
+   "showIn": [
+    0
+   ],
+   "role": "static"
+  },
+  "Shell_Markings": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.5,
+    -18.11,
+    0.0
+   ],
+   "bboxMax": [
+    4.5,
+    18.41,
+    0.02
+   ],
+   "tris": 36,
+   "material": "M_test_room_shell_marking",
+   "showIn": [
+    0
+   ],
+   "role": "static",
+   "textured": false
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "PlayerStart": [
+   0.0,
+   -16.0,
+   0.0
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Shell_Walls",
+    "Shell_Floor",
+    "Shell_Ceiling",
+    "Shell_Trim",
+    "Shell_Markings"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      -0.5
+     ],
+     "size": [
+      42.0,
+      42.0,
+      1.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      11.5
+     ],
+     "size": [
+      42.0,
+      42.0,
+      1.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -12.5,
+      20.5,
+      5.5
+     ],
+     "size": [
+      17.0,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      12.5,
+      20.5,
+      5.5
+     ],
+     "size": [
+      17.0,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -12.0,
+      -20.5,
+      5.5
+     ],
+     "size": [
+      18.0,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      12.0,
+      -20.5,
+      5.5
+     ],
+     "size": [
+      18.0,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      0.0,
+      -20.5,
+      9.5
+     ],
+     "size": [
+      6.0,
+      1.0,
+      3.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      20.5,
+      -11.5,
+      5.5
+     ],
+     "size": [
+      1.0,
+      17.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      20.5,
+      11.5,
+      5.5
+     ],
+     "size": [
+      1.0,
+      17.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      20.5,
+      0.0,
+      1.5
+     ],
+     "size": [
+      1.0,
+      6.0,
+      3.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      20.5,
+      0.0,
+      9.0
+     ],
+     "size": [
+      1.0,
+      6.0,
+      4.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -20.5,
+      -11.15,
+      5.5
+     ],
+     "size": [
+      1.0,
+      17.7,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -20.5,
+      11.15,
+      5.5
+     ],
+     "size": [
+      1.0,
+      17.7,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -20.5,
+      0.0,
+      9.4
+     ],
+     "size": [
+      1.0,
+      4.6,
+      3.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Default",
+ "seed": 9001,
+ "sourceHash": "02d212fc099f4a5b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  42.0,
+  42.0,
+  12.0
+ ],
+ "interior": [
+  40.0,
+  40.0,
+  11.0
+ ],
+ "slots": [
+  {
+   "name": "BreachWall",
+   "kit": "wall_concrete",
+   "position": [
+    0,
+    20.5,
+    0
+   ],
+   "rotationZ": 0
+  },
+  {
+   "name": "Window",
+   "kit": "window_glass",
+   "position": [
+    20.5,
+    0,
+    3.0
+   ],
+   "rotationZ": -90
+  },
+  {
+   "name": "Door",
+   "kit": "door_wood",
+   "position": [
+    -20.5,
+    0,
+    0
+   ],
+   "rotationZ": 90
+  },
+  {
+   "name": "LightSwitch",
+   "kit": "light_switch",
+   "position": [
+    -20.0,
+    3.6,
+    4.0
+   ],
+   "rotationZ": 90,
+   "attributes": {
+    "Circuit": "TestRoom"
+   }
+  },
+  {
+   "name": "LampA",
+   "kit": "ceiling_lamp",
+   "position": [
+    0,
+    7,
+    11.0
+   ],
+   "rotationZ": 0,
+   "attributes": {
+    "Circuit": "TestRoom"
+   }
+  },
+  {
+   "name": "LampB",
+   "kit": "ceiling_lamp",
+   "position": [
+    0,
+    -7,
+    11.0
+   ],
+   "rotationZ": 0,
+   "attributes": {
+    "Circuit": "TestRoom"
+   }
+  },
+  {
+   "name": "Desk",
+   "kit": "desk_office",
+   "position": [
+    -12,
+    17,
+    0
+   ],
+   "rotationZ": 0
+  },
+  {
+   "name": "Chair",
+   "kit": "office_chair",
+   "position": [
+    -12,
+    13.6,
+    0
+   ],
+   "rotationZ": 180
+  },
+  {
+   "name": "CrateA",
+   "kit": "crate_wood",
+   "position": [
+    12,
+    13,
+    0
+   ],
+   "rotationZ": 0
+  },
+  {
+   "name": "CrateB",
+   "kit": "crate_wood",
+   "position": [
+    15.6,
+    12.4,
+    0
+   ],
+   "rotationZ": 14
+  },
+  {
+   "name": "CrateC",
+   "kit": "crate_wood",
+   "position": [
+    13.5,
+    -11,
+    0
+   ],
+   "rotationZ": -8
+  }
+ ],
+ "fixtures": [
+  {
+   "name": "AlarmButton",
+   "kind": "alarm_button",
+   "position": [
+    -20.0,
+    -4.0,
+    4.0
+   ],
+   "rotationZ": 90
+  },
+  {
+   "name": "AlarmBeacon",
+   "kind": "alarm_beacon",
+   "position": [
+    -20.0,
+    -6.5,
+    8.6
+   ],
+   "rotationZ": 90
+  },
+  {
+   "name": "EmergencyLight",
+   "kind": "emergency_light",
+   "position": [
+    0,
+    -20.0,
+    9.2
+   ],
+   "rotationZ": 0
+  }
+ ],
+ "protected": false,
+ "note": "the shell is structural: never tag it destructible"
+}

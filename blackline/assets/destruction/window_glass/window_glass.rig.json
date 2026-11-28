@@ -1,307 +1,26 @@
 {
  "id": "window_glass",
- "displayName": "Glass window 6x4",
- "kind": "window",
- "materialCategory": "glass",
- "origin": "bottom-centre of the frame (sill underside); place on the wall opening sill",
- "size": [
-  6.0,
-  1.0,
-  4.0
- ],
- "mountSill": 3.0,
- "maxDurability": 40,
- "minDurability": -15,
- "fullDestructionAllowed": true,
- "structural": false,
- "resetState": "State0_Intact",
- "staticParts": [
-  "Frame"
- ],
- "staticCollision": [
-  {
-   "center": [
-    0.0,
-    0.0,
-    0.175
-   ],
-   "size": [
-    6.0,
-    1.0,
-    0.35
-   ],
-   "rotation": [
-    0.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "center": [
-    0.0,
-    0.0,
-    3.85
-   ],
-   "size": [
-    6.0,
-    0.6,
-    0.3
-   ],
-   "rotation": [
-    0.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "center": [
-    -2.85,
-    0.0,
-    2.025
-   ],
-   "size": [
-    0.3,
-    0.6,
-    3.35
-   ],
-   "rotation": [
-    0.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "center": [
-    2.85,
-    0.0,
-    2.025
-   ],
-   "size": [
-    0.3,
-    0.6,
-    3.35
-   ],
-   "rotation": [
-    0.0,
-    0.0,
-    0.0
-   ]
-  }
- ],
- "states": [
-  {
-   "name": "State0_Intact",
-   "part": "State0_Intact",
-   "durability": 40,
-   "collision": [
-    {
-     "center": [
-      0.0,
-      0.0,
-      2.025
-     ],
-     "size": [
-      5.4,
-      0.2,
-      3.35
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ]
-    }
-   ],
-   "traversable": false
-  },
-  {
-   "name": "State1_Cracked",
-   "part": "State1_Cracked",
-   "durability": 25,
-   "collision": [
-    {
-     "center": [
-      0.0,
-      0.0,
-      2.025
-     ],
-     "size": [
-      5.4,
-      0.2,
-      3.35
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ]
-    }
-   ],
-   "traversable": false,
-   "effects": {
-    "crack": true
-   }
-  },
-  {
-   "name": "State2_Shattered",
-   "part": "State2_Shattered",
-   "durability": 0,
-   "collision": [],
-   "traversable": true,
-   "effects": {
-    "shatter": true,
-    "debris": true
-   }
-  },
-  {
-   "name": "State3_Empty",
-   "part": null,
-   "durability": -15,
-   "collision": [],
-   "traversable": true
-  }
- ],
- "debris": [
-  {
-   "part": "Debris_01",
-   "offset": [
-    0.6678,
-    0.0,
-    2.7536
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_02",
-   "offset": [
-    -1.1803,
-    0.0,
-    1.2996
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_03",
-   "offset": [
-    -1.3903,
-    0.0,
-    1.5944
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_04",
-   "offset": [
-    -1.3338,
-    0.0,
-    1.8984
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_05",
-   "offset": [
-    0.2204,
-    0.0,
-    2.6304
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_06",
-   "offset": [
-    0.229,
-    0.0,
-    1.5249
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_07",
-   "offset": [
-    0.3781,
-    0.0,
-    1.3566
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_08",
-   "offset": [
-    -0.0117,
-    0.0,
-    2.6076
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_09",
-   "offset": [
-    1.4972,
-    0.0,
-    1.2524
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  },
-  {
-   "part": "Debris_10",
-   "offset": [
-    -1.218,
-    0.0,
-    2.0359
-   ],
-   "spawnOnState": "State2_Shattered",
-   "volume": 0.02,
-   "lifetime": 4.0
-  }
- ],
- "opening": {
-  "min": [
-   -2.7,
-   0.35
-  ],
-  "max": [
-   2.7,
-   3.7
-  ]
- },
- "sockets": {
-  "Center": [
-   0.0,
-   0.0,
-   2.025
-  ]
- },
- "notes": "Shattered state keeps 36 jagged teeth on the frame (cosmetic, no collision). State3_Empty has no mesh: hide all glass parts.",
- "contract": 1,
+ "displayName": "Glass Window",
  "category": "destruction",
- "trisTotal": 1360,
+ "kind": "window",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "glass",
+ "trisTotal": 876,
+ "trisPerState": {
+  "State0_Intact": 328,
+  "State1_Cracked": 328,
+  "State2_Shattered": 764,
+  "State3_Empty": 316
+ },
  "bboxMin": [
-  -3.05,
-  -0.58,
+  -3.15,
+  -0.7,
   0.0
  ],
  "bboxMax": [
-  3.05,
-  0.5,
+  3.15,
+  0.3,
   4.0
  ],
  "parts": {
@@ -312,20 +31,24 @@
     0.0
    ],
    "bboxMin": [
-    -3.05,
-    -0.58,
+    -3.15,
+    -0.7,
     0.0
    ],
    "bboxMax": [
-    3.05,
-    0.5,
+    3.15,
+    0.3,
     4.0
    ],
    "tris": 316,
-   "materials": [
-    "M_FrameAlu",
-    "M_MetalDark"
-   ]
+   "material": "M_window_glass",
+   "showIn": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "role": "static"
   },
   "State0_Intact": {
    "pivot": [
@@ -334,19 +57,22 @@
     0.0
    ],
    "bboxMin": [
-    -2.75,
-    -0.04,
+    -2.7,
+    -0.03,
     0.3
    ],
    "bboxMax": [
-    2.75,
-    0.04,
-    3.75
+    2.7,
+    0.03,
+    3.7
    ],
    "tris": 12,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [
+    0
+   ],
+   "role": "state",
+   "transparency": 0.55
   },
   "State1_Cracked": {
    "pivot": [
@@ -355,20 +81,22 @@
     0.0
    ],
    "bboxMin": [
-    -2.6921,
-    -0.0457,
-    0.3531
+    -2.7,
+    -0.03,
+    0.3
    ],
    "bboxMax": [
-    2.6972,
-    0.0459,
-    3.6991
+    2.7,
+    0.03,
+    3.7
    ],
-   "tris": 664,
-   "materials": [
-    "M_GlassCracked",
-    "M_Glass"
-   ]
+   "tris": 12,
+   "material": "M_window_glass_glass",
+   "showIn": [
+    1
+   ],
+   "role": "state",
+   "transparency": 0.45
   },
   "State2_Shattered": {
    "pivot": [
@@ -378,229 +106,852 @@
    ],
    "bboxMin": [
     -2.7,
-    -0.0497,
-    0.35
+    -0.03,
+    0.3
    ],
    "bboxMax": [
     2.7,
-    0.0499,
+    0.03,
     3.7
    ],
-   "tris": 288,
-   "materials": [
-    "M_Glass"
-   ]
+   "tris": 448,
+   "material": "M_window_glass_glass",
+   "showIn": [
+    2
+   ],
+   "role": "state",
+   "transparency": 0.4
   },
   "Debris_01": {
    "pivot": [
-    0.6678,
+    1.827,
     0.0,
-    2.7536
+    0.7878
    ],
    "bboxMin": [
-    0.5674,
-    -0.04,
-    2.5839
+    1.6954,
+    -0.03,
+    0.715
    ],
    "bboxMax": [
-    0.8606,
-    0.04,
-    2.8988
+    1.9616,
+    0.03,
+    0.9214
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_02": {
    "pivot": [
-    -1.1803,
+    -0.8562,
     0.0,
-    1.2996
+    3.1262
    ],
    "bboxMin": [
-    -1.4857,
-    -0.04,
-    0.9163
+    -1.0016,
+    -0.03,
+    3.0572
    ],
    "bboxMax": [
-    -0.9051,
-    0.04,
-    1.552
+    -0.6821,
+    0.03,
+    3.2568
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_03": {
    "pivot": [
-    -1.3903,
+    0.6642,
     0.0,
-    1.5944
+    1.9643
    ],
    "bboxMin": [
-    -1.5923,
-    -0.04,
-    1.3358
+    0.4855,
+    -0.03,
+    1.8191
    ],
    "bboxMax": [
-    -1.0039,
-    0.04,
-    1.8596
+    0.8839,
+    0.03,
+    2.2357
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_04": {
    "pivot": [
-    -1.3338,
+    1.1664,
     0.0,
-    1.8984
+    1.7773
    ],
    "bboxMin": [
-    -1.506,
-    -0.04,
-    1.6483
+    0.9897,
+    -0.03,
+    1.622
    ],
    "bboxMax": [
-    -1.1827,
-    0.04,
-    2.0798
+    1.3845,
+    0.03,
+    1.9964
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_05": {
    "pivot": [
-    0.2204,
+    -2.0455,
     0.0,
-    2.6304
+    0.8295
    ],
    "bboxMin": [
-    -0.042,
-    -0.04,
-    2.3015
+    -2.248,
+    -0.03,
+    0.6271
    ],
    "bboxMax": [
-    0.5805,
-    0.04,
-    2.9066
+    -1.7706,
+    0.03,
+    1.0387
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_06": {
    "pivot": [
-    0.229,
+    -1.8009,
     0.0,
-    1.5249
+    1.9355
    ],
    "bboxMin": [
-    -0.1014,
-    -0.04,
-    1.1745
+    -1.9815,
+    -0.03,
+    1.7484
    ],
    "bboxMax": [
-    0.4227,
-    0.04,
-    1.9068
+    -1.6088,
+    0.03,
+    2.1869
    ],
-   "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "tris": 12,
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_07": {
    "pivot": [
-    0.3781,
+    -1.5764,
     0.0,
-    1.3566
+    1.3276
    ],
    "bboxMin": [
-    0.184,
-    -0.04,
-    1.1915
+    -1.9511,
+    -0.03,
+    1.0923
    ],
    "bboxMax": [
-    0.528,
-    0.04,
-    1.5777
+    -1.239,
+    0.03,
+    1.5549
    ],
-   "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "tris": 12,
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_08": {
    "pivot": [
-    -0.0117,
+    2.1552,
     0.0,
-    2.6076
+    2.5373
    ],
    "bboxMin": [
-    -0.2307,
-    -0.04,
-    2.2733
+    2.0285,
+    -0.03,
+    2.4296
    ],
    "bboxMax": [
-    0.4107,
-    0.04,
-    2.9778
+    2.3412,
+    0.03,
+    2.6777
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_09": {
    "pivot": [
-    1.4972,
+    -1.2803,
     0.0,
-    1.2524
+    2.2239
    ],
    "bboxMin": [
-    1.1277,
-    -0.04,
-    0.8374
+    -1.3808,
+    -0.03,
+    2.1296
    ],
    "bboxMax": [
-    1.8887,
-    0.04,
-    1.5043
+    -1.0822,
+    0.03,
+    2.3761
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   },
   "Debris_10": {
    "pivot": [
-    -1.218,
+    -0.3555,
     0.0,
-    2.0359
+    2.2965
    ],
    "bboxMin": [
-    -1.4719,
-    -0.04,
-    1.8148
+    -0.5093,
+    -0.03,
+    2.2235
    ],
    "bboxMax": [
-    -1.0495,
-    0.04,
-    2.2733
+    -0.2005,
+    0.03,
+    2.4126
    ],
    "tris": 8,
-   "materials": [
-    "M_Glass"
-   ]
+   "material": "M_window_glass_glass",
+   "showIn": [],
+   "role": "debris",
+   "transparency": 0.4
   }
  },
- "glbSha256": "bca8357225fb11fbd80b82728380e234122f096628229e345e394ecb0d4c38ee"
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   2.0
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "Frame",
+    "State0_Intact"
+   ],
+   "durability": 15,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.15
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      3.85
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      2.0
+     ],
+     "size": [
+      5.4,
+      0.1,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Glass"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "glass_crack"
+  },
+  {
+   "name": "State1_Cracked",
+   "index": 1,
+   "label": "Cracked",
+   "parts": [
+    "Frame",
+    "State1_Cracked"
+   ],
+   "durability": 15,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.15
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      3.85
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      2.0
+     ],
+     "size": [
+      5.4,
+      0.1,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Glass"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "glass_crack"
+  },
+  {
+   "name": "State2_Shattered",
+   "index": 2,
+   "label": "Shattered",
+   "parts": [
+    "Frame",
+    "State2_Shattered"
+   ],
+   "durability": 30,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.15
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      3.85
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": true,
+   "opening": {
+    "min": [
+     -2.7,
+     0.3
+    ],
+    "max": [
+     2.7,
+     3.7
+    ],
+    "axis": "xz",
+    "note": "5.4 x 3.4: vault or crouch, not walk-through"
+   },
+   "debris": [
+    "Debris_01",
+    "Debris_02",
+    "Debris_03",
+    "Debris_04",
+    "Debris_05",
+    "Debris_06",
+    "Debris_07"
+   ],
+   "effect": "glass_shatter"
+  },
+  {
+   "name": "State3_Empty",
+   "index": 3,
+   "label": "Empty",
+   "parts": [
+    "Frame"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.15
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      3.85
+     ],
+     "size": [
+      6.0,
+      0.6,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.85,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.3,
+      0.6,
+      3.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": true,
+   "opening": {
+    "min": [
+     -2.7,
+     0.3
+    ],
+    "max": [
+     2.7,
+     3.7
+    ],
+    "axis": "xz",
+    "note": "5.4 x 3.4: vault or crouch, not walk-through"
+   },
+   "debris": [
+    "Debris_08",
+    "Debris_09",
+    "Debris_10"
+   ],
+   "effect": "glass_shatter"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    1.827,
+    0.0,
+    0.7878
+   ],
+   "size": [
+    0.2662,
+    0.06,
+    0.2064
+   ],
+   "tris": 8,
+   "mass": 0.002
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    -0.8562,
+    0.0,
+    3.1262
+   ],
+   "size": [
+    0.3196,
+    0.06,
+    0.1995
+   ],
+   "tris": 8,
+   "mass": 0.002
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    0.6642,
+    0.0,
+    1.9643
+   ],
+   "size": [
+    0.3984,
+    0.06,
+    0.4166
+   ],
+   "tris": 8,
+   "mass": 0.006
+  },
+  {
+   "name": "Debris_04",
+   "offset": [
+    1.1664,
+    0.0,
+    1.7773
+   ],
+   "size": [
+    0.3948,
+    0.06,
+    0.3745
+   ],
+   "tris": 8,
+   "mass": 0.005
+  },
+  {
+   "name": "Debris_05",
+   "offset": [
+    -2.0455,
+    0.0,
+    0.8295
+   ],
+   "size": [
+    0.4774,
+    0.06,
+    0.4116
+   ],
+   "tris": 8,
+   "mass": 0.007
+  },
+  {
+   "name": "Debris_06",
+   "offset": [
+    -1.8009,
+    0.0,
+    1.9355
+   ],
+   "size": [
+    0.3728,
+    0.06,
+    0.4385
+   ],
+   "tris": 12,
+   "mass": 0.006
+  },
+  {
+   "name": "Debris_07",
+   "offset": [
+    -1.5764,
+    0.0,
+    1.3276
+   ],
+   "size": [
+    0.7121,
+    0.06,
+    0.4625
+   ],
+   "tris": 12,
+   "mass": 0.012
+  },
+  {
+   "name": "Debris_08",
+   "offset": [
+    2.1552,
+    0.0,
+    2.5373
+   ],
+   "size": [
+    0.3126,
+    0.06,
+    0.2481
+   ],
+   "tris": 8,
+   "mass": 0.003
+  },
+  {
+   "name": "Debris_09",
+   "offset": [
+    -1.2803,
+    0.0,
+    2.2239
+   ],
+   "size": [
+    0.2985,
+    0.06,
+    0.2464
+   ],
+   "tris": 8,
+   "mass": 0.003
+  },
+  {
+   "name": "Debris_10",
+   "offset": [
+    -0.3555,
+    0.0,
+    2.2965
+   ],
+   "size": [
+    0.3088,
+    0.06,
+    0.1891
+   ],
+   "tris": 8,
+   "mass": 0.002
+  }
+ ],
+ "maxDurability": 60,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 6211,
+ "sourceHash": "02d212fc099f4a5b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  6.0,
+  0.6,
+  4.0
+ ]
 }

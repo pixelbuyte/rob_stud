@@ -941,10 +941,12 @@ def _box_bvh(size, matrix):
     return BVHTree.FromPolygons(vs, polys, epsilon=0.0)
 
 
-def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(35.0, 25.0)):
+def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(35.0, 25.0), cup=False):
     """Contract rig check 1: a 0.9 cube hand at Grip and Support, each with a 1 x 1 x 2.6 sleeve running back from
     it. A forearm cannot run straight back through the stock or the mag, so each sleeve takes the direction nearest
     its preferred (yaw out, pitch down) that touches no part of the gun and no other proxy.
+    `cup=True` (sidearm hold): the left hand cups the right one from below, so each wrist starts against the
+    other hand; a sleeve may then touch the other hand, but still no part of the gun and not the other sleeve.
     Returns (objects, {side: (yaw, pitch)}, problems)."""
     skin = flat_material("PROXY_Skin", (242, 204, 140))
     cloth = flat_material("PROXY_Sleeve", (38, 40, 44))
@@ -953,8 +955,10 @@ def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(3
     blockers = []
     for side, sock in (("R", "Grip"), ("L", "Support")):
         c = gun.sockets[sock]
-        objs[f"Hand_{side}"] = _box_object(f"PROXY_Hand_{side}", (0.9, 0.9, 0.9), Matrix.Translation(c), skin,
-                                           collection)
+        # cupped hands overlap; 0.004 off the left hand's width keeps their side faces from being coplanar, which
+        # renders as black noise
+        size = (0.896, 0.9, 0.9) if cup and side == "L" else (0.9, 0.9, 0.9)
+        objs[f"Hand_{side}"] = _box_object(f"PROXY_Hand_{side}", size, Matrix.Translation(c), skin, collection)
     hand_tree = {s: _bvh(objs[f"Hand_{s}"]) for s in ("R", "L")}
     for side, sock, pref, sign in (("R", "Grip", prefer_r, -1.0), ("L", "Support", prefer_l, 1.0)):
         c = gun.sockets[sock]
@@ -964,7 +968,8 @@ def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(3
             for pitch in range(0, 76, 5):
                 m, _ = _sleeve_matrix(c, yaw, pitch, sign)
                 t = _box_bvh((1.0, 2.6, 1.0), m)
-                if any(t.overlap(x) for x in trees) or t.overlap(other) or any(t.overlap(b) for b in blockers):
+                if (any(t.overlap(x) for x in trees) or (not cup and t.overlap(other))
+                        or any(t.overlap(b) for b in blockers)):
                     continue
                 cost = abs(yaw - pref[0]) + abs(pitch - pref[1])
                 if best is None or cost < best[0]:
@@ -979,15 +984,18 @@ def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(3
     return objs, chosen, problems
 
 
-def check_hands(gun, parts, proxies, support_part=None):
+def check_hands(gun, parts, proxies, support_part=None, cup=False):
     """Returns problems: floating hands (no contact with what they hold), hands or sleeves cutting through parts.
     The right hand holds the Body. The left hand holds the Body, or `support_part` when the support grip is a
-    moving part (a shotgun's Pump)."""
+    moving part (a shotgun's Pump). `cup=True` is the sidearm hold from the contract: the left hand sits under the
+    grip cupping the right hand, so the two hands overlap and the left palm is against the Mag's base plate."""
     issues = []
     trees = {n: _bvh(o) for n, o in parts.items() if n != "Glow"}
     pt = {n: _bvh(o) for n, o in proxies.items()}
     for side in ("R", "L"):
         held = ["Body"] + ([support_part] if side == "L" and support_part else [])
+        if cup:
+            held.append("Mag")              # either hand may wrap the mag that sits inside the grip
         if not any(pt[f"Hand_{side}"].overlap(trees[h]) for h in held if h in trees):
             issues.append(f"Hand_{side} floats: no contact with {' or '.join(held)}")
         for n, t in trees.items():
@@ -995,9 +1003,13 @@ def check_hands(gun, parts, proxies, support_part=None):
                 issues.append(f"Hand_{side} clips {n}")
             if pt[f"Sleeve_{side}"].overlap(t):
                 issues.append(f"Sleeve_{side} clips {n}")
-    if pt["Hand_R"].overlap(pt["Hand_L"]):
+    hands_touch = bool(pt["Hand_R"].overlap(pt["Hand_L"]))
+    if hands_touch and not cup:
         issues.append("hands overlap each other")
-    for a, b in (("Sleeve_R", "Sleeve_L"), ("Sleeve_R", "Hand_L"), ("Sleeve_L", "Hand_R")):
+    if cup and not hands_touch:
+        issues.append("sidearm support hand does not reach the grip hand")
+    pairs = [("Sleeve_R", "Sleeve_L")] + ([] if cup else [("Sleeve_R", "Hand_L"), ("Sleeve_L", "Hand_R")])
+    for a, b in pairs:
         if pt[a].overlap(pt[b]):
             issues.append(f"{a} overlaps {b}")
     for zname, (lo, hi) in gun.zones.items():

@@ -23,9 +23,10 @@ def bez(p0, p1, p2, n):
 
 
 N = 9
-TIP = (-0.640, -0.300)
-SPINE = bez((-0.150, 0.070), (-0.560, 0.120), TIP, N)          # outer (convex) curve
-EDGE = bez((-0.150, -0.045), (-0.420, -0.030), TIP, N)         # inner (concave) cutting edge
+# Deep claw: the tip drops well below the handle and curls slightly back toward it, as on the sheet.
+TIP = (-0.560, -0.420)
+SPINE = bez((-0.150, 0.070), (-0.640, 0.140), TIP, N)          # outer (convex) curve
+EDGE = bez((-0.150, -0.045), (-0.440, -0.010), TIP, N)         # inner (concave) cutting edge
 GRIND = [(s[0] + (e[0] - s[0]) * 0.58, s[1] + (e[1] - s[1]) * 0.58) for s, e in zip(SPINE, EDGE)]
 GRIND[-1] = TIP
 RING_C = (0.300, -0.010)

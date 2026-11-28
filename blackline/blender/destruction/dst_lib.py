@@ -410,7 +410,7 @@ class Atlas:
             if "alpha" in out:
                 alpha[y0:y1, x0:x1] = out["alpha"]
         tex_dir.mkdir(parents=True, exist_ok=True)
-        base = np.concatenate([albedo, alpha[..., None]], -1)
+        base = np.concatenate([albedo, alpha[..., None]], -1) if (alpha < 0.999).any() else albedo
         paths = {
             "color": tex_dir / f"T_{self.name}_Color.png",
             "orm": tex_dir / f"T_{self.name}_ORM.png",
@@ -447,6 +447,11 @@ def uv_unwrap(geo, atlas, bm=None):
         a, b = [(1, 2), (0, 2), (0, 1)][ax]
         if ax == 2:
             a, b = 0, 1
+        if reg["mode"] == "tile":
+            S = reg["studs"]
+            for lp in f.loops:
+                lp[uvl].uv = (lp.vert.co[a] / S, lp.vert.co[b] / S)
+            continue
         coords = [(lp.vert.co[a], lp.vert.co[b]) for lp in f.loops]
         mn_a = min(c[0] for c in coords)
         mn_b = min(c[1] for c in coords)
@@ -798,6 +803,7 @@ class Module:
         self.debris = []        # list of names
         self.sockets = {}
         self.extra = {}
+        self.static_collision = []  # boxes that never change (frames); rig.json "staticCollision"
         self.materials = {}
         self.paths = None
 
@@ -813,9 +819,9 @@ class Module:
         return self.materials[key]
 
     # ---- parts -----------------------------------------------------------------------------------------------------
-    def add_part(self, name, geo, pivot=(0, 0, 0), material="main", role="static", **meta):
+    def add_part(self, name, geo, pivot=(0, 0, 0), material="main", role="static", atlas=None, **meta):
         geo.cleanup()
-        uv_unwrap(geo, self.atlas)
+        uv_unwrap(geo, atlas or self.atlas)
         bmesh.ops.triangulate(geo.bm, faces=list(geo.bm.faces), quad_method="BEAUTY", ngon_method="BEAUTY")
         bmesh.ops.dissolve_degenerate(geo.bm, dist=1e-6, edges=list(geo.bm.edges))
         piv = Vector(pivot)
@@ -860,7 +866,10 @@ class Module:
 
     # ---- collision proxies (QC only, never exported) -------------------------------------------------------------
     def build_collision_proxies(self):
-        for st in self.states:
+        sets = [dict(name=st["name"], collision=st["collision"]) for st in self.states]
+        if self.static_collision:
+            sets.append(dict(name="Static", collision=self.static_collision))
+        for st in sets:
             if not st["collision"]:
                 continue
             bm = bmesh.new()
@@ -868,8 +877,6 @@ class Module:
                 R = rot_xyz(*b.get("rotation", (0, 0, 0)))
                 tmp = Geo({"c": 0})
                 tmp.cbox(b["center"], b["size"], "c", rot=R)
-                for v in tmp.bm.verts:
-                    pass
                 vmap = {v: bm.verts.new(v.co) for v in tmp.bm.verts}
                 for f in tmp.bm.faces:
                     bm.faces.new([vmap[v] for v in f.verts])
@@ -884,6 +891,7 @@ class Module:
 
     # ---- rig.json --------------------------------------------------------------------------------------------------
     def rig(self):
+        bpy.context.view_layer.update()  # refresh matrix_world of freshly placed objects
         parts = {}
         all_lo = Vector((1e9, 1e9, 1e9))
         all_hi = Vector((-1e9, -1e9, -1e9))
@@ -893,6 +901,8 @@ class Module:
             all_hi = Vector(map(max, all_hi, hi))
             meta = dict(self.part_meta[name])
             show = [s["index"] for s in self.states if name in s["parts"]]
+            if self.part_meta[name].get("role") == "static":
+                show = []  # never changes state: always visible (Phase B convention)
             parts[name] = dict(pivot=r4(ob.location), bboxMin=r4(lo), bboxMax=r4(hi), tris=tri_count(ob),
                                material=ob.data.materials[0].name, showIn=show, **meta)
         debris = []
@@ -921,6 +931,7 @@ class Module:
             "sockets": self.sockets,
             "states": self.states,
             "debris": debris,
+            "staticCollision": self.static_collision,
             "maxDurability": sum(s["durability"] for s in self.states),
             "fullDestructionAllowed": True,
             "resetState": self.states[0]["name"] if self.states else None,
@@ -1072,7 +1083,7 @@ class Stage:
         self.temp = []
         self._col_mat = None
 
-    def world(self, color="#B9BEC6", strength=0.6):
+    def world(self, color="#B9BEC6", strength=0.45):
         w = bpy.data.worlds.new(f"{self.mod.id}_World")
         w.use_nodes = True
         bg = w.node_tree.nodes.get("Background")
@@ -1200,9 +1211,9 @@ def default_studio(stage, extent, center=(0, 0, 0), warm="#FFF1E0", cool="#DCE6F
     c = Vector(center)
     e = extent
     stage.world()
-    stage.light("Key", c + Vector((0.9 * e, -1.4 * e, 1.2 * e)), 120 * e * e, 0.8 * e, warm, c)
-    stage.light("Fill", c + Vector((-1.4 * e, -0.9 * e, 0.6 * e)), 45 * e * e, 1.0 * e, cool, c)
-    stage.light("Rim", c + Vector((-0.4 * e, 1.6 * e, 1.0 * e)), 80 * e * e, 0.6 * e, "#FFFFFF", c)
+    stage.light("Key", c + Vector((0.9 * e, -1.4 * e, 1.2 * e)), 70 * e * e, 0.8 * e, warm, c)
+    stage.light("Fill", c + Vector((-1.4 * e, -0.9 * e, 0.6 * e)), 28 * e * e, 1.0 * e, cool, c)
+    stage.light("Rim", c + Vector((-0.4 * e, 1.6 * e, 1.0 * e)), 55 * e * e, 0.6 * e, "#FFFFFF", c)
 
 
 # ======================================================================================================================

@@ -1,0 +1,149 @@
+{
+ "id": "light_switch",
+ "displayName": "Light Switch",
+ "category": "destruction",
+ "kind": "switch",
+ "contract": 1,
+ "origin": "bottom-centre of the plate's back face, on the wall surface",
+ "materialCategory": "plastic",
+ "trisTotal": 140,
+ "trisPerState": {
+  "State0_Default": 140
+ },
+ "bboxMin": [
+  -0.225,
+  -0.14,
+  0.0
+ ],
+ "bboxMax": [
+  0.225,
+  0.0,
+  0.7
+ ],
+ "parts": {
+  "Plate": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -0.225,
+    -0.08,
+    0.0
+   ],
+   "bboxMax": [
+    0.225,
+    0.0,
+    0.7
+   ],
+   "tris": 96,
+   "material": "M_light_switch",
+   "showIn": [
+    0
+   ],
+   "role": "static"
+  },
+  "Toggle": {
+   "pivot": [
+    0.0,
+    -0.06,
+    0.35
+   ],
+   "bboxMin": [
+    -0.075,
+    -0.14,
+    0.215
+   ],
+   "bboxMax": [
+    0.075,
+    -0.07,
+    0.485
+   ],
+   "tris": 44,
+   "material": "M_light_switch",
+   "showIn": [
+    0
+   ],
+   "role": "moving"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   -0.06,
+   0.35
+  ],
+  "Prompt": [
+   0.0,
+   -0.35,
+   0.35
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Plate",
+    "Toggle"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      -0.05,
+      0.35
+     ],
+     "size": [
+      0.55,
+      0.1,
+      0.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "collide": false,
+     "material": "SmoothPlastic"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Default",
+ "seed": 7101,
+ "sourceHash": "0a9068100ab5bd7f",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "toggle": {
+  "part": "Toggle",
+  "pivot": [
+   0.0,
+   -0.06,
+   0.35
+  ],
+  "axis": [
+   1,
+   0,
+   0
+  ],
+  "onAngle": 14,
+  "offAngle": -14,
+  "time": 0.08
+ },
+ "size": [
+  0.45,
+  0.06,
+  0.7
+ ]
+}

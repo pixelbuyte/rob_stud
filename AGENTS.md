@@ -11,7 +11,8 @@ BLACKLINE is the competitive Roblox FPS this repository is turning into. The ful
 | Main (integration) | the main session | `src/`, `tools/`, `default.project.json`, root docs, git, Roblox Studio | lane folders, except to read them |
 | Weapons (firearms) | "BLACKLINE · Guns" | `blackline/blender/weapons/`, `blackline/assets/weapons/` | `src/`, Studio, git |
 | Gear (melee + gadgets) | "BLACKLINE · Melee + gadgets" | `blackline/blender/gear/`, `blackline/assets/melee/`, `blackline/assets/gadgets/` | `src/`, Studio, git |
-| Destruction kit | "BLACKLINE · Destruction kit" | `blackline/blender/destruction/`, `blackline/assets/destruction/`, `src/server/Environment/`, `src/client/Environment/`, `src/shared/Environment/` | other `src/` files, Studio, git |
+| Destruction kit (Blender) | "BLACKLINE · Destruction kit" | `blackline/blender/destruction/`, `blackline/assets/destruction/` | `src/`, Studio, git |
+| Environment services (Luau) | "BLACKLINE · Environment services (Luau)" | `src/server/Environment/`, `src/client/Environment/`, `src/shared/Environment/` | blackline asset folders (read only), other `src/` files, Studio, git |
 
 * **Only the main session uses Roblox Studio** (MCP or computer use). There is one Studio and one place, so two
   drivers would break each other's play tests.
