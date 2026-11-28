@@ -1058,62 +1058,138 @@ def check_moved(gun, parts, moved):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-# Sight line (aim-down-sights rule from the main session, 2026-11-28)
+# Sight line (aim-down-sights rule from the main session, 2026-11-28) and the Support hold point
 # ----------------------------------------------------------------------------------------------------------------------
-ADS_EYE_BACK = 0.55        # in ADS the eye sits about this far behind the Sight socket, looking along -Y
-ADS_EYE_SLACK = 0.15       # 'about': the line has to be clear a little further back as well
+# In ADS the game puts the camera on the line through the Sight socket along the gun's forward axis. The first-person
+# copy is drawn at Config.Viewmodel.Scale (0.45) with Sight `adsDistance` asset studs in front of the eye (1.2 to 1.7
+# for the five blasters; about 0.55 world studs), which puts the eye behind the whole gun. So the rule is checked
+# along the gun's full length: nothing may cross the line from a stud behind the butt to a stud past the muzzle.
 IRON_RISE = 0.05           # iron sights: Sight is this far above the rear sight's top edge
 SIGHT_KINDS = ("iron", "optic", "scope")
-_SIGHT_MIN_CLEAR = {"iron": IRON_RISE - 0.005, "optic": 0.04, "scope": 0.0}
+_SIGHT_MIN_CLEAR = {"iron": IRON_RISE - 0.005, "optic": 0.04, "scope": 0.04}
+_SIL_RES = 0.002           # end-on silhouette grid, studs per cell
+SUPPORT_MAX_GAP = 0.03     # Support has to be this close to the surface the left hand holds
 
 
-def check_sight(gun, parts, kind, moved=None):
-    """ADS puts the camera on the line through the Sight socket along Y, about 0.55 behind the socket, looking
-    toward the muzzle (-Y). Nothing may cross that line.
-      iron   Sight is 0.05 above the rear sight's top edge, on the bore line (x = 0).
-      optic  the window is an open frame with no face across the line; Sight is at the centre of the opening.
-      scope  the game shows a full-screen overlay at full ADS and hides the model, so the tube may be closed;
-             Sight is still on the tube's centre line.
-    Everything is measured on the final part meshes, not read from the spec. `moved` is the rig check's moved pose
-    {part: matrix}: the line must stay clear with the slide, bolt or pump back and the mag dropped too. (Slides,
-    bolts and pumps travel along Y, parallel to the line, so the end pose covers every position in between.)
-    Returns (info, problems). info: eye, crossings [(part, y)], crossingsMoved [part], clearance (smallest distance
-    from the line to any surface between the eye and the muzzle, with the part and y where it happens), and
-    rearSightTop (iron) or opening (optic, scope)."""
+def _world_tris(obj, matrix=None):
+    m = matrix if matrix is not None else obj.matrix_world
+    obj.data.calc_loop_triangles()
+    vs = [m @ v.co for v in obj.data.vertices]
+    return [(vs[t.vertices[0]], vs[t.vertices[1]], vs[t.vertices[2]]) for t in obj.data.loop_triangles]
+
+
+def _silhouette(objs, lo, hi, res=_SIL_RES, pad=0.03):
+    """The gun seen end-on (every triangle projected along Y) as a boolean grid: rows are Z, columns are X. Grid node
+    (j, i) is the point x = x0 + i * res, z = z0 + j * res. Returns (occupied, x0, z0)."""
+    x0, z0 = lo[0] - pad, lo[2] - pad
+    nx = int(math.ceil((hi[0] - lo[0] + 2 * pad) / res)) + 1
+    nz = int(math.ceil((hi[2] - lo[2] + 2 * pad) / res)) + 1
+    occ = np.zeros((nz, nx), dtype=bool)
+    for obj in objs:
+        for a, b, c in _world_tris(obj):
+            ax, az = (a.x - x0) / res, (a.z - z0) / res
+            bx, bz = (b.x - x0) / res, (b.z - z0) / res
+            cx, cz = (c.x - x0) / res, (c.z - z0) / res
+            den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+            if abs(den) < 1e-9:
+                continue                                  # seen edge-on: covers no area
+            i0, i1 = max(int(math.floor(min(ax, bx, cx))), 0), min(int(math.ceil(max(ax, bx, cx))), nx - 1)
+            j0, j1 = max(int(math.floor(min(az, bz, cz))), 0), min(int(math.ceil(max(az, bz, cz))), nz - 1)
+            if i1 < i0 or j1 < j0:
+                continue
+            px, pz = np.meshgrid(np.arange(i0, i1 + 1, dtype=float), np.arange(j0, j1 + 1, dtype=float))
+            w1 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / den
+            w2 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / den
+            occ[j0:j1 + 1, i0:i1 + 1] |= (w1 >= -1e-6) & (w2 >= -1e-6) & (1.0 - w1 - w2 >= -1e-6)
+    return occ, x0, z0
+
+
+def _see_through(occ, x0, z0, p, res=_SIL_RES):
+    """What the end-on view shows at point p (x, z): 'solid' if something covers it, 'open' if the free space around
+    it reaches the edge of the picture (open sky), else the enclosed see-through hole it sits in, as
+    dict(x=(min, max), z=(min, max))."""
+    nz, nx = occ.shape
+    i, j = int(round((p[0] - x0) / res)), int(round((p[1] - z0) / res))
+    if not (0 <= i < nx and 0 <= j < nz):
+        return "open"
+    if occ[j, i]:
+        return "solid"
+    seen = np.zeros_like(occ)
+    seen[j, i] = True
+    stack = [(j, i)]
+    imin = imax = i
+    jmin = jmax = j
+    while stack:
+        a, b = stack.pop()
+        if a == 0 or b == 0 or a == nz - 1 or b == nx - 1:
+            return "open"
+        imin, imax, jmin, jmax = min(imin, b), max(imax, b), min(jmin, a), max(jmax, a)
+        for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            c, d = a + da, b + db
+            if not occ[c, d] and not seen[c, d]:
+                seen[c, d] = True
+                stack.append((c, d))
+    # the hole's edges lie half a cell outside the outermost free nodes
+    return dict(x=(x0 + (imin - 0.5) * res, x0 + (imax + 0.5) * res),
+                z=(z0 + (jmin - 0.5) * res, z0 + (jmax + 0.5) * res))
+
+
+def check_sight(gun, parts, kind, moved=None, gun_kind=None):
+    """The ADS rule, measured on the final part meshes (nothing is read from the spec):
+      every kind  Sight is on the bore line (same x as Muzzle). Nothing, Glow included, crosses the line through
+                  Sight along Y anywhere along the gun, at rest or with the slide, bolt or pump back and the mag
+                  dropped (`moved` is the rig check's moved pose; those parts travel along Y, parallel to the line,
+                  so the end pose covers every position in between). Nothing comes closer to the line than the
+                  minimum clearance for the kind.
+      iron        Seen end-on, the socket has open sky above it (no frame around the line). The rear sight is a
+                  pair of ears either side of the bore line with a notch between them, and the socket is 0.05 above
+                  the ears' top edge.
+      optic       Seen end-on, the socket sits in an enclosed see-through hole (an open frame: no glass, lens plane
+                  or panel) and is at the centre of that hole, Glow counted as an obstruction. The hole is as large
+                  as the frame's walls at the socket, so nothing narrows the window anywhere along its length.
+      scope       As optic, but the centre is taken on the tube walls without Glow ("on the tube's centre line").
+                  Only the marksman rifle may use it. The rule lets the tube stay closed because the game hides
+                  the model behind the scope overlay; this build keeps it open and holds it to that.
+    Returns (info, problems)."""
     info, problems = dict(kind=kind), []
     if kind not in SIGHT_KINDS:
         return info, [f"SIGHT_KIND {kind!r} is not one of {SIGHT_KINDS}"]
+    if kind == "scope" and gun_kind != "dmr":
+        problems.append('SIGHT_KIND "scope" is only for the marksman rifle: the game hides the model behind the '
+                        "scope overlay on that gun alone")
     s = Vector(gun.sockets["Sight"])
     trees = {n: _bvh(o) for n, o in parts.items()}
     solid = {n: t for n, t in trees.items() if n != "Glow"}
     boxes = [world_bbox(o) for o in parts.values()]
-    lo_y = min(b[0][1] for b in boxes)
-    hi_z = max(b[1][2] for b in boxes)
-    if abs(s.x) > 1e-6:
-        problems.append(f"Sight is {s.x:+.4f} off the bore line (x must be 0)")
-    info["eye"] = [round(v, 4) for v in (s.x, s.y + ADS_EYE_BACK, s.z)]
+    lo = [min(b[0][i] for b in boxes) for i in range(3)]
+    hi = [max(b[1][i] for b in boxes) for i in range(3)]
+    bore_x = gun.sockets["Muzzle"].x if "Muzzle" in gun.sockets else 0.0
+    if abs(s.x - bore_x) > 1e-6:
+        problems.append(f"Sight x {s.x:+.4f} is off the bore line (Muzzle x {bore_x:+.4f})")
 
-    # 1. nothing crosses the line, from a little behind the eye to past the muzzle
-    start = Vector((s.x, s.y + ADS_EYE_BACK + ADS_EYE_SLACK, s.z))
-    reach = start.y - lo_y + 1.0
+    # 1. nothing crosses the line, from a stud behind the butt to a stud past the muzzle
+    start = Vector((s.x, hi[1] + 1.0, s.z))
+    reach = hi[1] - lo[1] + 2.0
+    fwd = Vector((0, -1, 0))
+    info["line"] = dict(fromY=round(start.y, 3), toY=round(start.y - reach, 3))
     crossings = []
     for n, t in trees.items():
-        loc = t.ray_cast(start, Vector((0, -1, 0)), reach)[0]
+        loc = t.ray_cast(start, fwd, reach)[0]
         if loc is not None:
             crossings.append((n, round(loc.y, 4)))
     info["crossings"] = crossings
-    if crossings and kind != "scope":
+    if crossings:
         problems.append("the sight line is crossed by " + ", ".join(f"{n} at y {y:+.3f}" for n, y in crossings))
     moved_hits = [n for n, m in (moved or {}).items()
-                  if n in parts and _bvh(parts[n], m).ray_cast(start, Vector((0, -1, 0)), reach)[0] is not None]
+                  if n in parts and _bvh(parts[n], m).ray_cast(start, fwd, reach)[0] is not None]
     info["crossingsMoved"] = moved_hits
-    if moved_hits and kind != "scope":
+    if moved_hits:
         problems.append("the sight line is crossed in the moved pose by " + ", ".join(moved_hits))
 
     # 2. how close anything comes to the line
     best = (None, None, None)
     y = start.y
-    while y >= lo_y - 0.05:
+    while y >= start.y - reach:
         p = Vector((s.x, y, s.z))
         for n, t in trees.items():
             hit = t.find_nearest(p, 0.6)
@@ -1126,23 +1202,64 @@ def check_sight(gun, parts, kind, moved=None):
         problems.append(f"{best[1]} comes within {best[0]:.3f} of the sight line at y {best[2]:+.2f} "
                         f"(minimum {_SIGHT_MIN_CLEAR[kind]:.3f})")
 
+    # 3. what kind of sight the geometry really is: open sky above the socket, or an enclosed see-through hole
+    occ, x0, z0 = _silhouette([o for n, o in parts.items() if not (kind == "scope" and n == "Glow")], lo, hi)
+    view = _see_through(occ, x0, z0, (s.x, s.z))
+    info["endOn"] = view if isinstance(view, str) else "hole"
+
     if kind == "iron":
-        # 3a. the rear sight is the tallest thing at the Sight's station; the socket sits 0.05 above its top edge
-        top = None
+        if view != "open":
+            problems.append("seen end-on the socket is not in open sky: " +
+                            ("it is inside solid geometry" if view == "solid" else
+                             "there is a closed frame around the line, so this is an optic, not iron sights"))
+        # the rear sight: ears either side of the bore line at the socket's station, a notch between them
+        tops = {"L": None, "C": None, "R": None}
+
+        def note(x, z):
+            key = "C" if abs(x - s.x) <= 0.02 else ("L" if x > s.x else "R")
+            if tops[key] is None or z > tops[key]:
+                tops[key] = z
         for i in range(-7, 8):
-            for j in range(-25, 26):
-                o = Vector((j * 0.01, s.y + i * 0.01, hi_z + 1.0))
+            for j in range(-50, 51):
+                o = Vector((s.x + j * 0.005, s.y + i * 0.01, hi[2] + 1.0))
                 for t in solid.values():
-                    loc = t.ray_cast(o, Vector((0, 0, -1)), hi_z + 6.0)[0]
-                    if loc is not None and (top is None or loc.z > top):
-                        top = loc.z
+                    loc = t.ray_cast(o, Vector((0, 0, -1)), hi[2] - lo[2] + 2.0)[0]
+                    if loc is not None:
+                        note(o.x, loc.z)
+        for n, obj in parts.items():
+            if n == "Glow":
+                continue
+            for v in obj.data.vertices:
+                w = obj.matrix_world @ v.co
+                if abs(w.y - s.y) <= 0.07 and abs(w.x - s.x) <= 0.25:
+                    note(w.x, w.z)
+        ears = [v for v in (tops["L"], tops["R"]) if v is not None]
+        top = max(ears) if ears else None
         info["rearSightTop"] = None if top is None else round(top, 4)
-        if top is None:
-            problems.append("no rear sight under the Sight socket")
-        elif abs(s.z - (top + IRON_RISE)) > 0.003:
+        info["notchFloor"] = None if tops["C"] is None else round(tops["C"], 4)
+        if tops["L"] is None or tops["R"] is None or abs(tops["L"] - tops["R"]) > 0.003:
+            problems.append(f"the rear sight is not a pair of ears either side of the bore line (tops left "
+                            f"{tops['L']}, right {tops['R']})")
+        elif tops["C"] is not None and top - tops["C"] < 0.03:
+            problems.append(f"there is no notch on the bore line under the socket (ears {top:.3f}, between them "
+                            f"{tops['C']:.3f}): this is not a rear sight")
+        if top is not None and abs(s.z - (top + IRON_RISE)) > 0.003:
             problems.append(f"Sight z {s.z:.3f} is not {IRON_RISE} above the rear sight's top edge ({top:.3f})")
     else:
-        # 3b. the socket is inside the optic's frame and centred between its walls
+        if view == "solid":
+            problems.append("seen end-on the socket is behind solid geometry")
+        elif view == "open":
+            problems.append("there is no closed frame around the sight line: seen end-on the socket is in open sky")
+        else:
+            cx, cz = (view["x"][0] + view["x"][1]) / 2, (view["z"][0] + view["z"][1]) / 2
+            wide, tall = view["x"][1] - view["x"][0], view["z"][1] - view["z"][0]
+            info["window"] = dict(width=round(wide, 3), height=round(tall, 3), offX=round(s.x - cx, 4),
+                                  offZ=round(s.z - cz, 4))
+            if abs(s.x - cx) > 0.004 or abs(s.z - cz) > 0.004:
+                problems.append(f"Sight is not at the centre of the see-through opening: off by {s.x - cx:+.4f} in "
+                                f"X and {s.z - cz:+.4f} in Z")
+
+        # the frame's walls at the socket, and how far along Y all four of them run
         def walls(p):
             out = []
             for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
@@ -1155,24 +1272,41 @@ def check_sight(gun, parts, kind, moved=None):
         if None in w:
             missing = [n for n, v in zip(("left", "right", "up", "down"), w) if v is None]
             problems.append(f"Sight is not inside the optic's frame: no wall {', '.join(missing)}")
-        elif abs(w[0] - w[1]) > 0.004 or abs(w[2] - w[3]) > 0.004:
-            problems.append(f"Sight is not at the centre of the opening: walls left {w[0]}, right {w[1]}, "
-                            f"up {w[2]}, down {w[3]}")
-        # where the full frame (all four walls) runs along Y around the socket
-        run = []
-        for step in range(-150, 151):
-            yy = s.y + step * 0.01
-            if None not in walls(Vector((s.x, yy, s.z))):
-                run.append(yy)
-        seg = [yy for yy in run if abs(yy - s.y) < 1e-9]
-        if seg:
-            lo_run = hi_run = s.y
-            while any(abs(v - (lo_run - 0.01)) < 1e-6 for v in run):
-                lo_run -= 0.01
-            while any(abs(v - (hi_run + 0.01)) < 1e-6 for v in run):
-                hi_run += 0.01
-            info["frameY"] = [round(lo_run, 2), round(hi_run, 2)]
+        else:
+            if isinstance(view, dict) and (abs(w[0] + w[1] - wide) > 0.012 or abs(w[2] + w[3] - tall) > 0.012):
+                problems.append(f"the see-through opening ({wide:.3f} x {tall:.3f}) is not the frame's opening at "
+                                f"the socket ({w[0] + w[1]:.3f} x {w[2] + w[3]:.3f}): something narrows the window "
+                                f"or the walls do not close around it")
+
+            def edge(sign):
+                yy = s.y
+                for step in (0.01, 0.001):
+                    while abs(yy - s.y) < 3.0 and None not in walls(Vector((s.x, yy + sign * step, s.z))):
+                        yy += sign * step
+                return yy
+            info["frameY"] = [round(edge(-1.0), 3), round(edge(1.0), 3)]
     return info, problems
+
+
+def check_support(gun, parts, support_part=None, cup=False):
+    """The game centres the first-person hand block on Support and pulls the third-person palm onto it, so the
+    socket has to be on the surface the left hand holds (the handguard, the Pump, or for a sidearm the bottom of
+    the grip and mag), not at the centre of a hand hanging below it. Returns (gap, held part, problems)."""
+    held = [support_part] if support_part else (["Mag", "Body"] if cup else ["Body"])
+    s = Vector(gun.sockets["Support"])
+    best = (None, None)
+    for n in held:
+        if n in parts:
+            hit = _bvh(parts[n]).find_nearest(s, 2.0)
+            if hit[0] is not None and (best[0] is None or hit[3] < best[0]):
+                best = (hit[3], n)
+    if best[0] is None:
+        return None, None, [f"Support is nowhere near {' or '.join(held)}"]
+    problems = []
+    if best[0] > SUPPORT_MAX_GAP:
+        problems.append(f"Support is {best[0]:.3f} from the surface of {best[1]} (at most {SUPPORT_MAX_GAP}): a "
+                        f"hand centred on the socket would not be holding it")
+    return round(best[0], 4), best[1], problems
 
 
 # ----------------------------------------------------------------------------------------------------------------------

@@ -1,11 +1,13 @@
 """R-90 Striker - compact close-range rifle (bullpup). Reference: docs/blackline/reference/weapon_r90_striker.png.
 
 Measured from the sheet's 3/4 final view (about 400 px per stud at 3.03 studs overall, Grip at the origin):
-  muzzle tip y -1.78, rear y +1.25, body z 0.13..0.74, rail top z 0.89, optic top z 1.14, grip foot z -0.57.
+  muzzle tip y -1.78, rear y +1.25, body z 0.13..0.74, rail top z 0.89, optic top z 1.18, grip foot z -0.57.
 Layout: orange wedge muzzle shroud, off-white upper shell over a black body, boxed optic on a top rail, a
 triangular thumbhole grip (front leg is the pistol grip), and the mag behind the grip under the rear block.
 The bolt handle and ejection port are on the right side of the rear block (the sheet shows the left side only).
-The optic is an open hood, so the camera can look through it for ADS; its glow sits on the hood floor.
+The optic is a short open frame, as compact as the sheet's (0.28 long around a 0.21 x 0.18 window before WIDTH),
+with no lens or panel, so the ADS camera looks straight through it. Its lights are a rim on the frame's front face
+and a bar on each outer side: they face away from the aiming eye, which sees nothing glowing inside the window.
 """
 
 import math
@@ -33,16 +35,18 @@ SKINS = [
 ]
 WIDTH = 1.15
 SIGHT_KIND = "optic"
+ADS_VIEW = dict(distance=1.3, fov=58.0)   # mirrors adsDistance / adsFov in src/shared/Weapons/Registry.luau
 FOREARM_R = (20.0, 45.0)
 FOREARM_L = (35.0, 25.0)
 MAG_SWING = 1.0                     # mag rocks back (bottom away from the grip) when it drops
 PALETTE_SECONDARY = "white"
 NOTES = (
-    "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the centre of the "
-    "left hand under the fore-end (hand cube overlaps it by 0.14), the same convention as Grip. The optic is an "
-    "open frame (no glass, lens plane or panel): Sight is the centre of its opening, 0.115 from each side wall and "
-    "0.065 from roof and floor, and the ADS line along -Y passes through it without touching anything. Glow "
-    "includes a strip on the hood floor, 0.053 under the line. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) "
+    "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the "
+    "palm's contact point on the underside of the fore-end, on the centre line (0.02 inside the surface): a hand "
+    "centred on it wraps the fore-end. The optic is a short open frame (no glass, lens plane or panel): Sight is "
+    "the centre of its opening, 0.121 from each side wall and 0.09 from roof and floor, mid-way along the frame, "
+    "and the ADS line along -Y passes through it without touching anything. Nothing glows inside the window: the "
+    "optic's lights are a rim on the frame's front face and a bar on each outer side. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) "
     "and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right "
     "side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 "
     "width factor."
@@ -61,14 +65,15 @@ def build(g):
               name="Shroud")
     g.box("Body", "dark", (-0.075, 0.075), (-1.80, -1.45), (0.30, 0.47), cut=True, name="ShroudBore")
     g.box("Body", "frame", (-0.214, 0.214), (-1.10, -1.02), (0.11, 0.76), bevel=0.015, name="Collar")
-    # top rail with teeth, optic base and open hood
+    # top rail with teeth, optic base and the optic: a short open frame (window 0.21 x 0.18 before WIDTH, centre
+    # z 1.045) with all four walls from its front face to its back face
     g.box("Body", "frame", (-0.09, 0.09), (-1.00, 0.59), (0.74, 0.85), bevel=0.01, name="Rail")
-    for i, y in enumerate((-0.92, -0.72, -0.52, -0.34, 0.42)):
+    for i, y in enumerate((-0.92, -0.72, -0.52, -0.34, -0.16, 0.42)):
         g.box("Body", "frame", (-0.09, 0.09), (y, y + 0.10), (0.84, 0.89), bevel=0.008, name=f"RailTooth_{i}")
-    g.box("Body", "frame", (-0.12, 0.12), (-0.18, 0.33), (0.84, 0.93), bevel=0.012, name="OpticBase")
-    g.prism("Body", "frame", [(-0.16, 0.92), (0.31, 0.92), (0.31, 1.10), (0.22, 1.14), (-0.06, 1.14),
-                              (-0.16, 1.04)], "x", -0.14, 0.14, bevel=0.015, name="OpticHood")
-    g.box("Body", "dark", (-0.10, 0.10), (-0.20, 0.35), (0.955, 1.085), cut=True, name="OpticWindow")
+    g.box("Body", "frame", (-0.12, 0.12), (-0.04, 0.34), (0.84, 0.93), bevel=0.012, name="OpticBase")
+    g.prism("Body", "frame", [(0.02, 0.92), (0.30, 0.92), (0.30, 1.15), (0.27, 1.18), (0.05, 1.18),
+                              (0.02, 1.15)], "x", -0.14, 0.14, bevel=0.015, name="OpticHood")
+    g.box("Body", "dark", (-0.105, 0.105), (-0.02, 0.34), (0.955, 1.135), cut=True, name="OpticWindow")
     # rear block with an inset panel for the model number
     g.prism("Body", "frame", [(0.46, 0.12), (1.19, 0.12), (1.25, 0.20), (1.25, 0.76), (1.17, 0.83), (0.60, 0.83),
                               (0.46, 0.70)], "x", -0.214, 0.214, bevel=0.025, name="RearBlock")
@@ -106,13 +111,17 @@ def build(g):
         y0 = -0.70 + i * 0.135
         g.glow_side((y0, y0 + 0.09), (0.33, 0.46), 0.198, lean=0.45)       # the '///' light bars
     g.glow_side((0.80, 1.08), (0.715, 0.765), 0.214)                       # rear block top strip
-    g.glow_top((-0.08, 0.08), (-0.10, 0.25), 0.955, housing=False)         # optic hood floor
+    # optic lights, all facing away from the aiming eye: a rim on the frame's front face, a bar on each outer side
+    g.glow_front((-0.124, -0.108), (0.965, 1.125), 0.02)
+    g.glow_front((0.108, 0.124), (0.965, 1.125), 0.02)
+    g.glow_front((-0.124, 0.124), (0.937, 0.952), 0.02)
+    g.glow_side((0.09, 0.23), (1.01, 1.08), 0.14)
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, -0.93, -0.31))
+    g.socket("Support", (0.0, -0.93, 0.02))       # palm contact: underside of the fore-end (z 0.0), 0.02 inside
     g.socket("Muzzle", (0.0, -1.78, 0.385))
-    g.socket("Sight", (0.0, 0.075, 1.02))
+    g.socket("Sight", (0.0, 0.16, 1.045))         # centre of the optic's opening, mid-way along the frame
     g.socket("MagWell", (0.0, 0.85, 0.17))
     g.socket("Eject", (-0.214, 0.80, 0.56))
     g.socket("Charm", (0.0, -1.52, 0.22))

@@ -33,14 +33,15 @@ SKINS = [
 ]
 WIDTH = 1.15                        # X scale: the sheet's in-game panel shows the rifle about half a hand wide
 SIGHT_KIND = "iron"                 # rear notch + front post; Sight sits 0.05 above the rear sight's top edge
+ADS_VIEW = dict(distance=1.4, fov=52.0)   # mirrors adsDistance / adsFov in src/shared/Weapons/Registry.luau
 FOREARM_R = (20.0, 45.0)            # preferred proxy forearm (yaw out, pitch down); the rig check picks the
 FOREARM_L = (35.0, 25.0)            # nearest direction that clears the gun
 MAG_SWING = -1.0                    # mag rocks forward (bottom toward the muzzle) when it drops
 PALETTE_SECONDARY = "red"
 NOTES = (
     "Body, Mag, Bolt and Trigger share one material (M_AR47_Body) and one 1024 atlas, so a skin PNG recolours all "
-    "of them. Support is the centre of the left hand (a 0.9 hand cube centred on it cups the handguard from below, "
-    "overlapping it by 0.14), the same convention as Grip. Iron sights only (rear notch and front post on the "
+    "of them. Support is the palm's contact point on the underside of the handguard, on the centre line (0.02 "
+    "inside the surface): a hand centred on it wraps the handguard. Iron sights only (rear notch and front post on the "
     "hump, both tops at z 0.845): Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so "
     "the ADS line along -Y clears the front post by 0.05 and nothing crosses it. The Bolt handle and ejection port are on the right side (-X); the Bolt "
     "travels +0.25 on Y inside the port. The Mag rocks forward when it drops (negative rotation about X at its "
@@ -120,7 +121,7 @@ def build(g):
 
     # ---- sockets ------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, -1.55, -0.12))      # left hand centre: palm under the handguard, 0.14 overlap
+    g.socket("Support", (0.0, -1.55, 0.205))      # palm contact: underside of the handguard (z 0.185), 0.02 inside
     g.socket("Muzzle", (0.0, -2.29, 0.35))
     g.socket("Sight", (0.0, -0.36, 0.895))        # at the rear sight, 0.05 above its top edge, on the bore line
     g.socket("MagWell", (0.0, -0.74, 0.16))

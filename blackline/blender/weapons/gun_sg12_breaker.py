@@ -8,6 +8,9 @@ support hand holds the Pump. Shells load through a port under the barrel housing
 The ejection port is on the right side (-X), where the left side carries the glowing '///' bars.
 The charm hangs under the muzzle block: on the sheet it hangs from the trigger guard, which is inside the right
 hand of a blocky R15 character.
+The small hooded box on the top block (detail, final and first-person panels) is the sight. It is built as an open
+frame, with no lens or panel, so the ADS camera looks straight through it; its orange lights are on the outside of
+the frame, where the aiming eye cannot see them.
 """
 
 import math
@@ -34,7 +37,8 @@ SKINS = [
          palette={"orange": dict(rgb=(52, 140, 72)), "white": dict(rgb=(216, 222, 214))}),
 ]
 WIDTH = 1.15
-SIGHT_KIND = "iron"
+SIGHT_KIND = "optic"                # the sheet's hooded box sight, as an open frame
+ADS_VIEW = dict(distance=1.4, fov=62.0)   # mirrors adsDistance / adsFov in src/shared/Weapons/Registry.luau
 FOREARM_R = (20.0, 45.0)
 FOREARM_L = (35.0, 25.0)
 SUPPORT_PART = "Pump"
@@ -42,12 +46,13 @@ PALETTE_SECONDARY = "white"
 NOTES = (
     "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material "
     "(M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at "
-    "rest and the Support socket is on it, so move the left hand with the Pump. Support is the centre of the left "
-    "hand under the Pump (hand cube overlaps it by 0.14), the same convention as Grip. MagWell is the shell "
-    "loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. Iron "
-    "sights only (rear notch on the top block, front post on the rail, both tops at z 0.88): Sight is on the bore "
-    "line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by "
-    "0.05 and nothing crosses it. The ejection port "
+    "rest and the Support socket is on it, so move the left hand with the Pump. Support is the palm's contact point "
+    "on the underside of the Pump, on the centre line (0.02 inside the surface): a hand centred on it wraps the "
+    "Pump. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no "
+    "magazine to seat. The sight is the boxed frame on the top block, open front to back (no glass, lens plane or "
+    "panel): Sight is the centre of its opening, 0.115 from each side wall and 0.08 from roof and floor, mid-way "
+    "along the frame, and the ADS line along -Y passes through it without touching anything. There is no front "
+    "post. The frame's orange lights are on its outer sides. The ejection port "
     "is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 "
     "width factor."
 )
@@ -75,12 +80,13 @@ def build(g):
     plate = [(-0.25, 0.42), (-0.17, 0.62), (0.33, 0.62), (0.35, 0.55), (0.27, 0.35), (-0.20, 0.35)]
     g.prism("Body", "white", plate, "x", 0.18, 0.222, bevel=0.012, name="Badge_L")
     g.prism("Body", "white", plate, "x", -0.222, -0.18, bevel=0.012, name="Badge_R")
-    # top rail, iron sights (rear notch block, front post): tops at z = 0.88, 0.05 under the Sight socket's line
+    # top rail, and the sheet's boxed sight on its block: an open frame (window 0.20 x 0.16 before WIDTH, centre
+    # z 0.915) that the ADS camera looks straight through. Nothing ahead of it rises above the window's floor.
     g.box("Body", "frame", (-0.08, 0.08), (-1.13, -0.51), (0.70, 0.79), bevel=0.01, name="Rail")
-    g.box("Body", "frame", (-0.11, 0.11), (-0.24, 0.10), (0.70, 0.81), bevel=0.015, name="SightBlock")
-    g.box("Body", "frame", (0.045, 0.11), (-0.05, 0.10), (0.80, 0.88), bevel=0.01, name="RearSight_L")
-    g.box("Body", "frame", (-0.11, -0.045), (-0.05, 0.10), (0.80, 0.88), bevel=0.01, name="RearSight_R")
-    g.box("Body", "frame", (-0.03, 0.03), (-1.11, -1.03), (0.78, 0.88), bevel=0.008, name="FrontPost")
+    g.box("Body", "frame", (-0.13, 0.13), (-0.24, 0.10), (0.70, 0.81), bevel=0.015, name="SightBlock")
+    g.prism("Body", "frame", [(-0.17, 0.79), (0.07, 0.79), (0.07, 1.01), (0.05, 1.03), (-0.15, 1.03),
+                              (-0.17, 1.01)], "x", -0.13, 0.13, bevel=0.012, name="SightHood")
+    g.box("Body", "dark", (-0.10, 0.10), (-0.21, 0.11), (0.835, 0.995), cut=True, name="SightWindow")
     # stock stub with a butt pad
     g.prism("Body", "frame", [(0.33, 0.13), (0.70, 0.20), (0.70, 0.55), (0.64, 0.60), (0.33, 0.60)], "x",
             -0.16, 0.16, bevel=0.02, name="Stock")
@@ -114,15 +120,15 @@ def build(g):
     for i in range(3):
         y0 = -0.90 + i * 0.10
         g.glow_side((y0, y0 + 0.07), (0.445, 0.575), 0.20, both=False, side=1, lean=0.45)   # '///' on the left side
-    g.glow_top((-0.07, 0.07), (-0.44, -0.32), 0.72)          # top lights
-    g.glow_top((-0.07, 0.07), (0.16, 0.28), 0.72)
+    g.glow_top((-0.07, 0.07), (-0.44, -0.32), 0.72)          # top light ahead of the sight (the frame hides it in ADS)
+    g.glow_side((-0.12, 0.02), (0.87, 0.95), 0.13)           # lights on the outside of the sight frame, both sides
     g.glow_top((-0.05, 0.05), (0.42, 0.52), 0.60)            # stock light
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, -1.12, -0.38))
+    g.socket("Support", (0.0, -1.12, -0.05))      # palm contact: underside of the Pump (z -0.07), 0.02 inside
     g.socket("Muzzle", (0.0, -2.07, 0.40))
-    g.socket("Sight", (0.0, 0.02, 0.93))          # at the rear sight, 0.05 above its top edge, on the bore line
+    g.socket("Sight", (0.0, -0.05, 0.915))        # centre of the sight frame's opening, mid-way along the frame
     g.socket("MagWell", (0.0, -0.74, 0.21))
     g.socket("Eject", (-0.20, -0.74, 0.50))
     g.socket("Charm", (0.0, -1.83, 0.02))

@@ -18,9 +18,12 @@ Per weapon, into blackline/assets/weapons/<id>/:
     textures/             normal + ORM maps (git-ignored, rebuilt here)
     renders/              QC renders (git-ignored)
 The script exits non-zero if a contract check fails: triangle budget, length range, open or zero-area geometry,
-a hand that floats or clips, a moving part that cuts the body, a sight line that anything crosses (or a Sight
-socket that is not where the ADS rule puts it, see wpn_lib.check_sight), or a GLB that does not re-import as written.
-Each spec names its sight with SIGHT_KIND = "iron" | "optic" | "scope".
+a hand that floats or clips, a Support socket that is not on the surface the left hand holds, a moving part that
+cuts the body, a sight line that anything crosses anywhere along the gun (or a Sight socket that is not where the
+ADS rule puts it for the gun's kind of sight, see wpn_lib.check_sight), or a GLB that does not re-import as written.
+Each spec names its sight with SIGHT_KIND = "iron" | "optic" | "scope"; the check confirms it from the geometry.
+A failed build leaves the previous <id>.glb and <id>.rig.json untouched (the .blend and any renders are still
+written, so the failure can be looked at).
 """
 
 import importlib
@@ -140,9 +143,13 @@ def build_one(gid, do_export, do_renders):
         sight = {}
         problems.append(f"spec has no SIGHT_KIND (one of {W.SIGHT_KINDS})")
     else:
-        sight, sight_problems = W.check_sight(g, parts, sight_kind, moved)
+        sight, sight_problems = W.check_sight(g, parts, sight_kind, moved, spec.KIND)
         problems += sight_problems
         W.log(f"{gid}: sight {sight}")
+    gap, held, support_problems = W.check_support(g, parts, getattr(spec, "SUPPORT_PART", None),
+                                                  getattr(spec, "SUPPORT_CUPS", False))
+    problems += support_problems
+    W.log(f"{gid}: Support is {gap} from the surface of {held}")
     W.log(f"{gid}: {total}/{budget} tris {tris}, length {length:.2f}, bbox {lo}..{hi}")
 
     # ---- rig.json --------------------------------------------------------------------------------------------------------
@@ -165,10 +172,10 @@ def build_one(gid, do_export, do_renders):
                      if hasattr(spec, "PALETTE_SECONDARY") else rgb_list(pal[keys[1]]["rgb"]),
                      accent=rgb_list(spec.GLOW)),
         skins=skins,
-        # measured on the final meshes by W.check_sight; eyeBack is how far behind Sight the ADS camera sits
-        sight=dict(sight, eyeBack=W.ADS_EYE_BACK),
+        sight=sight,        # measured on the final meshes by W.check_sight (asset space, same units as the sockets)
         notes=getattr(spec, "NOTES", ""))
-    W.write_rig(out_dir / f"{gid}.rig.json", rig)
+    # rig.json is written at the very end, and only if every check passed: a failed build must not leave a manifest
+    # that disagrees with the GLB next to it.
 
     # ---- render rig, save the .blend -------------------------------------------------------------------------------------
     rcoll = W._collection(f"RENDER_{gid}")
@@ -193,12 +200,14 @@ def build_one(gid, do_export, do_renders):
         "rig_moved": W.camera(rcoll, "CAM_rig_moved", (-12, cy, cz - 0.3), (0, cy, cz - 0.3),
                               ortho=span * (1.3 if short else 1.15)),
     }
-    # ADS view: the eye 0.55 behind the Sight socket, looking along -Y. 17.5 mm on a 36 mm sensor is a 60 degree
-    # vertical field of view at 16:9; the near clip matches Roblox's 0.1 studs.
+    # ADS view, as the game frames it: the eye `distance` asset studs behind the Sight socket looking along -Y, at
+    # the gun's ADS field of view (vertical, like Roblox's Camera.FieldOfView). Each spec's ADS_VIEW mirrors
+    # adsDistance and adsFov in src/shared/Weapons/Registry.luau; it is used for this picture only.
     sk = g.sockets["Sight"]
-    cams["ads"] = W.camera(rcoll, "CAM_ads", (sk.x, sk.y + W.ADS_EYE_BACK, sk.z), (sk.x, sk.y - 10.0, sk.z),
-                           lens=17.5)
-    cams["ads"].data.clip_start = 0.1
+    ads_view = getattr(spec, "ADS_VIEW", dict(distance=1.4, fov=60.0))
+    ads_lens = (36.0 * 9.0 / 16.0 / 2.0) / math.tan(math.radians(ads_view["fov"]) / 2.0)
+    cams["ads"] = W.camera(rcoll, "CAM_ads", (sk.x, sk.y + ads_view["distance"], sk.z), (sk.x, sk.y - 10.0, sk.z),
+                           lens=ads_lens)
     proxies_coll.hide_render = True
     blend_path = out_dir / f"{gid}.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path), check_existing=False, compress=True)
@@ -275,13 +284,23 @@ def build_one(gid, do_export, do_renders):
         bpy.data.collections.remove(mk)
 
     # ---- export + re-import check ------------------------------------------------------------------------------------------------
+    # The GLB is exported under a candidate name, re-imported and checked, and only then moved over the real one.
     if do_export and not problems:
         glb = out_dir / f"{gid}.glb"
-        W.export_glb(glb, list(parts.values()))
-        errs = W.verify_glb(glb, rig)
+        candidate = out_dir / f"{gid}.candidate.glb"
+        W.export_glb(candidate, list(parts.values()))
+        errs = W.verify_glb(candidate, rig)
         problems += [f"GLB check: {e}" for e in errs]
-        W.log(f"{gid}: exported {glb.name} ({glb.stat().st_size / 1e6:.2f} MB), re-import check "
-              f"{'OK' if not errs else 'FAILED'}")
+        size = candidate.stat().st_size / 1e6
+        if errs:
+            candidate.unlink()
+        else:
+            candidate.replace(glb)
+        W.log(f"{gid}: exported {glb.name} ({size:.2f} MB), re-import check {'OK' if not errs else 'FAILED'}")
+    if problems:
+        W.log(f"{gid}: rig.json and GLB left as they were, because the build failed")
+    else:
+        W.write_rig(out_dir / f"{gid}.rig.json", rig)
     for p in problems:
         W.log(f"{gid}: PROBLEM {p}")
     W.log(f"{gid}: {'FAILED' if problems else 'ok'} in {time.time() - t0:.0f}s")

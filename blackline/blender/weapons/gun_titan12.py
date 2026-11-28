@@ -37,6 +37,7 @@ SKINS = [
 ]
 WIDTH = 1.15
 SIGHT_KIND = "iron"
+ADS_VIEW = dict(distance=1.7, fov=62.0)   # mirrors adsDistance / adsFov in src/shared/Weapons/Registry.luau
 FOREARM_R = (25.0, 5.0)
 FOREARM_L = (35.0, 40.0)
 MAG_SWING = 1.0
@@ -48,8 +49,9 @@ NOTES = (
     "travels +0.25 on Y from its pivot at rest and carries the iron sights (rear ears and front post, both tops "
     "at z 0.76). Iron sights only: Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so "
     "the ADS line along -Y clears the front post by 0.05 and nothing crosses it; the sights move with the Slide "
-    "when it cycles, the socket does not. Support is the centre of the left hand in the contract's sidearm hold: "
-    "under the grip, cupping the right hand, so the two 0.9 proxy hands overlap by 0.3 in Z. The Mag sits inside a "
+    "when it cycles, the socket does not. Support is the palm's contact point for the contract's sidearm hold (under "
+    "the grip, cupping the right hand): the middle of the Mag's base plate, 0.02 inside its underside. A hand "
+    "centred on it holds the bottom of the grip and overlaps the right hand. The Mag sits inside a "
     "well through the grip; its pivot is its top centre. The well is slanted: slide the Mag out along Blender "
     "(0, 0.24, -0.97), which is Roblox (0, -0.97, 0.24), for about 0.6 before swinging it. The ejection port is "
     "on the right side (-X) of the Slide. All X dimensions carry a 1.15 width factor."
@@ -111,7 +113,7 @@ def build(g):
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, 0.04, -0.60))
+    g.socket("Support", (0.0, 0.10, -0.485))      # palm contact: underside of the Mag's base plate (z -0.505)
     g.socket("Muzzle", (0.0, -1.11, 0.555))
     g.socket("Sight", (0.0, 0.21, 0.81))          # at the rear sight, 0.05 above its top edge, on the bore line
     g.socket("MagWell", (0.0, -0.0135, 0.10))
