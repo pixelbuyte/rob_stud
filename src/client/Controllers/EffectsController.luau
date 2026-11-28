@@ -14,6 +14,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
+local Registry = require(ReplicatedStorage.CrosswireShared.Weapons.Registry)
 local Sfx = require(script.Parent.Parent.Util.Sfx)
 
 local EffectsController = {}
@@ -288,9 +289,8 @@ end
 -- shooter is a Player, or a bot Model
 local function muzzleOf(shooter: Instance): Vector3?
 	local character: Instance? = if shooter:IsA("Player") then shooter.Character elseif shooter:IsA("Model") then shooter else nil
-	local blaster = if character then character:FindFirstChild("PulseBlaster") else nil
-	local barrel = if blaster then blaster:FindFirstChild("Barrel") else nil
-	local muzzle = if barrel then barrel:FindFirstChild("Muzzle") else nil
+	local weapon = if character then character:FindFirstChild("BlacklineWorldWeapon") else nil
+	local muzzle = if weapon then weapon:FindFirstChild("Muzzle", true) else nil
 	if muzzle and muzzle:IsA("Attachment") then
 		return muzzle.WorldPosition
 	end
@@ -308,17 +308,33 @@ function EffectsController.init()
 end
 
 function EffectsController.start()
-	Net.unreliable("ShotFx").OnClientEvent:Connect(function(shooter: Instance?, origin: Vector3, hitPos: Vector3, team: string)
-		if typeof(origin) ~= "Vector3" or typeof(hitPos) ~= "Vector3" then
+	Net.unreliable("ShotFx").OnClientEvent:Connect(function(shooter: Instance?, origin: Vector3, hit: any, team: string, weaponId: any)
+		if typeof(origin) ~= "Vector3" then
+			return
+		end
+		local hits: { Vector3 } = {}
+		if typeof(hit) == "Vector3" then
+			hits = { hit }
+		elseif typeof(hit) == "table" then
+			for i = 1, math.min(#hit, 16) do
+				if typeof(hit[i]) == "Vector3" then
+					table.insert(hits, hit[i])
+				end
+			end
+		end
+		if #hits == 0 then
 			return
 		end
 		local color = TeamUtil.color(team)
 		local from = (if shooter and typeof(shooter) == "Instance" then muzzleOf(shooter) else nil) or origin
-		EffectsController.tracer(from, hitPos, color)
-		EffectsController.impact(hitPos, color)
+		for _, hitPos in hits do
+			EffectsController.tracer(from, hitPos, color)
+			EffectsController.impact(hitPos, color)
+		end
 		local camera = workspace.CurrentCamera
-		if camera and (camera.CFrame.Position - from).Magnitude < 140 then
-			Sfx.play("Fire", from, 0.7)
+		if camera and (camera.CFrame.Position - from).Magnitude < 160 then
+			local def = if typeof(weaponId) == "string" then Registry.get(weaponId) else nil
+			Sfx.play(if def then def.sound else "Fire", from, 0.7)
 		end
 	end)
 

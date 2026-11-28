@@ -28,13 +28,16 @@ Config.Arenas = {
 	Rotation = { "Floodline", "Blacksite", "Frostline", "District09", "CanalWard" },
 }
 
+-- Shared combat rules. Per-weapon numbers (damage, rpm, magazine, spread, recoil, ADS) live in
+-- Weapons/Registry.luau. Bots still pace their fire with ShotsPerSecond / MagazineSize /
+-- ReloadSeconds below, which mirror their weapon (Registry.BotWeapon, the AR-47 Vandal).
 Config.Blaster = {
 	MaxHealth = 100,
-	Damage = 25,
-	ShotsPerSecond = 6,
-	MagazineSize = 24,
-	ReloadSeconds = 1.5,
-	Range = 300,
+	Damage = 21,
+	ShotsPerSecond = 10,
+	MagazineSize = 30,
+	ReloadSeconds = 2.1,
+	Range = 420,
 	-- Server fire-rate token bucket. Allows up to this many shots to arrive bunched
 	-- by network jitter without raising the sustained rate above ShotsPerSecond.
 	BurstTolerance = 4,
@@ -54,12 +57,31 @@ Config.Blaster = {
 	ClaimRayTolerance = 2.5,
 	FriendlyFire = false,
 	-- Client feel (cosmetic only)
-	DefaultFov = 75,
+	DefaultFov = 72,
 	AimFov = 55,
 	AimSensitivity = 0.65,
 	RecoilKickDegrees = 0.7,
 	RecoilRecoverPerSecond = 10,
 	TracerSeconds = 0.09,
+}
+
+-- First-person viewmodel and movement feel (client-side, cosmetic).
+Config.Viewmodel = {
+	Scale = 0.45, -- weapons are modelled at character scale; the first-person copy is shrunk to sit in view
+	HipYawDegrees = 3, -- barrel angled slightly in toward the crosshair at hip
+	ArmThickness = 0.6, -- blocky R15-style sleeve, before Scale
+	HandSize = 0.5,
+	-- Forearms run from the hand back toward an elbow below the screen edge (camera space directions).
+	RightForearm = Vector3.new(0.45, -0.8, 0.55),
+	LeftForearm = Vector3.new(-0.55, -0.85, 0.3),
+	ForearmLength = 1.8, -- before Scale
+	SleeveColor = Color3.fromRGB(38, 40, 44),
+	SwayAmount = 0.9,
+	BobAmount = 1,
+}
+Config.Movement = {
+	SprintMultiplier = 1.32,
+	AimMultiplier = 0.75,
 }
 
 Config.Core = {
@@ -74,7 +96,7 @@ Config.Core = {
 	-- Carrier movement checks (the client owns its character physics, so the server
 	-- verifies the Core could really have travelled that far).
 	SpeedSampleSeconds = 0.25,
-	SpeedTolerance = 1.5, -- multiplier on WalkSpeed
+	SpeedTolerance = 1.7, -- multiplier on WalkSpeed (sprint x weapon move speed reaches ~1.48)
 	SpeedSlackStuds = 4, -- extra studs per sample for jitter, knockback, ramps
 	MinCarrySpeedFactor = 1.5, -- a score needs at least distance / (speed * factor) seconds of carry
 }
@@ -151,6 +173,17 @@ Config.Sounds = {
 	ShutterMove = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.35, Speed = 0.8 },
 	Splash = { Id = "rbxasset://sounds/impact_water.mp3", Volume = 0.6, Speed = 1 },
 	Score = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.3, Speed = 1.3 },
+	-- BLACKLINE weapons (placeholders until the audio pass)
+	FireRifle = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.16, Speed = 2.6 },
+	FireSmg = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.13, Speed = 3.1 },
+	FireShotgun = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.32, Speed = 1.35 },
+	FireMarksman = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.3, Speed = 1.8 },
+	FirePistol = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.15, Speed = 2.9 },
+	Swing = { Id = "rbxasset://sounds/swoosh.wav", Volume = 0.5, Speed = 1.2 },
+	Equip = { Id = "rbxasset://sounds/action_footsteps_plastic.mp3", Volume = 0.35, Speed = 1.9 },
+	MagOut = { Id = "rbxasset://sounds/action_footsteps_plastic.mp3", Volume = 0.45, Speed = 1.2 },
+	MagIn = { Id = "rbxasset://sounds/action_footsteps_plastic.mp3", Volume = 0.55, Speed = 1.7 },
+	Pump = { Id = "rbxasset://sounds/action_footsteps_plastic.mp3", Volume = 0.55, Speed = 0.9 },
 } :: { [string]: SoundSpec }
 
 -- Blender kit contract (see tools/blender/build_station_kit.py and assets/kit/kit_manifest.json).

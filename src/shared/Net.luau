@@ -3,24 +3,47 @@
 -- Clients only ever wait for them; they never create remotes.
 --
 -- Client -> Server
---   FireShot(seq: number, origin: Vector3, direction: Vector3, claimedPart: BasePart?, claimedPos: Vector3?)
---   Reload()
+--   WeaponFire(seq: number, origin: Vector3, direction: Vector3, seed: number, aiming: boolean,
+--              claimedPart: BasePart?, claimedPos: Vector3?)
+--   WeaponMelee(direction: Vector3)
+--   WeaponReload()
+--   WeaponEquip(slot: "Primary" | "Secondary" | "Melee")
+--   AimPitch(pitch: number)   [unreliable, ~10 Hz; drives other players' third-person aim]
 -- Server -> Client
---   AmmoState(ammo: number, reloadRemaining: number, ackSeq: number)
+--   WeaponState({ equipped, ack, equipIn, weapons = { [slot] = { id, ammo, reload } } })
 --   HitConfirm(kind: Types.HitKind)
 --   Damaged(fromPosition: Vector3)
 --   KillFeed(killer: string, killerTeam: string, victim: string, victimTeam: string)
 --   Announce(announcement: Types.Announcement)
---   ShotFx(shooter: Player, origin: Vector3, hitPos: Vector3, team: string)   [unreliable]
+--   ShotFx(shooter: Player | Model, origin: Vector3, hit: Vector3 | { Vector3 }, team: string, weaponId: string)   [unreliable]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-export type EventName = "FireShot" | "Reload" | "AmmoState" | "HitConfirm" | "Damaged" | "KillFeed" | "Announce"
-export type UnreliableName = "ShotFx"
+export type EventName =
+	"WeaponFire"
+	| "WeaponMelee"
+	| "WeaponReload"
+	| "WeaponEquip"
+	| "WeaponState"
+	| "HitConfirm"
+	| "Damaged"
+	| "KillFeed"
+	| "Announce"
+export type UnreliableName = "ShotFx" | "AimPitch"
 
-local EVENTS: { EventName } = { "FireShot", "Reload", "AmmoState", "HitConfirm", "Damaged", "KillFeed", "Announce" }
-local UNRELIABLE: { UnreliableName } = { "ShotFx" }
+local EVENTS: { EventName } = {
+	"WeaponFire",
+	"WeaponMelee",
+	"WeaponReload",
+	"WeaponEquip",
+	"WeaponState",
+	"HitConfirm",
+	"Damaged",
+	"KillFeed",
+	"Announce",
+}
+local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch" }
 
 local FOLDER_NAME = "CrosswireNet"
 

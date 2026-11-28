@@ -1,0 +1,263 @@
+"""BLACKLINE weapons generator - builds every firearm from its spec module (gun_<id>.py).
+
+    "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe" --background --factory-startup ^
+        --python-exit-code 1 --python blackline/blender/weapons/build_weapons.py -- [flags]
+
+Flags:
+    --only <id>[,<id>]   build only these weapons (default: all in ORDER)
+    --renders            also write the Cycles CPU QC renders (hero, side, top, both rig checks, socket map)
+    --no-export          skip the GLB export and its re-import check (rig.json is still written)
+
+Per weapon, into blackline/assets/weapons/<id>/:
+    <id>.blend            source pieces with live Bevel modifiers (SRC_*), final parts, S_* socket empties, proxies
+    <id>.glb              Body, Mag, Glow, Bolt/Slide, Trigger ... (mesh objects only, +Y up, textures embedded)
+    <id>.rig.json         contract-1 rig manifest (pivots, bounds, sockets, palette, skins)
+    skins/<id>_<tier>.png base-colour skins on the shared atlas UVs
+    textures/             normal + ORM maps (git-ignored, rebuilt here)
+    renders/              QC renders (git-ignored)
+The script exits non-zero if a contract check fails: triangle budget, length range, open or zero-area geometry,
+a hand that floats or clips, a moving part that cuts the body, or a GLB that does not re-import as written.
+"""
+
+import importlib
+import math
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import bpy  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+import wpn_lib as W  # noqa: E402
+
+ORDER = ["ar47_vandal", "r90_striker", "sg12_breaker", "dmr14_hunter", "titan12"]
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+DRAFT = "--draft" in ARGS          # 960 x 540 at 16 samples for iteration; contract renders are 1280 x 720 at 48
+
+
+def arg(name, default=None):
+    return ARGS[ARGS.index(name) + 1] if name in ARGS and ARGS.index(name) + 1 < len(ARGS) else default
+
+
+def rgb_list(c):
+    return [int(v) for v in c]
+
+
+def build_one(gid, do_export, do_renders):
+    spec = importlib.import_module(f"gun_{gid}")
+    t0 = time.time()
+    scene = W.reset_scene()
+    out_dir = W.ASSETS / gid
+    for sub in ("skins", "textures", "renders"):
+        (out_dir / sub).mkdir(parents=True, exist_ok=True)
+    g = W.Gun(gid, spec.DISPLAY, spec.KIND, spec.CODE, spec.COLORS, spec.GLOW, getattr(spec, "WIDTH", 1.0))
+    spec.build(g)
+    part_meshes = g.build_parts()
+    W.log(f"{gid}: parts unioned at {time.time() - t0:.0f}s")
+
+    # ---- atlas, textures, skins -------------------------------------------------------------------------------------
+    atlas = W.Atlas(g, part_meshes)
+    normal_path = out_dir / "textures" / f"{gid}_normal.png"
+    orm_path = out_dir / "textures" / f"{gid}_orm.png"
+    skins = []
+    for i, skin in enumerate(spec.SKINS):
+        P = W.Painter(atlas, skin.get("palette"))
+        P.auto_details()
+        spec.paint(P)
+        color_path = out_dir / "skins" / f"{gid}_{skin['tier']}.png"
+        if i == 0:
+            P.save(color_path, normal_path, orm_path)
+        else:
+            P.save(color_path)
+        entry = dict(tier=skin["tier"], file=f"skins/{gid}_{skin['tier']}.png", glowColor=rgb_list(skin["glow"]))
+        if skin.get("animated"):
+            entry["animated"] = True
+        skins.append(entry)
+    hidden = int(atlas.hidden.sum())
+    W.log(f"{gid}: textures painted at {time.time() - t0:.0f}s")
+    W.log(f"{gid}: atlas {atlas.N}px at {atlas.scale:.0f} px/stud, {len(atlas.charts)} charts, "
+          f"{hidden} hidden faces on swatches")
+
+    # ---- final part objects --------------------------------------------------------------------------------------------
+    final = W._collection(f"WPN_{gid}")
+    body_mat = W.body_material(f"M_{spec.CODE}_Body", out_dir / "skins" / f"{gid}_standard.png", normal_path,
+                               orm_path)
+    glow_mat = W.glow_material(f"M_{spec.CODE}_Glow", spec.GLOW)
+    parts = {}
+    geo_issues = []
+    for part, (mesh, _) in part_meshes.items():
+        geo_issues += [f"{part}: {m}" for m in W.mesh_issues(mesh)]
+        parts[part] = W.make_part_object(part, mesh, g.pivots.get(part, Vector((0, 0, 0))), body_mat, final)
+    if g.glow:
+        parts["Glow"] = W.make_part_object("Glow", g.build_glow_mesh(), Vector((0, 0, 0)), glow_mat, final)
+    for name, pos in g.sockets.items():
+        e = bpy.data.objects.new(f"S_{name}", None)
+        e.empty_display_type = "SPHERE"
+        e.empty_display_size = 0.06
+        e.location = pos
+        final.objects.link(e)
+    bpy.context.view_layer.update()
+
+    # ---- contract checks -----------------------------------------------------------------------------------------------
+    problems = list(geo_issues)
+    tris = {n: W.tri_count(o.data) for n, o in parts.items()}
+    total = sum(tris.values())
+    budget = W.TRI_BUDGET[spec.KIND]
+    if total > budget:
+        problems.append(f"{total} triangles > budget {budget}")
+    boxes = {n: W.world_bbox(o) for n, o in parts.items()}
+    lo = [min(b[0][i] for b in boxes.values()) for i in range(3)]
+    hi = [max(b[1][i] for b in boxes.values()) for i in range(3)]
+    length = hi[1] - lo[1]
+    lmin, lmax = W.LENGTH_RANGE[spec.KIND]
+    if not (lmin - 1e-6 <= length <= lmax + 1e-6):
+        problems.append(f"length {length:.2f} outside {lmin}-{lmax}")
+    if abs(g.sockets["Grip"].length) > 1e-9:
+        problems.append("Grip socket is not the origin")
+    proxies_coll = W._collection(f"PROXY_{gid}")
+    rig_parts = {n: o for n, o in parts.items() if n != "Trigger"}
+    proxies, forearms, sleeve_problems = W.build_proxy_hands(
+        g, proxies_coll, rig_parts, getattr(spec, "FOREARM_R", (20.0, 45.0)), getattr(spec, "FOREARM_L", (35.0, 25.0)))
+    bpy.context.view_layer.update()
+    problems += sleeve_problems
+    problems += W.check_hands(g, rig_parts, proxies)
+    W.log(f"{gid}: proxy forearms (yaw out, pitch down) R {forearms['R']}, L {forearms['L']}")
+    W.log(f"{gid}: rig checks done at {time.time() - t0:.0f}s")
+    moved = W.moved_matrices(g, parts, getattr(spec, "MAG_SWING", 1.0))
+    problems += W.check_moved(g, parts, moved)
+    W.log(f"{gid}: {total}/{budget} tris {tris}, length {length:.2f}, bbox {lo}..{hi}")
+
+    # ---- rig.json --------------------------------------------------------------------------------------------------------
+    rig_parts_json = {}
+    for n, o in parts.items():
+        entry = dict(pivot=[round(v, 4) for v in o.location], bboxMin=boxes[n][0], bboxMax=boxes[n][1],
+                     tris=tris[n])
+        if n == "Glow":
+            entry["glowColor"] = rgb_list(spec.GLOW)
+        else:
+            entry["material"] = f"M_{spec.CODE}_Body"
+        rig_parts_json[n] = entry
+    pal = spec.COLORS
+    keys = list(pal)
+    rig = dict(
+        id=gid, displayName=spec.DISPLAY, category="weapons", kind=spec.KIND, contract=1, trisTotal=total,
+        bboxMin=[round(v, 4) for v in lo], bboxMax=[round(v, 4) for v in hi], parts=rig_parts_json,
+        sockets={n: [round(v, 4) for v in p] for n, p in g.sockets.items()},
+        palette=dict(primary=rgb_list(pal[keys[0]]["rgb"]), secondary=rgb_list(pal[spec.PALETTE_SECONDARY]["rgb"])
+                     if hasattr(spec, "PALETTE_SECONDARY") else rgb_list(pal[keys[1]]["rgb"]),
+                     accent=rgb_list(spec.GLOW)),
+        skins=skins,
+        notes=getattr(spec, "NOTES", ""))
+    W.write_rig(out_dir / f"{gid}.rig.json", rig)
+
+    # ---- render rig, save the .blend -------------------------------------------------------------------------------------
+    rcoll = W._collection(f"RENDER_{gid}")
+    W.setup_cycles(scene, 16 if DRAFT else 48)
+    if DRAFT:
+        scene.render.resolution_x, scene.render.resolution_y = 960, 540
+    W.add_lights(rcoll)
+    cy = (lo[1] + hi[1]) / 2
+    cz = (lo[2] + hi[2]) / 2
+    span = max(length, hi[2] - lo[2]) * 1.22
+    cams = {
+        "hero": W.camera(rcoll, "CAM_hero", (4.6, cy - 5.0, cz + 2.3), (0, cy, cz), lens=62.0 * 3.3 / max(length, 1.3)
+                         if length < 2.0 else 62.0),
+        "side": W.camera(rcoll, "CAM_side", (12, cy, cz), (0, cy, cz), ortho=span),
+        "top": W.camera(rcoll, "CAM_top", (0, cy, 12), (0, cy, 0), ortho=span, rotation=(0, 0, math.radians(90))),
+        "rig_hands": W.camera(rcoll, "CAM_rig_hands", (5.2, cy + 5.6, 3.4), (0.3, cy + 0.4, -0.5), lens=38.0),
+        "rig_moved": W.camera(rcoll, "CAM_rig_moved", (-12, cy, cz - 0.3), (0, cy, cz - 0.3), ortho=span * 1.15),
+    }
+    proxies_coll.hide_render = True
+    blend_path = out_dir / f"{gid}.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path), check_existing=False, compress=True)
+    try:
+        bpy.ops.file.make_paths_relative()
+        bpy.ops.wm.save_mainfile(check_existing=False, compress=True)
+    except RuntimeError:
+        pass
+    bak = blend_path.with_suffix(".blend1")
+    if bak.exists():
+        bak.unlink()
+
+    # ---- renders -------------------------------------------------------------------------------------------------------------
+    if do_renders:
+        rdir = out_dir / "renders"
+        shots = (arg("--shots") or "hero,side,top,rig_hands,rig_moved,sockets").split(",")
+        for name in [s for s in ("hero", "side", "top") if s in shots]:
+            W.render(scene, cams[name], rdir / f"{gid}_{name}.png")
+        if "rig_hands" in shots:
+            proxies_coll.hide_render = False
+            W.render(scene, cams["rig_hands"], rdir / f"{gid}_rig_hands.png")
+            proxies_coll.hide_render = True
+        if "rig_moved" in shots:
+            rest = {n: o.matrix_world.copy() for n, o in parts.items()}
+            for n, m in moved.items():
+                parts[n].matrix_world = m
+            bpy.context.view_layer.update()
+            W.render(scene, cams["rig_moved"], rdir / f"{gid}_rig_moved.png")
+            for n, m in rest.items():
+                parts[n].matrix_world = m
+            bpy.context.view_layer.update()
+        # socket map: left side with a marker per socket
+        mk = W._collection(f"MARKERS_{gid}")
+        mat = W.glow_material("MARK", (40, 255, 120), 8.0)
+        for name, pos in (g.sockets.items() if "sockets" in shots else ()):
+            me = bpy.data.meshes.new(f"MK_{name}")
+            import bmesh
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.045)
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(mat)
+            o = bpy.data.objects.new(f"MK_{name}", me)
+            o.location = Vector(pos) + Vector((0.6, 0, 0))
+            mk.objects.link(o)
+            cu = bpy.data.curves.new(f"LB_{name}", "FONT")
+            cu.body = name
+            cu.size = 0.11
+            cu.materials.append(mat)
+            t = bpy.data.objects.new(f"LB_{name}", cu)
+            t.location = Vector((0.6, pos[1] + 0.06, pos[2] + 0.05))
+            t.rotation_euler = (math.radians(90), 0, math.radians(90))
+            mk.objects.link(t)
+        if "sockets" in shots:
+            W.render(scene, cams["side"], rdir / f"{gid}_sockets.png")
+        for o in list(mk.objects):
+            bpy.data.objects.remove(o)
+        bpy.data.collections.remove(mk)
+
+    # ---- export + re-import check ------------------------------------------------------------------------------------------------
+    if do_export and not problems:
+        glb = out_dir / f"{gid}.glb"
+        W.export_glb(glb, list(parts.values()))
+        errs = W.verify_glb(glb, rig)
+        problems += [f"GLB check: {e}" for e in errs]
+        W.log(f"{gid}: exported {glb.name} ({glb.stat().st_size / 1e6:.2f} MB), re-import check "
+              f"{'OK' if not errs else 'FAILED'}")
+    for p in problems:
+        W.log(f"{gid}: PROBLEM {p}")
+    W.log(f"{gid}: {'FAILED' if problems else 'ok'} in {time.time() - t0:.0f}s")
+    return problems
+
+
+def main():
+    only = arg("--only")
+    ids = only.split(",") if only else [i for i in ORDER if (HERE / f"gun_{i}.py").exists()]
+    do_export = "--no-export" not in ARGS
+    do_renders = "--renders" in ARGS
+    failed = {}
+    for gid in ids:
+        if gid not in ORDER:
+            raise SystemExit(f"unknown weapon id {gid!r}; known: {ORDER}")
+        problems = build_one(gid, do_export, do_renders)
+        if problems:
+            failed[gid] = problems
+    if failed:
+        raise SystemExit(f"contract checks failed for {sorted(failed)}")
+
+
+main()

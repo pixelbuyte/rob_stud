@@ -1,0 +1,208 @@
+{
+  "id": "breach_charge",
+  "displayName": "Objective Breaching Charge",
+  "category": "gadgets",
+  "kind": "breaching_charge",
+  "contract": 1,
+  "trisTotal": 1776,
+  "bboxMin": [
+    -0.7,
+    -0.25,
+    -1.09
+  ],
+  "bboxMax": [
+    0.7,
+    0.275,
+    0.0552
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.63,
+        -0.25,
+        -1.09
+      ],
+      "bboxMax": [
+        0.63,
+        0.24,
+        0.0552
+      ],
+      "tris": 1360,
+      "material": "M_Charge_Main"
+    },
+    "Clamp_L": {
+      "pivot": [
+        0.655,
+        0.215,
+        -0.66
+      ],
+      "bboxMin": [
+        0.57,
+        -0.14,
+        -0.98
+      ],
+      "bboxMax": [
+        0.7,
+        0.275,
+        -0.34
+      ],
+      "tris": 176,
+      "material": "M_Charge_Main"
+    },
+    "Clamp_R": {
+      "pivot": [
+        -0.655,
+        0.215,
+        -0.66
+      ],
+      "bboxMin": [
+        -0.7,
+        -0.14,
+        -0.98
+      ],
+      "bboxMax": [
+        -0.57,
+        0.275,
+        -0.34
+      ],
+      "tris": 176,
+      "material": "M_Charge_Main"
+    },
+    "Screen": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.315,
+        -0.216,
+        -0.825
+      ],
+      "bboxMax": [
+        0.315,
+        -0.208,
+        -0.495
+      ],
+      "tris": 28,
+      "material": "M_Charge_Screen",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.4875,
+        -0.244,
+        -0.81
+      ],
+      "bboxMax": [
+        0.4875,
+        -0.198,
+        -0.446
+      ],
+      "tris": 36,
+      "material": "M_Charge_Glow",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Mount": [
+      0.0,
+      0.24,
+      -0.66
+    ],
+    "Back": [
+      0.0,
+      0.24,
+      -0.46
+    ]
+  },
+  "palette": {
+    "primary": [
+      43,
+      45,
+      49
+    ],
+    "secondary": [
+      29,
+      30,
+      33
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "default",
+      "file": "skins/breach_charge_default.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "desert",
+      "file": "skins/breach_charge_desert.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "olive",
+      "file": "skins/breach_charge_olive.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "urban",
+      "file": "skins/breach_charge_urban.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  ],
+  "notes": "Fictional prop, exterior only. Clamps hinge about local Z at the back corners (positive Clamp_L / negative Clamp_R opens them outward). Mount = centre of the back face, which faces +Y. Colourways are full-atlas base-colour skins (Body, clamps and Screen share the atlas except Screen, which has its own emblem texture).",
+  "clamps": {
+    "Clamp_L": {
+      "axis": "Z",
+      "openDeg": 30
+    },
+    "Clamp_R": {
+      "axis": "Z",
+      "openDeg": -30
+    }
+  }
+}

@@ -1,33 +1,53 @@
 --!strict
--- First-person camera, aim-down-sights zoom, and cosmetic recoil.
--- Recoil is a per-frame pitch offset applied after the default camera, so it climbs during
--- sustained fire and recovers on its own. Shots go through the screen center as rendered.
+-- First-person camera, per-weapon aim-down-sights zoom and sensitivity, and cosmetic recoil.
+-- Recoil is a per-frame pitch/yaw offset applied after the default camera, so it climbs during
+-- sustained fire and recovers on its own. Shots go through the screen centre as rendered.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.CrosswireShared.Config)
-local InputController = require(script.Parent.InputController)
 
 local player = Players.LocalPlayer
 
 local CameraController = {}
 
-local kick = 0 -- degrees currently applied
+local kickPitch = 0 -- degrees currently applied
+local kickYaw = 0
+local recoverRate = Config.Blaster.RecoilRecoverPerSecond
 
-function CameraController.kick(degrees: number)
-	kick = math.min(kick + degrees, 6)
+local aimActive = false
+local aimFov = Config.Blaster.AimFov
+local aimSensitivity = Config.Blaster.AimSensitivity
+local aimSeconds = 0.2
+
+function CameraController.kick(degrees: number, yawDegrees: number?)
+	kickPitch = math.min(kickPitch + degrees, 9)
+	kickYaw = math.clamp(kickYaw + (yawDegrees or 0), -3, 3)
 end
 
-local function setFov(target: number)
+function CameraController.setRecover(degreesPerSecond: number)
+	recoverRate = degreesPerSecond
+end
+
+-- Called by the weapon controller whenever the aim state or the held weapon changes.
+function CameraController.setAim(active: boolean, fov: number, sensitivity: number, seconds: number)
+	aimActive = active
+	aimFov = fov
+	aimSensitivity = sensitivity
+	aimSeconds = math.max(0.05, seconds)
+	UserInputService.MouseDeltaSensitivity = if active then sensitivity else 1
+end
+
+function CameraController.pitch(): number
 	local camera = workspace.CurrentCamera
-	if camera then
-		TweenService:Create(camera, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = target }):Play()
+	if camera == nil then
+		return 0
 	end
+	return math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
 end
 
 function CameraController.init()
@@ -45,20 +65,24 @@ function CameraController.start()
 	if camera then
 		camera.FieldOfView = Config.Blaster.DefaultFov
 	end
-	InputController.AimChanged:Connect(function(aiming: boolean)
-		setFov(if aiming then Config.Blaster.AimFov else Config.Blaster.DefaultFov)
-		UserInputService.MouseDeltaSensitivity = if aiming then Config.Blaster.AimSensitivity else 1
-	end)
 	player:GetPropertyChangedSignal("CameraMode"):Connect(function()
 		if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
 			player.CameraMode = Enum.CameraMode.LockFirstPerson
 		end
 	end)
-	RunService:BindToRenderStep("CrosswireRecoil", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+	RunService:BindToRenderStep("BlacklineCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		local cam = workspace.CurrentCamera
-		if cam and kick > 0.001 then
-			cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(kick), 0, 0)
-			kick = math.max(0, kick - Config.Blaster.RecoilRecoverPerSecond * dt)
+		if cam == nil then
+			return
+		end
+		local target = if aimActive then aimFov else Config.Blaster.DefaultFov
+		local blend = 1 - math.exp(-dt * 4 / aimSeconds)
+		cam.FieldOfView += (target - cam.FieldOfView) * blend
+		if kickPitch > 0.001 or math.abs(kickYaw) > 0.001 then
+			cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(kickPitch), math.rad(kickYaw), 0)
+			kickPitch = math.max(0, kickPitch - recoverRate * dt)
+			local yawStep = recoverRate * 0.6 * dt
+			kickYaw = if kickYaw > 0 then math.max(0, kickYaw - yawStep) else math.min(0, kickYaw + yawStep)
 		end
 	end)
 end

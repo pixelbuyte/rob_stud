@@ -4,7 +4,7 @@
 --
 -- Bots are server-run R15 characters in Workspace.CrosswireBots with attributes
 -- CrosswireTeam and CrosswireBot. They follow the human rules: same health, speed, spawn
--- shield, 5 s respawn, and they fire through BlasterSystem.npcFire with the same cadence,
+-- shield, 5 s respawn, and they fire through WeaponSystem.npcFire with the same cadence,
 -- magazine and reload. They never run a match on their own (Config.Bots.MinHumans).
 --
 -- Brain (10 Hz per bot):
@@ -27,7 +27,7 @@ local Config = require(Shared.Config)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Types = require(Shared.Types)
-local BlasterSystem = require(script.Parent.BlasterSystem)
+local WeaponSystem = require(script.Parent.WeaponSystem)
 local ArenaSystem = require(script.Parent.ArenaSystem)
 local CoreSystem = require(script.Parent.CoreSystem)
 local MapSystem = require(script.Parent.MapSystem)
@@ -387,7 +387,7 @@ local function shoot(bot: Bot, aimPoint: Vector3, errorDegrees: number, now: num
 	end
 	local origin = head.Position + root.CFrame.LookVector * 0.5
 	local direction = jitter((aimPoint - origin).Unit, errorDegrees)
-	return BlasterSystem.npcFire(bot.model :: Model, bot.team, origin, direction)
+	return WeaponSystem.npcFire(bot.model :: Model, bot.team, origin, direction)
 end
 
 ----------------------------------------------------------------------------------------

@@ -1,0 +1,199 @@
+{
+  "id": "r90_striker",
+  "displayName": "R-90 Striker",
+  "category": "weapons",
+  "kind": "rifle",
+  "contract": 1,
+  "trisTotal": 1840,
+  "bboxMin": [
+    -0.3082,
+    -1.78,
+    -0.57
+  ],
+  "bboxMax": [
+    0.2581,
+    1.25,
+    1.14
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.2553,
+        -1.78,
+        -0.57
+      ],
+      "bboxMax": [
+        0.2553,
+        1.25,
+        1.14
+      ],
+      "tris": 1562,
+      "material": "M_R90_Body"
+    },
+    "Mag": {
+      "pivot": [
+        0.0,
+        0.85,
+        0.17
+      ],
+      "bboxMin": [
+        -0.161,
+        0.62,
+        -0.36
+      ],
+      "bboxMax": [
+        0.161,
+        1.08,
+        0.17
+      ],
+      "tris": 100,
+      "material": "M_R90_Body"
+    },
+    "Bolt": {
+      "pivot": [
+        -0.2587,
+        0.65,
+        0.56
+      ],
+      "bboxMin": [
+        -0.3082,
+        0.6,
+        0.52
+      ],
+      "bboxMax": [
+        -0.2093,
+        0.7,
+        0.6
+      ],
+      "tris": 44,
+      "material": "M_R90_Body"
+    },
+    "Trigger": {
+      "pivot": [
+        0.0,
+        -0.335,
+        0.12
+      ],
+      "bboxMin": [
+        -0.0345,
+        -0.3691,
+        0.0319
+      ],
+      "bboxMax": [
+        0.0345,
+        -0.3119,
+        0.12
+      ],
+      "tris": 44,
+      "material": "M_R90_Body"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.2581,
+        -0.7585,
+        0.33
+      ],
+      "bboxMax": [
+        0.2581,
+        1.08,
+        0.967
+      ],
+      "tris": 90,
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Support": [
+      0.0,
+      -0.93,
+      -0.31
+    ],
+    "Muzzle": [
+      0.0,
+      -1.78,
+      0.385
+    ],
+    "Sight": [
+      0.0,
+      0.075,
+      1.02
+    ],
+    "MagWell": [
+      0.0,
+      0.85,
+      0.17
+    ],
+    "Eject": [
+      -0.2461,
+      0.8,
+      0.56
+    ],
+    "Charm": [
+      0.0,
+      -1.52,
+      0.22
+    ],
+    "Back": [
+      0.0,
+      -0.2,
+      0.45
+    ]
+  },
+  "palette": {
+    "primary": [
+      30,
+      31,
+      34
+    ],
+    "secondary": [
+      226,
+      226,
+      222
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/r90_striker_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "rare",
+      "file": "skins/r90_striker_rare.png",
+      "glowColor": [
+        190,
+        120,
+        255
+      ]
+    }
+  ],
+  "notes": "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the centre of the left hand under the fore-end (hand cube overlaps it by 0.14), the same convention as Grip. Sight is the centre of the optic's open hood: look along -Y through it. Glow includes a strip on the hood floor that lights the optic from inside without blocking the view. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
+}

@@ -30,6 +30,13 @@ function HudController.setAmmoSource(source: AmmoSource)
 	ammoSource = source
 end
 
+type WeaponSource = () -> string -- display name of the held weapon
+local weaponSource: WeaponSource? = nil
+
+function HudController.setWeaponSource(source: WeaponSource)
+	weaponSource = source
+end
+
 local FONT = Enum.Font.GothamBlack
 local FONT_MED = Enum.Font.GothamBold
 local WHITE = Color3.new(1, 1, 1)
@@ -221,6 +228,8 @@ local function build()
 	)
 	refs.ammo = label(ammo, "Count", "24", UDim2.new(0.5, 0, 0.66, 0), UDim2.new(0, 12, 0, 6), Vector2.zero)
 	refs.ammoMax = label(ammo, "Max", "/ " .. Config.Blaster.MagazineSize, UDim2.new(0.38, 0, 0.36, 0), UDim2.new(1, -12, 0, 24), Vector2.new(1, 0), MUTED, FONT_MED)
+	refs.weaponName = label(ammo, "Weapon", "", UDim2.new(1, -12, 0, if touch then 14 else 18), UDim2.new(1, -12, 0, -4), Vector2.new(1, 1), Color3.fromRGB(255, 122, 26), FONT_MED)
+	refs.weaponName.TextXAlignment = Enum.TextXAlignment.Right
 	local reloadBar = new("Frame", {
 		Name = "ReloadBar",
 		Size = UDim2.new(1, -24, 0, 6),
@@ -612,10 +621,23 @@ local function update()
 	local source = ammoSource
 	if source then
 		local count, magazine, reload = source()
-		refs.ammo.Text = tostring(count)
-		refs.ammo.TextColor3 = if count <= math.floor(magazine / 4) then Config.Colors.Warning else WHITE
-		refs.reloadFill.Size = UDim2.fromScale(if reload then reload else count / magazine, 1)
-		refs.reloadFill.BackgroundColor3 = if reload then WHITE else Config.Colors.Switch
+		if magazine <= 0 then
+			-- Melee: no magazine to show.
+			refs.ammo.Text = "—"
+			refs.ammo.TextColor3 = WHITE
+			refs.ammoMax.Text = ""
+			refs.reloadFill.Size = UDim2.fromScale(0, 1)
+		else
+			refs.ammo.Text = tostring(count)
+			refs.ammo.TextColor3 = if count <= math.floor(magazine / 4) then Config.Colors.Warning else WHITE
+			refs.ammoMax.Text = "/ " .. magazine
+			refs.reloadFill.Size = UDim2.fromScale(if reload then reload else count / magazine, 1)
+			refs.reloadFill.BackgroundColor3 = if reload then WHITE else Config.Colors.Switch
+		end
+	end
+	local weapon = weaponSource
+	if weapon then
+		refs.weaponName.Text = string.upper(weapon())
 	end
 end
 

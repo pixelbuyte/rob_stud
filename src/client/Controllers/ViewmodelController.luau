@@ -1,0 +1,549 @@
+--!strict
+-- First-person viewmodel: a procedural rig, so there are no animation assets to author or upload.
+--
+--   Weapon: RigBuilder model, shrunk by Config.Viewmodel.Scale. Its Handle sits on the Grip
+--     socket, and every moving part (Mag, Bolt, Slide, Pump) hangs off a Motor6D whose C0 is the
+--     part's real pivot from Blender. So reloads and actions just set motor.Transform.
+--   Arms: blocky R15-style sleeve + hand per side, solved every frame from an off-screen shoulder
+--     to a hand target: right hand -> Grip socket; left hand -> Support socket (or the Pump part,
+--     or the falling magazine during a reload).
+--   Pose: hip <-> ADS blend (ADS puts the Sight socket dead on the screen centre), then
+--     sprint, walk bob, mouse sway, recoil springs, equip, reload, inspect and melee timelines.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage.CrosswireShared
+local Config = require(Shared.Config)
+local Registry = require(Shared.Weapons.Registry)
+local RigBuilder = require(Shared.Weapons.RigBuilder)
+local TeamUtil = require(Shared.Util.TeamUtil)
+local Sfx = require(script.Parent.Parent.Util.Sfx)
+
+local player = Players.LocalPlayer
+
+type Def = Registry.Def
+
+export type Context = {
+	aiming: boolean,
+	sprinting: boolean,
+	moveSpeed: number, -- 0..1 of walk speed
+	grounded: boolean,
+}
+
+type Spring = { pos: Vector3, vel: Vector3, k: number, d: number }
+
+type Timeline = { start: number, duration: number }
+
+type Arm = { sleeve: Part, cuff: Part, hand: Part }
+
+local ViewmodelController = {}
+
+local root: Model? = nil
+local def: Def? = nil
+local built: RigBuilder.Built? = nil
+local scale = Config.Viewmodel.Scale
+local supportOnPump: CFrame? = nil
+local rightArm: Arm? = nil
+local leftArm: Arm? = nil
+local visible = false
+
+local aimAlpha = 0
+local sprintAlpha = 0
+local bobClock = 0
+local lastCamera: CFrame? = nil
+
+local recoilPos: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 260, d = 22 }
+local recoilRot: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 210, d = 18 }
+local sway: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 120, d = 14 }
+
+local equipLine: Timeline? = nil
+local reloadLine: Timeline? = nil
+local inspectLine: Timeline? = nil
+local swingLine: Timeline? = nil
+local actionLine: Timeline? = nil -- bolt / slide / pump after a shot
+local reloadSounds = { out = false, inn = false, rack = false }
+local swingSide = 1
+
+local function now(): number
+	return os.clock()
+end
+
+local function progress(line: Timeline?): number?
+	if line == nil then
+		return nil
+	end
+	local t = (now() - line.start) / line.duration
+	if t >= 1 then
+		return nil
+	end
+	return math.max(0, t)
+end
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- 0 -> 1 across [a, b]
+local function ramp(t: number, a: number, b: number): number
+	return smooth((t - a) / (b - a))
+end
+
+-- Rises over [a, b], holds, falls over [c, d].
+local function plateau(t: number, a: number, b: number, c: number, d: number): number
+	if t < a or t > d then
+		return 0
+	end
+	if t < b then
+		return ramp(t, a, b)
+	end
+	if t > c then
+		return 1 - ramp(t, c, d)
+	end
+	return 1
+end
+
+local function easeOutBack(x: number): number
+	local c1, c3 = 1.4, 2.4
+	return 1 + c3 * (x - 1) ^ 3 + c1 * (x - 1) ^ 2
+end
+
+local function stepSpring(s: Spring, dt: number)
+	local steps = math.max(1, math.ceil(dt / (1 / 120)))
+	local h = dt / steps
+	for _ = 1, steps do
+		local accel = -s.pos * s.k - s.vel * s.d
+		s.vel += accel * h
+		s.pos += s.vel * h
+	end
+end
+
+local function cosmetic(part: BasePart)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+end
+
+local function skinColor(): Color3
+	local character = player.Character
+	local hand = if character then character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm") else nil
+	if hand and hand:IsA("BasePart") then
+		return hand.Color
+	end
+	return Color3.fromRGB(234, 184, 146)
+end
+
+local function newArm(parent: Instance, side: string): Arm
+	local function block(name: string): Part
+		local p = Instance.new("Part")
+		p.Name = side .. name
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Material = Enum.Material.SmoothPlastic
+		p.Size = Vector3.one
+		cosmetic(p)
+		p.Parent = parent
+		return p
+	end
+	local arm = { sleeve = block("Sleeve"), cuff = block("Cuff"), hand = block("Hand") }
+	arm.sleeve.Color = Config.Viewmodel.SleeveColor
+	arm.cuff.Material = Enum.Material.Neon
+	return arm
+end
+
+local function recolorArms()
+	local skin = skinColor()
+	local team = TeamUtil.color(TeamUtil.teamOf(player))
+	for _, arm in { rightArm, leftArm } do
+		if arm then
+			arm.hand.Color = skin
+			arm.cuff.Color = team
+		end
+	end
+end
+
+local function setArmVisible(arm: Arm?, on: boolean)
+	if arm then
+		local t = if on then 0 else 1
+		arm.sleeve.Transparency = t
+		arm.cuff.Transparency = t
+		arm.hand.Transparency = t
+	end
+end
+
+-- Forearm from an elbow below the screen edge to the hand; hand block centred on the target.
+local function placeArm(arm: Arm, camera: CFrame, forearmDir: Vector3, target: Vector3)
+	local thick = Config.Viewmodel.ArmThickness * scale
+	local handSize = Config.Viewmodel.HandSize * scale
+	local shoulder = target + camera:VectorToWorldSpace(forearmDir.Unit) * (Config.Viewmodel.ForearmLength * scale)
+	local offset = target - shoulder
+	local length = offset.Magnitude
+	if length < 0.01 then
+		return
+	end
+	local frame = CFrame.lookAt(shoulder, target, camera.UpVector)
+	local sleeveLength = math.max(0.05, length - handSize * 0.5)
+	arm.sleeve.Size = Vector3.new(thick, thick, sleeveLength)
+	arm.sleeve.CFrame = frame * CFrame.new(0, 0, -sleeveLength / 2)
+	arm.cuff.Size = Vector3.new(thick * 1.06, thick * 1.06, 0.14 * scale)
+	arm.cuff.CFrame = frame * CFrame.new(0, 0, -(sleeveLength - 0.09 * scale))
+	arm.hand.Size = Vector3.new(handSize, handSize, handSize)
+	arm.hand.CFrame = frame * CFrame.new(0, 0, -length)
+end
+
+local function clearWeapon()
+	if built then
+		built.model:Destroy()
+	end
+	built = nil
+	supportOnPump = nil
+end
+
+function ViewmodelController.setWeapon(newDef: Def)
+	clearWeapon()
+	def = newDef
+	local rootModel = root
+	if rootModel == nil then
+		return
+	end
+	local b = RigBuilder.build(newDef.asset)
+	b.model.Name = "Weapon"
+	b.model:ScaleTo(scale)
+	b.handle.Anchored = true
+	for _, part in b.model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CastShadow = false
+		end
+	end
+	b.model.Parent = rootModel
+	built = b
+	local pump = b.parts.Pump
+	local support = b.sockets.Support
+	if pump and support then
+		supportOnPump = pump.CFrame:ToObjectSpace(support.WorldCFrame)
+	end
+	equipLine = { start = now(), duration = math.max(0.15, newDef.equipSeconds) }
+	reloadLine = nil
+	inspectLine = nil
+	swingLine = nil
+	actionLine = nil
+	recolorArms()
+end
+
+function ViewmodelController.setVisible(on: boolean)
+	visible = on
+	local rootModel = root
+	local camera = workspace.CurrentCamera
+	if rootModel then
+		rootModel.Parent = if on and camera then camera else nil
+	end
+	if on then
+		lastCamera = nil
+		recolorArms()
+	end
+end
+
+-- 0..1: how far into aim-down-sights the viewmodel is (drives the scope overlay).
+function ViewmodelController.aimAmount(): number
+	return aimAlpha
+end
+
+function ViewmodelController.muzzle(): CFrame?
+	local b = built
+	local socket = if b then b.sockets.Muzzle else nil
+	if socket then
+		return socket.WorldCFrame
+	end
+	return nil
+end
+
+function ViewmodelController.fired(isAiming: boolean)
+	local d = def
+	if d == nil then
+		return
+	end
+	local factor = if isAiming then d.recoil.adsFactor else 1
+	local kick = d.recoil.kickBack * scale * factor
+	recoilPos.vel += Vector3.new((math.random() - 0.5) * 0.6 * kick, 0.25 * kick, kick) * 24
+	recoilRot.vel += Vector3.new(d.recoil.pitch * 34 * factor, (math.random() - 0.5) * d.recoil.yaw * 60, (math.random() - 0.5) * 30 * factor)
+	inspectLine = nil
+	if d.fireMode == "Pump" then
+		actionLine = { start = now() + 0.1, duration = 0.42 }
+		task.delay(0.12, Sfx.play, "Pump")
+	else
+		actionLine = { start = now(), duration = if d.category == "Sidearm" then 0.09 else 0.075 }
+	end
+end
+
+function ViewmodelController.reload(duration: number)
+	reloadLine = { start = now(), duration = math.max(0.3, duration) }
+	reloadSounds.out = false
+	reloadSounds.inn = false
+	reloadSounds.rack = false
+	inspectLine = nil
+end
+
+function ViewmodelController.cancelReload()
+	reloadLine = nil
+end
+
+function ViewmodelController.inspect()
+	if reloadLine == nil and swingLine == nil and progress(equipLine) == nil then
+		inspectLine = { start = now(), duration = 2.4 }
+	end
+end
+
+function ViewmodelController.swing(duration: number)
+	swingLine = { start = now(), duration = math.max(0.25, duration * 0.8) }
+	swingSide = -swingSide
+	inspectLine = nil
+end
+
+local function reloadPose(t: number): CFrame
+	local w = plateau(t, 0, 0.15, 0.8, 1)
+	return CFrame.new(-0.05 * scale * w, -0.14 * scale * w, 0.05 * scale * w)
+		* CFrame.Angles(math.rad(10 * w), math.rad(-12 * w), math.rad(-30 * w))
+end
+
+local function inspectPose(t: number): CFrame
+	local w = plateau(t, 0, 0.25, 0.75, 1)
+	local turn = math.sin(t * math.pi) -- one smooth turn out and back
+	return CFrame.new(-0.42 * scale * w, 0.1 * scale * w, 0.12 * scale * w)
+		* CFrame.Angles(math.rad(12 * w), math.rad(-65 * turn), math.rad(-38 * w))
+end
+
+local function swingPose(t: number): CFrame
+	local side = swingSide
+	local wind = ramp(t, 0, 0.25)
+	local slash = ramp(t, 0.22, 0.55)
+	local back = ramp(t, 0.6, 1)
+	local yaw = (35 * wind - 95 * slash) * (1 - back) * side
+	local pitch = (18 * wind - 40 * slash) * (1 - back)
+	local roll = (-20 * wind + 55 * slash) * (1 - back) * side
+	return CFrame.new(-0.35 * scale * slash * (1 - back) * side, 0.1 * scale * wind * (1 - back), -0.25 * scale * slash * (1 - back))
+		* CFrame.Angles(math.rad(pitch), math.rad(yaw), math.rad(roll))
+end
+
+local function setMotor(name: string, transform: CFrame)
+	local b = built
+	local motor = if b then b.motors[name] else nil
+	if motor then
+		motor.Transform = transform
+	end
+end
+
+-- Animates Mag / Bolt / Slide / Pump. Returns where the left hand should go instead of Support.
+local function animateParts(): Vector3?
+	local b = built
+	local d = def
+	if b == nil or d == nil then
+		return nil
+	end
+	local leftOverride: Vector3? = nil
+	local mag = b.parts.Mag
+	-- Reload: mag out, swap, mag in, then rack.
+	local rt = progress(reloadLine)
+	if rt and mag then
+		local out = ramp(rt, 0.16, 0.34)
+		local back = ramp(rt, 0.48, 0.68)
+		local drop = out * (1 - back)
+		setMotor("Mag", CFrame.new(0, -1.05 * scale * drop, 0.12 * scale * drop) * CFrame.Angles(math.rad(-22 * drop), 0, 0))
+		local hidden = rt > 0.34 and rt < 0.48
+		mag.LocalTransparencyModifier = if hidden then 1 else 0
+		for _, piece in mag:GetChildren() do
+			if piece:IsA("BasePart") then
+				piece.LocalTransparencyModifier = mag.LocalTransparencyModifier
+			end
+		end
+		local handOnMag = plateau(rt, 0.08, 0.17, 0.66, 0.78)
+		if handOnMag > 0 then
+			local magBottom = (mag.CFrame * CFrame.new(0, -mag.Size.Y * 0.3, 0)).Position
+			local support = if b.sockets.Support then b.sockets.Support.WorldPosition else magBottom
+			-- While the mag is out of sight the hand dips below frame to "fetch" the new one.
+			local fetch = plateau(rt, 0.3, 0.38, 0.44, 0.52)
+			local camera = workspace.CurrentCamera
+			local down = if camera then -camera.CFrame.UpVector else Vector3.yAxis * -1
+			local target = magBottom + down * (0.9 * scale * fetch)
+			leftOverride = support:Lerp(target, handOnMag)
+		end
+		local rack = plateau(rt, 0.76, 0.8, 0.84, 0.9)
+		setMotor("Bolt", CFrame.new(0, 0, 0.26 * scale * rack))
+		setMotor("Slide", CFrame.new(0, 0, 0.22 * scale * rack))
+		setMotor("Pump", CFrame.new(0, 0, 0.32 * scale * rack))
+		if rt > 0.2 and not reloadSounds.out then
+			reloadSounds.out = true
+			Sfx.play("MagOut")
+		end
+		if rt > 0.62 and not reloadSounds.inn then
+			reloadSounds.inn = true
+			Sfx.play("MagIn")
+		end
+		if rt > 0.78 and not reloadSounds.rack then
+			reloadSounds.rack = true
+			Sfx.play("Equip")
+		end
+		return leftOverride
+	end
+	if mag then
+		mag.LocalTransparencyModifier = 0
+		for _, piece in mag:GetChildren() do
+			if piece:IsA("BasePart") then
+				piece.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	setMotor("Mag", CFrame.identity)
+	-- Firing: bolt or slide kicks back, the pump cycles.
+	local at = progress(actionLine)
+	local kick = if at then math.sin(at * math.pi) else 0
+	if d.fireMode == "Pump" then
+		setMotor("Pump", CFrame.new(0, 0, 0.34 * scale * kick))
+		setMotor("Bolt", CFrame.identity)
+	else
+		setMotor("Bolt", CFrame.new(0, 0, 0.24 * scale * kick))
+		setMotor("Slide", CFrame.new(0, 0, 0.2 * scale * kick))
+		setMotor("Pump", CFrame.identity)
+	end
+	return nil
+end
+
+function ViewmodelController.step(dt: number, ctx: Context)
+	local camera = workspace.CurrentCamera
+	local b = built
+	local d = def
+	if not visible or camera == nil or b == nil or d == nil then
+		return
+	end
+	dt = math.min(dt, 1 / 20)
+	local camCF = camera.CFrame
+	local melee = d.fireMode == "Melee"
+
+	-- Blends
+	local aimTarget = if ctx.aiming and not melee and reloadLine == nil then 1 else 0
+	aimAlpha += (aimTarget - aimAlpha) * (1 - math.exp(-dt * 4 / math.max(0.05, d.adsSeconds)))
+	local sprintTarget = if ctx.sprinting then 1 else 0
+	sprintAlpha += (sprintTarget - sprintAlpha) * (1 - math.exp(-dt * 10))
+
+	-- Mouse sway: the weapon lags behind camera turns.
+	if lastCamera then
+		local delta = lastCamera:ToObjectSpace(camCF)
+		local rx, ry = delta:ToEulerAnglesYXZ()
+		local amount = Config.Viewmodel.SwayAmount * (1 - aimAlpha * 0.85)
+		sway.vel += Vector3.new(-rx, -ry, 0) * 260 * amount
+	end
+	lastCamera = camCF
+	stepSpring(sway, dt)
+	stepSpring(recoilPos, dt)
+	stepSpring(recoilRot, dt)
+
+	-- Hip and ADS. ADS lines the Sight socket up with the screen centre.
+	local hip = CFrame.new(d.hipOffset * scale) * CFrame.Angles(0, math.rad(if melee then 0 else Config.Viewmodel.HipYawDegrees), 0)
+	local pose = hip
+	local sight = b.sockets.Sight
+	if sight and not melee then
+		local s = sight.Position
+		local ads = CFrame.new(-s.X, -s.Y, -d.adsDistance * scale - s.Z)
+		pose = hip:Lerp(ads, smooth(aimAlpha))
+	end
+
+	-- Walk bob and idle breathing.
+	local moving = if ctx.grounded then ctx.moveSpeed else 0
+	bobClock += dt * (4 + 6 * moving * (1 + sprintAlpha * 0.4))
+	local bobAmount = Config.Viewmodel.BobAmount * moving * (1 - aimAlpha * 0.85) * scale
+	local breathe = math.sin(os.clock() * 1.6) * 0.012 * scale * (1 - aimAlpha * 0.7)
+	local bob = CFrame.new(math.cos(bobClock) * 0.05 * bobAmount, math.abs(math.sin(bobClock)) * 0.06 * bobAmount + breathe, 0)
+		* CFrame.Angles(0, 0, math.cos(bobClock) * 0.03 * bobAmount)
+
+	-- Sprint: weapon rolls across the chest.
+	local sprintPose = CFrame.new(-0.25 * scale, -0.3 * scale, 0.2 * scale) * CFrame.Angles(math.rad(-18), math.rad(38), math.rad(18))
+	if melee then
+		sprintPose = CFrame.new(0, -0.25 * scale, 0.1 * scale) * CFrame.Angles(math.rad(-25), 0, 0)
+	end
+	local sprint = CFrame.identity:Lerp(sprintPose, smooth(sprintAlpha))
+
+	-- Equip: rises from below.
+	local equip = CFrame.identity
+	local et = progress(equipLine)
+	if et then
+		local e = easeOutBack(math.clamp(et, 0, 1))
+		local k = 1 - e
+		equip = CFrame.new(0.1 * scale * k, -1.2 * scale * k, 0.35 * scale * k) * CFrame.Angles(math.rad(-60 * k), math.rad(10 * k), math.rad(20 * k))
+	end
+
+	local actionPose = CFrame.identity
+	local rt = progress(reloadLine)
+	if rt then
+		actionPose = reloadPose(rt)
+	end
+	local it = progress(inspectLine)
+	if it then
+		actionPose = actionPose * inspectPose(it)
+	end
+	local st = progress(swingLine)
+	if st then
+		actionPose = actionPose * swingPose(st)
+	end
+
+	local swayCF = CFrame.new(sway.pos.Y * 0.08 * scale, -sway.pos.X * 0.06 * scale, 0) * CFrame.Angles(sway.pos.X * 0.6, sway.pos.Y * 0.6, sway.pos.Y * 0.4)
+	local recoil = CFrame.new(recoilPos.pos) * CFrame.Angles(math.rad(recoilRot.pos.X), math.rad(recoilRot.pos.Y), math.rad(recoilRot.pos.Z))
+
+	local handleCF = camCF * pose * sprint * bob * equip * swayCF * actionPose * recoil
+	-- Scoped weapons: at full ADS the scope overlay takes over, so park the model out of view.
+	if d.scope and aimAlpha > 0.92 then
+		handleCF = camCF * CFrame.new(0, -50, 0)
+	end
+	b.handle.CFrame = handleCF
+
+	local leftOverride = animateParts()
+
+	-- Arms
+	local right = rightArm
+	local left = leftArm
+	local grip = b.sockets.Grip
+	if right and grip then
+		setArmVisible(right, true)
+		placeArm(right, camCF, Config.Viewmodel.RightForearm, grip.WorldPosition)
+	end
+	if left then
+		local target: Vector3? = leftOverride
+		if target == nil then
+			local pump = b.parts.Pump
+			local offset = supportOnPump
+			if pump and offset then
+				target = (pump.CFrame * offset).Position
+			elseif b.sockets.Support then
+				target = b.sockets.Support.WorldPosition
+			end
+		end
+		local useLeft = target ~= nil and not melee and (sprintAlpha < 0.6 or leftOverride ~= nil)
+		setArmVisible(left, useLeft)
+		if useLeft and target then
+			placeArm(left, camCF, Config.Viewmodel.LeftForearm, target)
+		end
+	end
+end
+
+function ViewmodelController.init()
+	local model = Instance.new("Model")
+	model.Name = "BlacklineViewmodel"
+	root = model
+	rightArm = newArm(model, "Right")
+	leftArm = newArm(model, "Left")
+end
+
+function ViewmodelController.start()
+	player:GetPropertyChangedSignal("Team"):Connect(recolorArms)
+	player.CharacterAdded:Connect(function()
+		task.delay(0.5, recolorArms)
+	end)
+	UserInputService.WindowFocused:Connect(function()
+		lastCamera = nil
+	end)
+end
+
+return ViewmodelController

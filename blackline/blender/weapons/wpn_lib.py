@@ -1,0 +1,1155 @@
+"""BLACKLINE weapons lane - shared Blender helpers (Blender 5.2, headless).
+
+Follows docs/blackline/ASSET_CONTRACT.md (contract 1):
+  * 1 BU = 1 stud, Z up, front = -Y, right-hand side = -X, origin = Grip socket.
+  * Every moving part is its own object with its origin on its hinge / rest point.
+  * Sockets are empties S_<Name> (not exported), written to <id>.rig.json.
+
+How a gun is built (see gun_*.py for the specs):
+  1. The spec adds *pieces*: boxes, extruded profiles and cylinders, each tagged with the part it belongs to
+     (Body, Mag, Bolt, Trigger ...) and a colour key. Pieces stay in the .blend as editable source objects, each
+     with a live Bevel modifier (collection SRC_<Part>).
+  2. Per part, the bevelled pieces are boolean-unioned (exact solver) into one closed mesh, so there are no interior
+     or hidden faces, and "cut" pieces are subtracted (bore, ports).
+  3. UVs: every face goes to one of six orthographic charts per part (left, right, top, bottom, front, back), all
+     packed into ONE atlas at the same texel density and shared by every non-glow part. Faces that are hidden behind
+     others along their chart axis are moved to a flat colour swatch, so nothing visible overlaps.
+  4. The atlas is painted by rasterising the charts: flat palette colour per piece, panel grooves where pieces meet,
+     edge highlights, cavity shading from the depth buffer, grunge, then the spec's markings (text, stripes) drawn
+     in gun coordinates. Base colour, normal and ORM maps come out of the same pass; skins are palette swaps.
+  5. Glow strips are a separate untextured part (Neon in Roblox).
+"""
+
+import json
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+GEMKIT = REPO / "gem_1.0" / "common"
+if str(GEMKIT) not in sys.path:
+    sys.path.insert(0, str(GEMKIT))
+from gemkit import texgen as tg  # noqa: E402  (read-only reuse: periodic noise, PNG writer, normal map)
+
+ASSETS = REPO / "blackline" / "assets" / "weapons"
+ATLAS = 1024
+SWATCH = 16          # px per colour swatch (row along the bottom of the atlas)
+PAD = 6              # px between charts
+
+HOUSE = {
+    "graphite": (43, 45, 49), "offwhite": (230, 228, 222), "orange": (255, 122, 26), "olive": (92, 99, 64),
+    "tan": (200, 169, 122),
+}
+LENGTH_RANGE = {"rifle": (3.0, 3.4), "shotgun": (2.6, 3.0), "dmr": (3.6, 4.0), "sidearm": (1.2, 1.5)}
+TRI_BUDGET = {"rifle": 4000, "shotgun": 3500, "dmr": 4500, "sidearm": 2500}
+
+# chart direction -> (toward viewer, screen right, screen up); right x up = toward viewer, so text is never mirrored
+DIRS = {
+    "XP": (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),      # gun's left side, muzzle on the left
+    "XN": (Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))),    # gun's right side, muzzle on the right
+    "ZP": (Vector((0, 0, 1)), Vector((0, 1, 0)), Vector((-1, 0, 0))),     # top
+    "ZN": (Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((1, 0, 0))),     # bottom
+    "YN": (Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))),     # front (muzzle end)
+    "YP": (Vector((0, 1, 0)), Vector((-1, 0, 0)), Vector((0, 0, 1))),     # back (butt end)
+}
+DIR_ORDER = ("XP", "XN", "ZP", "ZN", "YN", "YP")
+DIR_BIAS = {"XP": 0.02, "XN": 0.02, "ZP": 0.01, "ZN": 0.01, "YN": 0.0, "YP": 0.0}
+
+
+def log(msg):
+    print(f"[weapons] {msg}", flush=True)
+
+
+def reset_scene():
+    """Empty the scene in-process (never read_factory_settings: it wipes installed extensions)."""
+    scene = bpy.context.scene
+    for other in list(bpy.data.scenes):
+        if other != scene:
+            bpy.data.scenes.remove(other)
+    for attr in ("objects", "collections", "meshes", "curves", "cameras", "lights", "materials", "images",
+                 "node_groups", "worlds", "fonts", "textures"):
+        blocks = getattr(bpy.data, attr, None)
+        if blocks is None:
+            continue
+        for b in list(blocks):
+            try:
+                blocks.remove(b)
+            except (RuntimeError, ReferenceError):
+                pass
+    scene.unit_settings.system = "NONE"
+    return scene
+
+
+def _collection(name, parent=None):
+    coll = bpy.data.collections.get(name) or bpy.data.collections.new(name)
+    parent = parent or bpy.context.scene.collection
+    if coll.name not in parent.children:
+        parent.children.link(coll)
+    return coll
+
+
+def srgb_lin(c):
+    c = c / 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Gun builder
+# ----------------------------------------------------------------------------------------------------------------------
+class Gun:
+    """Collects pieces, glow strips, sockets and pivots for one weapon, then builds its parts."""
+
+    def __init__(self, gid, display, kind, code, colors, glow_rgb, width=1.0):
+        self.id, self.display, self.kind, self.code = gid, display, kind, code
+        self.width = width                    # X scale applied to every piece, glow strip, socket, pivot and zone
+        self.colors = colors                  # key -> dict(rgb=(r,g,b) 0-255, rough=, metal=)
+        self.color_keys = list(colors)
+        self.glow_rgb = glow_rgb
+        self.pieces = []                      # dict(name, part, col, cut, obj)
+        self.glow = []                        # (dir key, (a0, a1, b0, b1) chart rect, surface depth, proud)
+        self.sockets = {}
+        self.pivots = {"Body": Vector((0, 0, 0)), "Glow": Vector((0, 0, 0))}
+        self.zones = {}                       # named AABBs for rig checks, e.g. "charm"
+        self.root = _collection(f"SRC_{gid}")
+        self.mats = {}
+        for key, spec in colors.items():
+            m = bpy.data.materials.new(f"SRC_{key}")
+            rgb = tuple(srgb_lin(c) for c in spec["rgb"])
+            m.diffuse_color = (*rgb, 1.0)
+            bsdf = m.node_tree.nodes.get("Principled BSDF")
+            if bsdf:
+                bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+            self.mats[key] = m
+
+    # -- pieces ---------------------------------------------------------------------------------------------------
+    def _add(self, bm, part, col, bevel, cut, name):
+        if col not in self.colors:
+            raise ValueError(f"unknown colour key {col!r}")
+        if self.width != 1.0:                  # spec dimensions are measured off the sheet; width is a chunkiness factor
+            for v in bm.verts:
+                v.co.x *= self.width
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        idx = len(self.pieces)
+        name = name or f"{part}_{idx:02d}_{col}"
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        obj = bpy.data.objects.new(name, me)
+        _collection(f"SRC_{self.id}_{part}{'_cut' if cut else ''}", self.root).objects.link(obj)
+        me.materials.append(self.mats[col])
+        if bevel > 0 and not cut:
+            mod = obj.modifiers.new("Bevel", "BEVEL")
+            mod.width = bevel
+            mod.segments = 1
+            mod.limit_method = "ANGLE"
+            mod.angle_limit = math.radians(40.0)
+        obj.hide_render = True
+        self.pieces.append(dict(name=name, part=part, col=col, cut=cut, obj=obj))
+        return obj
+
+    def box(self, part, col, x, y, z, bevel=0.02, cut=False, name=None):
+        (x0, x1), (y0, y1), (z0, z1) = sorted(x), sorted(y), sorted(z)
+        bm = bmesh.new()
+        vs = [bm.verts.new(c) for c in ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                                        (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))]
+        for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            bm.faces.new([vs[i] for i in f])
+        return self._add(bm, part, col, bevel, cut, name)
+
+    def prism(self, part, col, pts, axis, a0, a1, bevel=0.02, cut=False, name=None):
+        """Extrude a closed polygon along an axis. pts are (y, z) for axis 'x', (x, z) for 'y', (x, y) for 'z'."""
+        a0, a1 = sorted((a0, a1))
+
+        def to3(u, v, w):
+            return (w, u, v) if axis == "x" else ((u, w, v) if axis == "y" else (u, v, w))
+
+        bm = bmesh.new()
+        bot = [bm.verts.new(to3(u, v, a0)) for u, v in pts]
+        top = [bm.verts.new(to3(u, v, a1)) for u, v in pts]
+        bm.faces.new(top)
+        bm.faces.new(bot[::-1])
+        n = len(pts)
+        for j in range(n):
+            k = (j + 1) % n
+            bm.faces.new((bot[j], bot[k], top[k], top[j]))
+        return self._add(bm, part, col, bevel, cut, name)
+
+    def cyl(self, part, col, center, axis, radius, length, seg=12, bevel=0.015, cut=False, name=None, r2=None):
+        rot = {"x": Matrix.Rotation(math.radians(90), 4, "Y"), "y": Matrix.Rotation(math.radians(-90), 4, "X"),
+               "z": Matrix.Identity(4)}[axis]
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=seg, radius1=radius,
+                              radius2=radius if r2 is None else r2, depth=length,
+                              matrix=Matrix.Translation(Vector(center)) @ rot)
+        return self._add(bm, part, col, bevel, cut, name)
+
+    def frustum(self, part, col, y0, rect0, y1, rect1, bevel=0.02, cut=False, name=None):
+        """Tapered block along Y: rectangle rect0 = (x0, x1, z0, z1) at y0 lofted to rect1 at y1 (muzzle shrouds)."""
+        bm = bmesh.new()
+        ring = []
+        for y, (xa, xb, za, zb) in ((y0, rect0), (y1, rect1)):
+            ring.append([bm.verts.new(c) for c in ((xa, y, za), (xb, y, za), (xb, y, zb), (xa, y, zb))])
+        bm.faces.new(ring[0])
+        bm.faces.new(ring[1][::-1])
+        for j in range(4):
+            k = (j + 1) % 4
+            bm.faces.new((ring[0][j], ring[1][j], ring[1][k], ring[0][k]))
+        return self._add(bm, part, col, bevel, cut, name)
+
+    # -- glow, sockets, pivots -------------------------------------------------------------------------------------
+    # A glow entry is (chart direction, polygon in chart coordinates, depth of the surface it sits on, proud).
+    def glow_side(self, y, z, x_surface, proud=0.012, both=True, side=1, lean=0.0):
+        """Glow strip on a side face: rectangle y x z on the plane |x| = x_surface, standing `proud` off it.
+        `lean` shears it into a '/' bar: the top edge is shifted toward the muzzle by lean * height on the left
+        side and mirrored on the right, so the bars lean the same way as the painted '///' marks."""
+        (y0, y1), (z0, z1) = sorted(y), sorted(z)
+        for s in ((1, -1) if both else (side,)):
+            # chart XN runs right = -Y, so the same span of the gun is (-y1, -y0) there
+            a0, a1 = (y0, y1) if s > 0 else (-y1, -y0)
+            sh = lean * (z1 - z0)
+            pts = [(a0, z0), (a1, z0), (a1 + sh, z1), (a0 + sh, z1)]
+            self.glow.append(("XP" if s > 0 else "XN", pts, x_surface * self.width, proud, True))
+
+    def _glow_rect(self, dkey, a0, a1, b0, b1, surf, proud, housing=True):
+        self.glow.append((dkey, [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], surf, proud, housing))
+
+    def glow_top(self, x, y, z_surface, proud=0.012, housing=True):
+        """Glow strip on a top face. Chart ZP runs right = +Y, up = -X."""
+        (x0, x1), (y0, y1) = sorted(v * self.width for v in x), sorted(y)
+        self._glow_rect("ZP", y0, y1, -x1, -x0, z_surface, proud, housing)
+
+    def glow_back(self, x, z, y_surface, proud=0.012):
+        """Glow strip on a rear face (facing +Y). Chart YP runs right = -X, up = +Z."""
+        (x0, x1), (z0, z1) = sorted(v * self.width for v in x), sorted(z)
+        self._glow_rect("YP", -x1, -x0, z0, z1, y_surface, proud)
+
+    def glow_front(self, x, z, y_surface, proud=0.012):
+        """Glow strip on a front face (facing -Y). Chart YN runs right = +X, up = +Z."""
+        (x0, x1), (z0, z1) = sorted(v * self.width for v in x), sorted(z)
+        self._glow_rect("YN", x0, x1, z0, z1, -y_surface, proud)
+
+    def _wx(self, pos):
+        return Vector((pos[0] * self.width, pos[1], pos[2]))
+
+    def socket(self, name, pos):
+        self.sockets[name] = self._wx(pos)
+
+    def pivot(self, part, pos):
+        self.pivots[part] = self._wx(pos)
+
+    def zone(self, name, lo, hi):
+        self.zones[name] = (self._wx(lo), self._wx(hi))
+
+    # -- parts ----------------------------------------------------------------------------------------------------
+    def build_parts(self):
+        """Union each part's bevelled pieces (minus its cuts). Returns {part: (mesh in asset space, piece index per
+        polygon)}. Piece identity rides through the boolean as the material index."""
+        out = {}
+        parts = []
+        for p in self.pieces:
+            if p["part"] not in parts:
+                parts.append(p["part"])
+        scene_coll = bpy.context.scene.collection
+        dg = bpy.context.evaluated_depsgraph_get()
+        for part in parts:
+            adds = [(i, p) for i, p in enumerate(self.pieces) if p["part"] == part and not p["cut"]]
+            cuts = [(i, p) for i, p in enumerate(self.pieces) if p["part"] == part and p["cut"]]
+            tmp_objs, tmp_colls = [], []
+
+            def staged(i, p):
+                """Copy of a piece with its bevel applied and every face tagged with the piece index."""
+                dg.update()
+                me = bpy.data.meshes.new_from_object(p["obj"].evaluated_get(dg))
+                me.materials.clear()
+                for _ in range(len(self.pieces)):
+                    me.materials.append(None)
+                for poly in me.polygons:
+                    poly.material_index = i
+                o = bpy.data.objects.new(f"TMP_{p['name']}", me)
+                tmp_objs.append(o)
+                return o
+
+            base = staged(*adds[0])
+            scene_coll.objects.link(base)
+            if len(adds) > 1:
+                ca = bpy.data.collections.new(f"TMP_add_{part}")
+                scene_coll.children.link(ca)
+                tmp_colls.append(ca)
+                for i, p in adds[1:]:
+                    ca.objects.link(staged(i, p))
+                m = base.modifiers.new("Union", "BOOLEAN")
+                m.operation, m.operand_type, m.collection, m.solver = "UNION", "COLLECTION", ca, "EXACT"
+            if cuts:
+                cc = bpy.data.collections.new(f"TMP_cut_{part}")
+                scene_coll.children.link(cc)
+                tmp_colls.append(cc)
+                for i, p in cuts:
+                    cc.objects.link(staged(i, p))
+                m = base.modifiers.new("Cut", "BOOLEAN")
+                m.operation, m.operand_type, m.collection, m.solver = "DIFFERENCE", "COLLECTION", cc, "EXACT"
+            bpy.context.view_layer.update()
+            dg = bpy.context.evaluated_depsgraph_get()
+            raw = bpy.data.meshes.new_from_object(base.evaluated_get(dg))
+            # Which piece does each face come from? Material indices do not survive the boolean reliably, so match
+            # geometrically on the raw result: a face lies on the surface of its source piece (normal reversed for
+            # cut pieces). The piece index then rides on material_index so the dissolve below never merges faces
+            # of different pieces.
+            trees = []
+            for o in tmp_objs:
+                m_o = o.data
+                trees.append(BVHTree.FromPolygons([v.co.copy() for v in m_o.vertices],
+                                                  [tuple(p.vertices) for p in m_o.polygons], epsilon=0.0))
+            order = [i for i, _ in adds] + [i for i, _ in cuts]
+            is_cut = [False] * len(adds) + [True] * len(cuts)
+            raw.calc_loop_triangles()
+            probe = {}
+            for lt in raw.loop_triangles:
+                if lt.polygon_index not in probe:
+                    vs = [raw.vertices[v].co for v in lt.vertices]
+                    probe[lt.polygon_index] = (vs[0] + vs[1] + vs[2]) / 3.0
+            raw_piece = []
+            for poly in raw.polygons:
+                pt = probe.get(poly.index, poly.center)
+                best, best_score = order[0], 1e9
+                for k, t in enumerate(trees):
+                    loc, nrm, _, dist = t.find_nearest(pt)
+                    if loc is None:
+                        continue
+                    align = nrm.dot(poly.normal) * (-1.0 if is_cut[k] else 1.0)
+                    score = dist + (0.0 if align > 0.7 else 1.0)
+                    if score < best_score - 1e-7:
+                        best, best_score = order[k], score
+                raw_piece.append(best)
+            bm = bmesh.new()
+            bm.from_mesh(raw)
+            bpy.data.meshes.remove(raw)
+            bm.faces.ensure_lookup_table()
+            for f, pi in zip(bm.faces, raw_piece):
+                f.material_index = pi
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+            bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.5), verts=bm.verts, edges=bm.edges,
+                                     delimit={"MATERIAL"})
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bm.faces.ensure_lookup_table()
+            piece_of = np.array([f.material_index for f in bm.faces], np.int32)
+            for f in bm.faces:
+                f.material_index = 0
+            final = bpy.data.meshes.new(part)
+            bm.to_mesh(final)
+            bm.free()
+            out[part] = (final, piece_of)
+            for o in tmp_objs:
+                me_o = o.data
+                bpy.data.objects.remove(o)
+                bpy.data.meshes.remove(me_o)
+            for c in tmp_colls:
+                bpy.data.collections.remove(c)
+        return out
+
+    def build_glow_mesh(self):
+        """All glow strips as one mesh of open caps (front + four rims, no hidden back face)."""
+        bm = bmesh.new()
+        for dkey, pts, surf, proud, _ in self.glow:
+            n, right, up = DIRS[dkey]
+            base = n * surf
+            top = n * (surf + proud)
+            c = [right * a + up * b for a, b in pts]
+            lo = [bm.verts.new(base + p) for p in c]
+            hi = [bm.verts.new(top + p) for p in c]
+            bm.faces.new(hi)
+            for j in range(len(c)):
+                k = (j + 1) % len(c)
+                bm.faces.new((lo[j], lo[k], hi[k], hi[j]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new("Glow")
+        bm.to_mesh(me)
+        bm.free()
+        return me
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Atlas: charts, packing, rasterising, UVs
+# ----------------------------------------------------------------------------------------------------------------------
+class Chart:
+    def __init__(self, part, dkey):
+        self.part, self.dkey = part, dkey
+        self.amin = self.bmin = 1e9
+        self.amax = self.bmax = -1e9
+        self.ox = self.oy = 0
+        self.faces = []            # global face ids
+
+    def grow(self, a, b):
+        self.amin, self.amax = min(self.amin, a), max(self.amax, a)
+        self.bmin, self.bmax = min(self.bmin, b), max(self.bmax, b)
+
+
+class Atlas:
+    """Six-direction orthographic charts for every part, packed into one square atlas and rasterised."""
+
+    def __init__(self, gun, part_meshes, size=ATLAS):
+        self.gun, self.N = gun, size
+        self.parts = part_meshes
+        self.charts = {}
+        self.face_part, self.face_poly, self.face_chart, self.face_piece = [], [], [], []
+        self._assign()
+        self._pack()
+        self._raster()
+        self._write_uvs()
+
+    def _assign(self):
+        for part, (me, piece_of) in self.parts.items():
+            for poly in me.polygons:
+                n = poly.normal
+                best = max(DIR_ORDER, key=lambda k: n.dot(DIRS[k][0]) + DIR_BIAS[k])
+                key = (part, best)
+                ch = self.charts.get(key)
+                if ch is None:
+                    ch = self.charts[key] = Chart(part, best)
+                _, right, up = DIRS[best]
+                for vi in poly.vertices:
+                    co = me.vertices[vi].co
+                    ch.grow(co.dot(right), co.dot(up))
+                ch.faces.append(len(self.face_part))
+                self.face_part.append(part)
+                self.face_poly.append(poly.index)
+                self.face_chart.append(key)
+                self.face_piece.append(int(piece_of[poly.index]))
+
+    def _pack(self):
+        usable_h = self.N - SWATCH - 2 * PAD
+        charts = sorted(self.charts.values(), key=lambda c: -(c.bmax - c.bmin))
+
+        def try_pack(s):
+            x = y = PAD
+            row_h = 0
+            pos = []
+            for c in charts:
+                w = int(math.ceil((c.amax - c.amin) * s)) + 2
+                h = int(math.ceil((c.bmax - c.bmin) * s)) + 2
+                if w + 2 * PAD > self.N:
+                    return None
+                if x + w + PAD > self.N:
+                    x = PAD
+                    y += row_h + PAD
+                    row_h = 0
+                if y + h + PAD > usable_h:
+                    return None
+                pos.append((x, y))
+                x += w + PAD
+                row_h = max(row_h, h)
+            return pos
+
+        lo, hi = 10.0, 900.0
+        best = None
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            p = try_pack(mid)
+            if p:
+                best, lo = (mid, p), mid
+            else:
+                hi = mid
+        if best is None:
+            raise RuntimeError("atlas packing failed")
+        self.scale, pos = best
+        for c, (x, y) in zip(charts, pos):
+            c.ox, c.oy = x + 1, y + 1
+
+    def to_px(self, ch, a, b):
+        return ch.ox + (a - ch.amin) * self.scale, ch.oy + (ch.bmax - b) * self.scale
+
+    def _raster(self):
+        N = self.N
+        self.fid = np.full((N, N), -1, np.int32)
+        self.depth = np.full((N, N), -1e9, np.float32)
+        covered = np.zeros(len(self.face_part), np.int64)
+        for key, ch in self.charts.items():
+            me, _ = self.parts[ch.part]
+            n, right, up = DIRS[ch.dkey]
+            me.calc_loop_triangles()
+            local = {self.face_poly[f]: f for f in ch.faces}
+            for lt in me.loop_triangles:
+                f = local.get(lt.polygon_index)
+                if f is None:
+                    continue
+                cos = [me.vertices[v].co for v in lt.vertices]
+                px = [self.to_px(ch, co.dot(right), co.dot(up)) for co in cos]
+                d = [co.dot(n) for co in cos]
+                covered[f] += self._tri(px, d, f)
+        owned = np.bincount(self.fid[self.fid >= 0], minlength=len(self.face_part))
+        self.hidden = (covered >= 4) & (owned < 0.35 * covered)
+        # hidden faces give their texels back (they keep showing the winner's colour, which is what covers them)
+
+    def _tri(self, px, d, f):
+        N = self.N
+        (xa, ya), (xb, yb), (xc, yc) = px
+        x0, x1 = max(int(math.floor(min(xa, xb, xc))), 0), min(int(math.ceil(max(xa, xb, xc))) + 1, N)
+        y0, y1 = max(int(math.floor(min(ya, yb, yc))), 0), min(int(math.ceil(max(ya, yb, yc))) + 1, N)
+        if x1 <= x0 or y1 <= y0:
+            return 0
+        den = (yb - yc) * (xa - xc) + (xc - xb) * (ya - yc)
+        if abs(den) < 1e-9:
+            return 0
+        X, Y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        w0 = ((yb - yc) * (X - xc) + (xc - xb) * (Y - yc)) / den
+        w1 = ((yc - ya) * (X - xc) + (xa - xc) * (Y - yc)) / den
+        w2 = 1.0 - w0 - w1
+        inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+        if not inside.any():
+            return 0
+        dd = (w0 * d[0] + w1 * d[1] + w2 * d[2]).astype(np.float32)
+        sub_d = self.depth[y0:y1, x0:x1]
+        sub_f = self.fid[y0:y1, x0:x1]
+        win = inside & (dd > sub_d + 1e-5)
+        sub_d[win] = dd[win]
+        sub_f[win] = f
+        return int(inside.sum())
+
+    def swatch_px(self, col_key):
+        i = self.gun.color_keys.index(col_key)
+        return PAD + i * (SWATCH + 2) + SWATCH / 2, self.N - PAD - SWATCH / 2
+
+    def _write_uvs(self):
+        N = self.N
+        layers = {part: me.uv_layers.new(name="UVMap") for part, (me, _) in self.parts.items()}
+        for f, part in enumerate(self.face_part):
+            me, _ = self.parts[part]
+            poly = me.polygons[self.face_poly[f]]
+            ch = self.charts[self.face_chart[f]]
+            _, right, up = DIRS[ch.dkey]
+            uvl = layers[part].data
+            if self.hidden[f]:
+                cx, cy = self.swatch_px(self.gun.pieces[self.face_piece[f]]["col"])
+                k = len(poly.loop_indices)
+                for j, li in enumerate(poly.loop_indices):
+                    t = 2 * math.pi * j / k
+                    uvl[li].uv = ((cx + 4 * math.cos(t)) / N, 1.0 - (cy + 4 * math.sin(t)) / N)
+                continue
+            for li in poly.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                x, y = self.to_px(ch, co.dot(right), co.dot(up))
+                uvl[li].uv = (x / N, 1.0 - y / N)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Painter
+# ----------------------------------------------------------------------------------------------------------------------
+_TEXT_CACHE = {}
+
+
+def text_tris(s, offset=0.0):
+    """Triangles (T, 3, 2) of a text string from Blender's built-in font, normalised to cap height 1, x from 0."""
+    key = (s, offset)
+    if key in _TEXT_CACHE:
+        return _TEXT_CACHE[key]
+    cu = bpy.data.curves.new("TXT", "FONT")
+    cu.body = s
+    cu.size = 1.0
+    cu.offset = offset
+    cu.fill_mode = "FRONT"
+    ob = bpy.data.objects.new("TXT", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    me.calc_loop_triangles()
+    tris = np.array([[me.vertices[v].co.xy[:] for v in lt.vertices] for lt in me.loop_triangles], np.float32)
+    bpy.data.meshes.remove(me)
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+    if len(tris):
+        lo = tris.reshape(-1, 2).min(0)
+        hi = tris.reshape(-1, 2).max(0)
+        tris = (tris - lo) / max(hi[1] - lo[1], 1e-6)
+    _TEXT_CACHE[key] = tris
+    return tris
+
+
+class Painter:
+    """Paints base colour, roughness, metalness and height into the atlas, in chart (gun) coordinates."""
+
+    def __init__(self, atlas, palette=None):
+        self.at = atlas
+        g = atlas.gun
+        N = atlas.N
+        self.N = N
+        colors = dict(g.colors)
+        if palette:
+            colors = {k: {**v, **palette.get(k, {})} for k, v in colors.items()}
+        self.colors = colors
+        piece_col = np.array([g.color_keys.index(p["col"]) for p in g.pieces], np.int32)
+        face_piece = np.array(atlas.face_piece, np.int32)
+        valid = atlas.fid >= 0
+        self.valid = valid
+        fidc = np.where(valid, atlas.fid, 0)
+        self.piece = np.where(valid, face_piece[fidc], -1)
+        self.ckey = np.where(valid, piece_col[np.maximum(self.piece, 0)], -1)
+        lut = np.array([[c / 255.0 for c in colors[k]["rgb"]] for k in g.color_keys], np.float32)
+        self.rgb = np.zeros((N, N, 3), np.float32)
+        self.rgb[valid] = lut[self.ckey[valid]]
+        self.rough = np.full((N, N), 0.6, np.float32)
+        self.metal = np.zeros((N, N), np.float32)
+        self.rough[valid] = np.array([colors[k].get("rough", 0.55) for k in g.color_keys], np.float32)[self.ckey[valid]]
+        self.metal[valid] = np.array([colors[k].get("metal", 0.0) for k in g.color_keys], np.float32)[self.ckey[valid]]
+        self.height = np.zeros((N, N), np.float32)
+
+    # -- automatic surface treatment ---------------------------------------------------------------------------------
+    def auto_details(self, seed=7):
+        N, valid, piece = self.N, self.valid, self.piece
+        d = np.where(valid, self.at.depth, 0.0)
+        edge = np.zeros((N, N), bool)
+        higher = np.zeros((N, N), bool)
+        for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            nv = np.roll(valid, sh, ax)
+            npiece = np.roll(piece, sh, ax)
+            nd = np.roll(d, sh, ax)
+            both = valid & nv
+            step = both & ((piece != npiece) | (np.abs(d - nd) > 0.03))
+            edge |= step & (d <= nd)                # the lower side of a step carries the dark groove
+            higher |= step & (d > nd)
+            higher |= valid & ~nv                   # outer silhouette counts as a raised edge
+        groove = tg.blur(edge.astype(np.float32), 1)
+        groove = np.clip(groove * 2.2, 0, 1)
+        hi = np.clip(tg.blur(higher.astype(np.float32), 2) * 2.5, 0, 1) * (1 - groove)
+        # cavity: lower than the neighbourhood -> darker
+        filled = np.where(valid, d, d[valid].mean() if valid.any() else 0.0)
+        cav = np.clip((tg.blur(filled, 10) - filled) / 0.10, 0, 1) * valid
+        grime = tg.fbm(N, seed, beta=2.4, fmin=2)
+        fine = tg.fbm(N, seed + 1, beta=1.0, fmin=60)
+        lum = self.rgb.mean(-1, keepdims=True)
+        self.rgb *= (1 - 0.28 * cav)[..., None]
+        self.rgb *= (1 + 0.045 * grime + 0.02 * fine)[..., None]
+        self.rgb = self.rgb * (1 - 0.6 * groove[..., None])
+        self.rgb = np.clip(self.rgb + (0.07 + 0.10 * lum) * hi[..., None], 0, 1)
+        self.height -= 0.014 * groove
+        self.rough = np.clip(self.rough + 0.06 * fine + 0.12 * cav - 0.08 * hi, 0.08, 1.0)
+
+    # -- geometry in chart space ---------------------------------------------------------------------------------------
+    def _mask(self, pts_px, ss=3):
+        """Anti-aliased coverage of triangles (T, 3, 2) in pixel coordinates -> (y0, x0, alpha patch)."""
+        tris = np.asarray(pts_px, np.float32)
+        lo = np.floor(tris.reshape(-1, 2).min(0)).astype(int) - 1
+        hi = np.ceil(tris.reshape(-1, 2).max(0)).astype(int) + 1
+        x0, y0 = max(lo[0], 0), max(lo[1], 0)
+        x1, y1 = min(hi[0], self.N), min(hi[1], self.N)
+        if x1 <= x0 or y1 <= y0:
+            return None
+        W, H = (x1 - x0) * ss, (y1 - y0) * ss
+        cov = np.zeros((H, W), bool)
+        X, Y = np.meshgrid((np.arange(W) + 0.5) / ss + x0, (np.arange(H) + 0.5) / ss + y0)
+        for (xa, ya), (xb, yb), (xc, yc) in tris:
+            den = (yb - yc) * (xa - xc) + (xc - xb) * (ya - yc)
+            if abs(den) < 1e-9:
+                continue
+            w0 = ((yb - yc) * (X - xc) + (xc - xb) * (Y - yc)) / den
+            w1 = ((yc - ya) * (X - xc) + (xa - xc) * (Y - yc)) / den
+            cov |= (w0 >= 0) & (w1 >= 0) & (w0 + w1 <= 1)
+        a = cov.reshape(y1 - y0, ss, x1 - x0, ss).mean((1, 3)).astype(np.float32)
+        return y0, x0, a
+
+    def _apply(self, m, rgb, alpha, only, rough, metal, height):
+        if m is None:
+            return
+        y0, x0, a = m
+        h, w = a.shape
+        sl = (slice(y0, y0 + h), slice(x0, x0 + w))
+        a = a * alpha * self.valid[sl]
+        if only:
+            keys = [self.at.gun.color_keys.index(k) for k in only]
+            a = a * np.isin(self.ckey[sl], keys)
+        if rgb is not None:
+            c = np.array(rgb, np.float32) / 255.0
+            self.rgb[sl] = self.rgb[sl] * (1 - a[..., None]) + c * a[..., None]
+        if rough is not None:
+            self.rough[sl] = self.rough[sl] * (1 - a) + rough * a
+        if metal is not None:
+            self.metal[sl] = self.metal[sl] * (1 - a) + metal * a
+        if height is not None:
+            self.height[sl] += height * a
+
+    def chart(self, part, dkey):
+        return self.at.charts.get((part, dkey))
+
+    def poly(self, part, dkey, pts, rgb=None, alpha=1.0, only=None, rough=None, metal=None, height=None):
+        """Fill a convex or star-shaped polygon given in chart coordinates (studs): fan-triangulated."""
+        ch = self.chart(part, dkey)
+        if ch is None:
+            return
+        px = [self.at.to_px(ch, a, b) for a, b in pts]
+        tris = [(px[0], px[i], px[i + 1]) for i in range(1, len(px) - 1)]
+        self._apply(self._mask(tris), rgb, alpha, only, rough, metal, height)
+
+    def rect(self, part, dkey, a, b, **kw):
+        (a0, a1), (b0, b1) = sorted(a), sorted(b)
+        self.poly(part, dkey, [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], **kw)
+
+    def line(self, part, dkey, p0, p1, width, **kw):
+        (a0, b0), (a1, b1) = p0, p1
+        dx, dy = a1 - a0, b1 - b0
+        L = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / L * width / 2, dx / L * width / 2
+        self.poly(part, dkey, [(a0 + nx, b0 + ny), (a1 + nx, b1 + ny), (a1 - nx, b1 - ny), (a0 - nx, b0 - ny)], **kw)
+
+    def text(self, part, dkey, s, center, height, rgb, shear=0.0, bold=0.02, **kw):
+        """Text centred at `center` (chart coordinates), cap height `height` studs."""
+        ch = self.chart(part, dkey)
+        if ch is None:
+            return
+        tris = text_tris(s, bold).copy()
+        if not len(tris):
+            return
+        tris[..., 0] += shear * tris[..., 1]
+        w = tris[..., 0].max() - tris[..., 0].min()
+        tris[..., 0] -= tris[..., 0].min() + w / 2
+        tris[..., 1] -= 0.5
+        tris *= height
+        px = np.empty_like(tris)
+        px[..., 0] = ch.ox + (center[0] + tris[..., 0] - ch.amin) * self.at.scale
+        px[..., 1] = ch.oy + (ch.bmax - (center[1] + tris[..., 1])) * self.at.scale
+        self._apply(self._mask(px), rgb, kw.pop("alpha", 1.0), kw.pop("only", None), kw.pop("rough", None),
+                    kw.pop("metal", None), kw.pop("height", None))
+
+    def slashes(self, part, dkey, center, height, rgb, count=3, lean=0.45, gap=0.55, **kw):
+        """The house '///' mark: `count` leaning bars centred at `center`."""
+        w = height * 0.32
+        pitch = w * (1 + gap)
+        total = pitch * (count - 1) + w + lean * height
+        x = center[0] - total / 2
+        for i in range(count):
+            a0 = x + i * pitch
+            self.poly(part, dkey, [(a0, center[1] - height / 2), (a0 + w, center[1] - height / 2),
+                                   (a0 + w + lean * height, center[1] + height / 2),
+                                   (a0 + lean * height, center[1] + height / 2)], rgb=rgb, **kw)
+
+    def sides(self, part="Body"):
+        """Yields (dkey, sx) for both side charts: use a = sx * y so a marking lands on the same spot of the gun
+        on its left and right side while text still reads left to right."""
+        return (("XP", 1.0), ("XN", -1.0))
+
+    def glow_housings(self, part="Body", margin=0.022):
+        """Dark bezel painted under every glow strip so the Neon part reads as an inset light."""
+        for dkey, pts, _, _, housing in self.at.gun.glow:
+            if not housing:                    # e.g. a strip inside a hood: its chart texel belongs to the hood top
+                continue
+            ca = sum(p[0] for p in pts) / len(pts)
+            cb = sum(p[1] for p in pts) / len(pts)
+            grown = []
+            for a, b in pts:                       # push each corner away from the centroid by the margin
+                da, db = a - ca, b - cb
+                grown.append((a + math.copysign(margin, da), b + math.copysign(margin, db)))
+            self.poly(part, dkey, grown, rgb=(14, 14, 16), rough=0.4, height=-0.01)
+
+    # -- output --------------------------------------------------------------------------------------------------------
+    def finish(self):
+        """Swatches, edge padding (dilate colours into empty texels), final arrays."""
+        N = self.N
+        g = self.at.gun
+        for k in g.color_keys:
+            cx, cy = self.at.swatch_px(k)
+            y0, x0 = int(cy - SWATCH / 2), int(cx - SWATCH / 2)
+            self.rgb[y0:y0 + SWATCH, x0:x0 + SWATCH] = np.array(self.colors[k]["rgb"], np.float32) / 255.0
+            self.rough[y0:y0 + SWATCH, x0:x0 + SWATCH] = self.colors[k].get("rough", 0.55)
+            self.metal[y0:y0 + SWATCH, x0:x0 + SWATCH] = self.colors[k].get("metal", 0.0)
+            self.valid[y0:y0 + SWATCH, x0:x0 + SWATCH] = True
+        filled = self.valid.copy()
+        rgb, rough, metal = self.rgb, self.rough, self.metal
+        for _ in range(8):
+            acc = np.zeros_like(rgb)
+            accr = np.zeros_like(rough)
+            accm = np.zeros_like(metal)
+            cnt = np.zeros((N, N), np.float32)
+            for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+                f = np.roll(filled, sh, ax)
+                acc += np.roll(rgb, sh, ax) * f[..., None]
+                accr += np.roll(rough, sh, ax) * f
+                accm += np.roll(metal, sh, ax) * f
+                cnt += f
+            grow = ~filled & (cnt > 0)
+            rgb[grow] = acc[grow] / cnt[grow][..., None]
+            rough[grow] = accr[grow] / cnt[grow]
+            metal[grow] = accm[grow] / cnt[grow]
+            filled |= grow
+        rgb[~filled] = np.array(self.colors[g.color_keys[0]]["rgb"], np.float32) / 255.0
+        return np.clip(rgb, 0, 1), np.clip(rough, 0.05, 1), np.clip(metal, 0, 1), self.height
+
+    def save(self, color_path, normal_path=None, orm_path=None):
+        rgb, rough, metal, height = self.finish()
+        tg.save_png(rgb, color_path)
+        if normal_path:
+            tg.save_png(tg.normal_map(height, self.N / self.at.scale, 1.0), normal_path, non_color=True)
+        if orm_path:
+            orm = np.stack([np.ones_like(rough), rough, metal], -1)
+            tg.save_png(orm, orm_path, non_color=True)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Materials, final objects
+# ----------------------------------------------------------------------------------------------------------------------
+def body_material(name, color_path, normal_path, orm_path):
+    mat = bpy.data.materials.new(name)
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    def img(path, non_color):
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(str(path), check_existing=False)
+        n.image.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        return n
+
+    col = img(color_path, False)
+    nt.links.new(col.outputs["Color"], bsdf.inputs["Base Color"])
+    orm = img(orm_path, True)
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(orm.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+    nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+    nrm = img(normal_path, True)
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(nrm.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def glow_material(name, rgb, strength=2.2):
+    mat = bpy.data.materials.new(name)
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    lin = (*[srgb_lin(c) for c in rgb], 1.0)
+    bsdf.inputs["Base Color"].default_value = lin
+    bsdf.inputs["Emission Color"].default_value = lin
+    bsdf.inputs["Emission Strength"].default_value = strength
+    bsdf.inputs["Roughness"].default_value = 0.3
+    return mat
+
+
+def flat_material(name, rgb, rough=0.7):
+    mat = bpy.data.materials.new(name)
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*[srgb_lin(c) for c in rgb], 1.0)
+    bsdf.inputs["Roughness"].default_value = rough
+    return mat
+
+
+def make_part_object(name, mesh, pivot, material, collection):
+    """Final part: mesh moved so its origin is the pivot, object placed at the pivot, one material, sharp edges."""
+    mesh.materials.clear()
+    mesh.materials.append(material)
+    for p in mesh.polygons:
+        p.material_index = 0
+        p.use_smooth = True
+    mesh.transform(Matrix.Translation(-Vector(pivot)))
+    mesh.set_sharp_from_angle(angle=math.radians(35.0))
+    mesh.name = name
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = Vector(pivot)
+    collection.objects.link(obj)
+    return obj
+
+
+def tri_count(mesh):
+    return sum(len(p.vertices) - 2 for p in mesh.polygons)
+
+
+def world_bbox(obj):
+    cos = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    lo = [round(min(c[i] for c in cos), 4) for i in range(3)]
+    hi = [round(max(c[i] for c in cos), 4) for i in range(3)]
+    return lo, hi
+
+
+def mesh_issues(mesh):
+    """Geometry rules from the contract: no zero-area faces, closed manifold (no interior or loose faces)."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    issues = []
+    zero = sum(1 for f in bm.faces if f.calc_area() < 1e-8)
+    if zero:
+        issues.append(f"{zero} zero-area faces")
+    open_e = sum(1 for e in bm.edges if len(e.link_faces) != 2)
+    if open_e:
+        issues.append(f"{open_e} non-manifold edges")
+    bm.free()
+    return issues
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Rig check: proxy hands and moved parts
+# ----------------------------------------------------------------------------------------------------------------------
+def _bvh(obj, matrix=None):
+    m = matrix if matrix is not None else obj.matrix_world
+    verts = [m @ v.co for v in obj.data.vertices]
+    polys = [tuple(p.vertices) for p in obj.data.polygons]
+    return BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+
+
+def _box_object(name, size, matrix, material, collection):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(material)
+    obj = bpy.data.objects.new(name, me)
+    obj.matrix_world = matrix
+    collection.objects.link(obj)
+    return obj
+
+
+def _sleeve_matrix(c, yaw, pitch, out_sign):
+    """Sleeve box (long axis = local Y) starting 0.4 behind the hand centre `c`, running back (+Y), `yaw` degrees
+    outward (out_sign = -1 right arm, +1 left arm) and `pitch` degrees down."""
+    y, p = math.radians(yaw), math.radians(pitch)
+    dv = Vector((out_sign * math.sin(y) * math.cos(p), math.cos(y) * math.cos(p), -math.sin(p)))
+    q = Vector((0, 1, 0)).rotation_difference(dv)
+    return Matrix.Translation(Vector(c) + dv * (0.4 + 1.3)) @ q.to_matrix().to_4x4(), dv
+
+
+def _box_bvh(size, matrix):
+    hx, hy, hz = size[0] / 2, size[1] / 2, size[2] / 2
+    vs = [matrix @ Vector((sx * hx, sy * hy, sz * hz)) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+    polys = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    return BVHTree.FromPolygons(vs, polys, epsilon=0.0)
+
+
+def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(35.0, 25.0)):
+    """Contract rig check 1: a 0.9 cube hand at Grip and Support, each with a 1 x 1 x 2.6 sleeve running back from
+    it. A forearm cannot run straight back through the stock or the mag, so each sleeve takes the direction nearest
+    its preferred (yaw out, pitch down) that touches no part of the gun and no other proxy.
+    Returns (objects, {side: (yaw, pitch)}, problems)."""
+    skin = flat_material("PROXY_Skin", (242, 204, 140))
+    cloth = flat_material("PROXY_Sleeve", (38, 40, 44))
+    trees = [_bvh(o) for n, o in parts.items() if n not in ("Glow", "Trigger")]
+    objs, chosen, problems = {}, {}, []
+    blockers = []
+    for side, sock in (("R", "Grip"), ("L", "Support")):
+        c = gun.sockets[sock]
+        objs[f"Hand_{side}"] = _box_object(f"PROXY_Hand_{side}", (0.9, 0.9, 0.9), Matrix.Translation(c), skin,
+                                           collection)
+    hand_tree = {s: _bvh(objs[f"Hand_{s}"]) for s in ("R", "L")}
+    for side, sock, pref, sign in (("R", "Grip", prefer_r, -1.0), ("L", "Support", prefer_l, 1.0)):
+        c = gun.sockets[sock]
+        other = hand_tree["L" if side == "R" else "R"]
+        best = None
+        for yaw in range(0, 81, 5):
+            for pitch in range(0, 76, 5):
+                m, _ = _sleeve_matrix(c, yaw, pitch, sign)
+                t = _box_bvh((1.0, 2.6, 1.0), m)
+                if any(t.overlap(x) for x in trees) or t.overlap(other) or any(t.overlap(b) for b in blockers):
+                    continue
+                cost = abs(yaw - pref[0]) + abs(pitch - pref[1])
+                if best is None or cost < best[0]:
+                    best = (cost, yaw, pitch, m)
+        if best is None:
+            problems.append(f"Sleeve_{side}: no forearm direction clears the gun")
+            best = (0, pref[0], pref[1], _sleeve_matrix(c, pref[0], pref[1], sign)[0])
+        _, yaw, pitch, m = best
+        chosen[side] = (yaw, pitch)
+        objs[f"Sleeve_{side}"] = _box_object(f"PROXY_Sleeve_{side}", (1.0, 2.6, 1.0), m, cloth, collection)
+        blockers.append(_box_bvh((1.0, 2.6, 1.0), m))
+    return objs, chosen, problems
+
+
+def check_hands(gun, parts, proxies):
+    """Returns problems: floating hands (no contact with the Body), hands or sleeves cutting through parts."""
+    issues = []
+    trees = {n: _bvh(o) for n, o in parts.items() if n != "Glow"}
+    pt = {n: _bvh(o) for n, o in proxies.items()}
+    for side in ("R", "L"):
+        if not pt[f"Hand_{side}"].overlap(trees["Body"]):
+            issues.append(f"Hand_{side} floats: no contact with Body")
+        for n, t in trees.items():
+            if n != "Body" and pt[f"Hand_{side}"].overlap(t):
+                issues.append(f"Hand_{side} clips {n}")
+            if pt[f"Sleeve_{side}"].overlap(t):
+                issues.append(f"Sleeve_{side} clips {n}")
+    if pt["Hand_R"].overlap(pt["Hand_L"]):
+        issues.append("hands overlap each other")
+    for a, b in (("Sleeve_R", "Sleeve_L"), ("Sleeve_R", "Hand_L"), ("Sleeve_L", "Hand_R")):
+        if pt[a].overlap(pt[b]):
+            issues.append(f"{a} overlaps {b}")
+    for zname, (lo, hi) in gun.zones.items():
+        for side in ("R", "L"):
+            c = gun.sockets["Grip" if side == "R" else "Support"]
+            if all(c[i] - 0.45 < hi[i] and c[i] + 0.45 > lo[i] for i in range(3)):
+                issues.append(f"Hand_{side} overlaps the {zname}")
+    return issues
+
+
+def moved_matrices(gun, parts, mag_sign=1.0):
+    """Contract rig check 2: mag 0.6 down and rotated 25 deg about its pivot; bolt or slide 0.25 back (+Y)."""
+    out = {}
+    for name, obj in parts.items():
+        piv = gun.pivots.get(name, Vector((0, 0, 0)))
+        if name in ("Mag", "Pump"):
+            if name == "Mag":
+                out[name] = (Matrix.Translation(piv + Vector((0, 0, -0.6)))
+                             @ Matrix.Rotation(math.radians(25.0 * mag_sign), 4, "X"))
+            else:
+                out[name] = Matrix.Translation(piv + Vector((0, 0.25, 0)))
+        elif name in ("Bolt", "Slide"):
+            out[name] = Matrix.Translation(piv + Vector((0, 0.25, 0)))
+        elif name == "Trigger":
+            out[name] = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-18.0), 4, "X")
+    return out
+
+
+def check_moved(gun, parts, moved):
+    issues = []
+    body = _bvh(parts["Body"])
+    for name, m in moved.items():
+        if name == "Mag":
+            hit = _bvh(parts[name], m).overlap(body)
+            if hit:
+                issues.append(f"Mag still cuts the Body when dropped 0.6 and rotated ({len(hit)} pairs)")
+        elif name in ("Bolt", "Slide", "Pump"):
+            for frac in (0.0, 0.5, 1.0):
+                piv = gun.pivots[name]
+                mm = Matrix.Translation(piv + Vector((0, 0.25 * frac, 0)))
+                hit = _bvh(parts[name], mm).overlap(body)
+                if hit:
+                    issues.append(f"{name} cuts the Body at {frac * 0.25:.3f} of travel ({len(hit)} pairs)")
+                    break
+    return issues
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Export, rig.json, verification
+# ----------------------------------------------------------------------------------------------------------------------
+def export_glb(path, objects):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for o in bpy.context.scene.objects:
+        o.select_set(False)
+    for o in objects:
+        o.hide_set(False)
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    res = bpy.ops.export_scene.gltf(
+        filepath=str(path), export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
+        export_cameras=False, export_lights=False, export_extras=False, export_animations=False,
+        export_materials="EXPORT", export_image_format="AUTO", export_tangents=False)
+    if "FINISHED" not in res:
+        raise RuntimeError(f"glTF export failed: {path}")
+    for o in objects:
+        o.select_set(False)
+
+
+def verify_glb(path, rig):
+    """Re-import the GLB and check part names, triangle counts, pivots/bounds (origin still the Grip), textures."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    new = [o for o in bpy.data.objects if o not in before]
+    errors = []
+    meshes = {o.name.split(".")[0]: o for o in new if o.type == "MESH"}
+    extra = [o.name for o in new if o.type != "MESH"]
+    if extra:
+        errors.append(f"non-mesh objects in the GLB: {extra}")
+    if set(meshes) != set(rig["parts"]):
+        errors.append(f"part names {sorted(meshes)} != rig.json {sorted(rig['parts'])}")
+    for name, spec in rig["parts"].items():
+        o = meshes.get(name)
+        if o is None:
+            continue
+        tris = tri_count(o.data)
+        if tris != spec["tris"]:
+            errors.append(f"{name}: {tris} tris in GLB, {spec['tris']} in rig.json")
+        if (Vector(o.matrix_world.translation) - Vector(spec["pivot"])).length > 1e-3:
+            errors.append(f"{name}: pivot {tuple(round(v, 4) for v in o.matrix_world.translation)} != {spec['pivot']}")
+        lo, hi = world_bbox(o)
+        if max(abs(a - b) for a, b in zip(lo + hi, spec["bboxMin"] + spec["bboxMax"])) > 2e-3:
+            errors.append(f"{name}: bounds {lo}..{hi} != rig.json {spec['bboxMin']}..{spec['bboxMax']}")
+        if "material" in spec:
+            imgs = [n.image for m in o.data.materials if m for n in m.node_tree.nodes
+                    if n.type == "TEX_IMAGE" and n.image]
+            if len(imgs) < 3:
+                errors.append(f"{name}: {len(imgs)} textures came through, expected 3")
+            elif max(imgs[0].size) > 1024:
+                errors.append(f"{name}: texture larger than 1024 px")
+            if not o.data.uv_layers:
+                errors.append(f"{name}: no UVs")
+    for o in new:
+        data = o.data
+        bpy.data.objects.remove(o)
+        if isinstance(data, bpy.types.Mesh):
+            bpy.data.meshes.remove(data)
+    return errors
+
+
+def write_rig(path, rig):
+    path.write_text(json.dumps(rig, indent=2) + "\n", encoding="utf-8")
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Cycles renders (CPU only: three lanes share this machine's integrated GPU)
+# ----------------------------------------------------------------------------------------------------------------------
+def setup_cycles(scene, samples=48):
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = samples
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.use_denoising = True
+    try:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    except TypeError:
+        pass
+    scene.cycles.max_bounces = 4
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    scene.render.resolution_percentage = 100
+    scene.render.film_transparent = False
+    scene.view_settings.view_transform = "Standard"
+    try:
+        scene.view_settings.look = "None"
+    except TypeError:
+        pass
+    scene.render.image_settings.file_format = "PNG"
+    world = bpy.data.worlds.new("WPN_World")
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = (0.72, 0.73, 0.75, 1.0)
+    bg.inputs["Strength"].default_value = 0.85
+    scene.world = world
+
+
+def add_lights(collection):
+    for name, loc, energy, size, rgb in (("Key", (4.0, -5.0, 6.0), 900.0, 5.0, (1.0, 0.97, 0.93)),
+                                         ("Fill", (-5.0, -2.0, 2.5), 250.0, 6.0, (0.9, 0.94, 1.0)),
+                                         ("Rim", (-1.0, 5.0, 4.0), 500.0, 4.0, (1.0, 1.0, 1.0))):
+        d = bpy.data.lights.new(name, "AREA")
+        d.energy, d.size, d.color = energy, size, rgb
+        o = bpy.data.objects.new(name, d)
+        o.location = loc
+        o.rotation_euler = (Vector((0, -0.5, 0.2)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        collection.objects.link(o)
+
+
+def camera(collection, name, location, target, ortho=None, lens=70.0, rotation=None):
+    d = bpy.data.cameras.new(name)
+    if ortho:
+        d.type, d.ortho_scale = "ORTHO", ortho
+    else:
+        d.lens = lens
+    d.clip_start, d.clip_end = 0.05, 200.0
+    o = bpy.data.objects.new(name, d)
+    o.location = location
+    if rotation is not None:
+        o.rotation_euler = rotation
+    else:
+        o.rotation_euler = (Vector(target) - Vector(location)).to_track_quat("-Z", "Y").to_euler()
+    collection.objects.link(o)
+    return o
+
+
+def render(scene, cam, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    scene.camera = cam
+    scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)

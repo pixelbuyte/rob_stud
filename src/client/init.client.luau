@@ -9,7 +9,15 @@ ReplicatedStorage:WaitForChild("CrosswireNet")
 ReplicatedStorage:WaitForChild("CrosswireState")
 
 local Controllers = script:WaitForChild("Controllers")
-local ORDER = { "InputController", "CameraController", "EffectsController", "HudController", "BlasterController" }
+local ORDER = {
+	"InputController",
+	"CameraController",
+	"EffectsController",
+	"HudController",
+	"ViewmodelController",
+	"WeaponController",
+	"CharacterRigController",
+}
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

@@ -1,0 +1,233 @@
+{
+  "id": "recon_drone",
+  "displayName": "Recon Drone",
+  "category": "gadgets",
+  "kind": "drone",
+  "contract": 1,
+  "trisTotal": 3864,
+  "bboxMin": [
+    -1.3611,
+    -2.1811,
+    -0.5136
+  ],
+  "bboxMax": [
+    1.3611,
+    0.1811,
+    0.7107
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -1.36,
+        -2.18,
+        -0.5136
+      ],
+      "bboxMax": [
+        1.36,
+        0.18,
+        0.7107
+      ],
+      "tris": 2444,
+      "material": "M_Drone_Main"
+    },
+    "Rotor_FL": {
+      "pivot": [
+        0.9,
+        -1.72,
+        0.075
+      ],
+      "bboxMin": [
+        0.5666,
+        -2.09,
+        0.075
+      ],
+      "bboxMax": [
+        1.2334,
+        -1.5125,
+        0.149
+      ],
+      "tris": 142,
+      "material": "M_Drone_Main"
+    },
+    "Rotor_FR": {
+      "pivot": [
+        -0.9,
+        -1.72,
+        0.075
+      ],
+      "bboxMin": [
+        -1.2334,
+        -2.09,
+        0.075
+      ],
+      "bboxMax": [
+        -0.5666,
+        -1.5125,
+        0.149
+      ],
+      "tris": 142,
+      "material": "M_Drone_Main"
+    },
+    "Rotor_BL": {
+      "pivot": [
+        0.9,
+        -0.28,
+        0.075
+      ],
+      "bboxMin": [
+        0.5666,
+        -0.65,
+        0.075
+      ],
+      "bboxMax": [
+        1.2334,
+        -0.0725,
+        0.149
+      ],
+      "tris": 142,
+      "material": "M_Drone_Main"
+    },
+    "Rotor_BR": {
+      "pivot": [
+        -0.9,
+        -0.28,
+        0.075
+      ],
+      "bboxMin": [
+        -1.2334,
+        -0.65,
+        0.075
+      ],
+      "bboxMax": [
+        -0.5666,
+        -0.0725,
+        0.149
+      ],
+      "tris": 142,
+      "material": "M_Drone_Main"
+    },
+    "Gimbal": {
+      "pivot": [
+        0.0,
+        -1.58,
+        -0.275
+      ],
+      "bboxMin": [
+        -0.2,
+        -1.745,
+        -0.44
+      ],
+      "bboxMax": [
+        0.2,
+        -1.415,
+        -0.1
+      ],
+      "tris": 368,
+      "material": "M_Drone_Main"
+    },
+    "Lens": {
+      "pivot": [
+        0.0,
+        -1.58,
+        -0.275
+      ],
+      "bboxMin": [
+        -0.112,
+        -1.798,
+        -0.387
+      ],
+      "bboxMax": [
+        0.112,
+        -1.7,
+        -0.163
+      ],
+      "tris": 180,
+      "material": "M_Drone_Main"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -1.3611,
+        -2.1811,
+        -0.0583
+      ],
+      "bboxMax": [
+        1.3611,
+        0.1811,
+        0.0796
+      ],
+      "tris": 304,
+      "material": "M_Drone_Glow",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "CameraEye": [
+      0.0,
+      -1.792,
+      -0.275
+    ]
+  },
+  "palette": {
+    "primary": [
+      43,
+      45,
+      49
+    ],
+    "secondary": [
+      74,
+      79,
+      56
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/recon_drone_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  ],
+  "notes": "Rotors spin about their local Z (hub origin). Gimbal pitches about local X at its axle; Lens shares the Gimbal pivot and must be rotated with it (weld Lens to Gimbal). Glow = orange guard arcs, arm strips and chassis light bars. Grip = rear edge of the chassis, where the hand holds it before launch.",
+  "rotorSpin": {
+    "Rotor_FL": 1,
+    "Rotor_BR": 1,
+    "Rotor_FR": -1,
+    "Rotor_BL": -1
+  },
+  "gimbal": {
+    "part": "Gimbal",
+    "axis": "X",
+    "minDeg": -60,
+    "maxDeg": 20,
+    "riders": [
+      "Lens"
+    ]
+  }
+}

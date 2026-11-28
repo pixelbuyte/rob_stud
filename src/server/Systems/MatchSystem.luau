@@ -16,7 +16,7 @@ local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Types = require(Shared.Types)
 local ArenaSystem = require(script.Parent.ArenaSystem)
-local BlasterSystem = require(script.Parent.BlasterSystem)
+local WeaponSystem = require(script.Parent.WeaponSystem)
 local BotSystem = require(script.Parent.BotSystem)
 local CoreSystem = require(script.Parent.CoreSystem)
 local SwitchSystem = require(script.Parent.SwitchSystem)
@@ -219,7 +219,7 @@ function MatchSystem.init()
 		end
 	end)
 	-- Team deathmatch: every enemy elimination scores for the shooter's team (the kill feed shows it).
-	BlasterSystem.Eliminated:Connect(function(shooterTeam: Types.TeamName, shooterName: string, victimTeam: string)
+	WeaponSystem.Eliminated:Connect(function(shooterTeam: Types.TeamName, shooterName: string, victimTeam: string)
 		if ArenaSystem.isCoreMode() then
 			return
 		end

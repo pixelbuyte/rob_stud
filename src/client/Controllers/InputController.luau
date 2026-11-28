@@ -1,9 +1,10 @@
 --!strict
--- Unified input for fire / aim / reload across mouse+keyboard, touch, and gamepad.
---   Mouse:   LMB fire, RMB aim (hold), R reload
---   Touch:   FIRE buttons (right, and a left one for firing while the right thumb aims),
---            AIM toggle, R reload. Move/look use the default thumbstick + drag camera.
---   Gamepad: R2 fire, L2 aim, X reload
+-- Unified input across mouse+keyboard, touch, and gamepad.
+--   Keyboard/mouse: LMB fire, RMB aim (hold), R reload, 1/2/3 weapon slots, Q last weapon,
+--                   wheel next/previous, Left Shift sprint (hold), F inspect
+--   Touch:   FIRE buttons (right, and an optional left one), AIM toggle, R reload, SWAP next
+--            weapon. Move/look use the default thumbstick + drag camera.
+--   Gamepad: R2 fire, L2 aim, X reload, Y next weapon, L3 sprint (toggle), D-pad up inspect
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +19,8 @@ local player = Players.LocalPlayer
 local InputController = {}
 InputController.ReloadRequested = Signal.new()
 InputController.AimChanged = Signal.new() -- (aiming: boolean)
+InputController.SlotRequested = Signal.new() -- ("Primary" | "Secondary" | "Melee" | "Next" | "Previous" | "Last")
+InputController.InspectRequested = Signal.new()
 
 local mouseFire = false
 local padFire = false
@@ -26,6 +29,17 @@ local mouseAim = false
 local padAim = false
 local touchAim = false
 local lastAiming = false
+local keySprint = false
+local padSprint = false
+
+function InputController.isSprintHeld(): boolean
+	return keySprint or padSprint
+end
+
+-- Gamepad sprint is a toggle; the weapon controller ends it when the player stops or fires.
+function InputController.endSprint()
+	padSprint = false
+end
 
 function InputController.isFiring(): boolean
 	return mouseFire or padFire or next(touchFires) ~= nil
@@ -50,6 +64,8 @@ function InputController.clear()
 	mouseAim = false
 	padAim = false
 	touchAim = false
+	keySprint = false
+	padSprint = false
 	refreshAim()
 end
 
@@ -100,6 +116,10 @@ local function buildTouchControls()
 	end
 	local reload = makeButton(gui, "Reload", "R", 52, Vector2.new(1, 0.5), UDim2.new(1, -132, 0.38, 0), Color3.fromRGB(200, 210, 225))
 	local aim = makeButton(gui, "Aim", "AIM", 52, Vector2.new(1, 0.5), UDim2.new(1, -132, 0.62, 0), Color3.fromRGB(200, 210, 225))
+	local swap = makeButton(gui, "Swap", "SWAP", 52, Vector2.new(1, 0.5), UDim2.new(1, -196, 0.5, 0), Color3.fromRGB(255, 122, 26))
+	swap.Activated:Connect(function()
+		InputController.SlotRequested:Fire("Next")
+	end)
 
 	for _, fire in fireButtons do
 		fire.InputBegan:Connect(function(input)
@@ -141,6 +161,29 @@ function InputController.init()
 			if not processed then
 				InputController.ReloadRequested:Fire()
 			end
+		elseif key == Enum.KeyCode.One or key == Enum.KeyCode.Two or key == Enum.KeyCode.Three or key == Enum.KeyCode.Q then
+			if not processed then
+				local slot = if key == Enum.KeyCode.One
+					then "Primary"
+					elseif key == Enum.KeyCode.Two then "Secondary"
+					elseif key == Enum.KeyCode.Three then "Melee"
+					else "Last"
+				InputController.SlotRequested:Fire(slot)
+			end
+		elseif key == Enum.KeyCode.LeftShift then
+			if not processed then
+				keySprint = true
+			end
+		elseif key == Enum.KeyCode.F then
+			if not processed then
+				InputController.InspectRequested:Fire()
+			end
+		elseif key == Enum.KeyCode.ButtonY then
+			InputController.SlotRequested:Fire("Next")
+		elseif key == Enum.KeyCode.ButtonL3 then
+			padSprint = not padSprint
+		elseif key == Enum.KeyCode.DPadUp then
+			InputController.InspectRequested:Fire()
 		elseif key == Enum.KeyCode.ButtonR2 then
 			padFire = true
 		elseif key == Enum.KeyCode.ButtonL2 then
@@ -163,6 +206,13 @@ function InputController.init()
 		elseif key == Enum.KeyCode.ButtonL2 then
 			padAim = false
 			refreshAim()
+		elseif key == Enum.KeyCode.LeftShift then
+			keySprint = false
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+			InputController.SlotRequested:Fire(if input.Position.Z > 0 then "Previous" else "Next")
 		end
 	end)
 	UserInputService.WindowFocusReleased:Connect(InputController.clear)
