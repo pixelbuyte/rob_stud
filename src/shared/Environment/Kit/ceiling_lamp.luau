@@ -58,5 +58,5 @@ return {
 		Mount = Vector3.new(0, 0, 0),
 		Light = Vector3.new(0, -1.35, 0),
 	},
-	light = { position = Vector3.new(0, 0, 0), color = Color3.fromRGB(236, 244, 255), range = 26, brightness = 2.2 },
+	light = { kind = "SurfaceLight", position = Vector3.new(0, -1.35, 0), color = Color3.fromRGB(236, 244, 255), range = 26, brightness = 2.2 },
 }

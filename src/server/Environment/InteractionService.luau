@@ -385,6 +385,9 @@ local function registerAlarm(model: Model)
 	end
 	model:SetAttribute("Active", false)
 	model:SetAttribute("ActiveAt", 0)
+	if model:GetAttribute("NoPrompt") == true then
+		return -- e.g. an emergency light: reacts to its group's Emergency attribute only
+	end
 	local anchor = promptAnchor(model, "Panel", nil)
 	local prompt = makePrompt(anchor, "Sound alarm", (model:GetAttribute("DisplayName") :: string?) or "Alarm")
 	local gen = 0

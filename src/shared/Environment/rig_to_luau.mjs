@@ -141,8 +141,12 @@ function convert(rig) {
   L.push(`\tsockets = {`);
   for (const [k, v] of Object.entries(rig.sockets || {})) L.push(`\t\t${k} = ${v3(P(v))},`);
   L.push(`\t},`);
-  if (rig.hinge) {
-    const h = rig.hinge;
+  // doors: "hinge" (Phase B request) or the lane's "leaf" block {pivot, axis, openAngle, swingBothWays, swingTime}
+  const lf = rig.leaf;
+  const hingeSrc = rig.hinge || (lf ? { pivot: lf.pivot, axis: lf.axis, openAngle: lf.openAngle, openToward: lf.openToward,
+    openSeconds: lf.swingTime, closeSeconds: lf.swingTime } : null);
+  if (hingeSrc) {
+    const h = hingeSrc;
     const ax = P(h.axis || [0, 0, 1]);
     const tw = P(h.openToward || [0, 1, 0]);
     L.push(`\thinge = { pivot = ${v3(P(h.pivot || [0, 0, 0]))}, axis = ${v3(ax)}, openAngle = ${num(h.openAngle || 95)}, ` +
@@ -155,23 +159,39 @@ function convert(rig) {
   }
   if (rig.light) {
     const l = rig.light;
-    L.push(`\tlight = { position = ${v3(P(l.position || l.pos || [0, 0, 0]))}, color = ${color(l.color)}, range = ${num(l.range || 24)}, ` +
-      `brightness = ${num(l.brightness || 2)} },`);
+    // the lane gives either an explicit position or a socket name
+    const lp = l.position || l.pos || (l.socket && rig.sockets && rig.sockets[l.socket]) || [0, 0, 0];
+    L.push(`\tlight = { kind = ${str(l.kind || 'PointLight')}, position = ${v3(P(lp))}, color = ${color(l.color)}, ` +
+      `range = ${num(l.range || 24)}, brightness = ${num(l.brightness || 2)} },`);
   }
   if (rig.slots) {
     L.push(`\tslots = {`);
     for (const s of rig.slots) {
       const rot = s.rotationZ ?? s.rotZ ?? s.rotation ?? 0;
       // a Blender rotation about +Z by a maps to a Roblox rotation about +Y by a under the (-x, z, y) map
-      const fields = [`module = ${str(s.module)}`, `position = ${v3(P(s.position))}`, `rotationY = ${num(typeof rot === 'number' ? rot : rot[2] || 0)}`];
-      if (s.id) fields.push(`id = ${str(s.id)}`);
-      if (s.group) fields.push(`group = ${str(s.group)}`);
+      const fields = [`module = ${str(s.module || s.kit)}`, `position = ${v3(P(s.position))}`,
+        `rotationY = ${num(typeof rot === 'number' ? rot : rot[2] || 0)}`];
+      if (s.id || s.name) fields.push(`id = ${str(s.id || s.name)}`);
+      const grp = s.group || (s.attributes && (s.attributes.Circuit || s.attributes.Group));
+      if (grp) fields.push(`group = ${str(grp)}`);
       if (s.stack) fields.push(`stack = ${num(s.stack)}`);
       L.push(`\t\t{ ${fields.join(', ')} },`);
     }
     L.push(`\t},`);
   }
-  if (rig.protected) {
+  if (rig.fixtures) {
+    L.push(`\tfixtures = {`);
+    for (const f of rig.fixtures) {
+      L.push(`\t\t{ name = ${str(f.name)}, kind = ${str(f.kind)}, position = ${v3(P(f.position))}, rotationY = ${num(f.rotationZ ?? 0)} },`);
+    }
+    L.push(`\t},`);
+  }
+  if (rig.physics) {
+    const ph = rig.physics;
+    L.push(`\tphysics = { density = ${num(ph.density ?? 0.7)}, friction = ${num(ph.friction ?? 0.4)}, ` +
+      `elasticity = ${num(ph.elasticity ?? 0.1)}, maxSpeed = ${num(ph.maxSpeed ?? 40)} },`);
+  }
+  if (Array.isArray(rig.protected) && rig.protected.length) {
     L.push(`\tprotected = ${boxes(rig.protected, '\t')},`);
   }
   L.push(`}`);

@@ -266,10 +266,12 @@ function KitBuilder.build(kitId: string, cf: CFrame, opts: BuildOptions?): Model
 	if o.dynamic then
 		model:SetAttribute("Dynamic", true)
 		CollectionService:AddTag(model, T.Prop)
-		local density = DENSITY[kit.materialCategory] or 1
+		local ph = kit.physics
+		local density = if ph then ph.density else (DENSITY[kit.materialCategory] or 1)
 		for _, d in col:GetChildren() do
 			if d:IsA("BasePart") then
-				d.CustomPhysicalProperties = PhysicalProperties.new(density, 0.5, 0.2)
+				d.CustomPhysicalProperties = PhysicalProperties.new(density, if ph then ph.friction else 0.5,
+					if ph then ph.elasticity else 0.2)
 			end
 		end
 	end

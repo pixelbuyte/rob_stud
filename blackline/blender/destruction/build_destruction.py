@@ -68,7 +68,7 @@ def write_tracker(mod, rendered):
     size = rig.get("size") or [round(b - a, 2) for a, b in zip(rig["bboxMin"], rig["bboxMax"])]
     moving = [n for n, p in rig["parts"].items() if p.get("role") in ("leaf", "moving")]
     col = sum(len(s["collision"]) for s in rig["states"])
-    renders = sorted(p.name for p in (mod.out / "renders").glob("*.png")) if rendered else []
+    renders = sorted(p.name for p in (mod.out / "renders").glob("*.png"))  # also kept across --no-render rebuilds
     rows = {
         1: (True, REF_NOTES.get(mod.id, "")),
         2: (True, f"size {size} studs (Blender X x Y x Z) against a 5.2-stud R15; origin: {rig['origin']}"),

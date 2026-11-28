@@ -16,7 +16,7 @@ prefer not to have them overwritten).
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | PBR base colour + ORM + normal, 1 material(s), one per object; house palette greys / wood browns, glow parts flat emissive |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | tris per state {'State0_Default': 140} (budget 3000); 1 collision boxes across states (data, not mesh) |
 | 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | moving parts Toggle pivot on their hinge/rocker; sockets Center, Prompt; debris origins on centroids; hands render n/a for environment modules |
-| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☐ | not rendered in this run |
+| 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_hero_off_on.png, 02_rig_toggle_side.png.  |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ |  |
 | 11 | Shop / loadout integration | main | ☐ | n/a for environment modules (no shop item); placement in maps instead |
 | 12 | Gameplay testing (held, fired or swung, reloaded, seen from a second client) | main | ☐ |  |

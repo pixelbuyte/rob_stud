@@ -442,7 +442,7 @@
  "fullDestructionAllowed": true,
  "resetState": "State0_Default",
  "seed": 9001,
- "sourceHash": "02d212fc099f4a5b",
+ "sourceHash": "a2cd4ba2d9e66201",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "size": [
   42.0,
@@ -463,7 +463,10 @@
     20.5,
     0
    ],
-   "rotationZ": 0
+   "rotationZ": 0,
+   "module": "wall_concrete",
+   "rotation": 0,
+   "group": "TestRoom"
   },
   {
    "name": "Window",
@@ -473,7 +476,10 @@
     0,
     3.0
    ],
-   "rotationZ": -90
+   "rotationZ": -90,
+   "module": "window_glass",
+   "rotation": -90,
+   "group": "TestRoom"
   },
   {
    "name": "Door",
@@ -483,7 +489,10 @@
     0,
     0
    ],
-   "rotationZ": 90
+   "rotationZ": 90,
+   "module": "door_wood",
+   "rotation": 90,
+   "group": "TestRoom"
   },
   {
    "name": "LightSwitch",
@@ -496,7 +505,10 @@
    "rotationZ": 90,
    "attributes": {
     "Circuit": "TestRoom"
-   }
+   },
+   "module": "light_switch",
+   "rotation": 90,
+   "group": "TestRoom"
   },
   {
    "name": "LampA",
@@ -509,7 +521,10 @@
    "rotationZ": 0,
    "attributes": {
     "Circuit": "TestRoom"
-   }
+   },
+   "module": "ceiling_lamp",
+   "rotation": 0,
+   "group": "TestRoom"
   },
   {
    "name": "LampB",
@@ -522,7 +537,10 @@
    "rotationZ": 0,
    "attributes": {
     "Circuit": "TestRoom"
-   }
+   },
+   "module": "ceiling_lamp",
+   "rotation": 0,
+   "group": "TestRoom"
   },
   {
    "name": "Desk",
@@ -532,7 +550,10 @@
     17,
     0
    ],
-   "rotationZ": 0
+   "rotationZ": 0,
+   "module": "desk_office",
+   "rotation": 0,
+   "group": "TestRoom"
   },
   {
    "name": "Chair",
@@ -542,7 +563,10 @@
     13.6,
     0
    ],
-   "rotationZ": 180
+   "rotationZ": 180,
+   "module": "office_chair",
+   "rotation": 180,
+   "group": "TestRoom"
   },
   {
    "name": "CrateA",
@@ -552,7 +576,10 @@
     13,
     0
    ],
-   "rotationZ": 0
+   "rotationZ": 0,
+   "module": "crate_wood",
+   "rotation": 0,
+   "group": "TestRoom"
   },
   {
    "name": "CrateB",
@@ -562,7 +589,10 @@
     12.4,
     0
    ],
-   "rotationZ": 14
+   "rotationZ": 14,
+   "module": "crate_wood",
+   "rotation": 14,
+   "group": "TestRoom"
   },
   {
    "name": "CrateC",
@@ -572,7 +602,10 @@
     -11,
     0
    ],
-   "rotationZ": -8
+   "rotationZ": -8,
+   "module": "crate_wood",
+   "rotation": -8,
+   "group": "TestRoom"
   }
  ],
  "fixtures": [
@@ -607,6 +640,26 @@
    "rotationZ": 0
   }
  ],
- "protected": false,
+ "protected": [
+  {
+   "center": [
+    0.0,
+    -16.0,
+    4.0
+   ],
+   "size": [
+    12.0,
+    8.0,
+    8.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "ForceField"
+  }
+ ],
  "note": "the shell is structural: never tag it destructible"
 }

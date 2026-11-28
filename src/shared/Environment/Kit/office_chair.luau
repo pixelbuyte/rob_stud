@@ -38,4 +38,5 @@ return {
 	sockets = {
 		Center = Vector3.new(0, 1.75, 0),
 	},
+	physics = { density = 0.35, friction = 0.4, elasticity = 0.05, maxSpeed = 40 },
 }

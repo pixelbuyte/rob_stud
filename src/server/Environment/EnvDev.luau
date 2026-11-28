@@ -154,9 +154,43 @@ function EnvDev.buildTestRoom(origin: CFrame?): Model
 			built += 1
 		end
 	end
-	alarm(room, o * CFrame.new(-6.5, 9, 7.45))
-	protectedVolume(room, "Protected_SpawnMain", o * CFrame.new(0, 4, -16), Vector3.new(14, 8, 7))
-	protectedVolume(room, "Protected_SpawnBack", o * CFrame.new(0, 4, 17), Vector3.new(14, 8, 5))
+	local fixtures = shellKit and shellKit.fixtures
+	if fixtures and #fixtures > 0 then
+		-- the shell lists where the alarm button, beacon and emergency light go; they are plain Studio parts
+		local beacon, button
+		for _, f in fixtures do
+			local cf = o * CFrame.new(f.position) * CFrame.Angles(0, math.rad(f.rotationY), 0)
+			if f.kind == "alarm_beacon" then
+				beacon = cf
+			elseif f.kind == "alarm_button" then
+				button = cf
+			elseif f.kind == "emergency_light" then
+				local m = alarm(room, cf)
+				m.Name = f.name
+				m:SetAttribute("NoPrompt", true)
+				m:SetAttribute("DisplayName", "Emergency light")
+			end
+		end
+		if beacon then
+			local m = alarm(room, beacon)
+			if button then
+				local a = (m.PrimaryPart :: BasePart):FindFirstChild("S_Panel") :: Attachment
+				a.WorldPosition = button.Position
+				part(m, "Button", Vector3.new(0.8, 1.0, 0.25), button * CFrame.new(0, 0, -0.12), Color3.fromRGB(200, 30, 25),
+					Enum.Material.SmoothPlastic)
+			end
+		end
+	else
+		alarm(room, o * CFrame.new(-6.5, 9, 7.45))
+	end
+	if shellKit and shellKit.protected and #shellKit.protected > 0 then
+		for i, b in shellKit.protected do
+			protectedVolume(room, "Protected_" .. i, o * b.cf, b.size)
+		end
+	else
+		protectedVolume(room, "Protected_SpawnMain", o * CFrame.new(0, 4, -16), Vector3.new(14, 8, 7))
+		protectedVolume(room, "Protected_SpawnBack", o * CFrame.new(0, 4, 17), Vector3.new(14, 8, 5))
+	end
 	for name in missing do
 		warn(("[EnvDev] kit '%s' not exported / converted yet; slot skipped"):format(name))
 	end

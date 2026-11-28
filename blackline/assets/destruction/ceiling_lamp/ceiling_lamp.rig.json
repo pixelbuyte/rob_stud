@@ -354,10 +354,15 @@
  "fullDestructionAllowed": true,
  "resetState": "State0_Intact",
  "seed": 7202,
- "sourceHash": "02d212fc099f4a5b",
+ "sourceHash": "a2cd4ba2d9e66201",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "light": {
   "socket": "Light",
+  "position": [
+   0,
+   0,
+   -1.35
+  ],
   "kind": "SurfaceLight",
   "range": 26,
   "brightness": 2.2,

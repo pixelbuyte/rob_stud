@@ -89,4 +89,5 @@ return {
 		HingeBottom = Vector3.new(-1.98, 0.5, 0),
 		Handle = Vector3.new(1.6, 3.4, 0),
 	},
+	hinge = { pivot = Vector3.new(-1.98, 0, 0), axis = Vector3.new(0, 1, 0), openAngle = 95, openToward = Vector3.new(0, 0, 1), openSeconds = 0.35, closeSeconds = 0.35 },
 }

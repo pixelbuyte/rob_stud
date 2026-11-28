@@ -47,6 +47,8 @@ export type Kit = {
 	toggle: { part: string, pivot: Vector3, axis: Vector3, onAngle: number, offAngle: number }?,
 	light: { position: Vector3, color: Color3?, range: number, brightness: number }?,
 	slots: { { module: string, position: Vector3, rotationY: number, id: string?, group: string?, stack: number? } }?,
+	fixtures: { { name: string, kind: string, position: Vector3, rotationY: number } }?,
+	physics: { density: number, friction: number, elasticity: number, maxSpeed: number }?,
 	protected: { Box }?,
 }
 

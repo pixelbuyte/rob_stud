@@ -213,7 +213,7 @@ local function animateCharge(model: Model, t: number)
 	end
 	-- Clamps swing shut over 0.35 s about their hinges.
 	local close = math.clamp((t - born) / 0.35, 0, 1)
-	local open = math.rad(70) * (1 - close)
+	local open = math.rad(30) * (1 - close) -- hinge travel from the lane: L +30, R -30 about local Z
 	if motors.Clamp_L then
 		motors.Clamp_L.Transform = CFrame.Angles(0, open, 0)
 	end

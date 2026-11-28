@@ -8,19 +8,19 @@ return {
 	kind = "karambit",
 	contract = 1,
 	trisTotal = 1736,
-	bboxMin = { -0.0502, -0.6393, -0.2985 },
+	bboxMin = { -0.0502, -0.5707, -0.4183 },
 	bboxMax = { 0.0502, 0.418, 0.108 },
 	parts = {
 		Body = {
 			pivot = { 0, 0, 0 },
-			bboxMin = { -0.05, -0.6393, -0.2985 },
+			bboxMin = { -0.05, -0.5707, -0.4183 },
 			bboxMax = { 0.05, 0.418, 0.108 },
 			tris = 1352,
 			material = "M_Karambit_Main",
 		},
 		Glow = {
 			pivot = { 0, 0, 0 },
-			bboxMin = { -0.0502, -0.5601, -0.1639 },
+			bboxMin = { -0.0502, -0.5273, -0.2296 },
 			bboxMax = { 0.0502, 0.378, 0.09 },
 			tris = 384,
 			material = "M_Karambit_Glow",
@@ -29,7 +29,7 @@ return {
 	},
 	sockets = {
 		Grip = { 0, 0, 0 },
-		Tip = { 0, -0.64, -0.3 },
+		Tip = { 0, -0.56, -0.42 },
 		Back = { 0, 0, 0.1 },
 	},
 	palette = {
