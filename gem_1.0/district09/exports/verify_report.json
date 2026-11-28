@@ -1,0 +1,65 @@
+{
+ "passed": true,
+ "checks": [
+  {
+   "file": "kit/WallBayGF_Door.glb",
+   "size_xyz": [
+    8.0,
+    1.0,
+    13.0
+   ],
+   "min": [
+    -4.0,
+    0.0,
+    0.0
+   ],
+   "names": [
+    "WallBayGF_Door_Collision",
+    "WallBayGF_Door_brick_red"
+   ],
+   "one_mat_each": true,
+   "pass_": true
+  },
+  {
+   "file": "kit/Door_Res.glb",
+   "size_xyz": [
+    6.0,
+    2.9,
+    8.8
+   ],
+   "names": [
+    "Door_Res_Collision",
+    "Door_Res_chrome",
+    "Door_Res_concrete",
+    "Door_Res_frame_dark",
+    "Door_Res_glass",
+    "Door_Res_trim",
+    "Door_Res_wood_dark"
+   ]
+  },
+  {
+   "file": "groups/B_A_Tenement.glb",
+   "meshes": 38,
+   "max_tris": 16926,
+   "one_mat_each": true,
+   "has_collision": true,
+   "size_xyz": [
+    49.5,
+    50.5,
+    66.3
+   ]
+  },
+  {
+   "file": "groups/Street_Utilities.glb",
+   "meshes": 7,
+   "max_tris": 15360,
+   "one_mat_each": true,
+   "has_collision": true,
+   "size_xyz": [
+    196.7,
+    197.5,
+    32.5
+   ]
+  }
+ ]
+}

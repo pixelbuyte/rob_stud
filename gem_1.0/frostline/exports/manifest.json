@@ -1,0 +1,1491 @@
+{
+ "units": "1 unit = 1 stud",
+ "up": "+Y in GLB (Blender +Z)",
+ "front": "-Z in GLB (Blender -Y)",
+ "origin": "bottom-centre of each kit module",
+ "kit": {
+  "Wall_Solid_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Solid_8_PanelBlue": 44,
+    "Wall_Solid_8_Pilaster": 12,
+    "Wall_Solid_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.04,
+    12.0
+   ]
+  },
+  "Wall_SolidLight_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_SolidLight_8_PanelLight": 44,
+    "Wall_SolidLight_8_Pilaster": 12,
+    "Wall_SolidLight_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.04,
+    12.0
+   ]
+  },
+  "Wall_Solid_4": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Solid_4_PanelBlue": 44,
+    "Wall_Solid_4_Collision": 12
+   },
+   "size_xyz": [
+    4.0,
+    1.0,
+    12.0
+   ]
+  },
+  "Wall_Window_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Window_8_PanelBlue": 176,
+    "Wall_Window_8_Trim": 188,
+    "Wall_Window_8_Glass": 12,
+    "Wall_Window_8_Snow": 130,
+    "Wall_Window_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.5,
+    12.0
+   ]
+  },
+  "Wall_WindowLit_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_WindowLit_8_PanelBlue": 176,
+    "Wall_WindowLit_8_Trim": 200,
+    "Wall_WindowLit_8_GlassLit": 12,
+    "Wall_WindowLit_8_Snow": 130,
+    "Wall_WindowLit_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.5,
+    12.0
+   ]
+  },
+  "Wall_WindowBig_16": {
+   "category": "struct",
+   "meshes": {
+    "Wall_WindowBig_16_PanelBlue": 176,
+    "Wall_WindowBig_16_Trim": 224,
+    "Wall_WindowBig_16_GlassClear": 12,
+    "Wall_WindowBig_16_Snow": 230,
+    "Wall_WindowBig_16_Collision": 12
+   },
+   "size_xyz": [
+    16.0,
+    1.5,
+    12.0
+   ]
+  },
+  "Wall_Slit_4": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Slit_4_PanelBlue": 176,
+    "Wall_Slit_4_Trim": 176,
+    "Wall_Slit_4_Glass": 12,
+    "Wall_Slit_4_Snow": 60,
+    "Wall_Slit_4_Collision": 12
+   },
+   "size_xyz": [
+    4.0,
+    1.5,
+    12.0
+   ]
+  },
+  "Wall_Door_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Door_8_PanelBlue": 132,
+    "Wall_Door_8_Trim": 168,
+    "Wall_Door_8_PanelNavy": 44,
+    "Wall_Door_8_Glass": 12,
+    "Wall_Door_8_Metal": 24,
+    "Wall_Door_8_Snow": 162,
+    "Wall_Door_8_LampCool": 12,
+    "Wall_Door_8_Accent": 44,
+    "Wall_Door_8_Collision": 36
+   },
+   "size_xyz": [
+    8.0,
+    3.05,
+    12.0
+   ]
+  },
+  "Wall_DoubleDoor_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_DoubleDoor_8_PanelBlue": 132,
+    "Wall_DoubleDoor_8_Trim": 44,
+    "Wall_DoubleDoor_8_PanelNavy": 88,
+    "Wall_DoubleDoor_8_Glass": 24,
+    "Wall_DoubleDoor_8_Metal": 24,
+    "Wall_DoubleDoor_8_Accent": 44,
+    "Wall_DoubleDoor_8_HazardDark": 452,
+    "Wall_DoubleDoor_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.47,
+    12.0
+   ]
+  },
+  "Wall_Louvre_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Louvre_8_PanelBlue": 176,
+    "Wall_Louvre_8_Trim": 36,
+    "Wall_Louvre_8_Metal": 120,
+    "Wall_Louvre_8_Hazard": 12,
+    "Wall_Louvre_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.3,
+    12.0
+   ]
+  },
+  "Wall_Accent_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Accent_8_PanelBlue": 44,
+    "Wall_Accent_8_Pilaster": 12,
+    "Wall_Accent_8_Accent": 44,
+    "Wall_Accent_8_HazardDark": 968,
+    "Wall_Accent_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.19,
+    12.0
+   ]
+  },
+  "Wall_Garage_16": {
+   "category": "struct",
+   "meshes": {
+    "Wall_Garage_16_PanelBlue": 132,
+    "Wall_Garage_16_Trim": 112,
+    "Wall_Garage_16_RollUp": 156,
+    "Wall_Garage_16_Rubber": 12,
+    "Wall_Garage_16_Metal": 36,
+    "Wall_Garage_16_Hazard": 24,
+    "Wall_Garage_16_Snow": 200,
+    "Wall_Garage_16_LampCool": 12,
+    "Wall_Garage_16_Collision": 48
+   },
+   "size_xyz": [
+    16.0,
+    2.15,
+    14.0
+   ]
+  },
+  "Wall_GarageFill_16": {
+   "category": "struct",
+   "meshes": {
+    "Wall_GarageFill_16_PanelBlue": 44,
+    "Wall_GarageFill_16_Pilaster": 36,
+    "Wall_GarageFill_16_Collision": 12
+   },
+   "size_xyz": [
+    16.0,
+    1.04,
+    14.0
+   ]
+  },
+  "Wall_GarageFill_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_GarageFill_8_PanelBlue": 44,
+    "Wall_GarageFill_8_Pilaster": 12,
+    "Wall_GarageFill_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.04,
+    14.0
+   ]
+  },
+  "Wall_GarageWindow_8": {
+   "category": "struct",
+   "meshes": {
+    "Wall_GarageWindow_8_PanelBlue": 176,
+    "Wall_GarageWindow_8_Trim": 188,
+    "Wall_GarageWindow_8_Glass": 12,
+    "Wall_GarageWindow_8_Snow": 130,
+    "Wall_GarageWindow_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.5,
+    14.0
+   ]
+  },
+  "Pilaster_12": {
+   "category": "struct",
+   "meshes": {
+    "Pilaster_12_Pilaster": 44,
+    "Pilaster_12_Collision": 12
+   },
+   "size_xyz": [
+    0.6,
+    0.3,
+    12.0
+   ]
+  },
+  "Pilaster_14": {
+   "category": "struct",
+   "meshes": {
+    "Pilaster_14_Pilaster": 44,
+    "Pilaster_14_Collision": 12
+   },
+   "size_xyz": [
+    0.6,
+    0.3,
+    14.0
+   ]
+  },
+  "Corner_12": {
+   "category": "struct",
+   "meshes": {
+    "Corner_12_Pilaster": 28,
+    "Corner_12_Collision": 12
+   },
+   "size_xyz": [
+    1.6,
+    1.6,
+    12.0
+   ]
+  },
+  "Corner_14": {
+   "category": "struct",
+   "meshes": {
+    "Corner_14_Pilaster": 28,
+    "Corner_14_Collision": 12
+   },
+   "size_xyz": [
+    1.6,
+    1.6,
+    14.0
+   ]
+  },
+  "Band_Base_8": {
+   "category": "struct",
+   "meshes": {
+    "Band_Base_8_Trim": 44,
+    "Band_Base_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    0.3,
+    1.5
+   ]
+  },
+  "Band_Top_8": {
+   "category": "struct",
+   "meshes": {
+    "Band_Top_8_Trim": 44,
+    "Band_Top_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    0.3,
+    1.0
+   ]
+  },
+  "Parapet_8": {
+   "category": "struct",
+   "meshes": {
+    "Parapet_8_PanelLight": 44,
+    "Parapet_8_Trim": 44,
+    "Parapet_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.3,
+    1.8
+   ]
+  },
+  "RoofHatch_4": {
+   "category": "struct",
+   "meshes": {
+    "RoofHatch_4_PanelLight": 44,
+    "RoofHatch_4_Trim": 44,
+    "RoofHatch_4_Metal": 12,
+    "RoofHatch_4_Collision": 12
+   },
+   "size_xyz": [
+    4.2,
+    4.2,
+    1.7
+   ]
+  },
+  "Plinth_8x8": {
+   "category": "struct",
+   "meshes": {
+    "Plinth_8x8_Concrete": 44,
+    "Plinth_8x8_Hazard": 12,
+    "Plinth_8x8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    8.05,
+    4.0
+   ]
+  },
+  "Railing_8": {
+   "category": "struct",
+   "meshes": {
+    "Railing_8_Accent": 152,
+    "Railing_8_Snow": 80,
+    "Railing_8_Collision": 12
+   },
+   "size_xyz": [
+    8.3,
+    0.34,
+    3.8
+   ]
+  },
+  "Railing_4": {
+   "category": "struct",
+   "meshes": {
+    "Railing_4_Accent": 124,
+    "Railing_4_Collision": 12
+   },
+   "size_xyz": [
+    4.3,
+    0.3,
+    3.63
+   ]
+  },
+  "Stair_6": {
+   "category": "struct",
+   "meshes": {
+    "Stair_6_Grate": 352,
+    "Stair_6_Hazard": 96,
+    "Stair_6_Accent": 320,
+    "Stair_6_Snow": 40,
+    "Stair_6_Collision": 12
+   },
+   "size_xyz": [
+    6.0,
+    8.4,
+    7.62
+   ]
+  },
+  "Stair_4": {
+   "category": "struct",
+   "meshes": {
+    "Stair_4_Grate": 352,
+    "Stair_4_Hazard": 96,
+    "Stair_4_Accent": 320,
+    "Stair_4_Snow": 40,
+    "Stair_4_Collision": 12
+   },
+   "size_xyz": [
+    4.0,
+    8.4,
+    7.62
+   ]
+  },
+  "StairTall_4": {
+   "category": "struct",
+   "meshes": {
+    "StairTall_4_Grate": 1056,
+    "StairTall_4_Hazard": 288,
+    "StairTall_4_Accent": 320,
+    "StairTall_4_Snow": 40,
+    "StairTall_4_Collision": 12
+   },
+   "size_xyz": [
+    4.0,
+    22.4,
+    15.61
+   ]
+  },
+  "LadderCage_14": {
+   "category": "struct",
+   "meshes": {
+    "LadderCage_14_Accent": 564,
+    "LadderCage_14_Metal": 540,
+    "LadderCage_14_Collision": 12
+   },
+   "size_xyz": [
+    2.53,
+    1.36,
+    15.5
+   ]
+  },
+  "Catwalk_8": {
+   "category": "struct",
+   "meshes": {
+    "Catwalk_8_Grate": 44,
+    "Catwalk_8_Trim": 24,
+    "Catwalk_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    4.2,
+    0.75
+   ]
+  },
+  "Pipe_8": {
+   "category": "services",
+   "meshes": {
+    "Pipe_8_Metal": 44,
+    "Pipe_8_Trim": 88,
+    "Pipe_8_Snow": 20,
+    "Pipe_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    1.36,
+    1.36
+   ]
+  },
+  "PipeElbow": {
+   "category": "services",
+   "meshes": {
+    "PipeElbow_Metal": 212,
+    "PipeElbow_Collision": 12
+   },
+   "size_xyz": [
+    2.5,
+    1.0,
+    4.0
+   ]
+  },
+  "PipeRack_8": {
+   "category": "services",
+   "meshes": {
+    "PipeRack_8_Trim": 264,
+    "PipeRack_8_Metal": 44,
+    "PipeRack_8_Snow": 60,
+    "PipeRack_8_BarrelBlue": 44,
+    "PipeRack_8_Accent": 44,
+    "PipeRack_8_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    3.8,
+    5.49
+   ]
+  },
+  "DuctRound_8": {
+   "category": "services",
+   "meshes": {
+    "DuctRound_8_Metal": 456,
+    "DuctRound_8_Trim": 24,
+    "DuctRound_8_Snow": 58,
+    "DuctRound_8_Collision": 12
+   },
+   "size_xyz": [
+    8.3,
+    4.24,
+    4.35
+   ]
+  },
+  "DuctElbow": {
+   "category": "services",
+   "meshes": {
+    "DuctElbow_Metal": 476,
+    "DuctElbow_Trim": 12,
+    "DuctElbow_Collision": 12
+   },
+   "size_xyz": [
+    7.0,
+    7.0,
+    4.2
+   ]
+  },
+  "HVAC_Box": {
+   "category": "services",
+   "meshes": {
+    "HVAC_Box_PanelLight": 44,
+    "HVAC_Box_Trim": 204,
+    "HVAC_Box_Grate": 120,
+    "HVAC_Box_Snow": 240,
+    "HVAC_Box_Collision": 12
+   },
+   "size_xyz": [
+    6.3,
+    4.3,
+    4.16
+   ]
+  },
+  "VentMushroom": {
+   "category": "services",
+   "meshes": {
+    "VentMushroom_Metal": 88,
+    "VentMushroom_Snow": 58,
+    "VentMushroom_Collision": 12
+   },
+   "size_xyz": [
+    2.0,
+    2.0,
+    2.91
+   ]
+  },
+  "ExhaustStack": {
+   "category": "services",
+   "meshes": {
+    "ExhaustStack_Trim": 200,
+    "ExhaustStack_Metal": 52,
+    "ExhaustStack_Collision": 12
+   },
+   "size_xyz": [
+    2.0,
+    2.0,
+    6.2
+   ]
+  },
+  "LouvreBox": {
+   "category": "services",
+   "meshes": {
+    "LouvreBox_PanelNavy": 44,
+    "LouvreBox_Trim": 60,
+    "LouvreBox_Snow": 140,
+    "LouvreBox_Collision": 12
+   },
+   "size_xyz": [
+    4.24,
+    3.24,
+    3.58
+   ]
+  },
+  "TankHorizontal": {
+   "category": "services",
+   "meshes": {
+    "TankHorizontal_TankPaint": 1148,
+    "TankHorizontal_Concrete": 40,
+    "TankHorizontal_Trim": 592,
+    "TankHorizontal_Metal": 36,
+    "TankHorizontal_Accent": 56,
+    "TankHorizontal_Snow": 94,
+    "TankHorizontal_Collision": 12
+   },
+   "size_xyz": [
+    16.0,
+    6.16,
+    7.7
+   ]
+  },
+  "TankVertical": {
+   "category": "services",
+   "meshes": {
+    "TankVertical_Concrete": 92,
+    "TankVertical_TankPaint": 308,
+    "TankVertical_Trim": 1420,
+    "TankVertical_Accent": 24,
+    "TankVertical_Metal": 480,
+    "TankVertical_Snow": 158,
+    "TankVertical_Collision": 12
+   },
+   "size_xyz": [
+    8.8,
+    9.0,
+    13.93
+   ]
+  },
+  "Generator": {
+   "category": "services",
+   "meshes": {
+    "Generator_Trim": 260,
+    "Generator_PanelNavy": 44,
+    "Generator_Console": 44,
+    "Generator_ScreenGreen": 12,
+    "Generator_Metal": 36,
+    "Generator_Hazard": 12,
+    "Generator_Snow": 320,
+    "Generator_Collision": 12
+   },
+   "size_xyz": [
+    10.0,
+    5.1,
+    7.5
+   ]
+  },
+  "GasRack": {
+   "category": "services",
+   "meshes": {
+    "GasRack_Trim": 12,
+    "GasRack_Accent": 26,
+    "GasRack_Metal": 188,
+    "GasRack_BarrelBlue": 188,
+    "GasRack_Collision": 12
+   },
+   "size_xyz": [
+    4.1,
+    2.0,
+    4.5
+   ]
+  },
+  "LatticeTower_44": {
+   "category": "comms",
+   "meshes": {
+    "LatticeTower_44_Metal": 1028,
+    "LatticeTower_44_Concrete": 176,
+    "LatticeTower_44_Grate": 24,
+    "LatticeTower_44_Accent": 320,
+    "LatticeTower_44_Snow": 330,
+    "LatticeTower_44_Beacon": 100,
+    "LatticeTower_44_PanelLight": 132,
+    "LatticeTower_44_Trim": 96,
+    "LatticeTower_44_Sign": 160,
+    "LatticeTower_44_Collision": 24
+   },
+   "size_xyz": [
+    9.2,
+    9.2,
+    50.73
+   ]
+  },
+  "DishLarge": {
+   "category": "comms",
+   "meshes": {
+    "DishLarge_Trim": 96,
+    "DishLarge_Sign": 160,
+    "DishLarge_Metal": 112,
+    "DishLarge_Collision": 12
+   },
+   "size_xyz": [
+    7.92,
+    6.69,
+    7.55
+   ]
+  },
+  "DishMedium": {
+   "category": "comms",
+   "meshes": {
+    "DishMedium_Trim": 96,
+    "DishMedium_Sign": 160,
+    "DishMedium_Metal": 112,
+    "DishMedium_Collision": 12
+   },
+   "size_xyz": [
+    4.91,
+    4.28,
+    4.83
+   ]
+  },
+  "DishSmall": {
+   "category": "comms",
+   "meshes": {
+    "DishSmall_Trim": 96,
+    "DishSmall_Sign": 160,
+    "DishSmall_Metal": 112,
+    "DishSmall_Collision": 12
+   },
+   "size_xyz": [
+    2.95,
+    2.68,
+    3.11
+   ]
+  },
+  "WhipAntenna": {
+   "category": "comms",
+   "meshes": {
+    "WhipAntenna_Trim": 44,
+    "WhipAntenna_Metal": 20,
+    "WhipAntenna_Beacon": 36,
+    "WhipAntenna_Collision": 12
+   },
+   "size_xyz": [
+    0.8,
+    0.8,
+    10.12
+   ]
+  },
+  "Mast_20": {
+   "category": "comms",
+   "meshes": {
+    "Mast_20_Concrete": 44,
+    "Mast_20_Metal": 76,
+    "Mast_20_PanelLight": 88,
+    "Mast_20_Beacon": 48,
+    "Mast_20_Collision": 12
+   },
+   "size_xyz": [
+    10.55,
+    12.17,
+    20.35
+   ]
+  },
+  "LampPost": {
+   "category": "lights",
+   "meshes": {
+    "LampPost_Concrete": 44,
+    "LampPost_Trim": 140,
+    "LampPost_LampCool": 12,
+    "LampPost_Snow": 58,
+    "LampPost_Collision": 12
+   },
+   "size_xyz": [
+    1.4,
+    4.56,
+    16.61
+   ]
+  },
+  "WallLight": {
+   "category": "lights",
+   "meshes": {
+    "WallLight_Trim": 44,
+    "WallLight_LampCool": 12,
+    "WallLight_Collision": 12
+   },
+   "size_xyz": [
+    1.4,
+    0.62,
+    0.6
+   ]
+  },
+  "FloodLight": {
+   "category": "lights",
+   "meshes": {
+    "FloodLight_Trim": 64,
+    "FloodLight_LampCool": 12,
+    "FloodLight_Collision": 12
+   },
+   "size_xyz": [
+    2.0,
+    1.31,
+    2.1
+   ]
+  },
+  "Beacon": {
+   "category": "lights",
+   "meshes": {
+    "Beacon_Trim": 36,
+    "Beacon_Beacon": 100,
+    "Beacon_Collision": 12
+   },
+   "size_xyz": [
+    0.67,
+    0.7,
+    0.75
+   ]
+  },
+  "Sign_Frostline": {
+   "category": "lights",
+   "meshes": {
+    "Sign_Frostline_Trim": 44,
+    "Sign_Frostline_Accent": 12,
+    "Sign_Frostline_HazardDark": 1420,
+    "Sign_Frostline_Snow": 330,
+    "Sign_Frostline_Collision": 12
+   },
+   "size_xyz": [
+    16.2,
+    0.66,
+    2.89
+   ]
+  },
+  "Sign_Garage": {
+   "category": "lights",
+   "meshes": {
+    "Sign_Garage_Accent": 44,
+    "Sign_Garage_HazardDark": 1316,
+    "Sign_Garage_Collision": 12
+   },
+   "size_xyz": [
+    6.0,
+    0.4,
+    1.6
+   ]
+  },
+  "Sign_Plate": {
+   "category": "lights",
+   "meshes": {
+    "Sign_Plate_Sign": 44,
+    "Sign_Plate_Hazard": 12,
+    "Sign_Plate_HazardDark": 480,
+    "Sign_Plate_Collision": 12
+   },
+   "size_xyz": [
+    2.0,
+    0.24,
+    2.0
+   ]
+  },
+  "CrateWood_4": {
+   "category": "props",
+   "meshes": {
+    "CrateWood_4_Wood": 192,
+    "CrateWood_4_Snow": 268,
+    "CrateWood_4_Collision": 12
+   },
+   "size_xyz": [
+    4.5,
+    4.5,
+    4.74
+   ]
+  },
+  "CrateWood_6x4": {
+   "category": "props",
+   "meshes": {
+    "CrateWood_6x4_Wood": 192,
+    "CrateWood_6x4_Snow": 364,
+    "CrateWood_6x4_Collision": 12
+   },
+   "size_xyz": [
+    6.5,
+    4.5,
+    4.77
+   ]
+  },
+  "CrateWood_3": {
+   "category": "props",
+   "meshes": {
+    "CrateWood_3_Wood": 192,
+    "CrateWood_3_Snow": 180,
+    "CrateWood_3_Collision": 12
+   },
+   "size_xyz": [
+    3.5,
+    3.5,
+    3.33
+   ]
+  },
+  "CrateMetal_4": {
+   "category": "props",
+   "meshes": {
+    "CrateMetal_4_PanelNavy": 44,
+    "CrateMetal_4_Trim": 88,
+    "CrateMetal_4_Accent": 12,
+    "CrateMetal_4_Snow": 268,
+    "CrateMetal_4_Collision": 12
+   },
+   "size_xyz": [
+    4.4,
+    4.4,
+    4.13
+   ]
+  },
+  "Pallet": {
+   "category": "props",
+   "meshes": {
+    "Pallet_Wood": 96,
+    "Pallet_Collision": 12
+   },
+   "size_xyz": [
+    4.3,
+    4.0,
+    0.55
+   ]
+  },
+  "Barrel": {
+   "category": "props",
+   "meshes": {
+    "Barrel_BarrelBlue": 180,
+    "Barrel_Trim": 60,
+    "Barrel_Metal": 28,
+    "Barrel_Snow": 82,
+    "Barrel_Collision": 12
+   },
+   "size_xyz": [
+    2.32,
+    2.32,
+    3.72
+   ]
+  },
+  "BarrelRed": {
+   "category": "props",
+   "meshes": {
+    "BarrelRed_BarrelRed": 180,
+    "BarrelRed_Trim": 60,
+    "BarrelRed_Collision": 12
+   },
+   "size_xyz": [
+    2.32,
+    2.32,
+    3.3
+   ]
+  },
+  "BarrierYellow_8": {
+   "category": "props",
+   "meshes": {
+    "BarrierYellow_8_Accent": 120,
+    "BarrierYellow_8_Trim": 24,
+    "BarrierYellow_8_Collision": 12
+   },
+   "size_xyz": [
+    8.8,
+    0.8,
+    3.58
+   ]
+  },
+  "Bollard": {
+   "category": "props",
+   "meshes": {
+    "Bollard_Accent": 44,
+    "Bollard_HazardDark": 88,
+    "Bollard_Snow": 58,
+    "Bollard_Collision": 12
+   },
+   "size_xyz": [
+    0.84,
+    0.84,
+    3.74
+   ]
+  },
+  "JerseyBarrier_8": {
+   "category": "props",
+   "meshes": {
+    "JerseyBarrier_8_Concrete": 92,
+    "JerseyBarrier_8_Hazard": 12,
+    "JerseyBarrier_8_Snow": 170,
+    "JerseyBarrier_8_Collision": 12
+   },
+   "size_xyz": [
+    8.04,
+    2.0,
+    3.38
+   ]
+  },
+  "CableReel": {
+   "category": "props",
+   "meshes": {
+    "CableReel_Wood": 136,
+    "CableReel_Rubber": 60,
+    "CableReel_Collision": 12
+   },
+   "size_xyz": [
+    2.44,
+    4.0,
+    3.94
+   ]
+  },
+  "Container_Blue": {
+   "category": "props",
+   "meshes": {
+    "Container_Blue_PanelBlue": 620,
+    "Container_Blue_Trim": 96,
+    "Container_Blue_Metal": 80,
+    "Container_Blue_Sign": 1444,
+    "Container_Blue_Snow": 792,
+    "Container_Blue_Collision": 12
+   },
+   "size_xyz": [
+    20.7,
+    8.7,
+    9.77
+   ]
+  },
+  "Container_Navy": {
+   "category": "props",
+   "meshes": {
+    "Container_Navy_PanelNavy": 620,
+    "Container_Navy_Trim": 96,
+    "Container_Navy_Metal": 80,
+    "Container_Navy_Sign": 1204,
+    "Container_Navy_Snow": 792,
+    "Container_Navy_Collision": 12
+   },
+   "size_xyz": [
+    20.7,
+    8.7,
+    9.73
+   ]
+  },
+  "Container_Rust": {
+   "category": "props",
+   "meshes": {
+    "Container_Rust_BarrelRed": 620,
+    "Container_Rust_Trim": 96,
+    "Container_Rust_Metal": 80,
+    "Container_Rust_Sign": 1104,
+    "Container_Rust_Snow": 792,
+    "Container_Rust_Collision": 12
+   },
+   "size_xyz": [
+    20.7,
+    8.7,
+    9.73
+   ]
+  },
+  "SnowVehicle": {
+   "category": "props",
+   "meshes": {
+    "SnowVehicle_Rubber": 376,
+    "SnowVehicle_Trim": 1876,
+    "SnowVehicle_SnowDirty": 416,
+    "SnowVehicle_PanelLight": 108,
+    "SnowVehicle_PanelBlue": 108,
+    "SnowVehicle_PanelNavy": 44,
+    "SnowVehicle_Glass": 36,
+    "SnowVehicle_Accent": 24,
+    "SnowVehicle_LampCool": 36,
+    "SnowVehicle_Beacon": 36,
+    "SnowVehicle_Snow": 510,
+    "SnowVehicle_Collision": 12
+   },
+   "size_xyz": [
+    15.7,
+    8.4,
+    9.23
+   ]
+  },
+  "FencePanel_8": {
+   "category": "props",
+   "meshes": {
+    "FencePanel_8_Metal": 136,
+    "FencePanel_8_Snow": 60,
+    "FencePanel_8_Fence": 12,
+    "FencePanel_8_Collision": 12
+   },
+   "size_xyz": [
+    8.6,
+    1.23,
+    9.34
+   ]
+  },
+  "GuardBooth": {
+   "category": "props",
+   "meshes": {
+    "GuardBooth_Concrete": 44,
+    "GuardBooth_PanelBlue": 80,
+    "GuardBooth_Glass": 12,
+    "GuardBooth_Trim": 44,
+    "GuardBooth_Hazard": 12,
+    "GuardBooth_Snow": 660,
+    "GuardBooth_LampCool": 12,
+    "GuardBooth_Accent": 86,
+    "GuardBooth_HazardDark": 30,
+    "GuardBooth_Collision": 24
+   },
+   "size_xyz": [
+    25.25,
+    8.1,
+    9.59
+   ]
+  },
+  "OctagonHut": {
+   "category": "props",
+   "meshes": {
+    "OctagonHut_PanelNavy": 96,
+    "OctagonHut_Trim": 364,
+    "OctagonHut_Glass": 24,
+    "OctagonHut_GlassLit": 12,
+    "OctagonHut_PanelLight": 40,
+    "OctagonHut_Metal": 72,
+    "OctagonHut_Snow": 60,
+    "OctagonHut_Collision": 12
+   },
+   "size_xyz": [
+    17.2,
+    17.2,
+    13.4
+   ]
+  },
+  "Console": {
+   "category": "interior",
+   "meshes": {
+    "Console_Trim": 36,
+    "Console_Console": 144,
+    "Console_Accent": 36,
+    "Console_ScreenGreen": 60,
+    "Console_Screen": 36,
+    "Console_Collision": 12
+   },
+   "size_xyz": [
+    6.1,
+    3.2,
+    5.3
+   ]
+  },
+  "Desk": {
+   "category": "interior",
+   "meshes": {
+    "Desk_WoodInt": 44,
+    "Desk_Metal": 84,
+    "Desk_Console": 56,
+    "Desk_Trim": 36,
+    "Desk_Screen": 12,
+    "Desk_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    3.5,
+    5.6
+   ]
+  },
+  "Workbench": {
+   "category": "interior",
+   "meshes": {
+    "Workbench_WoodInt": 144,
+    "Workbench_Console": 136,
+    "Workbench_Cloth": 88,
+    "Workbench_Wood": 88,
+    "Workbench_BarrelBlue": 44,
+    "Workbench_Collision": 12
+   },
+   "size_xyz": [
+    10.0,
+    4.0,
+    4.32
+   ]
+  },
+  "ShelfUnit": {
+   "category": "interior",
+   "meshes": {
+    "ShelfUnit_Metal": 136,
+    "ShelfUnit_WoodInt": 236,
+    "ShelfUnit_Wood": 176,
+    "ShelfUnit_Console": 232,
+    "ShelfUnit_Cloth": 88,
+    "ShelfUnit_Collision": 12
+   },
+   "size_xyz": [
+    6.24,
+    2.04,
+    9.0
+   ]
+  },
+  "Locker": {
+   "category": "interior",
+   "meshes": {
+    "Locker_PanelLight": 44,
+    "Locker_PanelBlue": 12,
+    "Locker_Trim": 36,
+    "Locker_Metal": 12,
+    "Locker_Collision": 12
+   },
+   "size_xyz": [
+    2.0,
+    2.12,
+    7.5
+   ]
+  },
+  "Chair": {
+   "category": "interior",
+   "meshes": {
+    "Chair_Metal": 28,
+    "Chair_Trim": 100,
+    "Chair_Cloth": 88,
+    "Chair_Collision": 12
+   },
+   "size_xyz": [
+    1.91,
+    1.95,
+    4.13
+   ]
+  },
+  "ServerRack": {
+   "category": "interior",
+   "meshes": {
+    "ServerRack_Console": 44,
+    "ServerRack_Trim": 144,
+    "ServerRack_Screen": 48,
+    "ServerRack_ScreenGreen": 96,
+    "ServerRack_Collision": 12
+   },
+   "size_xyz": [
+    2.5,
+    3.1,
+    8.0
+   ]
+  },
+  "CeilingLight": {
+   "category": "interior",
+   "meshes": {
+    "CeilingLight_BeamInt": 44,
+    "CeilingLight_Lamp": 12,
+    "CeilingLight_Collision": 12
+   },
+   "size_xyz": [
+    6.0,
+    2.0,
+    0.32
+   ]
+  },
+  "WallMonitor": {
+   "category": "interior",
+   "meshes": {
+    "WallMonitor_Console": 44,
+    "WallMonitor_Screen": 12,
+    "WallMonitor_Collision": 12
+   },
+   "size_xyz": [
+    5.0,
+    0.22,
+    3.0
+   ]
+  },
+  "Pine_S": {
+   "category": "nature",
+   "meshes": {
+    "Pine_S_Bark": 28,
+    "Pine_S_Pine": 308,
+    "Pine_S_Snow": 280,
+    "Pine_S_Collision": 12
+   },
+   "size_xyz": [
+    8.8,
+    8.89,
+    14.45
+   ]
+  },
+  "Pine_M": {
+   "category": "nature",
+   "meshes": {
+    "Pine_M_Bark": 28,
+    "Pine_M_Pine": 364,
+    "Pine_M_Snow": 336,
+    "Pine_M_Collision": 12
+   },
+   "size_xyz": [
+    13.55,
+    13.24,
+    22.41
+   ]
+  },
+  "Pine_L": {
+   "category": "nature",
+   "meshes": {
+    "Pine_L_Bark": 28,
+    "Pine_L_Pine": 420,
+    "Pine_L_Snow": 392,
+    "Pine_L_Collision": 12
+   },
+   "size_xyz": [
+    18.0,
+    18.29,
+    32.25
+   ]
+  },
+  "Rock_M": {
+   "category": "nature",
+   "meshes": {
+    "Rock_M_Rock": 80,
+    "Rock_M_Snow": 70,
+    "Rock_M_Collision": 12
+   },
+   "size_xyz": [
+    8.9,
+    7.71,
+    7.18
+   ]
+  },
+  "Rock_L": {
+   "category": "nature",
+   "meshes": {
+    "Rock_L_Rock": 80,
+    "Rock_L_Snow": 70,
+    "Rock_L_Collision": 12
+   },
+   "size_xyz": [
+    19.61,
+    14.27,
+    15.25
+   ]
+  },
+  "SnowDrift_S": {
+   "category": "nature",
+   "meshes": {
+    "SnowDrift_S_Snow": 106,
+    "SnowDrift_S_Collision": 12
+   },
+   "size_xyz": [
+    8.0,
+    5.0,
+    1.94
+   ]
+  },
+  "SnowDrift_M": {
+   "category": "nature",
+   "meshes": {
+    "SnowDrift_M_Snow": 268,
+    "SnowDrift_M_Collision": 12
+   },
+   "size_xyz": [
+    16.0,
+    8.0,
+    4.1
+   ]
+  },
+  "SnowDrift_L": {
+   "category": "nature",
+   "meshes": {
+    "SnowDrift_L_Snow": 656,
+    "SnowDrift_L_Collision": 12
+   },
+   "size_xyz": [
+    28.0,
+    12.0,
+    6.29
+   ]
+  },
+  "IcicleRow_4": {
+   "category": "nature",
+   "meshes": {
+    "IcicleRow_4_Ice": 96,
+    "IcicleRow_4_Collision": 12
+   },
+   "size_xyz": [
+    3.42,
+    0.28,
+    1.36
+   ]
+  },
+  "SnowMound_4": {
+   "category": "nature",
+   "meshes": {
+    "SnowMound_4_Snow": 268,
+    "SnowMound_4_Collision": 12
+   },
+   "size_xyz": [
+    4.4,
+    4.4,
+    1.13
+   ]
+  }
+ },
+ "unique": {
+  "A_Research_Terrace_Concrete": 12,
+  "A_Research_Terrace_Snow": 904,
+  "A_Research_Roof_Concrete": 12,
+  "A_Research_Roof_Snow": 3662,
+  "A_Research_Plinth_Concrete": 44,
+  "A_Research_Plinth_Hazard": 12,
+  "AB_Deck_Concrete": 44,
+  "AB_Deck_Hazard": 12,
+  "B_LabAnnex_Roof_Concrete": 12,
+  "B_LabAnnex_Roof_Snow": 4958,
+  "B_LabAnnex_Roof_PanelLight": 44,
+  "B_LabAnnex_Roof_Trim": 44,
+  "B_LabAnnex_Roof_Glass": 24,
+  "B_LabAnnex_Roof_GlassLit": 12,
+  "B_LabAnnex_Plinth_Concrete": 44,
+  "B_LabAnnex_Plinth_Hazard": 12,
+  "BC_Link_PanelLight": 44,
+  "BC_Link_Trim": 44,
+  "BC_Link_Glass": 24,
+  "BC_Link_GlassLit": 12,
+  "BC_Link_Concrete": 42,
+  "BC_Link_Snow": 484,
+  "C_Comms_Roof_Concrete": 12,
+  "C_Comms_Roof_Snow": 3772,
+  "C_Comms_Plinth_Concrete": 44,
+  "C_Comms_Plinth_Hazard": 12,
+  "D_Garage_Roof_Concrete": 12,
+  "D_Garage_Roof_Snow": 4686,
+  "E_VehicleBay_Roof_Concrete": 12,
+  "E_VehicleBay_Roof_Snow": 3366,
+  "F_Generator_Roof_Concrete": 12,
+  "F_Generator_Roof_Snow": 2802,
+  "G_CentralOps_Roof_Concrete": 12,
+  "G_CentralOps_Roof_Snow": 5356,
+  "G_CentralOps_Roof_PanelLight": 44,
+  "G_CentralOps_Roof_Trim": 44,
+  "G_CentralOps_Roof_Glass": 24,
+  "G_CentralOps_Roof_GlassLit": 24,
+  "G_CentralOps_Plinth_Concrete": 44,
+  "G_CentralOps_Plinth_Hazard": 12,
+  "G_CentralOps_Steps_Concrete": 352,
+  "H_HabHut_Roof_Concrete": 12,
+  "H_HabHut_Roof_Snow": 2286,
+  "Terrain_00_Snow": 3038,
+  "Terrain_00_Rock": 152,
+  "Terrain_01_Snow": 2874,
+  "Terrain_01_Rock": 168,
+  "Terrain_02_Snow": 976,
+  "Terrain_02_Rock": 2214,
+  "Terrain_10_Snow": 3008,
+  "Terrain_10_Rock": 108,
+  "Terrain_11_Snow": 2964,
+  "Terrain_12_Snow": 2100,
+  "Terrain_12_Rock": 1016,
+  "Terrain_20_Snow": 2960,
+  "Terrain_20_Rock": 74,
+  "Terrain_21_Snow": 2886,
+  "Terrain_22_Snow": 2346,
+  "Terrain_22_Rock": 688,
+  "Terrain_30_Snow": 3118,
+  "Terrain_30_Rock": 154,
+  "Terrain_31_Snow": 3042,
+  "Terrain_31_Rock": 78,
+  "Terrain_32_Snow": 3118,
+  "Terrain_32_Rock": 154,
+  "Roads_Road": 104,
+  "Roads_Paint": 178,
+  "Backdrop_Mountains_Snow": 2674,
+  "Backdrop_Mountains_Rock": 494,
+  "A_Interior_Shell_FloorInt": 12,
+  "A_Interior_Shell_MatInt": 12,
+  "A_Interior_Shell_CeilInt": 12,
+  "A_Interior_Shell_BeamInt": 36,
+  "A_Interior_Shell_WallInt": 406,
+  "A_Interior_Shell_WoodInt": 124,
+  "A_Interior_Shell_WainInt": 48,
+  "A_Interior_Shell_Metal": 20
+ },
+ "groups": {
+  "A_Research": 181,
+  "B_LabAnnex": 113,
+  "C_Comms": 105,
+  "D_Garage": 123,
+  "E_VehicleBay": 79,
+  "F_Generator": 70,
+  "G_CentralOps": 106,
+  "H_HabHut": 58,
+  "A_Interior": 26,
+  "Yard": 177,
+  "Drifts": 5,
+  "Trees": 117
+ },
+ "textures": [
+  "T_Accent.png",
+  "T_Bark.png",
+  "T_BarrelBlue.png",
+  "T_BarrelRed.png",
+  "T_Beacon.png",
+  "T_BeamInt.png",
+  "T_CeilInt.png",
+  "T_Cloth.png",
+  "T_Concrete.png",
+  "T_Console.png",
+  "T_Fence.png",
+  "T_FloorInt.png",
+  "T_Glass.png",
+  "T_GlassClear.png",
+  "T_GlassLit.png",
+  "T_Grate.png",
+  "T_Hazard.png",
+  "T_HazardDark.png",
+  "T_Ice.png",
+  "T_Lamp.png",
+  "T_LampCool.png",
+  "T_MatInt.png",
+  "T_Metal.png",
+  "T_Paint.png",
+  "T_PanelBlue.png",
+  "T_PanelLight.png",
+  "T_PanelNavy.png",
+  "T_Pilaster.png",
+  "T_Pine.png",
+  "T_Road.png",
+  "T_Rock.png",
+  "T_RollUp.png",
+  "T_Rubber.png",
+  "T_Screen.png",
+  "T_ScreenGreen.png",
+  "T_Sign.png",
+  "T_Snow.png",
+  "T_SnowDirty.png",
+  "T_Studio.png",
+  "T_TankPaint.png",
+  "T_Trim.png",
+  "T_WainInt.png",
+  "T_WallInt.png",
+  "T_Wood.png",
+  "T_WoodInt.png"
+ ]
+}

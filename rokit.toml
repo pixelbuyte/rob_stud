@@ -1,0 +1,3 @@
+# Toolchain pins. Install Rokit (https://github.com/rojo-rbx/rokit), then run `rokit install` here.
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"

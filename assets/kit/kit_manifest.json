@@ -1,0 +1,251 @@
+{
+  "unit": "stud",
+  "blender_up": "+Z",
+  "front": "-Y (Blender front view)",
+  "origin": "bottom-center",
+  "modules": {
+    "WallPanel": {
+      "file": "WallPanel.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Concrete",
+        "Enamel",
+        "Sign",
+        "Dark",
+        "Neon"
+      ],
+      "triangles": 1196
+    },
+    "FloorTrim": {
+      "file": "FloorTrim.glb",
+      "size": [
+        8,
+        0.5,
+        2
+      ],
+      "roles": [
+        "Concrete",
+        "Enamel",
+        "Dark",
+        "Water"
+      ],
+      "triangles": 740
+    },
+    "Railing": {
+      "file": "Railing.glb",
+      "size": [
+        8,
+        3.5,
+        0.5
+      ],
+      "roles": [
+        "Metal",
+        "Neon",
+        "Blue"
+      ],
+      "triangles": 284
+    },
+    "PipeBank": {
+      "file": "PipeBank.glb",
+      "size": [
+        8,
+        3,
+        1.5
+      ],
+      "roles": [
+        "Metal",
+        "Dark",
+        "Neon",
+        "Rust"
+      ],
+      "triangles": 1416
+    },
+    "BridgeDeckSkin": {
+      "file": "BridgeDeckSkin.glb",
+      "size": [
+        12,
+        1.6,
+        16
+      ],
+      "roles": [
+        "Metal",
+        "Grate",
+        "Dark",
+        "Neon",
+        "Hazard"
+      ],
+      "triangles": 2044
+    },
+    "ShutterSkin": {
+      "file": "ShutterSkin.glb",
+      "size": [
+        6,
+        10,
+        0.8
+      ],
+      "roles": [
+        "Metal",
+        "Dark",
+        "Neon"
+      ],
+      "triangles": 884
+    },
+    "SignalLamp": {
+      "file": "SignalLamp.glb",
+      "size": [
+        2,
+        4,
+        1.5
+      ],
+      "roles": [
+        "Metal",
+        "Dark",
+        "Neon"
+      ],
+      "triangles": 776
+    },
+    "SubwayCarShell": {
+      "file": "SubwayCarShell.glb",
+      "size": [
+        30,
+        10,
+        10
+      ],
+      "roles": [
+        "Metal",
+        "Grate",
+        "Dark",
+        "Neon",
+        "Glass",
+        "Paint",
+        "Rust"
+      ],
+      "triangles": 4500
+    },
+    "StoneArch": {
+      "file": "StoneArch.glb",
+      "size": [
+        8,
+        10,
+        2
+      ],
+      "roles": [
+        "Concrete",
+        "Stone"
+      ],
+      "triangles": 936
+    },
+    "StonePanel": {
+      "file": "StonePanel.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Concrete",
+        "Enamel",
+        "Neon",
+        "Stone",
+        "Blue"
+      ],
+      "triangles": 1120
+    },
+    "PavingTile": {
+      "file": "PavingTile.glb",
+      "size": [
+        16,
+        0.3,
+        16
+      ],
+      "roles": [
+        "Concrete",
+        "Terracotta"
+      ],
+      "triangles": 960
+    },
+    "SignalBooth": {
+      "file": "SignalBooth.glb",
+      "size": [
+        6,
+        8,
+        6
+      ],
+      "roles": [
+        "Concrete",
+        "Metal",
+        "Dark",
+        "Neon",
+        "Glass",
+        "Stone",
+        "Terracotta",
+        "Blue",
+        "Hazard"
+      ],
+      "triangles": 1892
+    },
+    "WarningLamp": {
+      "file": "WarningLamp.glb",
+      "size": [
+        1.2,
+        1.6,
+        1.2
+      ],
+      "roles": [
+        "Metal",
+        "Dark",
+        "Neon"
+      ],
+      "triangles": 822
+    },
+    "Planter": {
+      "file": "Planter.glb",
+      "size": [
+        8,
+        3,
+        3
+      ],
+      "roles": [
+        "Dark",
+        "Stone",
+        "Foliage"
+      ],
+      "triangles": 984
+    },
+    "TicketKiosk": {
+      "file": "TicketKiosk.glb",
+      "size": [
+        3,
+        7,
+        3
+      ],
+      "roles": [
+        "Enamel",
+        "Dark",
+        "Neon",
+        "Glass",
+        "Stone",
+        "Blue"
+      ],
+      "triangles": 308
+    },
+    "Awning": {
+      "file": "Awning.glb",
+      "size": [
+        10,
+        1.5,
+        5
+      ],
+      "roles": [
+        "Neon",
+        "Terracotta",
+        "Blue"
+      ],
+      "triangles": 172
+    }
+  }
+}

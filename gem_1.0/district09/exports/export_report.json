@@ -1,0 +1,5084 @@
+{
+ "tri_limit": 20000,
+ "kit": {
+  "AC_Wall": {
+   "file": "exports\\kit\\AC_Wall.glb",
+   "bytes": 722512,
+   "meshes": [
+    {
+     "mesh": "AC_Wall_galv",
+     "material": "galv",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "AC_Wall_metal_dark",
+     "material": "metal_dark",
+     "tris": 112,
+     "ok": true
+    },
+    {
+     "mesh": "AC_Wall_metal_grey",
+     "material": "metal_grey",
+     "tris": 100,
+     "ok": true
+    }
+   ],
+   "tris": 256,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Awning_16": {
+   "file": "exports\\kit\\Awning_16.glb",
+   "bytes": 494916,
+   "meshes": [
+    {
+     "mesh": "Awning_16_awning_red",
+     "material": "awning_red",
+     "tris": 204,
+     "ok": true
+    },
+    {
+     "mesh": "Awning_16_metal_dark",
+     "material": "metal_dark",
+     "tris": 80,
+     "ok": true
+    }
+   ],
+   "tris": 284,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Awning_Box_8": {
+   "file": "exports\\kit\\Awning_Box_8.glb",
+   "bytes": 546444,
+   "meshes": [
+    {
+     "mesh": "Awning_Box_8_metal_dark",
+     "material": "metal_dark",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "Awning_Box_8_metal_grey",
+     "material": "metal_grey",
+     "tris": 88,
+     "ok": true
+    }
+   ],
+   "tris": 112,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Band_4": {
+   "file": "exports\\kit\\Band_4.glb",
+   "bytes": 656260,
+   "meshes": [
+    {
+     "mesh": "Band_4_trim",
+     "material": "trim",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 12,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Band_8": {
+   "file": "exports\\kit\\Band_8.glb",
+   "bytes": 656260,
+   "meshes": [
+    {
+     "mesh": "Band_8_trim",
+     "material": "trim",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 12,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Barrier": {
+   "file": "exports\\kit\\Barrier.glb",
+   "bytes": 283248,
+   "meshes": [
+    {
+     "mesh": "Barrier_hazard",
+     "material": "hazard",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Barrier_metal_grey",
+     "material": "metal_grey",
+     "tris": 24,
+     "ok": true
+    }
+   ],
+   "tris": 112,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Basket": {
+   "file": "exports\\kit\\Basket.glb",
+   "bytes": 558412,
+   "meshes": [
+    {
+     "mesh": "Basket_fabric",
+     "material": "fabric",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Basket_metal_dark",
+     "material": "metal_dark",
+     "tris": 28,
+     "ok": true
+    }
+   ],
+   "tris": 64,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Bed": {
+   "file": "exports\\kit\\Bed.glb",
+   "bytes": 1052824,
+   "meshes": [
+    {
+     "mesh": "Bed_fabric",
+     "material": "fabric",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Bed_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Bed_wood_dark",
+     "material": "wood_dark",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Bed_wood_light",
+     "material": "wood_light",
+     "tris": 264,
+     "ok": true
+    }
+   ],
+   "tris": 528,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Bench": {
+   "file": "exports\\kit\\Bench.glb",
+   "bytes": 738100,
+   "meshes": [
+    {
+     "mesh": "Bench_metal_dark",
+     "material": "metal_dark",
+     "tris": 344,
+     "ok": true
+    },
+    {
+     "mesh": "Bench_wood_bench",
+     "material": "wood_bench",
+     "tris": 220,
+     "ok": true
+    }
+   ],
+   "tris": 564,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Billboard": {
+   "file": "exports\\kit\\Billboard.glb",
+   "bytes": 869160,
+   "meshes": [
+    {
+     "mesh": "Billboard_grate",
+     "material": "grate",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Billboard_metal_dark",
+     "material": "metal_dark",
+     "tris": 168,
+     "ok": true
+    },
+    {
+     "mesh": "Billboard_sign_cream",
+     "material": "sign_cream",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Billboard_sign_red",
+     "material": "sign_red",
+     "tris": 120,
+     "ok": true
+    },
+    {
+     "mesh": "Billboard_sign_text_dark",
+     "material": "sign_text_dark",
+     "tris": 836,
+     "ok": true
+    },
+    {
+     "mesh": "Billboard_sign_text_red",
+     "material": "sign_text_red",
+     "tris": 992,
+     "ok": true
+    }
+   ],
+   "tris": 2140,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Car_Burned": {
+   "file": "exports\\kit\\Car_Burned.glb",
+   "bytes": 1491680,
+   "meshes": [
+    {
+     "mesh": "Car_Burned_black",
+     "material": "black",
+     "tris": 324,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Burned_burnt",
+     "material": "burnt",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Burned_rust",
+     "material": "rust",
+     "tris": 520,
+     "ok": true
+    }
+   ],
+   "tris": 880,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Car_Sedan": {
+   "file": "exports\\kit\\Car_Sedan.glb",
+   "bytes": 633556,
+   "meshes": [
+    {
+     "mesh": "Car_Sedan_black",
+     "material": "black",
+     "tris": 240,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_car_beige",
+     "material": "car_beige",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_chrome",
+     "material": "chrome",
+     "tris": 288,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_glass",
+     "material": "glass",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_metal_dark",
+     "material": "metal_dark",
+     "tris": 68,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_rubber",
+     "material": "rubber",
+     "tris": 496,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_sign_red",
+     "material": "sign_red",
+     "tris": 88,
+     "ok": true
+    }
+   ],
+   "tris": 1376,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Car_Sedan_Blue": {
+   "file": "exports\\kit\\Car_Sedan_Blue.glb",
+   "bytes": 536296,
+   "meshes": [
+    {
+     "mesh": "Car_Sedan_Blue_black",
+     "material": "black",
+     "tris": 240,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_Blue_car_blue",
+     "material": "car_blue",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_Blue_chrome",
+     "material": "chrome",
+     "tris": 288,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_Blue_glass",
+     "material": "glass",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_Blue_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_Blue_metal_dark",
+     "material": "metal_dark",
+     "tris": 68,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_Blue_rubber",
+     "material": "rubber",
+     "tris": 496,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Sedan_Blue_sign_red",
+     "material": "sign_red",
+     "tris": 88,
+     "ok": true
+    }
+   ],
+   "tris": 1376,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Car_Van": {
+   "file": "exports\\kit\\Car_Van.glb",
+   "bytes": 812988,
+   "meshes": [
+    {
+     "mesh": "Car_Van_black",
+     "material": "black",
+     "tris": 240,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_car_white",
+     "material": "car_white",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_chrome",
+     "material": "chrome",
+     "tris": 288,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_glass",
+     "material": "glass",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_metal_dark",
+     "material": "metal_dark",
+     "tris": 68,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_metal_grey",
+     "material": "metal_grey",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_rubber",
+     "material": "rubber",
+     "tris": 496,
+     "ok": true
+    },
+    {
+     "mesh": "Car_Van_sign_red",
+     "material": "sign_red",
+     "tris": 88,
+     "ok": true
+    }
+   ],
+   "tris": 1384,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "CardboardBox": {
+   "file": "exports\\kit\\CardboardBox.glb",
+   "bytes": 63740,
+   "meshes": [
+    {
+     "mesh": "CardboardBox_cardboard",
+     "material": "cardboard",
+     "tris": 56,
+     "ok": true
+    }
+   ],
+   "tris": 56,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Chair": {
+   "file": "exports\\kit\\Chair.glb",
+   "bytes": 330552,
+   "meshes": [
+    {
+     "mesh": "Chair_wood_dark",
+     "material": "wood_dark",
+     "tris": 352,
+     "ok": true
+    }
+   ],
+   "tris": 352,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Cone": {
+   "file": "exports\\kit\\Cone.glb",
+   "bytes": 9404,
+   "meshes": [
+    {
+     "mesh": "Cone_sign_red",
+     "material": "sign_red",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Cone_sign_text_white",
+     "material": "sign_text_white",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 132,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Crate": {
+   "file": "exports\\kit\\Crate.glb",
+   "bytes": 720840,
+   "meshes": [
+    {
+     "mesh": "Crate_wood_bench",
+     "material": "wood_bench",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "Crate_wood_light",
+     "material": "wood_light",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 220,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Curtain": {
+   "file": "exports\\kit\\Curtain.glb",
+   "bytes": 318924,
+   "meshes": [
+    {
+     "mesh": "Curtain_curtain",
+     "material": "curtain",
+     "tris": 16,
+     "ok": true
+    },
+    {
+     "mesh": "Curtain_wood_dark",
+     "material": "wood_dark",
+     "tris": 20,
+     "ok": true
+    }
+   ],
+   "tris": 36,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "DiningTable": {
+   "file": "exports\\kit\\DiningTable.glb",
+   "bytes": 690336,
+   "meshes": [
+    {
+     "mesh": "DiningTable_wood_dark",
+     "material": "wood_dark",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "DiningTable_wood_light",
+     "material": "wood_light",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 220,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Door_Metal": {
+   "file": "exports\\kit\\Door_Metal.glb",
+   "bytes": 557304,
+   "meshes": [
+    {
+     "mesh": "Door_Metal_chrome",
+     "material": "chrome",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Metal_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Metal_metal_dark",
+     "material": "metal_dark",
+     "tris": 168,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Metal_metal_grey",
+     "material": "metal_grey",
+     "tris": 88,
+     "ok": true
+    }
+   ],
+   "tris": 344,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Door_Res": {
+   "file": "exports\\kit\\Door_Res.glb",
+   "bytes": 1611144,
+   "meshes": [
+    {
+     "mesh": "Door_Res_chrome",
+     "material": "chrome",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Res_concrete",
+     "material": "concrete",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Res_frame_dark",
+     "material": "frame_dark",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Res_glass",
+     "material": "glass",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Res_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Door_Res_wood_dark",
+     "material": "wood_dark",
+     "tris": 220,
+     "ok": true
+    }
+   ],
+   "tris": 540,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Downpipe_11": {
+   "file": "exports\\kit\\Downpipe_11.glb",
+   "bytes": 546244,
+   "meshes": [
+    {
+     "mesh": "Downpipe_11_metal_dark",
+     "material": "metal_dark",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Downpipe_11_metal_grey",
+     "material": "metal_grey",
+     "tris": 28,
+     "ok": true
+    }
+   ],
+   "tris": 116,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Downpipe_Shoe": {
+   "file": "exports\\kit\\Downpipe_Shoe.glb",
+   "bytes": 174760,
+   "meshes": [
+    {
+     "mesh": "Downpipe_Shoe_metal_grey",
+     "material": "metal_grey",
+     "tris": 48,
+     "ok": true
+    }
+   ],
+   "tris": 48,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Duct_8": {
+   "file": "exports\\kit\\Duct_8.glb",
+   "bytes": 547348,
+   "meshes": [
+    {
+     "mesh": "Duct_8_galv",
+     "material": "galv",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "Duct_8_metal_dark",
+     "material": "metal_dark",
+     "tris": 36,
+     "ok": true
+    }
+   ],
+   "tris": 212,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Duct_Elbow": {
+   "file": "exports\\kit\\Duct_Elbow.glb",
+   "bytes": 346588,
+   "meshes": [
+    {
+     "mesh": "Duct_Elbow_galv",
+     "material": "galv",
+     "tris": 130,
+     "ok": true
+    },
+    {
+     "mesh": "Duct_Elbow_metal_grey",
+     "material": "metal_grey",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 174,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Dumpster": {
+   "file": "exports\\kit\\Dumpster.glb",
+   "bytes": 881668,
+   "meshes": [
+    {
+     "mesh": "Dumpster_dumpster",
+     "material": "dumpster",
+     "tris": 144,
+     "ok": true
+    },
+    {
+     "mesh": "Dumpster_metal_dark",
+     "material": "metal_dark",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Dumpster_plastic_grey",
+     "material": "plastic_grey",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Dumpster_rubber",
+     "material": "rubber",
+     "tris": 112,
+     "ok": true
+    }
+   ],
+   "tris": 432,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "ElecBox": {
+   "file": "exports\\kit\\ElecBox.glb",
+   "bytes": 552888,
+   "meshes": [
+    {
+     "mesh": "ElecBox_glass",
+     "material": "glass",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "ElecBox_metal_dark",
+     "material": "metal_dark",
+     "tris": 52,
+     "ok": true
+    },
+    {
+     "mesh": "ElecBox_metal_grey",
+     "material": "metal_grey",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 228,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FE_Ladder": {
+   "file": "exports\\kit\\FE_Ladder.glb",
+   "bytes": 409768,
+   "meshes": [
+    {
+     "mesh": "FE_Ladder_fe_metal",
+     "material": "fe_metal",
+     "tris": 328,
+     "ok": true
+    }
+   ],
+   "tris": 328,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FE_Landing_A": {
+   "file": "exports\\kit\\FE_Landing_A.glb",
+   "bytes": 858376,
+   "meshes": [
+    {
+     "mesh": "FE_Landing_A_fe_metal",
+     "material": "fe_metal",
+     "tris": 1060,
+     "ok": true
+    },
+    {
+     "mesh": "FE_Landing_A_grate",
+     "material": "grate",
+     "tris": 36,
+     "ok": true
+    }
+   ],
+   "tris": 1096,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FE_Landing_B": {
+   "file": "exports\\kit\\FE_Landing_B.glb",
+   "bytes": 858376,
+   "meshes": [
+    {
+     "mesh": "FE_Landing_B_fe_metal",
+     "material": "fe_metal",
+     "tris": 1060,
+     "ok": true
+    },
+    {
+     "mesh": "FE_Landing_B_grate",
+     "material": "grate",
+     "tris": 36,
+     "ok": true
+    }
+   ],
+   "tris": 1096,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FE_Landing_Top": {
+   "file": "exports\\kit\\FE_Landing_Top.glb",
+   "bytes": 857992,
+   "meshes": [
+    {
+     "mesh": "FE_Landing_Top_fe_metal",
+     "material": "fe_metal",
+     "tris": 1060,
+     "ok": true
+    },
+    {
+     "mesh": "FE_Landing_Top_grate",
+     "material": "grate",
+     "tris": 34,
+     "ok": true
+    }
+   ],
+   "tris": 1094,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FE_Stair_L": {
+   "file": "exports\\kit\\FE_Stair_L.glb",
+   "bytes": 816764,
+   "meshes": [
+    {
+     "mesh": "FE_Stair_L_fe_metal",
+     "material": "fe_metal",
+     "tris": 140,
+     "ok": true
+    },
+    {
+     "mesh": "FE_Stair_L_grate",
+     "material": "grate",
+     "tris": 156,
+     "ok": true
+    }
+   ],
+   "tris": 296,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FE_Stair_R": {
+   "file": "exports\\kit\\FE_Stair_R.glb",
+   "bytes": 816796,
+   "meshes": [
+    {
+     "mesh": "FE_Stair_R_fe_metal",
+     "material": "fe_metal",
+     "tris": 140,
+     "ok": true
+    },
+    {
+     "mesh": "FE_Stair_R_grate",
+     "material": "grate",
+     "tris": 156,
+     "ok": true
+    }
+   ],
+   "tris": 296,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Fridge": {
+   "file": "exports\\kit\\Fridge.glb",
+   "bytes": 83312,
+   "meshes": [
+    {
+     "mesh": "Fridge_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Fridge_cabinet",
+     "material": "cabinet",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Fridge_chrome",
+     "material": "chrome",
+     "tris": 88,
+     "ok": true
+    }
+   ],
+   "tris": 144,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "GarageBay": {
+   "file": "exports\\kit\\GarageBay.glb",
+   "bytes": 1378364,
+   "meshes": [
+    {
+     "mesh": "GarageBay_brick_red",
+     "material": "brick_red",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "GarageBay_metal_dark",
+     "material": "metal_dark",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "GarageBay_metal_grey",
+     "material": "metal_grey",
+     "tris": 1188,
+     "ok": true
+    }
+   ],
+   "tris": 1320,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Hydrant": {
+   "file": "exports\\kit\\Hydrant.glb",
+   "bytes": 12260,
+   "meshes": [
+    {
+     "mesh": "Hydrant_sign_red",
+     "material": "sign_red",
+     "tris": 210,
+     "ok": true
+    }
+   ],
+   "tris": 210,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Island": {
+   "file": "exports\\kit\\Island.glb",
+   "bytes": 443992,
+   "meshes": [
+    {
+     "mesh": "Island_cabinet",
+     "material": "cabinet",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Island_wood_light",
+     "material": "wood_light",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 88,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "KitchenBase": {
+   "file": "exports\\kit\\KitchenBase.glb",
+   "bytes": 455696,
+   "meshes": [
+    {
+     "mesh": "KitchenBase_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "KitchenBase_cabinet",
+     "material": "cabinet",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "KitchenBase_chrome",
+     "material": "chrome",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "KitchenBase_wood_light",
+     "material": "wood_light",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 300,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "KitchenSink": {
+   "file": "exports\\kit\\KitchenSink.glb",
+   "bytes": 459284,
+   "meshes": [
+    {
+     "mesh": "KitchenSink_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "KitchenSink_cabinet",
+     "material": "cabinet",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "KitchenSink_chrome",
+     "material": "chrome",
+     "tris": 104,
+     "ok": true
+    },
+    {
+     "mesh": "KitchenSink_wood_light",
+     "material": "wood_light",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 380,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "KitchenUpper": {
+   "file": "exports\\kit\\KitchenUpper.glb",
+   "bytes": 83216,
+   "meshes": [
+    {
+     "mesh": "KitchenUpper_cabinet",
+     "material": "cabinet",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "KitchenUpper_chrome",
+     "material": "chrome",
+     "tris": 24,
+     "ok": true
+    }
+   ],
+   "tris": 156,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "LaundryLine": {
+   "file": "exports\\kit\\LaundryLine.glb",
+   "bytes": 730980,
+   "meshes": [
+    {
+     "mesh": "LaundryLine_fabric",
+     "material": "fabric",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "LaundryLine_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "LaundryLine_metal_dark",
+     "material": "metal_dark",
+     "tris": 128,
+     "ok": true
+    },
+    {
+     "mesh": "LaundryLine_sign_blue",
+     "material": "sign_blue",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "LaundryLine_sign_red",
+     "material": "sign_red",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 188,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Manhole": {
+   "file": "exports\\kit\\Manhole.glb",
+   "bytes": 1134344,
+   "meshes": [
+    {
+     "mesh": "Manhole_metal_dark",
+     "material": "metal_dark",
+     "tris": 76,
+     "ok": true
+    },
+    {
+     "mesh": "Manhole_rust",
+     "material": "rust",
+     "tris": 84,
+     "ok": true
+    }
+   ],
+   "tris": 160,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Microwave": {
+   "file": "exports\\kit\\Microwave.glb",
+   "bytes": 6036,
+   "meshes": [
+    {
+     "mesh": "Microwave_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Microwave_paint_white",
+     "material": "paint_white",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 56,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "NewsBox": {
+   "file": "exports\\kit\\NewsBox.glb",
+   "bytes": 378780,
+   "meshes": [
+    {
+     "mesh": "NewsBox_glass",
+     "material": "glass",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "NewsBox_metal_dark",
+     "material": "metal_dark",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "NewsBox_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 144,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Nightstand": {
+   "file": "exports\\kit\\Nightstand.glb",
+   "bytes": 686892,
+   "meshes": [
+    {
+     "mesh": "Nightstand_chrome",
+     "material": "chrome",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Nightstand_wood_dark",
+     "material": "wood_dark",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Nightstand_wood_light",
+     "material": "wood_light",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 100,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Pallet": {
+   "file": "exports\\kit\\Pallet.glb",
+   "bytes": 381160,
+   "meshes": [
+    {
+     "mesh": "Pallet_wood_light",
+     "material": "wood_light",
+     "tris": 352,
+     "ok": true
+    }
+   ],
+   "tris": 352,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Pendant": {
+   "file": "exports\\kit\\Pendant.glb",
+   "bytes": 376872,
+   "meshes": [
+    {
+     "mesh": "Pendant_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Pendant_lamp_warm",
+     "material": "lamp_warm",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Pendant_metal_dark",
+     "material": "metal_dark",
+     "tris": 24,
+     "ok": true
+    }
+   ],
+   "tris": 80,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "PictureFrame": {
+   "file": "exports\\kit\\PictureFrame.glb",
+   "bytes": 485328,
+   "meshes": [
+    {
+     "mesh": "PictureFrame_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "PictureFrame_sign_cream",
+     "material": "sign_cream",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "PictureFrame_wood_dark",
+     "material": "wood_dark",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 68,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Plant": {
+   "file": "exports\\kit\\Plant.glb",
+   "bytes": 6040,
+   "meshes": [
+    {
+     "mesh": "Plant_ceramic",
+     "material": "ceramic",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Plant_plant",
+     "material": "plant",
+     "tris": 14,
+     "ok": true
+    }
+   ],
+   "tris": 50,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Pole_Wood": {
+   "file": "exports\\kit\\Pole_Wood.glb",
+   "bytes": 713952,
+   "meshes": [
+    {
+     "mesh": "Pole_Wood_ceramic",
+     "material": "ceramic",
+     "tris": 224,
+     "ok": true
+    },
+    {
+     "mesh": "Pole_Wood_metal_dark",
+     "material": "metal_dark",
+     "tris": 168,
+     "ok": true
+    },
+    {
+     "mesh": "Pole_Wood_wood_pole",
+     "material": "wood_pole",
+     "tris": 124,
+     "ok": true
+    }
+   ],
+   "tris": 516,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Quoin_11": {
+   "file": "exports\\kit\\Quoin_11.glb",
+   "bytes": 687640,
+   "meshes": [
+    {
+     "mesh": "Quoin_11_trim",
+     "material": "trim",
+     "tris": 844,
+     "ok": true
+    }
+   ],
+   "tris": 844,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Quoin_13": {
+   "file": "exports\\kit\\Quoin_13.glb",
+   "bytes": 694028,
+   "meshes": [
+    {
+     "mesh": "Quoin_13_trim",
+     "material": "trim",
+     "tris": 1012,
+     "ok": true
+    }
+   ],
+   "tris": 1012,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "RangeHood": {
+   "file": "exports\\kit\\RangeHood.glb",
+   "bytes": 5252,
+   "meshes": [
+    {
+     "mesh": "RangeHood_chrome",
+     "material": "chrome",
+     "tris": 60,
+     "ok": true
+    }
+   ],
+   "tris": 60,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Roof_AC": {
+   "file": "exports\\kit\\Roof_AC.glb",
+   "bytes": 727100,
+   "meshes": [
+    {
+     "mesh": "Roof_AC_galv",
+     "material": "galv",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Roof_AC_metal_dark",
+     "material": "metal_dark",
+     "tris": 164,
+     "ok": true
+    },
+    {
+     "mesh": "Roof_AC_metal_grey",
+     "material": "metal_grey",
+     "tris": 152,
+     "ok": true
+    }
+   ],
+   "tris": 360,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Roof_Bulkhead": {
+   "file": "exports\\kit\\Roof_Bulkhead.glb",
+   "bytes": 2031072,
+   "meshes": [
+    {
+     "mesh": "Roof_Bulkhead_brick_brown",
+     "material": "brick_brown",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Roof_Bulkhead_metal_dark",
+     "material": "metal_dark",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Roof_Bulkhead_metal_grey",
+     "material": "metal_grey",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Roof_Bulkhead_trim",
+     "material": "trim",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 176,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Roof_Pipe": {
+   "file": "exports\\kit\\Roof_Pipe.glb",
+   "bytes": 374760,
+   "meshes": [
+    {
+     "mesh": "Roof_Pipe_metal_dark",
+     "material": "metal_dark",
+     "tris": 84,
+     "ok": true
+    }
+   ],
+   "tris": 84,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Roof_Vent": {
+   "file": "exports\\kit\\Roof_Vent.glb",
+   "bytes": 542452,
+   "meshes": [
+    {
+     "mesh": "Roof_Vent_galv",
+     "material": "galv",
+     "tris": 80,
+     "ok": true
+    },
+    {
+     "mesh": "Roof_Vent_metal_dark",
+     "material": "metal_dark",
+     "tris": 36,
+     "ok": true
+    }
+   ],
+   "tris": 116,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Roof_WaterTank": {
+   "file": "exports\\kit\\Roof_WaterTank.glb",
+   "bytes": 714000,
+   "meshes": [
+    {
+     "mesh": "Roof_WaterTank_metal_dark",
+     "material": "metal_dark",
+     "tris": 560,
+     "ok": true
+    },
+    {
+     "mesh": "Roof_WaterTank_wood_pole",
+     "material": "wood_pole",
+     "tris": 156,
+     "ok": true
+    }
+   ],
+   "tris": 716,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Rubble": {
+   "file": "exports\\kit\\Rubble.glb",
+   "bytes": 2071476,
+   "meshes": [
+    {
+     "mesh": "Rubble_brick_red",
+     "material": "brick_red",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Rubble_concrete",
+     "material": "concrete",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Rubble_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 396,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Rug": {
+   "file": "exports\\kit\\Rug.glb",
+   "bytes": 169880,
+   "meshes": [
+    {
+     "mesh": "Rug_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Rug_rug",
+     "material": "rug",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 56,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Skylight": {
+   "file": "exports\\kit\\Skylight.glb",
+   "bytes": 175840,
+   "meshes": [
+    {
+     "mesh": "Skylight_glass",
+     "material": "glass",
+     "tris": 8,
+     "ok": true
+    },
+    {
+     "mesh": "Skylight_metal_grey",
+     "material": "metal_grey",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 52,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Sofa": {
+   "file": "exports\\kit\\Sofa.glb",
+   "bytes": 362188,
+   "meshes": [
+    {
+     "mesh": "Sofa_fabric",
+     "material": "fabric",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Sofa_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 176,
+     "ok": true
+    }
+   ],
+   "tris": 264,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Stool": {
+   "file": "exports\\kit\\Stool.glb",
+   "bytes": 323224,
+   "meshes": [
+    {
+     "mesh": "Stool_wood_dark",
+     "material": "wood_dark",
+     "tris": 128,
+     "ok": true
+    }
+   ],
+   "tris": 128,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Storefront": {
+   "file": "exports\\kit\\Storefront.glb",
+   "bytes": 2895480,
+   "meshes": [
+    {
+     "mesh": "Storefront_book_b",
+     "material": "book_b",
+     "tris": 96,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_brick_red",
+     "material": "brick_red",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_cardboard",
+     "material": "cardboard",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_chrome",
+     "material": "chrome",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_concrete",
+     "material": "concrete",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_frame_dark",
+     "material": "frame_dark",
+     "tris": 628,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_glass_shop",
+     "material": "glass_shop",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 108,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_shop_back",
+     "material": "shop_back",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_sign_cream",
+     "material": "sign_cream",
+     "tris": 84,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_sign_red",
+     "material": "sign_red",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_sign_yellow",
+     "material": "sign_yellow",
+     "tris": 60,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_trim",
+     "material": "trim",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_wood_dark",
+     "material": "wood_dark",
+     "tris": 56,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_wood_light",
+     "material": "wood_light",
+     "tris": 96,
+     "ok": true
+    }
+   ],
+   "tris": 1744,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Storefront_Shutter": {
+   "file": "exports\\kit\\Storefront_Shutter.glb",
+   "bytes": 3122448,
+   "meshes": [
+    {
+     "mesh": "Storefront_Shutter_book_b",
+     "material": "book_b",
+     "tris": 96,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_brick_red",
+     "material": "brick_red",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_cardboard",
+     "material": "cardboard",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_chrome",
+     "material": "chrome",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_concrete",
+     "material": "concrete",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_frame_dark",
+     "material": "frame_dark",
+     "tris": 628,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_glass_shop",
+     "material": "glass_shop",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_metal_grey",
+     "material": "metal_grey",
+     "tris": 1364,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 108,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_shop_back",
+     "material": "shop_back",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_sign_cream",
+     "material": "sign_cream",
+     "tris": 84,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_sign_red",
+     "material": "sign_red",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_sign_yellow",
+     "material": "sign_yellow",
+     "tris": 60,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_trim",
+     "material": "trim",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_wood_dark",
+     "material": "wood_dark",
+     "tris": 56,
+     "ok": true
+    },
+    {
+     "mesh": "Storefront_Shutter_wood_light",
+     "material": "wood_light",
+     "tris": 96,
+     "ok": true
+    }
+   ],
+   "tris": 3108,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Stove": {
+   "file": "exports\\kit\\Stove.glb",
+   "bytes": 15656,
+   "meshes": [
+    {
+     "mesh": "Stove_black",
+     "material": "black",
+     "tris": 156,
+     "ok": true
+    },
+    {
+     "mesh": "Stove_chrome",
+     "material": "chrome",
+     "tris": 100,
+     "ok": true
+    }
+   ],
+   "tris": 256,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "StreetLight": {
+   "file": "exports\\kit\\StreetLight.glb",
+   "bytes": 182396,
+   "meshes": [
+    {
+     "mesh": "StreetLight_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "StreetLight_metal_grey",
+     "material": "metal_grey",
+     "tris": 152,
+     "ok": true
+    }
+   ],
+   "tris": 196,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "TableLamp": {
+   "file": "exports\\kit\\TableLamp.glb",
+   "bytes": 9192,
+   "meshes": [
+    {
+     "mesh": "TableLamp_ceramic",
+     "material": "ceramic",
+     "tris": 64,
+     "ok": true
+    },
+    {
+     "mesh": "TableLamp_lamp_warm",
+     "material": "lamp_warm",
+     "tris": 52,
+     "ok": true
+    }
+   ],
+   "tris": 116,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Tire": {
+   "file": "exports\\kit\\Tire.glb",
+   "bytes": 42156,
+   "meshes": [
+    {
+     "mesh": "Tire_rubber",
+     "material": "rubber",
+     "tris": 192,
+     "ok": true
+    }
+   ],
+   "tris": 192,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Transformer": {
+   "file": "exports\\kit\\Transformer.glb",
+   "bytes": 555688,
+   "meshes": [
+    {
+     "mesh": "Transformer_ceramic",
+     "material": "ceramic",
+     "tris": 56,
+     "ok": true
+    },
+    {
+     "mesh": "Transformer_metal_dark",
+     "material": "metal_dark",
+     "tris": 148,
+     "ok": true
+    },
+    {
+     "mesh": "Transformer_metal_grey",
+     "material": "metal_grey",
+     "tris": 124,
+     "ok": true
+    }
+   ],
+   "tris": 328,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "TrashBag": {
+   "file": "exports\\kit\\TrashBag.glb",
+   "bytes": 9512,
+   "meshes": [
+    {
+     "mesh": "TrashBag_trashbag",
+     "material": "trashbag",
+     "tris": 176,
+     "ok": true
+    }
+   ],
+   "tris": 176,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "TrashCan": {
+   "file": "exports\\kit\\TrashCan.glb",
+   "bytes": 379624,
+   "meshes": [
+    {
+     "mesh": "TrashCan_metal_dark",
+     "material": "metal_dark",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "TrashCan_trashbag",
+     "material": "trashbag",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 176,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallBay_Blank": {
+   "file": "exports\\kit\\WallBay_Blank.glb",
+   "bytes": 785112,
+   "meshes": [
+    {
+     "mesh": "WallBay_Blank_brick_red",
+     "material": "brick_red",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 12,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallBay_Blank4": {
+   "file": "exports\\kit\\WallBay_Blank4.glb",
+   "bytes": 785116,
+   "meshes": [
+    {
+     "mesh": "WallBay_Blank4_brick_red",
+     "material": "brick_red",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 12,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallBay_Window": {
+   "file": "exports\\kit\\WallBay_Window.glb",
+   "bytes": 787160,
+   "meshes": [
+    {
+     "mesh": "WallBay_Window_brick_red",
+     "material": "brick_red",
+     "tris": 64,
+     "ok": true
+    }
+   ],
+   "tris": 64,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallBayGF_Blank": {
+   "file": "exports\\kit\\WallBayGF_Blank.glb",
+   "bytes": 785120,
+   "meshes": [
+    {
+     "mesh": "WallBayGF_Blank_brick_red",
+     "material": "brick_red",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 12,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallBayGF_Blank4": {
+   "file": "exports\\kit\\WallBayGF_Blank4.glb",
+   "bytes": 785124,
+   "meshes": [
+    {
+     "mesh": "WallBayGF_Blank4_brick_red",
+     "material": "brick_red",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 12,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallBayGF_Door": {
+   "file": "exports\\kit\\WallBayGF_Door.glb",
+   "bytes": 786528,
+   "meshes": [
+    {
+     "mesh": "WallBayGF_Door_brick_red",
+     "material": "brick_red",
+     "tris": 44,
+     "ok": true
+    }
+   ],
+   "tris": 44,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallBayGF_Window": {
+   "file": "exports\\kit\\WallBayGF_Window.glb",
+   "bytes": 787168,
+   "meshes": [
+    {
+     "mesh": "WallBayGF_Window_brick_red",
+     "material": "brick_red",
+     "tris": 64,
+     "ok": true
+    }
+   ],
+   "tris": 64,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallClock": {
+   "file": "exports\\kit\\WallClock.glb",
+   "bytes": 326436,
+   "meshes": [
+    {
+     "mesh": "WallClock_black",
+     "material": "black",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "WallClock_ceramic",
+     "material": "ceramic",
+     "tris": 76,
+     "ok": true
+    },
+    {
+     "mesh": "WallClock_wood_dark",
+     "material": "wood_dark",
+     "tris": 76,
+     "ok": true
+    }
+   ],
+   "tris": 176,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WallShelf": {
+   "file": "exports\\kit\\WallShelf.glb",
+   "bytes": 565668,
+   "meshes": [
+    {
+     "mesh": "WallShelf_book_a",
+     "material": "book_a",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "WallShelf_book_b",
+     "material": "book_b",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "WallShelf_book_c",
+     "material": "book_c",
+     "tris": 660,
+     "ok": true
+    },
+    {
+     "mesh": "WallShelf_ceramic",
+     "material": "ceramic",
+     "tris": 252,
+     "ok": true
+    },
+    {
+     "mesh": "WallShelf_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 440,
+     "ok": true
+    },
+    {
+     "mesh": "WallShelf_wood_dark",
+     "material": "wood_dark",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 1924,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Win_AC": {
+   "file": "exports\\kit\\Win_AC.glb",
+   "bytes": 1775364,
+   "meshes": [
+    {
+     "mesh": "Win_AC_frame_dark",
+     "material": "frame_dark",
+     "tris": 260,
+     "ok": true
+    },
+    {
+     "mesh": "Win_AC_galv",
+     "material": "galv",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Win_AC_glass",
+     "material": "glass",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Win_AC_metal_grey",
+     "material": "metal_grey",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Win_AC_rust",
+     "material": "rust",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "Win_AC_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 544,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Win_Blinds": {
+   "file": "exports\\kit\\Win_Blinds.glb",
+   "bytes": 759988,
+   "meshes": [
+    {
+     "mesh": "Win_Blinds_blinds",
+     "material": "blinds",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Blinds_frame_dark",
+     "material": "frame_dark",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Blinds_glass",
+     "material": "glass",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Blinds_glass_clear",
+     "material": "glass_clear",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Blinds_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 384,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Win_Boarded": {
+   "file": "exports\\kit\\Win_Boarded.glb",
+   "bytes": 1041804,
+   "meshes": [
+    {
+     "mesh": "Win_Boarded_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Boarded_frame_dark",
+     "material": "frame_dark",
+     "tris": 160,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Boarded_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Boarded_wood_light",
+     "material": "wood_light",
+     "tris": 176,
+     "ok": true
+    }
+   ],
+   "tris": 480,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Win_Clear": {
+   "file": "exports\\kit\\Win_Clear.glb",
+   "bytes": 672980,
+   "meshes": [
+    {
+     "mesh": "Win_Clear_frame_dark",
+     "material": "frame_dark",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Clear_glass_clear",
+     "material": "glass_clear",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Clear_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 372,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Win_Curtain": {
+   "file": "exports\\kit\\Win_Curtain.glb",
+   "bytes": 676844,
+   "meshes": [
+    {
+     "mesh": "Win_Curtain_curtain",
+     "material": "curtain",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Curtain_frame_dark",
+     "material": "frame_dark",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Curtain_glass",
+     "material": "glass",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Curtain_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 448,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Win_Lit": {
+   "file": "exports\\kit\\Win_Lit.glb",
+   "bytes": 672192,
+   "meshes": [
+    {
+     "mesh": "Win_Lit_frame_dark",
+     "material": "frame_dark",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Lit_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Lit_window_lit",
+     "material": "window_lit",
+     "tris": 12,
+     "ok": true
+    }
+   ],
+   "tris": 360,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Win_Std": {
+   "file": "exports\\kit\\Win_Std.glb",
+   "bytes": 672140,
+   "meshes": [
+    {
+     "mesh": "Win_Std_frame_dark",
+     "material": "frame_dark",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Std_glass",
+     "material": "glass",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Win_Std_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 360,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "WinGF_Std": {
+   "file": "exports\\kit\\WinGF_Std.glb",
+   "bytes": 1050748,
+   "meshes": [
+    {
+     "mesh": "WinGF_Std_frame_dark",
+     "material": "frame_dark",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "WinGF_Std_glass",
+     "material": "glass",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "WinGF_Std_metal_dark",
+     "material": "metal_dark",
+     "tris": 164,
+     "ok": true
+    },
+    {
+     "mesh": "WinGF_Std_trim",
+     "material": "trim",
+     "tris": 132,
+     "ok": true
+    }
+   ],
+   "tris": 524,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "groups": {
+  "B_A_Tenement": {
+   "file": "exports\\groups\\B_A_Tenement.glb",
+   "bytes": 11897396,
+   "meshes": [
+    {
+     "mesh": "B_A_Tenement_awning_green",
+     "material": "awning_green",
+     "tris": 204,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_awning_teal",
+     "material": "awning_teal",
+     "tris": 204,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_black",
+     "material": "black",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_blinds",
+     "material": "blinds",
+     "tris": 60,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_book_b",
+     "material": "book_b",
+     "tris": 288,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_brick_brown",
+     "material": "brick_brown",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_brick_red",
+     "material": "brick_red",
+     "tris": 3712,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_cardboard",
+     "material": "cardboard",
+     "tris": 508,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_chrome",
+     "material": "chrome",
+     "tris": 440,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_concrete",
+     "material": "concrete",
+     "tris": 484,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_curtain",
+     "material": "curtain",
+     "tris": 880,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_fe_metal",
+     "material": "fe_metal",
+     "tris": 9976,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_frame_dark",
+     "material": "frame_dark",
+     "tris": 14944,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_galv",
+     "material": "galv",
+     "tris": 1156,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_glass",
+     "material": "glass",
+     "tris": 612,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_glass_clear",
+     "material": "glass_clear",
+     "tris": 156,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_glass_shop",
+     "material": "glass_shop",
+     "tris": 108,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_grate",
+     "material": "grate",
+     "tris": 1220,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_metal_dark",
+     "material": "metal_dark",
+     "tris": 4464,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_metal_grey",
+     "material": "metal_grey",
+     "tris": 2352,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 324,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_rust",
+     "material": "rust",
+     "tris": 240,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_shop_back",
+     "material": "shop_back",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_sign_blue",
+     "material": "sign_blue",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_sign_cream",
+     "material": "sign_cream",
+     "tris": 252,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_sign_green",
+     "material": "sign_green",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_sign_red",
+     "material": "sign_red",
+     "tris": 260,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_sign_text_white",
+     "material": "sign_text_white",
+     "tris": 3908,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_sign_yellow",
+     "material": "sign_yellow",
+     "tris": 180,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_trim_c0",
+     "material": "trim",
+     "tris": 16902,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_trim_c1",
+     "material": "trim",
+     "tris": 16926,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_window_lit",
+     "material": "window_lit",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_wood_bench",
+     "material": "wood_bench",
+     "tris": 528,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_wood_dark",
+     "material": "wood_dark",
+     "tris": 388,
+     "ok": true
+    },
+    {
+     "mesh": "B_A_Tenement_wood_light",
+     "material": "wood_light",
+     "tris": 948,
+     "ok": true
+    }
+   ],
+   "tris": 83076,
+   "origin": [
+    -40.439998626708984,
+    42.94000244140625,
+    0.5
+   ]
+  },
+  "Apartment_Interior": {
+   "file": "exports\\groups\\Apartment_Interior.glb",
+   "bytes": 2299548,
+   "meshes": [
+    {
+     "mesh": "Apartment_Interior_black",
+     "material": "black",
+     "tris": 262,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_book_a",
+     "material": "book_a",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_book_b",
+     "material": "book_b",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_book_c",
+     "material": "book_c",
+     "tris": 660,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_cabinet",
+     "material": "cabinet",
+     "tris": 1010,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_ceiling",
+     "material": "ceiling",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_ceramic",
+     "material": "ceramic",
+     "tris": 428,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_chrome",
+     "material": "chrome",
+     "tris": 460,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_curtain",
+     "material": "curtain",
+     "tris": 64,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_fabric",
+     "material": "fabric",
+     "tris": 168,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 552,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_lamp_warm",
+     "material": "lamp_warm",
+     "tris": 140,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_metal_dark",
+     "material": "metal_dark",
+     "tris": 76,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_paint_white",
+     "material": "paint_white",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_plant",
+     "material": "plant",
+     "tris": 14,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_rug",
+     "material": "rug",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_sign_cream",
+     "material": "sign_cream",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_wall_paint",
+     "material": "wall_paint",
+     "tris": 224,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_wood_dark",
+     "material": "wood_dark",
+     "tris": 1900,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_wood_floor",
+     "material": "wood_floor",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "Apartment_Interior_wood_light",
+     "material": "wood_light",
+     "tris": 528,
+     "ok": true
+    }
+   ],
+   "tris": 7050,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "B_B_Walkup": {
+   "file": "exports\\groups\\B_B_Walkup.glb",
+   "bytes": 6206800,
+   "meshes": [
+    {
+     "mesh": "B_B_Walkup_blinds",
+     "material": "blinds",
+     "tris": 48,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_brick_brown",
+     "material": "brick_brown",
+     "tris": 1904,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_cardboard",
+     "material": "cardboard",
+     "tris": 56,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_chrome",
+     "material": "chrome",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_concrete",
+     "material": "concrete",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_curtain",
+     "material": "curtain",
+     "tris": 440,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_fe_metal",
+     "material": "fe_metal",
+     "tris": 2588,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_frame_dark",
+     "material": "frame_dark",
+     "tris": 5620,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_galv",
+     "material": "galv",
+     "tris": 908,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_glass",
+     "material": "glass",
+     "tris": 312,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_glass_clear",
+     "material": "glass_clear",
+     "tris": 48,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_grate",
+     "material": "grate",
+     "tris": 226,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_metal_dark",
+     "material": "metal_dark",
+     "tris": 2772,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_metal_grey",
+     "material": "metal_grey",
+     "tris": 888,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_rust",
+     "material": "rust",
+     "tris": 96,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_trim",
+     "material": "trim",
+     "tris": 4448,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_wood_dark",
+     "material": "wood_dark",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "B_B_Walkup_wood_pole",
+     "material": "wood_pole",
+     "tris": 156,
+     "ok": true
+    }
+   ],
+   "tris": 20962,
+   "origin": [
+    -82.63745880126953,
+    40.652456283569336,
+    0.5
+   ]
+  },
+  "B_C_Backblock": {
+   "file": "exports\\groups\\B_C_Backblock.glb",
+   "bytes": 9760432,
+   "meshes": [
+    {
+     "mesh": "B_C_Backblock_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_blinds",
+     "material": "blinds",
+     "tris": 84,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_brick_brown",
+     "material": "brick_brown",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_brick_dark",
+     "material": "brick_dark",
+     "tris": 2574,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_cardboard",
+     "material": "cardboard",
+     "tris": 168,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_chrome",
+     "material": "chrome",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_concrete",
+     "material": "concrete",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_curtain",
+     "material": "curtain",
+     "tris": 440,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_fe_metal",
+     "material": "fe_metal",
+     "tris": 7576,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_frame_dark",
+     "material": "frame_dark",
+     "tris": 8848,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_galv",
+     "material": "galv",
+     "tris": 1944,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_glass",
+     "material": "glass",
+     "tris": 512,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_glass_clear",
+     "material": "glass_clear",
+     "tris": 84,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_grate",
+     "material": "grate",
+     "tris": 836,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_metal_dark",
+     "material": "metal_dark",
+     "tris": 3232,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_metal_grey",
+     "material": "metal_grey",
+     "tris": 2684,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_rust",
+     "material": "rust",
+     "tris": 120,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_trim_c0",
+     "material": "trim",
+     "tris": 10210,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_trim_c1",
+     "material": "trim",
+     "tris": 10194,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_window_lit",
+     "material": "window_lit",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_wood_bench",
+     "material": "wood_bench",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_wood_dark",
+     "material": "wood_dark",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "B_C_Backblock_wood_light",
+     "material": "wood_light",
+     "tris": 220,
+     "ok": true
+    }
+   ],
+   "tris": 50510,
+   "origin": [
+    -59.14999961853027,
+    86.09000015258789,
+    0.5
+   ]
+  },
+  "B_D_RamenRow": {
+   "file": "exports\\groups\\B_D_RamenRow.glb",
+   "bytes": 5906644,
+   "meshes": [
+    {
+     "mesh": "B_D_RamenRow_awning_red",
+     "material": "awning_red",
+     "tris": 204,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_blinds",
+     "material": "blinds",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_book_b",
+     "material": "book_b",
+     "tris": 192,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_cardboard",
+     "material": "cardboard",
+     "tris": 376,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_chrome",
+     "material": "chrome",
+     "tris": 264,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_concrete",
+     "material": "concrete",
+     "tris": 264,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_curtain",
+     "material": "curtain",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_frame_dark",
+     "material": "frame_dark",
+     "tris": 3620,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_galv",
+     "material": "galv",
+     "tris": 424,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_glass",
+     "material": "glass",
+     "tris": 120,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_glass_clear",
+     "material": "glass_clear",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_glass_shop",
+     "material": "glass_shop",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_metal_dark",
+     "material": "metal_dark",
+     "tris": 2560,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_metal_grey",
+     "material": "metal_grey",
+     "tris": 1472,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_rust",
+     "material": "rust",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_shop_back",
+     "material": "shop_back",
+     "tris": 48,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_sign_cream",
+     "material": "sign_cream",
+     "tris": 212,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_sign_red",
+     "material": "sign_red",
+     "tris": 144,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_sign_text_dark",
+     "material": "sign_text_dark",
+     "tris": 2964,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_sign_yellow",
+     "material": "sign_yellow",
+     "tris": 164,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_stucco_tan",
+     "material": "stucco_tan",
+     "tris": 1180,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_trim",
+     "material": "trim",
+     "tris": 2324,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_wood_bench",
+     "material": "wood_bench",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_wood_dark",
+     "material": "wood_dark",
+     "tris": 112,
+     "ok": true
+    },
+    {
+     "mesh": "B_D_RamenRow_wood_light",
+     "material": "wood_light",
+     "tris": 456,
+     "ok": true
+    }
+   ],
+   "tris": 17988,
+   "origin": [
+    38.000000953674316,
+    34.98245620727539,
+    0.5
+   ]
+  },
+  "B_E_Corner": {
+   "file": "exports\\groups\\B_E_Corner.glb",
+   "bytes": 6127004,
+   "meshes": [
+    {
+     "mesh": "B_E_Corner_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_blinds",
+     "material": "blinds",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_book_b",
+     "material": "book_b",
+     "tris": 96,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_cardboard",
+     "material": "cardboard",
+     "tris": 188,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_chrome",
+     "material": "chrome",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_concrete",
+     "material": "concrete",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_frame_dark",
+     "material": "frame_dark",
+     "tris": 2820,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_galv",
+     "material": "galv",
+     "tris": 300,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_glass",
+     "material": "glass",
+     "tris": 120,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_glass_clear",
+     "material": "glass_clear",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_glass_shop",
+     "material": "glass_shop",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_grate",
+     "material": "grate",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_metal_dark",
+     "material": "metal_dark",
+     "tris": 2264,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_metal_grey",
+     "material": "metal_grey",
+     "tris": 1180,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 108,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_rust",
+     "material": "rust",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_shop_back",
+     "material": "shop_back",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_sign_cream",
+     "material": "sign_cream",
+     "tris": 96,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_sign_red",
+     "material": "sign_red",
+     "tris": 280,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_sign_text_dark",
+     "material": "sign_text_dark",
+     "tris": 836,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_sign_text_red",
+     "material": "sign_text_red",
+     "tris": 992,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_sign_text_white",
+     "material": "sign_text_white",
+     "tris": 2990,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_sign_yellow",
+     "material": "sign_yellow",
+     "tris": 60,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_stucco_grey",
+     "material": "stucco_grey",
+     "tris": 1102,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_trim",
+     "material": "trim",
+     "tris": 2236,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_wood_bench",
+     "material": "wood_bench",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_wood_dark",
+     "material": "wood_dark",
+     "tris": 276,
+     "ok": true
+    },
+    {
+     "mesh": "B_E_Corner_wood_light",
+     "material": "wood_light",
+     "tris": 316,
+     "ok": true
+    }
+   ],
+   "tris": 17020,
+   "origin": [
+    91.95245742797852,
+    35.260000228881836,
+    0.5
+   ]
+  },
+  "B_F_AlleyWest": {
+   "file": "exports\\groups\\B_F_AlleyWest.glb",
+   "bytes": 11168312,
+   "meshes": [
+    {
+     "mesh": "B_F_AlleyWest_black",
+     "material": "black",
+     "tris": 60,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_blinds",
+     "material": "blinds",
+     "tris": 48,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_brick_brown",
+     "material": "brick_brown",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_brick_red",
+     "material": "brick_red",
+     "tris": 3578,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_cardboard",
+     "material": "cardboard",
+     "tris": 112,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_chrome",
+     "material": "chrome",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_concrete",
+     "material": "concrete",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_curtain",
+     "material": "curtain",
+     "tris": 264,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_fabric",
+     "material": "fabric",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_fabric_brown",
+     "material": "fabric_brown",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_fe_metal",
+     "material": "fe_metal",
+     "tris": 4988,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_frame_dark",
+     "material": "frame_dark",
+     "tris": 13168,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_galv",
+     "material": "galv",
+     "tris": 1658,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_glass",
+     "material": "glass",
+     "tris": 680,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_glass_clear",
+     "material": "glass_clear",
+     "tris": 48,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_grate",
+     "material": "grate",
+     "tris": 610,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 132,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_metal_dark",
+     "material": "metal_dark",
+     "tris": 4360,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_metal_grey",
+     "material": "metal_grey",
+     "tris": 2360,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_rust",
+     "material": "rust",
+     "tris": 360,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_sign_blue",
+     "material": "sign_blue",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_sign_red",
+     "material": "sign_red",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_trim_c0",
+     "material": "trim",
+     "tris": 16450,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_trim_c1",
+     "material": "trim",
+     "tris": 16450,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_window_lit",
+     "material": "window_lit",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_wood_bench",
+     "material": "wood_bench",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_wood_dark",
+     "material": "wood_dark",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_wood_light",
+     "material": "wood_light",
+     "tris": 924,
+     "ok": true
+    },
+    {
+     "mesh": "B_F_AlleyWest_wood_pole",
+     "material": "wood_pole",
+     "tris": 156,
+     "ok": true
+    }
+   ],
+   "tris": 67326,
+   "origin": [
+    43.904062271118164,
+    77.78754234313965,
+    0.5
+   ]
+  },
+  "B_G_AlleyEast": {
+   "file": "exports\\groups\\B_G_AlleyEast.glb",
+   "bytes": 7447020,
+   "meshes": [
+    {
+     "mesh": "B_G_AlleyEast_blinds",
+     "material": "blinds",
+     "tris": 60,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_brick_orange",
+     "material": "brick_orange",
+     "tris": 1644,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_chrome",
+     "material": "chrome",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_concrete",
+     "material": "concrete",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_curtain",
+     "material": "curtain",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_fe_metal",
+     "material": "fe_metal",
+     "tris": 3788,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_frame_dark",
+     "material": "frame_dark",
+     "tris": 5448,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_galv",
+     "material": "galv",
+     "tris": 1334,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_glass",
+     "material": "glass",
+     "tris": 344,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_glass_clear",
+     "material": "glass_clear",
+     "tris": 60,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_grate",
+     "material": "grate",
+     "tris": 418,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_metal_dark",
+     "material": "metal_dark",
+     "tris": 2600,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_metal_grey",
+     "material": "metal_grey",
+     "tris": 1564,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_rust",
+     "material": "rust",
+     "tris": 120,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_trim",
+     "material": "trim",
+     "tris": 18104,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_wood_bench",
+     "material": "wood_bench",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_wood_dark",
+     "material": "wood_dark",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "B_G_AlleyEast_wood_light",
+     "material": "wood_light",
+     "tris": 88,
+     "ok": true
+    }
+   ],
+   "tris": 36552,
+   "origin": [
+    90.09000015258789,
+    77.43754386901855,
+    0.5
+   ]
+  },
+  "B_J_Stucco": {
+   "file": "exports\\groups\\B_J_Stucco.glb",
+   "bytes": 9553236,
+   "meshes": [
+    {
+     "mesh": "B_J_Stucco_awning_red",
+     "material": "awning_red",
+     "tris": 204,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_awning_teal",
+     "material": "awning_teal",
+     "tris": 204,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_black",
+     "material": "black",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_blinds",
+     "material": "blinds",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_book_b",
+     "material": "book_b",
+     "tris": 288,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_brick_brown",
+     "material": "brick_brown",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_cardboard",
+     "material": "cardboard",
+     "tris": 396,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_chrome",
+     "material": "chrome",
+     "tris": 396,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_concrete",
+     "material": "concrete",
+     "tris": 572,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_curtain",
+     "material": "curtain",
+     "tris": 792,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_fe_metal",
+     "material": "fe_metal",
+     "tris": 3788,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_frame_dark",
+     "material": "frame_dark",
+     "tris": 14772,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_galv",
+     "material": "galv",
+     "tris": 1120,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_glass",
+     "material": "glass",
+     "tris": 668,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_glass_clear",
+     "material": "glass_clear",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_glass_shop",
+     "material": "glass_shop",
+     "tris": 108,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_grate",
+     "material": "grate",
+     "tris": 418,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_metal_dark",
+     "material": "metal_dark",
+     "tris": 4376,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_metal_grey",
+     "material": "metal_grey",
+     "tris": 3636,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 324,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_rust",
+     "material": "rust",
+     "tris": 240,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_shop_back",
+     "material": "shop_back",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_sign_cream",
+     "material": "sign_cream",
+     "tris": 296,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_sign_green",
+     "material": "sign_green",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_sign_red",
+     "material": "sign_red",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_sign_text_red",
+     "material": "sign_text_red",
+     "tris": 2708,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_sign_text_white",
+     "material": "sign_text_white",
+     "tris": 512,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_sign_yellow",
+     "material": "sign_yellow",
+     "tris": 224,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_stucco_cream",
+     "material": "stucco_cream",
+     "tris": 3960,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_trim",
+     "material": "trim",
+     "tris": 17292,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_window_lit",
+     "material": "window_lit",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_wood_bench",
+     "material": "wood_bench",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_wood_dark",
+     "material": "wood_dark",
+     "tris": 608,
+     "ok": true
+    },
+    {
+     "mesh": "B_J_Stucco_wood_light",
+     "material": "wood_light",
+     "tris": 904,
+     "ok": true
+    }
+   ],
+   "tris": 59794,
+   "origin": [
+    42.70000076293945,
+    -42.98245716094971,
+    0.5
+   ]
+  },
+  "B_K_Rear": {
+   "file": "exports\\groups\\B_K_Rear.glb",
+   "bytes": 6939960,
+   "meshes": [
+    {
+     "mesh": "B_K_Rear_black",
+     "material": "black",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_blinds",
+     "material": "blinds",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_brick_brown",
+     "material": "brick_brown",
+     "tris": 1588,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_cardboard",
+     "material": "cardboard",
+     "tris": 112,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_chrome",
+     "material": "chrome",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_concrete",
+     "material": "concrete",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_curtain",
+     "material": "curtain",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_fe_metal",
+     "material": "fe_metal",
+     "tris": 2588,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_frame_dark",
+     "material": "frame_dark",
+     "tris": 4588,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_galv",
+     "material": "galv",
+     "tris": 936,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_glass",
+     "material": "glass",
+     "tris": 228,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_glass_clear",
+     "material": "glass_clear",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_grate",
+     "material": "grate",
+     "tris": 226,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_metal_dark",
+     "material": "metal_dark",
+     "tris": 2512,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_metal_grey",
+     "material": "metal_grey",
+     "tris": 2176,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_rust",
+     "material": "rust",
+     "tris": 96,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_trim",
+     "material": "trim",
+     "tris": 14360,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_wood_dark",
+     "material": "wood_dark",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_wood_light",
+     "material": "wood_light",
+     "tris": 528,
+     "ok": true
+    },
+    {
+     "mesh": "B_K_Rear_wood_pole",
+     "material": "wood_pole",
+     "tris": 156,
+     "ok": true
+    }
+   ],
+   "tris": 30806,
+   "origin": [
+    42.65245819091797,
+    -87.38999938964844,
+    0.5
+   ]
+  },
+  "B_I_Garage": {
+   "file": "exports\\groups\\B_I_Garage.glb",
+   "bytes": 8630088,
+   "meshes": [
+    {
+     "mesh": "B_I_Garage_awning_red",
+     "material": "awning_red",
+     "tris": 204,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_black",
+     "material": "black",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_blinds",
+     "material": "blinds",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_book_b",
+     "material": "book_b",
+     "tris": 192,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_brick_red",
+     "material": "brick_red",
+     "tris": 3028,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_cardboard",
+     "material": "cardboard",
+     "tris": 320,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_chrome",
+     "material": "chrome",
+     "tris": 308,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_concrete",
+     "material": "concrete",
+     "tris": 440,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_curtain",
+     "material": "curtain",
+     "tris": 616,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_fe_metal",
+     "material": "fe_metal",
+     "tris": 5176,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_frame_dark",
+     "material": "frame_dark",
+     "tris": 10640,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_galv",
+     "material": "galv",
+     "tris": 1748,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_glass",
+     "material": "glass",
+     "tris": 472,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_glass_clear",
+     "material": "glass_clear",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_glass_shop",
+     "material": "glass_shop",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_grate",
+     "material": "grate",
+     "tris": 452,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_metal_dark",
+     "material": "metal_dark",
+     "tris": 4820,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_metal_grey",
+     "material": "metal_grey",
+     "tris": 6712,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 216,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_rust",
+     "material": "rust",
+     "tris": 96,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_shop_back",
+     "material": "shop_back",
+     "tris": 48,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_sign_cream",
+     "material": "sign_cream",
+     "tris": 212,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_sign_red",
+     "material": "sign_red",
+     "tris": 188,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_sign_text_dark",
+     "material": "sign_text_dark",
+     "tris": 872,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_sign_text_white",
+     "material": "sign_text_white",
+     "tris": 1950,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_sign_yellow",
+     "material": "sign_yellow",
+     "tris": 120,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_trim",
+     "material": "trim",
+     "tris": 17788,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_window_lit",
+     "material": "window_lit",
+     "tris": 48,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_wood_bench",
+     "material": "wood_bench",
+     "tris": 176,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_wood_dark",
+     "material": "wood_dark",
+     "tris": 552,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_wood_light",
+     "material": "wood_light",
+     "tris": 764,
+     "ok": true
+    },
+    {
+     "mesh": "B_I_Garage_wood_pole",
+     "material": "wood_pole",
+     "tris": 156,
+     "ok": true
+    }
+   ],
+   "tris": 58550,
+   "origin": [
+    -50.09000015258789,
+    -50.65245819091797,
+    0.5
+   ]
+  },
+  "B_L_Narrow": {
+   "file": "exports\\groups\\B_L_Narrow.glb",
+   "bytes": 5077828,
+   "meshes": [
+    {
+     "mesh": "B_L_Narrow_black",
+     "material": "black",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_blinds",
+     "material": "blinds",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_chrome",
+     "material": "chrome",
+     "tris": 44,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_concrete",
+     "material": "concrete",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_frame_dark",
+     "material": "frame_dark",
+     "tris": 3792,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_galv",
+     "material": "galv",
+     "tris": 256,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_glass",
+     "material": "glass",
+     "tris": 180,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_glass_clear",
+     "material": "glass_clear",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_metal_dark",
+     "material": "metal_dark",
+     "tris": 1424,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_metal_grey",
+     "material": "metal_grey",
+     "tris": 794,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_roof",
+     "material": "roof",
+     "tris": 12,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_rust",
+     "material": "rust",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_stucco_grey",
+     "material": "stucco_grey",
+     "tris": 1434,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_trim",
+     "material": "trim",
+     "tris": 3580,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_window_lit",
+     "material": "window_lit",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_wood_dark",
+     "material": "wood_dark",
+     "tris": 220,
+     "ok": true
+    },
+    {
+     "mesh": "B_L_Narrow_wood_light",
+     "material": "wood_light",
+     "tris": 176,
+     "ok": true
+    }
+   ],
+   "tris": 12156,
+   "origin": [
+    -92.63745880126953,
+    -41.71245574951172,
+    0.5
+   ]
+  },
+  "Street_Ground": {
+   "file": "exports\\groups\\Street_Ground.glb",
+   "bytes": 3344924,
+   "meshes": [
+    {
+     "mesh": "Street_Ground_asphalt",
+     "material": "asphalt",
+     "tris": 84,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_black",
+     "material": "black",
+     "tris": 133,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_concrete",
+     "material": "concrete",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_glass",
+     "material": "glass",
+     "tris": 49,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_metal_dark",
+     "material": "metal_dark",
+     "tris": 456,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_paint_white",
+     "material": "paint_white",
+     "tris": 792,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_paint_yellow",
+     "material": "paint_yellow",
+     "tris": 1056,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_rust",
+     "material": "rust",
+     "tris": 504,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Ground_sidewalk",
+     "material": "sidewalk",
+     "tris": 48,
+     "ok": true
+    }
+   ],
+   "tris": 3474,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Street_Utilities": {
+   "file": "exports\\groups\\Street_Utilities.glb",
+   "bytes": 1874360,
+   "meshes": [
+    {
+     "mesh": "Street_Utilities_black",
+     "material": "black",
+     "tris": 15360,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Utilities_ceramic",
+     "material": "ceramic",
+     "tris": 3472,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Utilities_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 264,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Utilities_metal_dark",
+     "material": "metal_dark",
+     "tris": 2816,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Utilities_metal_grey",
+     "material": "metal_grey",
+     "tris": 1160,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Utilities_wood_pole",
+     "material": "wood_pole",
+     "tris": 1860,
+     "ok": true
+    }
+   ],
+   "tris": 24932,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Street_Props": {
+   "file": "exports\\groups\\Street_Props.glb",
+   "bytes": 4675784,
+   "meshes": [
+    {
+     "mesh": "Street_Props_brick_red",
+     "material": "brick_red",
+     "tris": 1320,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_cardboard",
+     "material": "cardboard",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_concrete",
+     "material": "concrete",
+     "tris": 1320,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_dumpster",
+     "material": "dumpster",
+     "tris": 576,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_glass",
+     "material": "glass",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_hazard",
+     "material": "hazard",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_metal_dark",
+     "material": "metal_dark",
+     "tris": 2088,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_metal_grey",
+     "material": "metal_grey",
+     "tris": 24,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_paint_white",
+     "material": "paint_white",
+     "tris": 52,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_plastic_blue",
+     "material": "plastic_blue",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_plastic_grey",
+     "material": "plastic_grey",
+     "tris": 352,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_rubber",
+     "material": "rubber",
+     "tris": 2368,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_sign_cream",
+     "material": "sign_cream",
+     "tris": 56,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_sign_red",
+     "material": "sign_red",
+     "tris": 596,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_sign_text_white",
+     "material": "sign_text_white",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_trashbag",
+     "material": "trashbag",
+     "tris": 3520,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_trim",
+     "material": "trim",
+     "tris": 1320,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_wood_bench",
+     "material": "wood_bench",
+     "tris": 1364,
+     "ok": true
+    },
+    {
+     "mesh": "Street_Props_wood_light",
+     "material": "wood_light",
+     "tris": 1232,
+     "ok": true
+    }
+   ],
+   "tris": 16828,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Vehicles": {
+   "file": "exports\\groups\\Vehicles.glb",
+   "bytes": 2831192,
+   "meshes": [
+    {
+     "mesh": "Vehicles_black",
+     "material": "black",
+     "tris": 1776,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_burnt",
+     "material": "burnt",
+     "tris": 36,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_car_beige",
+     "material": "car_beige",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_car_blue",
+     "material": "car_blue",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_car_white",
+     "material": "car_white",
+     "tris": 72,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_chrome",
+     "material": "chrome",
+     "tris": 1728,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_glass",
+     "material": "glass",
+     "tris": 360,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_lamp_cool",
+     "material": "lamp_cool",
+     "tris": 528,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_metal_dark",
+     "material": "metal_dark",
+     "tris": 408,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_metal_grey",
+     "material": "metal_grey",
+     "tris": 88,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_rubber",
+     "material": "rubber",
+     "tris": 2976,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_rust",
+     "material": "rust",
+     "tris": 520,
+     "ok": true
+    },
+    {
+     "mesh": "Vehicles_sign_red",
+     "material": "sign_red",
+     "tris": 528,
+     "ok": true
+    }
+   ],
+   "tris": 9164,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Background": {
+   "file": "exports\\groups\\Background.glb",
+   "bytes": 788832,
+   "meshes": [
+    {
+     "mesh": "Background_bg_brick",
+     "material": "bg_brick",
+     "tris": 456,
+     "ok": true
+    },
+    {
+     "mesh": "Background_bg_building",
+     "material": "bg_building",
+     "tris": 936,
+     "ok": true
+    },
+    {
+     "mesh": "Background_concrete",
+     "material": "concrete",
+     "tris": 1032,
+     "ok": true
+    }
+   ],
+   "tris": 2424,
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "over_limit": []
+}

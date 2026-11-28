@@ -1,0 +1,26 @@
+# Build outputs
+build/
+*.rbxl.lock
+*.rbxlx.lock
+
+# Blender autosaves / backups
+*.blend1
+*.blend2
+
+# Local tool state
+.claude-flow/
+node_modules/
+
+# Large generated art (rebuilt by the Blender scripts; keep manifests and reports)
+*.glb
+*.gltf
+*.bin
+*.fbx
+**/renders/
+**/textures/
+**/export/modules/
+gem_1.0/**/exports/**/*.png
+blackline/**/out/
+# Python caches
+__pycache__/
+*.pyc

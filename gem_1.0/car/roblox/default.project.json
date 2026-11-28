@@ -1,0 +1,12 @@
+{
+  "name": "GemFreeDrive",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "GemFreeDrive": {
+        "$path": "src/server"
+      }
+    }
+  }
+}
