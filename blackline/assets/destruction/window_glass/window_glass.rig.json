@@ -42,12 +42,7 @@
    ],
    "tris": 316,
    "material": "M_window_glass",
-   "showIn": [
-    0,
-    1,
-    2,
-    3
-   ],
+   "showIn": [],
    "role": "static"
   },
   "State0_Intact": {
@@ -365,82 +360,6 @@
      "center": [
       0.0,
       0.0,
-      0.15
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
-      3.85
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      -2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
       2.0
      ],
      "size": [
@@ -476,82 +395,6 @@
      "center": [
       0.0,
       0.0,
-      0.15
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
-      3.85
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      -2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
       2.0
      ],
      "size": [
@@ -582,84 +425,7 @@
     "State2_Shattered"
    ],
    "durability": 30,
-   "collision": [
-    {
-     "center": [
-      0.0,
-      0.0,
-      0.15
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
-      3.85
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      -2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    }
-   ],
+   "collision": [],
    "traversable": true,
    "opening": {
     "min": [
@@ -692,84 +458,7 @@
     "Frame"
    ],
    "durability": 0,
-   "collision": [
-    {
-     "center": [
-      0.0,
-      0.0,
-      0.15
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
-      3.85
-     ],
-     "size": [
-      6.0,
-      0.6,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      -2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    },
-    {
-     "center": [
-      2.85,
-      0.0,
-      2.0
-     ],
-     "size": [
-      0.3,
-      0.6,
-      3.4
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Metal"
-    }
-   ],
+   "collision": [],
    "traversable": true,
    "opening": {
     "min": [
@@ -943,11 +632,89 @@
    "mass": 0.002
   }
  ],
+ "staticCollision": [
+  {
+   "center": [
+    0.0,
+    0.0,
+    0.15
+   ],
+   "size": [
+    6.0,
+    0.6,
+    0.3
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "Metal"
+  },
+  {
+   "center": [
+    0.0,
+    0.0,
+    3.85
+   ],
+   "size": [
+    6.0,
+    0.6,
+    0.3
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "Metal"
+  },
+  {
+   "center": [
+    -2.85,
+    0.0,
+    2.0
+   ],
+   "size": [
+    0.3,
+    0.6,
+    3.4
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "Metal"
+  },
+  {
+   "center": [
+    2.85,
+    0.0,
+    2.0
+   ],
+   "size": [
+    0.3,
+    0.6,
+    3.4
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "Metal"
+  }
+ ],
  "maxDurability": 60,
  "fullDestructionAllowed": true,
  "resetState": "State0_Intact",
  "seed": 6211,
- "sourceHash": "02d212fc099f4a5b",
+ "sourceHash": "a069abeed5cb6311",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "size": [
   6.0,

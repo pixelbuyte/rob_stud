@@ -14,7 +14,7 @@ prefer not to have them overwritten).
 | 4 | Surface details (bevels, grooves, vents, markings) | lane | ☑ | chamfered edges, pocks/splinters/chips baked with the exact boolean in Blender (never at runtime), painted seams/cracks/marks in the atlas |
 | 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | one atlas per module: planar regions for big faces (continuous across states), fit-projected swatches elsewhere, 1.5 px padding, no cross-region overlap; shell uses tiling UVs |
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | PBR base colour + ORM + normal, 2 material(s), one per object; house palette greys / wood browns, glow parts flat emissive |
-| 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | tris per state {'State0_Intact': 328, 'State1_Cracked': 328, 'State2_Shattered': 764, 'State3_Empty': 316} (budget 3000); 18 collision boxes across states (data, not mesh) |
+| 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | tris per state {'State0_Intact': 328, 'State1_Cracked': 328, 'State2_Shattered': 764, 'State3_Empty': 316} (budget 3000); 2 collision boxes across states (data, not mesh) |
 | 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | no moving parts; sockets Center; debris origins on centroids; hands render n/a for environment modules |
 | 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | renders: 01_states_hero.png, 02_states_front_collision.png, 03_shattered_debris.png.  |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ |  |

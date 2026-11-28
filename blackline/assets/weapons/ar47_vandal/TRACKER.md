@@ -3,7 +3,7 @@
 Reference: `docs/blackline/reference/weapon_ar47_vandal.png` · Lane: weapons · Budget: 4,000 tris
 
 Built by `blackline/blender/weapons/build_weapons.py --only ar47_vandal` from `gun_ar47_vandal.py`.
-Last full build 2026-11-28: 2,392 tris, length 3.30 studs, all contract checks and the GLB re-import check passed.
+Last full build 2026-11-28: 2,392 tris, length 3.30 studs, all contract checks (including the sight-line check added that day) and the GLB re-import check passed.
 
 | # | Step | Owner | Status | Notes / evidence |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Last full build 2026-11-28: 2,392 tris, length 3.30 studs, all contract checks a
 | 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | Six orthographic charts per part in one 1024 atlas at 227 px per stud for every part. Nothing is mirrored, so text reads correctly on both sides. **Exception:** 77 faces that are hidden behind other faces along their chart axis (inside the mag well, port and trigger guard) are mapped to flat colour swatches and overlap each other there. |
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | One material `M_AR47_Body` (base colour, normal, ORM) shared by Body, Mag, Bolt and Trigger; `Glow` is untextured. Skins: `skins/ar47_vandal_standard.png` and `skins/ar47_vandal_rare.png` (teal cover, cyan glow). Normal and ORM maps are in `textures/` (git-ignored, rebuilt by the script) and embedded in the GLB. |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | 2,392 of 4,000 tris: Body 2,144, Mag 100, Bolt 44, Trigger 44, Glow 60. Five parts, two materials. |
-| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Mag at its top centre in the well, Bolt at its rest position in the port, Trigger at its pin. Sockets are in `ar47_vandal.rig.json` and shown in `renders/ar47_vandal_sockets.png`. `rig_hands.png`: both hands touch the Body, neither clips the Mag, Bolt or charm, and the forearm proxies clear the gun. `rig_moved.png`: the Mag dropped 0.6 and rotated 25° clears the Body; the Bolt stays inside its port over the full 0.25 travel. The script checks all of this with mesh overlap tests and fails the build otherwise. |
+| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Mag at its top centre in the well, Bolt at its rest position in the port, Trigger at its pin. Sockets are in `ar47_vandal.rig.json` and shown in `renders/ar47_vandal_sockets.png`. `rig_hands.png`: both hands touch the Body, neither clips the Mag, Bolt or charm, and the forearm proxies clear the gun. `rig_moved.png`: the Mag dropped 0.6 and rotated 25° clears the Body; the Bolt stays inside its port over the full 0.25 travel. The script checks all of this with mesh overlap tests and fails the build otherwise. `Sight` follows the ADS rule; see "Sight" below. |
 | 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | `renders/ar47_vandal_{hero,side,top}.png`, Cycles CPU, 1280 × 720, 48 samples, denoised. Differences from the sheet are listed below. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ | |
 | 11 | Shop / loadout integration | main | ☐ | |

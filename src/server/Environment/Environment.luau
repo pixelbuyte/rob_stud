@@ -99,7 +99,18 @@ function Environment.reset()
 end
 
 function Environment.build(kitId: string, cf: CFrame, options: KitBuilder.BuildOptions?): Model?
-	return KitBuilder.build(kitId, cf, options)
+	local model = KitBuilder.build(kitId, cf, options)
+	-- register now instead of waiting for the (deferred) tag signal, so the module takes damage the same frame it is
+	-- built; register() is idempotent, so the later signal is a no-op
+	if model and started and model:IsDescendantOf(workspace) then
+		if CollectionService:HasTag(model, EnvConfig.Tags.Destructible) then
+			DestructionService.register(model)
+		end
+		if CollectionService:HasTag(model, EnvConfig.Tags.Prop) then
+			PhysicsPropService.register(model)
+		end
+	end
+	return model
 end
 
 function Environment.setInteractionGate(fn: (() -> boolean)?)

@@ -3,7 +3,7 @@
 Reference: `docs/blackline/reference/weapon_dmr14_hunter.png` · Lane: weapons · Budget: 4,500 tris
 
 Built by `blackline/blender/weapons/build_weapons.py --only dmr14_hunter` from `gun_dmr14_hunter.py`.
-Last full build 2026-11-28: 1,454 tris, length 3.80 studs, all contract checks and the GLB re-import check passed.
+Last full build 2026-11-28: 1,454 tris, length 3.80 studs, all contract checks (including the sight-line check added that day) and the GLB re-import check passed.
 
 | # | Step | Owner | Status | Notes / evidence |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Last full build 2026-11-28: 1,454 tris, length 3.80 studs, all contract checks a
 | 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | Six orthographic charts per part in one 1024 atlas at 210 px per stud. Nothing is mirrored. **Exception:** 51 faces hidden along their chart axis (inside the bore, scope tube, port and trigger guard) sit on flat colour swatches and overlap each other there. |
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | One material `M_DMR14_Body` shared by Body, Mag, Bolt and Trigger (base colour, normal, ORM); `Glow` is untextured. Skins: `skins/dmr14_hunter_standard.png` and `skins/dmr14_hunter_rare.png` (desert-tan arch, amber glow). |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | 1,454 of 4,500 tris: Body 1,160, Mag 116, Bolt 44, Trigger 44, Glow 90. Five parts, two materials. |
-| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Mag at the top centre where it seats, Bolt at its rest position, Trigger at its pin. Sockets are in `dmr14_hunter.rig.json` and shown in `renders/dmr14_hunter_sockets.png`. `rig_hands.png`: the right hand is on the grip, the left hand under the arch, neither clips anything else. `rig_moved.png`: the Mag dropped 0.6 and rotated 25° clears the Body; the Bolt slides 0.25 back inside its port without touching the Body. The script enforces this with mesh overlap tests. |
+| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Mag at the top centre where it seats, Bolt at its rest position, Trigger at its pin. Sockets are in `dmr14_hunter.rig.json` and shown in `renders/dmr14_hunter_sockets.png`. `rig_hands.png`: the right hand is on the grip, the left hand under the arch, neither clips anything else. `rig_moved.png`: the Mag dropped 0.6 and rotated 25° clears the Body; the Bolt slides 0.25 back inside its port without touching the Body. The script enforces this with mesh overlap tests. `Sight` follows the ADS rule; see "Sight" below. |
 | 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | `renders/dmr14_hunter_{hero,side,top}.png`, Cycles CPU, 1280 × 720, 48 samples, denoised. Differences from the sheet are listed below. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ | |
 | 11 | Shop / loadout integration | main | ☐ | |

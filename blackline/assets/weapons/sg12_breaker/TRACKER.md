@@ -3,7 +3,7 @@
 Reference: `docs/blackline/reference/weapon_sg12_breaker.png` · Lane: weapons · Budget: 3,500 tris
 
 Built by `blackline/blender/weapons/build_weapons.py --only sg12_breaker` from `gun_sg12_breaker.py`.
-Last full build 2026-11-28: 1,576 tris, length 2.80 studs, all contract checks and the GLB re-import check passed.
+Last full build 2026-11-28: 1,576 tris, length 2.80 studs, all contract checks (including the sight-line check added that day) and the GLB re-import check passed.
 
 | # | Step | Owner | Status | Notes / evidence |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Last full build 2026-11-28: 1,576 tris, length 2.80 studs, all contract checks a
 | 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | Six orthographic charts per part in one 1024 atlas at 219 px per stud. Nothing is mirrored. **Exception:** 61 faces hidden along their chart axis (inside the bore, ports and trigger guard) sit on flat colour swatches and overlap each other there. |
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | One material `M_SG12_Body` shared by Body, Pump and Trigger; `Glow` is untextured. Skins: `skins/sg12_breaker_standard.png` and `skins/sg12_breaker_rare.png` (green block and foot, green glow). |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | 1,576 of 3,500 tris: Body 1,284, Pump 188, Trigger 44, Glow 60. Four parts, two materials. |
-| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Pump at its rest position, Trigger at its pin. Sockets are in `sg12_breaker.rig.json` and shown in `renders/sg12_breaker_sockets.png`. `rig_hands.png`: the right hand is on the grip, the left hand on the Pump, neither clips anything else. `rig_moved.png`: the Pump slides 0.25 back without touching the Body at rest, halfway or at full travel. The script enforces this with mesh overlap tests. |
+| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Pump at its rest position, Trigger at its pin. Sockets are in `sg12_breaker.rig.json` and shown in `renders/sg12_breaker_sockets.png`. `rig_hands.png`: the right hand is on the grip, the left hand on the Pump, neither clips anything else. `rig_moved.png`: the Pump slides 0.25 back without touching the Body at rest, halfway or at full travel. The script enforces this with mesh overlap tests. `Sight` follows the ADS rule; see "Sight" below. |
 | 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | `renders/sg12_breaker_{hero,side,top}.png`, Cycles CPU, 1280 × 720, 48 samples, denoised. Differences from the sheet are listed below. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ | |
 | 11 | Shop / loadout integration | main | ☐ | |
