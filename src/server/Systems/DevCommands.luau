@@ -4,6 +4,7 @@
 -- Chat:   /cwsolo  /cwduo  /cwend  /cwtime <s>  /cwscore <teal|amber>  /cwbridge  /cwshutter
 --         /cwdummy  /cwkill  /cwtp <core|deck|tunnel|tealpad|amberpad|catwalk>  /cwstate
 --         /cwmap <floodline|blacksite|frostline|district09|canalward> (next match; /cwend to skip there)  /cwmaps
+--         /cwgun <ar47_vandal|r90_striker|sg12_breaker|dmr14_hunter|titan12|shadow_tanto|phantom_karambit>
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -27,6 +28,7 @@ local BotSystem = require(script.Parent.BotSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local MatchSystem = require(script.Parent.MatchSystem)
 local SwitchSystem = require(script.Parent.SwitchSystem)
+local WeaponSystem = require(script.Parent.WeaponSystem)
 
 local DevCommands = {}
 
@@ -140,6 +142,14 @@ local handlers: { [string]: Handler } = {
 			return "Teleported to " .. (args[2] :: string)
 		end
 		return "Usage: /cwtp core|deck|landing|tealpad|amberpad|platform|amberexit"
+	end,
+	gun = function(player, args)
+		local id = string.lower(args[2] or "")
+		local target = player or Players:GetPlayers()[1]
+		if target and WeaponSystem.setLoadout(target, id) then
+			return "Equipped " .. id
+		end
+		return "Unknown weapon " .. id
 	end,
 	map = function(_, args)
 		local id = args[2] or ""

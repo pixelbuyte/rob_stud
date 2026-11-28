@@ -1,0 +1,1217 @@
+{
+ "id": "wall_concrete",
+ "displayName": "Concrete Wall Section",
+ "category": "destruction",
+ "kind": "wall",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "concrete",
+ "trisTotal": 3320,
+ "trisPerState": {
+  "State0_Intact": 12,
+  "State1_Damaged": 554,
+  "State2_Fractured": 1424,
+  "State3_Breached": 1014
+ },
+ "bboxMin": [
+  -4.0241,
+  -1.5252,
+  -1.49
+ ],
+ "bboxMax": [
+  4.0245,
+  1.5899,
+  11.0
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.0,
+    -0.5,
+    0.0
+   ],
+   "bboxMax": [
+    4.0,
+    0.5,
+    11.0
+   ],
+   "tris": 12,
+   "material": "M_wall_concrete",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  },
+  "State1_Damaged": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.0,
+    -0.5,
+    0.0
+   ],
+   "bboxMax": [
+    4.0,
+    0.5,
+    11.0
+   ],
+   "tris": 554,
+   "material": "M_wall_concrete",
+   "showIn": [
+    1
+   ],
+   "role": "state"
+  },
+  "State2_Fractured": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.0,
+    -1.4695,
+    -0.002
+   ],
+   "bboxMax": [
+    4.0015,
+    0.5376,
+    11.0
+   ],
+   "tris": 1424,
+   "material": "M_wall_concrete",
+   "showIn": [
+    2
+   ],
+   "role": "state"
+  },
+  "State3_Breached": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.0241,
+    -1.5252,
+    -0.0182
+   ],
+   "bboxMax": [
+    4.0245,
+    1.5899,
+    11.0
+   ],
+   "tris": 1014,
+   "material": "M_wall_concrete",
+   "showIn": [
+    3
+   ],
+   "role": "state"
+  },
+  "Debris_01": {
+   "pivot": [
+    -0.9637,
+    -0.2521,
+    4.4635
+   ],
+   "bboxMin": [
+    -0.9512,
+    -0.2479,
+    -1.1864
+   ],
+   "bboxMax": [
+    0.9433,
+    0.2479,
+    1.2018
+   ],
+   "tris": 24,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    1.0161,
+    -0.2309,
+    4.6928
+   ],
+   "bboxMin": [
+    -1.0247,
+    -0.2691,
+    -1.4704
+   ],
+   "bboxMax": [
+    1.0165,
+    0.2272,
+    0.9809
+   ],
+   "tris": 24,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_03": {
+   "pivot": [
+    0.024,
+    -0.2536,
+    6.0433
+   ],
+   "bboxMin": [
+    -1.114,
+    -0.2464,
+    -1.0297
+   ],
+   "bboxMax": [
+    1.0913,
+    0.2491,
+    1.0497
+   ],
+   "tris": 36,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_04": {
+   "pivot": [
+    -0.0016,
+    -0.2122,
+    2.9702
+   ],
+   "bboxMin": [
+    -1.1687,
+    -0.2878,
+    -1.2199
+   ],
+   "bboxMax": [
+    1.1851,
+    0.2087,
+    1.1308
+   ],
+   "tris": 28,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_05": {
+   "pivot": [
+    0.9202,
+    0.2517,
+    1.2548
+   ],
+   "bboxMin": [
+    -0.8928,
+    -0.2483,
+    -1.2548
+   ],
+   "bboxMax": [
+    1.0027,
+    0.2483,
+    1.5948
+   ],
+   "tris": 20,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_06": {
+   "pivot": [
+    0.9682,
+    -0.2666,
+    1.49
+   ],
+   "bboxMin": [
+    -0.9404,
+    -0.2334,
+    -1.49
+   ],
+   "bboxMax": [
+    0.8548,
+    0.263,
+    1.4229
+   ],
+   "tris": 24,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_07": {
+   "pivot": [
+    -0.1363,
+    0.2364,
+    3.0122
+   ],
+   "bboxMin": [
+    -1.0922,
+    -0.2326,
+    -1.2615
+   ],
+   "bboxMax": [
+    1.2975,
+    0.2636,
+    1.0898
+   ],
+   "tris": 32,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_08": {
+   "pivot": [
+    -0.8489,
+    0.2518,
+    1.1733
+   ],
+   "bboxMin": [
+    -1.0375,
+    -0.2482,
+    -1.1733
+   ],
+   "bboxMax": [
+    0.9299,
+    0.2482,
+    1.542
+   ],
+   "tris": 20,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_09": {
+   "pivot": [
+    -0.8975,
+    -0.2629,
+    1.3871
+   ],
+   "bboxMin": [
+    -0.8777,
+    -0.2371,
+    -1.3871
+   ],
+   "bboxMax": [
+    0.978,
+    0.2591,
+    1.3704
+   ],
+   "tris": 24,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_10": {
+   "pivot": [
+    1.0516,
+    0.2671,
+    4.4919
+   ],
+   "bboxMin": [
+    -1.0598,
+    -0.2629,
+    -1.3211
+   ],
+   "bboxMax": [
+    0.8234,
+    0.2329,
+    1.1485
+   ],
+   "tris": 28,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_11": {
+   "pivot": [
+    -0.0921,
+    0.2189,
+    6.0946
+   ],
+   "bboxMin": [
+    -0.9861,
+    -0.2149,
+    -1.0793
+   ],
+   "bboxMax": [
+    1.1303,
+    0.2811,
+    1.0409
+   ],
+   "tris": 32,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_12": {
+   "pivot": [
+    -0.9551,
+    0.2188,
+    4.4305
+   ],
+   "bboxMin": [
+    -0.9648,
+    -0.2151,
+    -1.1605
+   ],
+   "bboxMax": [
+    0.9344,
+    0.2812,
+    1.1604
+   ],
+   "tris": 24,
+   "material": "M_wall_concrete",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   5.5
+  ],
+  "Opening": [
+   0.0,
+   0.0,
+   3.5
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact"
+   ],
+   "durability": 150,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      5.5
+     ],
+     "size": [
+      8.0,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "dust_small"
+  },
+  {
+   "name": "State1_Damaged",
+   "index": 1,
+   "label": "Damaged",
+   "parts": [
+    "State1_Damaged"
+   ],
+   "durability": 250,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      5.5
+     ],
+     "size": [
+      8.0,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "dust_small"
+  },
+  {
+   "name": "State2_Fractured",
+   "index": 2,
+   "label": "Fractured",
+   "parts": [
+    "State2_Fractured"
+   ],
+   "durability": 400,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      5.5
+     ],
+     "size": [
+      8.0,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_01",
+    "Debris_02",
+    "Debris_03",
+    "Debris_04"
+   ],
+   "effect": "dust"
+  },
+  {
+   "name": "State3_Breached",
+   "index": 3,
+   "label": "Breached",
+   "parts": [
+    "State3_Breached"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      -3.375,
+      0.0,
+      5.5
+     ],
+     "size": [
+      1.25,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      0.375
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      1.375
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      2.25
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      3.125
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      4.0
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      4.875
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      5.75
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.625,
+      0.0,
+      8.625
+     ],
+     "size": [
+      0.25,
+      1.0,
+      4.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.375,
+      0.0,
+      8.875
+     ],
+     "size": [
+      0.25,
+      1.0,
+      4.25
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -2.0,
+      0.0,
+      9.125
+     ],
+     "size": [
+      0.5,
+      1.0,
+      3.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -1.5,
+      0.0,
+      9.25
+     ],
+     "size": [
+      0.5,
+      1.0,
+      3.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      -0.625,
+      0.0,
+      9.375
+     ],
+     "size": [
+      1.25,
+      1.0,
+      3.25
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      0.125,
+      0.0,
+      9.5
+     ],
+     "size": [
+      0.25,
+      1.0,
+      3.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      0.875,
+      0.0,
+      9.375
+     ],
+     "size": [
+      1.25,
+      1.0,
+      3.25
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      1.625,
+      0.0,
+      9.25
+     ],
+     "size": [
+      0.25,
+      1.0,
+      3.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      2.125,
+      0.0,
+      9.125
+     ],
+     "size": [
+      0.75,
+      1.0,
+      3.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      2.625,
+      0.0,
+      4.625
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      2.625,
+      0.0,
+      5.625
+     ],
+     "size": [
+      0.25,
+      1.0,
+      0.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      2.625,
+      0.0,
+      8.625
+     ],
+     "size": [
+      0.25,
+      1.0,
+      4.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      3.375,
+      0.0,
+      5.5
+     ],
+     "size": [
+      1.25,
+      1.0,
+      11.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": true,
+   "opening": {
+    "min": [
+     -2.25,
+     0.0
+    ],
+    "max": [
+     2.25,
+     7.0
+    ],
+    "axis": "xz",
+    "measured": {
+     "widthAt3": 5.25,
+     "heightAtCentre": 8.0
+    }
+   },
+   "debris": [
+    "Debris_05",
+    "Debris_06",
+    "Debris_07",
+    "Debris_08",
+    "Debris_09",
+    "Debris_10",
+    "Debris_11",
+    "Debris_12"
+   ],
+   "effect": "dust_large"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    -0.9637,
+    -0.2521,
+    4.4635
+   ],
+   "size": [
+    1.8944,
+    0.4959,
+    2.3882
+   ],
+   "tris": 24,
+   "mass": 1.346
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    1.0161,
+    -0.2309,
+    4.6928
+   ],
+   "size": [
+    2.0413,
+    0.4963,
+    2.4513
+   ],
+   "tris": 24,
+   "mass": 1.49
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    0.024,
+    -0.2536,
+    6.0433
+   ],
+   "size": [
+    2.2054,
+    0.4955,
+    2.0794
+   ],
+   "tris": 36,
+   "mass": 1.363
+  },
+  {
+   "name": "Debris_04",
+   "offset": [
+    -0.0016,
+    -0.2122,
+    2.9702
+   ],
+   "size": [
+    2.3538,
+    0.4965,
+    2.3507
+   ],
+   "tris": 28,
+   "mass": 1.648
+  },
+  {
+   "name": "Debris_05",
+   "offset": [
+    0.9202,
+    0.2517,
+    1.2548
+   ],
+   "size": [
+    1.8954,
+    0.4965,
+    2.8495
+   ],
+   "tris": 20,
+   "mass": 1.609
+  },
+  {
+   "name": "Debris_06",
+   "offset": [
+    0.9682,
+    -0.2666,
+    1.49
+   ],
+   "size": [
+    1.7952,
+    0.4964,
+    2.9129
+   ],
+   "tris": 24,
+   "mass": 1.557
+  },
+  {
+   "name": "Debris_07",
+   "offset": [
+    -0.1363,
+    0.2364,
+    3.0122
+   ],
+   "size": [
+    2.3897,
+    0.4961,
+    2.3513
+   ],
+   "tris": 32,
+   "mass": 1.673
+  },
+  {
+   "name": "Debris_08",
+   "offset": [
+    -0.8489,
+    0.2518,
+    1.1733
+   ],
+   "size": [
+    1.9675,
+    0.4963,
+    2.7153
+   ],
+   "tris": 20,
+   "mass": 1.591
+  },
+  {
+   "name": "Debris_09",
+   "offset": [
+    -0.8975,
+    -0.2629,
+    1.3871
+   ],
+   "size": [
+    1.8557,
+    0.4962,
+    2.7575
+   ],
+   "tris": 24,
+   "mass": 1.524
+  },
+  {
+   "name": "Debris_10",
+   "offset": [
+    1.0516,
+    0.2671,
+    4.4919
+   ],
+   "size": [
+    1.8832,
+    0.4958,
+    2.4696
+   ],
+   "tris": 28,
+   "mass": 1.383
+  },
+  {
+   "name": "Debris_11",
+   "offset": [
+    -0.0921,
+    0.2189,
+    6.0946
+   ],
+   "size": [
+    2.1164,
+    0.496,
+    2.1202
+   ],
+   "tris": 32,
+   "mass": 1.335
+  },
+  {
+   "name": "Debris_12",
+   "offset": [
+    -0.9551,
+    0.2188,
+    4.4305
+   ],
+   "size": [
+    1.8992,
+    0.4963,
+    2.3209
+   ],
+   "tris": 24,
+   "mass": 1.313
+  }
+ ],
+ "maxDurability": 800,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 4117,
+ "sourceHash": "26d9f58f84ec1e7b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  8.0,
+  1.0,
+  11.0
+ ],
+ "fracture": {
+  "method": "seeded 3D Voronoi, bmesh.ops.bisect_plane on a convex slab",
+  "sites": 61,
+  "cells": 61,
+  "removedFractured": 4,
+  "removedBreach": 31
+ },
+ "pocks": [
+  [
+   0.927,
+   3.46,
+   0.114
+  ],
+  [
+   0.289,
+   1.503,
+   0.115
+  ],
+  [
+   -2.34,
+   2.566,
+   0.156
+  ],
+  [
+   1.616,
+   5.331,
+   0.128
+  ],
+  [
+   0.838,
+   2.659,
+   0.177
+  ],
+  [
+   0.416,
+   7.744,
+   0.184
+  ],
+  [
+   -0.753,
+   3.833,
+   0.2
+  ],
+  [
+   -0.416,
+   3.008,
+   0.183
+  ],
+  [
+   2.625,
+   5.252,
+   0.196
+  ],
+  [
+   -3.199,
+   3.959,
+   0.128
+  ],
+  [
+   2.35,
+   7.672,
+   0.124
+  ],
+  [
+   -0.736,
+   9.374,
+   0.189
+  ],
+  [
+   2.949,
+   7.376,
+   0.122
+  ],
+  [
+   1.542,
+   1.79,
+   0.179
+  ],
+  [
+   0.613,
+   3.92,
+   0.193
+  ],
+  [
+   -2.107,
+   8.09,
+   0.141
+  ]
+ ],
+ "impact": [
+  0.35,
+  -0.5,
+  4.3
+ ]
+}

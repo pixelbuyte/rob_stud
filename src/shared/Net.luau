@@ -9,8 +9,10 @@
 --   WeaponReload()
 --   WeaponEquip(slot: "Primary" | "Secondary" | "Melee")
 --   AimPitch(pitch: number)   [unreliable, ~10 Hz; drives other players' third-person aim]
+--   GadgetUse(gadgetId: string, look: Vector3)
 -- Server -> Client
 --   WeaponState({ equipped, ack, equipIn, weapons = { [slot] = { id, ammo, reload } } })
+--   GadgetResult(gadgetId: string, ok: boolean)
 --   HitConfirm(kind: Types.HitKind)
 --   Damaged(fromPosition: Vector3)
 --   KillFeed(killer: string, killerTeam: string, victim: string, victimTeam: string)
@@ -26,6 +28,8 @@ export type EventName =
 	| "WeaponReload"
 	| "WeaponEquip"
 	| "WeaponState"
+	| "GadgetUse"
+	| "GadgetResult"
 	| "HitConfirm"
 	| "Damaged"
 	| "KillFeed"
@@ -38,6 +42,8 @@ local EVENTS: { EventName } = {
 	"WeaponReload",
 	"WeaponEquip",
 	"WeaponState",
+	"GadgetUse",
+	"GadgetResult",
 	"HitConfirm",
 	"Damaged",
 	"KillFeed",

@@ -190,6 +190,19 @@ class Gun:
                               matrix=Matrix.Translation(Vector(center)) @ rot)
         return self._add(bm, part, col, bevel, cut, name)
 
+    def loft(self, part, col, y0, pts0, y1, pts1, bevel=0.02, cut=False, name=None):
+        """Loft along Y between two (x, z) outlines with the same number of points (tapered octagonal noses)."""
+        bm = bmesh.new()
+        r0 = [bm.verts.new((x, y0, z)) for x, z in pts0]
+        r1 = [bm.verts.new((x, y1, z)) for x, z in pts1]
+        bm.faces.new(r0)
+        bm.faces.new(r1[::-1])
+        n = len(r0)
+        for j in range(n):
+            k = (j + 1) % n
+            bm.faces.new((r0[j], r1[j], r1[k], r0[k]))
+        return self._add(bm, part, col, bevel, cut, name)
+
     def frustum(self, part, col, y0, rect0, y1, rect1, bevel=0.02, cut=False, name=None):
         """Tapered block along Y: rectangle rect0 = (x0, x1, z0, z1) at y0 lofted to rect1 at y1 (muzzle shrouds)."""
         bm = bmesh.new()
@@ -697,8 +710,9 @@ class Painter:
         nx, ny = -dy / L * width / 2, dx / L * width / 2
         self.poly(part, dkey, [(a0 + nx, b0 + ny), (a1 + nx, b1 + ny), (a1 - nx, b1 - ny), (a0 - nx, b0 - ny)], **kw)
 
-    def text(self, part, dkey, s, center, height, rgb, shear=0.0, bold=0.02, **kw):
-        """Text centred at `center` (chart coordinates), cap height `height` studs."""
+    def text(self, part, dkey, s, center, height, rgb, shear=0.0, bold=0.02, rot=0.0, **kw):
+        """Text centred at `center` (chart coordinates), cap height `height` studs, turned `rot` degrees
+        counter-clockwise as seen on that side of the gun."""
         ch = self.chart(part, dkey)
         if ch is None:
             return
@@ -710,6 +724,11 @@ class Painter:
         tris[..., 0] -= tris[..., 0].min() + w / 2
         tris[..., 1] -= 0.5
         tris *= height
+        if rot:
+            c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+            x, y = tris[..., 0].copy(), tris[..., 1].copy()
+            tris[..., 0] = x * c - y * s_
+            tris[..., 1] = x * s_ + y * c
         px = np.empty_like(tris)
         px[..., 0] = ch.ox + (center[0] + tris[..., 0] - ch.amin) * self.at.scale
         px[..., 1] = ch.oy + (ch.bmax - (center[1] + tris[..., 1])) * self.at.scale
@@ -960,16 +979,19 @@ def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(3
     return objs, chosen, problems
 
 
-def check_hands(gun, parts, proxies):
-    """Returns problems: floating hands (no contact with the Body), hands or sleeves cutting through parts."""
+def check_hands(gun, parts, proxies, support_part=None):
+    """Returns problems: floating hands (no contact with what they hold), hands or sleeves cutting through parts.
+    The right hand holds the Body. The left hand holds the Body, or `support_part` when the support grip is a
+    moving part (a shotgun's Pump)."""
     issues = []
     trees = {n: _bvh(o) for n, o in parts.items() if n != "Glow"}
     pt = {n: _bvh(o) for n, o in proxies.items()}
     for side in ("R", "L"):
-        if not pt[f"Hand_{side}"].overlap(trees["Body"]):
-            issues.append(f"Hand_{side} floats: no contact with Body")
+        held = ["Body"] + ([support_part] if side == "L" and support_part else [])
+        if not any(pt[f"Hand_{side}"].overlap(trees[h]) for h in held if h in trees):
+            issues.append(f"Hand_{side} floats: no contact with {' or '.join(held)}")
         for n, t in trees.items():
-            if n != "Body" and pt[f"Hand_{side}"].overlap(t):
+            if n not in held and pt[f"Hand_{side}"].overlap(t):
                 issues.append(f"Hand_{side} clips {n}")
             if pt[f"Sleeve_{side}"].overlap(t):
                 issues.append(f"Sleeve_{side} clips {n}")

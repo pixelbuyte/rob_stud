@@ -28,34 +28,51 @@ DURABILITY = [600, 450, 240, 0]  # state k is active while durability <= DURABIL
 
 # ------------------------------------------------------------------------------------------------ fracture
 def make_cells(seed):
+    """Sites in pairs straddling the clear-rectangle outline (inside / outside, jittered) so the breach edge is
+    ragged but hugs the rectangle; a column of sites in each pillar and a few above keep the hole off the edges."""
     rnd = random.Random(seed)
+    x0, z0, x1, z1 = CLEAR
     sites = []
-    for _ in range(20):
-        sites.append((rnd.uniform(-3.7, 3.7), rnd.uniform(0.3, 10.7)))
-    # ring of smaller cells around the future hole -> ragged breach edge
-    for k in range(16):
-        a = math.pi * (k / 15.0)
-        sites.append((math.cos(a) * rnd.uniform(2.6, 3.3), max(0.3, 3.7 + math.sin(a) * rnd.uniform(4.0, 4.9)) - 0.2))
+
+    def pair(px, pz, nx, nz):
+        tx, tz = -nz, nx
+        j = rnd.uniform(-0.2, 0.2)
+        di, do = rnd.uniform(0.3, 0.7), rnd.uniform(0.35, 0.85)
+        sites.append((px - nx * di + tx * j, pz - nz * di + tz * j))
+        sites.append((px + nx * do + tx * j * 0.5, pz + nz * do + tz * j * 0.5))
+    z = 0.45
+    while z < z1 - 0.2:
+        pair(x0, z, -1, 0)
+        pair(x1, z + rnd.uniform(-0.2, 0.2), 1, 0)
+        z += rnd.uniform(0.8, 1.05)
+    x = x0 + 0.45
+    while x < x1 - 0.2:
+        pair(x, z1, 0, 1)
+        x += rnd.uniform(0.8, 1.05)
+    for _ in range(4):
+        sites.append((rnd.uniform(x0 + 1.0, x1 - 1.0), rnd.uniform(1.2, z1 - 1.2)))
+    for sx in (-1, 1):
+        z = rnd.uniform(0.4, 1.0)
+        while z < H - 0.3:
+            sites.append((sx * rnd.uniform(3.35, 3.7), z))
+            z += rnd.uniform(1.3, 1.9)
     for _ in range(6):
-        sites.append((rnd.uniform(-2.0, 2.0), rnd.uniform(0.5, 6.8)))
+        sites.append((rnd.uniform(-3.0, 3.0), rnd.uniform(z1 + 1.6, H - 0.3)))
     return L.voronoi_rect(-W / 2, 0.0, W / 2, H, sites)
+
+
+def _inside(pt, rect, pad=0.0):
+    return rect[0] - pad <= pt[0] <= rect[2] + pad and rect[1] - pad <= pt[1] <= rect[3] + pad
 
 
 def pick_layout(base_seed=4242):
     """Deterministic search for a seed whose breach stays inside the wall (pillars + lintel survive)."""
     for s in range(base_seed, base_seed + 400):
         cells = make_cells(s)
-        gone = {c['index'] for c in cells if L.poly_hits_rect(c['poly'], *CLEAR)}
-        ok = True
-        for c in cells:
-            if c['index'] not in gone:
-                continue
-            xs = [p[0] for p in c['poly']]
-            zs = [p[1] for p in c['poly']]
-            if min(xs) < -W / 2 + 0.7 or max(xs) > W / 2 - 0.7 or max(zs) > H - 1.6:
-                ok = False
-                break
-        if ok and 8 <= len(gone) <= 18:
+        gone = {c['index'] for c in cells if _inside(c['site'], CLEAR, 0.02) or L.poly_hits_rect(c['poly'], *CLEAR)}
+        xs = [p[0] for c in cells if c['index'] in gone for p in c['poly']]
+        zs = [p[1] for c in cells if c['index'] in gone for p in c['poly']]
+        if min(xs) >= -W / 2 + 0.45 and max(xs) <= W / 2 - 0.45 and max(zs) <= H - 1.4 and 12 <= len(gone) <= 40:
             return s, cells, gone
     raise RuntimeError('no breach layout found')
 

@@ -17,6 +17,7 @@ local ORDER = {
 	"ViewmodelController",
 	"WeaponController",
 	"CharacterRigController",
+	"GadgetController",
 }
 
 local loaded: { [string]: any } = {}

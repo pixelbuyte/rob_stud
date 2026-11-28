@@ -74,6 +74,18 @@ function WeaponSystem.setEnvironmentHook(hook: EnvironmentHook?)
 	environmentHook = hook
 end
 
+function WeaponSystem.environmentHook(): EnvironmentHook?
+	return environmentHook
+end
+
+-- Other systems (gadgets) can claim world hits first: return true to consume the hit.
+type WorldHandler = (Instance, number) -> boolean
+local worldHandlers: { WorldHandler } = {}
+
+function WeaponSystem.addWorldHandler(handler: WorldHandler)
+	table.insert(worldHandlers, handler)
+end
+
 local BURST: { [string]: number } = { Auto = 3, Semi = 2, Pump = 1.5, Melee = 1 }
 local EQUIP_TOLERANCE = 0.12 -- seconds of network slack on equip timing
 
@@ -195,6 +207,12 @@ local function shotParams(shooterTeam: Types.TeamName, shooterCharacter: Model):
 					table.insert(exclude, npc)
 				end
 			end
+		end
+	end
+	-- Friendly drones never soak up shots.
+	for _, drone in CollectionService:GetTagged("BlacklineDrone") do
+		if drone:GetAttribute("Team") == shooterTeam then
+			table.insert(exclude, drone)
 		end
 	end
 	local params = RaycastParams.new()
@@ -323,6 +341,12 @@ local function hitWorld(shooter: Player?, hit: Resolution, amount: number, switc
 	local instance = hit.instance
 	if instance == nil then
 		return
+	end
+	for _, handler in worldHandlers do
+		if handler(instance, amount) then
+			confirm(shooter, "Hit")
+			return
+		end
 	end
 	if not switched[1] then
 		local switchId = SwitchSystem.switchIdOf(instance)
@@ -604,6 +628,25 @@ local function onAimPitch(player: Player, pitch: any)
 			character:SetAttribute("AimPitch", math.floor(clamped * 200 + 0.5) / 200)
 		end
 	end
+end
+
+-- Puts a weapon in one of the player's loadout slots (loadout screen, dev tests) and equips it.
+function WeaponSystem.setLoadout(player: Player, id: string): boolean
+	local def = Registry.get(id)
+	if def == nil then
+		return false
+	end
+	local state = stateOf(player)
+	state.loadout[def.slot] = id
+	state.held[def.slot] = newHeld(def)
+	local character = aliveCharacter(player)
+	if character then
+		state.equipped = def.slot
+		state.equipReadyAt = os.clock() + def.equipSeconds
+		WorldWeapon.attach(character, def)
+	end
+	sendState(player, state)
+	return true
 end
 
 function WeaponSystem.equippedDef(player: Player): Def?

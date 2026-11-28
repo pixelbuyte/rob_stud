@@ -124,7 +124,7 @@ def build_one(gid, do_export, do_renders):
         g, proxies_coll, rig_parts, getattr(spec, "FOREARM_R", (20.0, 45.0)), getattr(spec, "FOREARM_L", (35.0, 25.0)))
     bpy.context.view_layer.update()
     problems += sleeve_problems
-    problems += W.check_hands(g, rig_parts, proxies)
+    problems += W.check_hands(g, rig_parts, proxies, getattr(spec, "SUPPORT_PART", None))
     W.log(f"{gid}: proxy forearms (yaw out, pitch down) R {forearms['R']}, L {forearms['L']}")
     W.log(f"{gid}: rig checks done at {time.time() - t0:.0f}s")
     moved = W.moved_matrices(g, parts, getattr(spec, "MAG_SWING", 1.0))

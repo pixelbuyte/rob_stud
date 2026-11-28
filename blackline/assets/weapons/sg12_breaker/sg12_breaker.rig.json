@@ -1,0 +1,180 @@
+{
+  "id": "sg12_breaker",
+  "displayName": "SG-12 Breaker",
+  "category": "weapons",
+  "kind": "shotgun",
+  "contract": 1,
+  "trisTotal": 1576,
+  "bboxMin": [
+    -0.3047,
+    -2.07,
+    -0.45
+  ],
+  "bboxMax": [
+    0.3047,
+    0.73,
+    0.88
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.3047,
+        -2.07,
+        -0.45
+      ],
+      "bboxMax": [
+        0.3047,
+        0.73,
+        0.88
+      ],
+      "tris": 1284,
+      "material": "M_SG12_Body"
+    },
+    "Pump": {
+      "pivot": [
+        0.0,
+        -1.12,
+        0.07
+      ],
+      "bboxMin": [
+        -0.2817,
+        -1.37,
+        -0.07
+      ],
+      "bboxMax": [
+        0.2817,
+        -0.87,
+        0.35
+      ],
+      "tris": 188,
+      "material": "M_SG12_Body"
+    },
+    "Trigger": {
+      "pivot": [
+        0.0,
+        -0.395,
+        0.14
+      ],
+      "bboxMin": [
+        -0.0345,
+        -0.4292,
+        0.0419
+      ],
+      "bboxMax": [
+        0.0345,
+        -0.3717,
+        0.14
+      ],
+      "tris": 44,
+      "material": "M_SG12_Body"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.0805,
+        -0.9,
+        0.445
+      ],
+      "bboxMax": [
+        0.242,
+        0.52,
+        0.732
+      ],
+      "tris": 60,
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Support": [
+      0.0,
+      -1.12,
+      -0.38
+    ],
+    "Muzzle": [
+      0.0,
+      -2.07,
+      0.4
+    ],
+    "Sight": [
+      0.0,
+      0.02,
+      0.88
+    ],
+    "MagWell": [
+      0.0,
+      -0.74,
+      0.21
+    ],
+    "Eject": [
+      -0.23,
+      -0.74,
+      0.5
+    ],
+    "Charm": [
+      0.0,
+      -1.83,
+      0.02
+    ],
+    "Back": [
+      0.0,
+      -0.6,
+      0.45
+    ]
+  },
+  "palette": {
+    "primary": [
+      30,
+      31,
+      34
+    ],
+    "secondary": [
+      226,
+      226,
+      222
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/sg12_breaker_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "rare",
+      "file": "skins/sg12_breaker_rare.png",
+      "glowColor": [
+        120,
+        255,
+        140
+      ]
+    }
+  ],
+  "notes": "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material (M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at rest and the Support socket is on it, so move the left hand with the Pump. Support is the centre of the left hand under the Pump (hand cube overlaps it by 0.14), the same convention as Grip. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. Sight is the iron-sight line: rear notch on the top block, front post on the rail, look along -Y. The ejection port is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 width factor."
+}

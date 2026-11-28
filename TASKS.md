@@ -17,17 +17,22 @@ The plan and its reasons are in `DEVELOPMENT.md`. Each asset has its own 12-step
 | Asset | Category | Lane | Steps |
 |---|---|---|---|
 | AR-47 Vandal | weapons | Guns | 10/12 (in game; held, fired, reloaded solo) |
-| R-90 Striker | weapons | Guns | 0/12 |
+| R-90 Striker | weapons | Guns | 10/12 (imported; equip with /cwgun r90_striker) |
 | SG-12 Breaker | weapons | Guns | 0/12 |
 | DMR-14 Hunter | weapons | Guns | 0/12 |
 | Titan-12 | weapons | Guns | 0/12 |
 | Shadow Tanto | melee | Gear | 10/12 (in game; held and swung solo) |
-| Phantom Karambit | melee | Gear | 0/12 |
-| Objective Breaching Charge | gadgets | Gear | 0/12 |
-| Recon Drone | gadgets | Gear | 0/12 |
+| Phantom Karambit | melee | Gear | 10/12 (imported; renders finishing) |
+| Objective Breaching Charge | gadgets | Gear | 11/12 (in game: B mounts it on a wall; clamps, arming blink, breach) |
+| Recon Drone | gadgets | Gear | 11/12 (in game: G deploys; rotors spin, gimbal tilts, scans mark enemies) |
 | Test room kit (wall, glass, door, chair, switch, lamp, crate, desk) | destruction | Destruction | 0/12 |
 
 ## Upcoming
+
+* Wire the Destruction lane's Environment services: `WeaponSystem.setEnvironmentHook`, init orders, kit import.
+  The Breaching Charge already calls the hook.
+* Import SG-12, DMR-14 and Titan-12 as the Guns lane finishes them (`node tools/blackline/rig2luau.mjs`, then File >
+  Import with the GemMap preset into `ReplicatedStorage.BlacklineAssets.<Weapons|Melee|Gadgets>`).
 
 * Third-person world model with IK; weapon switching; starter loadout (M1.3–M1.4).
 * Studio import and rigging of each asset as it lands (M1.5).
@@ -47,6 +52,11 @@ The plan and its reasons are in `DEVELOPMENT.md`. Each asset has its own 12-step
   * slot switching keeps client, server and HUD in sync;
   * the knife swings;
   * bots and a dummy hold the real AR-47 two-handed through IK.
+* 2026-11-28 (main): gadgets.
+  * `GadgetSystem` (server): Recon Drone (flight, LOS scan marks, can be shot down) and Breaching Charge (wall mount,
+    arm, breach through the Environment hook).
+  * `GadgetController` (client): rotor, gimbal and clamp animation, scan pulses, enemy outlines, cooldown HUD.
+  * Verified in a solo play test. Place saved to Roblox as version 30.
 * 2026-11-28 (main): `tools/blackline/rig2luau.mjs` converts every lane's `rig.json` into `RigData` modules.
 
 * 2026-11-28: git initialised. Brief, 34 reference sheets and 7 audit reports saved under `docs/blackline/`. Asset

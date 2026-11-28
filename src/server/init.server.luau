@@ -8,7 +8,7 @@ local Net = require(ReplicatedStorage.CrosswireShared.Net)
 Net.init()
 
 local Systems = script.Systems
-local ORDER = { "MapSystem", "ArenaSystem", "TeamSystem", "SwitchSystem", "CoreSystem", "WeaponSystem", "BotSystem", "MatchSystem", "DevCommands" }
+local ORDER = { "MapSystem", "ArenaSystem", "TeamSystem", "SwitchSystem", "CoreSystem", "WeaponSystem", "GadgetSystem", "BotSystem", "MatchSystem", "DevCommands" }
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

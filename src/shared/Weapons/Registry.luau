@@ -59,6 +59,7 @@ export type Def = {
 	hipOffset: Vector3, -- where the Grip sits relative to the camera at hip
 	adsDistance: number, -- how far in front of the eye the Sight socket sits when aiming
 	scope: boolean?, -- full-screen scope overlay at full ADS (the viewmodel hides)
+	displayScale: number?, -- draw the mesh larger in hand (melee reads small in a blocky R15 fist)
 	sound: string, -- Config.Sounds key for the shot
 }
 
@@ -245,6 +246,7 @@ local defs: { [string]: Def } = {
 		moveSpeed = 1.12,
 		equipSeconds = 0.3,
 		melee = { range = 7, radius = 1.4, swingSeconds = 0.55, hitDelay = 0.12 },
+		displayScale = 1.4,
 		hipOffset = Vector3.new(1, -0.95, -1.6),
 		adsDistance = 1.2,
 		sound = "Swing",
@@ -276,6 +278,7 @@ local defs: { [string]: Def } = {
 		moveSpeed = 1.12,
 		equipSeconds = 0.3,
 		melee = { range = 7, radius = 1.4, swingSeconds = 0.55, hitDelay = 0.12 },
+		displayScale = 1.4,
 		hipOffset = Vector3.new(1, -0.95, -1.55),
 		adsDistance = 1.2,
 		sound = "Swing",

@@ -213,7 +213,7 @@ function ViewmodelController.setWeapon(newDef: Def)
 	end
 	local b = RigBuilder.build(newDef.asset)
 	b.model.Name = "Weapon"
-	b.model:ScaleTo(scale)
+	b.model:ScaleTo(scale * (newDef.displayScale or 1))
 	b.handle.Anchored = true
 	for _, part in b.model:GetDescendants() do
 		if part:IsA("BasePart") then

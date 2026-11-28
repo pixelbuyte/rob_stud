@@ -58,6 +58,9 @@ function WorldWeapon.attach(character: Model, def: Registry.Def)
 	local built = RigBuilder.build(def.asset)
 	local model = built.model
 	model.Name = WorldWeapon.MODEL_NAME
+	if def.displayScale and def.displayScale ~= 1 then
+		model:ScaleTo(def.displayScale) -- scales about the Handle, so the Grip stays in the hand
+	end
 	model:SetAttribute("WeaponId", def.id)
 
 	local hold = Instance.new("Motor6D")
