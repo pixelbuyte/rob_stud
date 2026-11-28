@@ -1058,6 +1058,116 @@ def check_moved(gun, parts, moved):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# Sight line (aim-down-sights rule from the main session, 2026-11-28)
+# ----------------------------------------------------------------------------------------------------------------------
+ADS_EYE_BACK = 0.55        # in ADS the eye sits about this far behind the Sight socket, looking along -Y
+ADS_EYE_SLACK = 0.15       # 'about': the line has to be clear a little further back as well
+IRON_RISE = 0.05           # iron sights: Sight is this far above the rear sight's top edge
+SIGHT_KINDS = ("iron", "optic", "scope")
+_SIGHT_MIN_CLEAR = {"iron": IRON_RISE - 0.005, "optic": 0.04, "scope": 0.0}
+
+
+def check_sight(gun, parts, kind):
+    """ADS puts the camera on the line through the Sight socket along Y, about 0.55 behind the socket, looking
+    toward the muzzle (-Y). Nothing may cross that line.
+      iron   Sight is 0.05 above the rear sight's top edge, on the bore line (x = 0).
+      optic  the window is an open frame with no face across the line; Sight is at the centre of the opening.
+      scope  the game shows a full-screen overlay at full ADS and hides the model, so the tube may be closed;
+             Sight is still on the tube's centre line.
+    Everything is measured on the final part meshes, not read from the spec. Returns (info, problems).
+    info: eye, crossings [(part, y)], clearance (smallest distance from the line to any surface between the eye and
+    the muzzle, with the part and y where it happens), and rearSightTop (iron) or opening (optic, scope)."""
+    info, problems = dict(kind=kind), []
+    if kind not in SIGHT_KINDS:
+        return info, [f"SIGHT_KIND {kind!r} is not one of {SIGHT_KINDS}"]
+    s = Vector(gun.sockets["Sight"])
+    trees = {n: _bvh(o) for n, o in parts.items()}
+    solid = {n: t for n, t in trees.items() if n != "Glow"}
+    boxes = [world_bbox(o) for o in parts.values()]
+    lo_y = min(b[0][1] for b in boxes)
+    hi_z = max(b[1][2] for b in boxes)
+    if abs(s.x) > 1e-6:
+        problems.append(f"Sight is {s.x:+.4f} off the bore line (x must be 0)")
+    info["eye"] = [round(v, 4) for v in (s.x, s.y + ADS_EYE_BACK, s.z)]
+
+    # 1. nothing crosses the line, from a little behind the eye to past the muzzle
+    start = Vector((s.x, s.y + ADS_EYE_BACK + ADS_EYE_SLACK, s.z))
+    reach = start.y - lo_y + 1.0
+    crossings = []
+    for n, t in trees.items():
+        loc = t.ray_cast(start, Vector((0, -1, 0)), reach)[0]
+        if loc is not None:
+            crossings.append((n, round(loc.y, 4)))
+    info["crossings"] = crossings
+    if crossings and kind != "scope":
+        problems.append("the sight line is crossed by " + ", ".join(f"{n} at y {y:+.3f}" for n, y in crossings))
+
+    # 2. how close anything comes to the line
+    best = (None, None, None)
+    y = start.y
+    while y >= lo_y - 0.05:
+        p = Vector((s.x, y, s.z))
+        for n, t in trees.items():
+            hit = t.find_nearest(p, 0.6)
+            if hit[0] is not None and (best[0] is None or hit[3] < best[0]):
+                best = (hit[3], n, y)
+        y -= 0.01
+    info["clearance"] = None if best[0] is None else dict(distance=round(best[0], 4), part=best[1],
+                                                           y=round(best[2], 3))
+    if best[0] is not None and best[0] < _SIGHT_MIN_CLEAR[kind] and not crossings:
+        problems.append(f"{best[1]} comes within {best[0]:.3f} of the sight line at y {best[2]:+.2f} "
+                        f"(minimum {_SIGHT_MIN_CLEAR[kind]:.3f})")
+
+    if kind == "iron":
+        # 3a. the rear sight is the tallest thing at the Sight's station; the socket sits 0.05 above its top edge
+        top = None
+        for i in range(-7, 8):
+            for j in range(-25, 26):
+                o = Vector((j * 0.01, s.y + i * 0.01, hi_z + 1.0))
+                for t in solid.values():
+                    loc = t.ray_cast(o, Vector((0, 0, -1)), hi_z + 6.0)[0]
+                    if loc is not None and (top is None or loc.z > top):
+                        top = loc.z
+        info["rearSightTop"] = None if top is None else round(top, 4)
+        if top is None:
+            problems.append("no rear sight under the Sight socket")
+        elif abs(s.z - (top + IRON_RISE)) > 0.003:
+            problems.append(f"Sight z {s.z:.3f} is not {IRON_RISE} above the rear sight's top edge ({top:.3f})")
+    else:
+        # 3b. the socket is inside the optic's frame and centred between its walls
+        def walls(p):
+            out = []
+            for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
+                ds = [t.ray_cast(p, Vector(d), 0.6)[3] for t in solid.values()]
+                ds = [v for v in ds if v is not None]
+                out.append(round(min(ds), 4) if ds else None)
+            return out
+        w = walls(s)
+        info["opening"] = dict(left=w[0], right=w[1], up=w[2], down=w[3])
+        if None in w:
+            missing = [n for n, v in zip(("left", "right", "up", "down"), w) if v is None]
+            problems.append(f"Sight is not inside the optic's frame: no wall {', '.join(missing)}")
+        elif abs(w[0] - w[1]) > 0.004 or abs(w[2] - w[3]) > 0.004:
+            problems.append(f"Sight is not at the centre of the opening: walls left {w[0]}, right {w[1]}, "
+                            f"up {w[2]}, down {w[3]}")
+        # where the full frame (all four walls) runs along Y around the socket
+        run = []
+        for step in range(-150, 151):
+            yy = s.y + step * 0.01
+            if None not in walls(Vector((s.x, yy, s.z))):
+                run.append(yy)
+        seg = [yy for yy in run if abs(yy - s.y) < 1e-9]
+        if seg:
+            lo_run = hi_run = s.y
+            while any(abs(v - (lo_run - 0.01)) < 1e-6 for v in run):
+                lo_run -= 0.01
+            while any(abs(v - (hi_run + 0.01)) < 1e-6 for v in run):
+                hi_run += 0.01
+            info["frameY"] = [round(lo_run, 2), round(hi_run, 2)]
+    return info, problems
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # Export, rig.json, verification
 # ----------------------------------------------------------------------------------------------------------------------
 def export_glb(path, objects):

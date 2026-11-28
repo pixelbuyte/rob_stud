@@ -195,5 +195,30 @@
       ]
     }
   ],
-  "notes": "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the centre of the left hand under the fore-end (hand cube overlaps it by 0.14), the same convention as Grip. Sight is the centre of the optic's open hood: look along -Y through it. Glow includes a strip on the hood floor that lights the optic from inside without blocking the view. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
+  "sight": {
+    "kind": "optic",
+    "eye": [
+      0.0,
+      0.625,
+      1.02
+    ],
+    "crossings": [],
+    "clearance": {
+      "distance": 0.053,
+      "part": "Glow",
+      "y": 0.245
+    },
+    "opening": {
+      "left": 0.115,
+      "right": 0.115,
+      "up": 0.065,
+      "down": 0.065
+    },
+    "frameY": [
+      -0.1,
+      0.31
+    ],
+    "eyeBack": 0.55
+  },
+  "notes": "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the centre of the left hand under the fore-end (hand cube overlaps it by 0.14), the same convention as Grip. The optic is an open frame (no glass, lens plane or panel): Sight is the centre of its opening, 0.115 from each side wall and 0.065 from roof and floor, and the ADS line along -Y passes through it without touching anything. Glow includes a strip on the hood floor, 0.053 under the line. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
 }

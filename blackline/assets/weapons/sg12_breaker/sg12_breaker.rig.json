@@ -116,7 +116,7 @@
     "Sight": [
       0.0,
       0.02,
-      0.88
+      0.93
     ],
     "MagWell": [
       0.0,
@@ -176,5 +176,21 @@
       ]
     }
   ],
-  "notes": "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material (M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at rest and the Support socket is on it, so move the left hand with the Pump. Support is the centre of the left hand under the Pump (hand cube overlaps it by 0.14), the same convention as Grip. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. Sight is the iron-sight line: rear notch on the top block, front post on the rail, look along -Y. The ejection port is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 width factor."
+  "sight": {
+    "kind": "iron",
+    "eye": [
+      0.0,
+      0.57,
+      0.93
+    ],
+    "crossings": [],
+    "clearance": {
+      "distance": 0.05,
+      "part": "Body",
+      "y": -1.04
+    },
+    "rearSightTop": 0.88,
+    "eyeBack": 0.55
+  },
+  "notes": "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material (M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at rest and the Support socket is on it, so move the left hand with the Pump. Support is the centre of the left hand under the Pump (hand cube overlaps it by 0.14), the same convention as Grip. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. Iron sights only (rear notch on the top block, front post on the rail, both tops at z 0.88): Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by 0.05 and nothing crosses it. The ejection port is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 width factor."
 }

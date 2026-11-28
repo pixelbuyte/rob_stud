@@ -5,6 +5,7 @@
 --         /cwdummy  /cwkill  /cwtp <core|deck|tunnel|tealpad|amberpad|catwalk>  /cwstate
 --         /cwmap <floodline|blacksite|frostline|district09|canalward> (next match; /cwend to skip there)  /cwmaps
 --         /cwgun <ar47_vandal|r90_striker|sg12_breaker|dmr14_hunter|titan12|shadow_tanto|phantom_karambit>
+--         /cwenv <room|test|breach|reset|charge>  (destruction test room at (0, 0, 400); test = headless self-test)
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -142,6 +143,46 @@ local handlers: { [string]: Handler } = {
 			return "Teleported to " .. (args[2] :: string)
 		end
 		return "Usage: /cwtp core|deck|landing|tealpad|amberpad|platform|amberexit"
+	end,
+	env = function(player, args)
+		local Dev = require(script.Parent.Parent.Environment.EnvDev) :: any
+		local what = string.lower(args[2] or "room")
+		if what == "room" then
+			Dev.buildTestRoom()
+			local root = rootOf(player)
+			if root then
+				root.CFrame = CFrame.new(0, 5, 385)
+			end
+			return "Built EnvTestRoom at (0, 0, 400)"
+		elseif what == "test" then
+			return tostring(Dev.selfTest())
+		elseif what == "breach" then
+			Dev.breachAll()
+			return "Breached every wall"
+		elseif what == "reset" then
+			Dev.reset()
+			return "Environment reset"
+		elseif what == "charge" then
+			-- Same path as a Breaching Charge: WeaponSystem's environment hook with 1000 damage.
+			local room = workspace:FindFirstChild("EnvTestRoom")
+			local hook = WeaponSystem.environmentHook()
+			if not (room and hook) then
+				return "Build the room first (/cwenv room)"
+			end
+			for _, m in room:GetDescendants() do
+				if m:IsA("Model") and m:GetAttribute("KitId") == "wall_concrete" then
+					local before = m:GetAttribute("State")
+					for _, box in m:GetDescendants() do
+						if box:IsA("BasePart") and box.CanQuery and box.Parent and box.Parent.Name == "Collision" then
+							hook(box, 1000, box.Position, Vector3.zAxis, nil)
+							return string.format("%s state %s -> %s", m.Name, tostring(before), tostring(m:GetAttribute("State")))
+						end
+					end
+				end
+			end
+			return "No wall_concrete in the room"
+		end
+		return "Usage: /cwenv room|test|breach|reset"
 	end,
 	gun = function(player, args)
 		local id = string.lower(args[2] or "")

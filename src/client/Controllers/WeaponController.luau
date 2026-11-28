@@ -21,6 +21,7 @@ local HudController = require(script.Parent.HudController)
 local InputController = require(script.Parent.InputController)
 local ViewmodelController = require(script.Parent.ViewmodelController)
 local Sfx = require(script.Parent.Parent.Util.Sfx)
+local EnvClient = require(script.Parent.Parent:WaitForChild("Environment"):WaitForChild("EnvClient")) :: any
 
 local player = Players.LocalPlayer
 
@@ -316,6 +317,9 @@ local function fire(def: Def)
 	for _, dir in directions do
 		local result = castLocal(origin, dir, def.range, params)
 		table.insert(hits, if result then result.Position else origin + dir * def.range)
+		if result and TeamUtil.resolveCharacter(result.Instance) == nil then
+			EnvClient.impact(result.Instance, result.Position, result.Normal) -- per-material chips, dust, sparks, marks
+		end
 		if result and claimedPart == nil then
 			local model, _, team = TeamUtil.resolveCharacter(result.Instance)
 			if model and team and team ~= myTeam and result.Instance:IsA("BasePart") then

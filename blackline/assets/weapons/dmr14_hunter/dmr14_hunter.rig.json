@@ -195,5 +195,30 @@
       ]
     }
   ],
-  "notes": "Body, Mag, Bolt and Trigger share one material (M_DMR14_Body) and one 1024 atlas. Support is the centre of the left hand under the arch (hand cube overlaps its underside by about 0.14), the same convention as Grip. Sight is the centre line of the scope, at its eyepiece end: the scope is an open tube, so look along -Y through it. Glow includes a strip on the tube floor. The Mag is a short flush box ahead of the trigger guard (the sheet shows none) and rocks forward when it drops (negative rotation about X). The Bolt handle and ejection port are on the right side (-X), low on the receiver; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
+  "sight": {
+    "kind": "scope",
+    "eye": [
+      0.0,
+      0.85,
+      1.02
+    ],
+    "crossings": [],
+    "clearance": {
+      "distance": 0.068,
+      "part": "Glow",
+      "y": 0.2
+    },
+    "opening": {
+      "left": 0.1035,
+      "right": 0.1035,
+      "up": 0.08,
+      "down": 0.08
+    },
+    "frameY": [
+      -0.76,
+      0.36
+    ],
+    "eyeBack": 0.55
+  },
+  "notes": "Body, Mag, Bolt and Trigger share one material (M_DMR14_Body) and one 1024 atlas. Support is the centre of the left hand under the arch (hand cube overlaps its underside by about 0.14), the same convention as Grip. Sight is on the scope tube's centre line, inside the eyepiece. The tube is open end to end (it did not have to be, since the game hides the model behind the scope overlay at full ADS), so nothing crosses the line. Glow includes a strip on the tube floor, 0.068 under the line. The Mag is a short flush box ahead of the trigger guard (the sheet shows none) and rocks forward when it drops (negative rotation about X). The Bolt handle and ejection port are on the right side (-X), low on the receiver; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
 }

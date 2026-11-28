@@ -32,15 +32,17 @@ SKINS = [
          palette={"orange": dict(rgb=(112, 64, 196)), "white": dict(rgb=(214, 216, 226))}),
 ]
 WIDTH = 1.15
+SIGHT_KIND = "optic"
 FOREARM_R = (20.0, 45.0)
 FOREARM_L = (35.0, 25.0)
 MAG_SWING = 1.0                     # mag rocks back (bottom away from the grip) when it drops
 PALETTE_SECONDARY = "white"
 NOTES = (
     "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the centre of the "
-    "left hand under the fore-end (hand cube overlaps it by 0.14), the same convention as Grip. Sight is the "
-    "centre of the optic's open hood: look along -Y through it. Glow includes a strip on the hood floor that lights "
-    "the optic from inside without blocking the view. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) "
+    "left hand under the fore-end (hand cube overlaps it by 0.14), the same convention as Grip. The optic is an "
+    "open frame (no glass, lens plane or panel): Sight is the centre of its opening, 0.115 from each side wall and "
+    "0.065 from roof and floor, and the ADS line along -Y passes through it without touching anything. Glow "
+    "includes a strip on the hood floor, 0.053 under the line. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) "
     "and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right "
     "side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 "
     "width factor."

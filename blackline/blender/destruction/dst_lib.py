@@ -406,7 +406,7 @@ class Atlas:
             else:
                 spp = r["studs"] / max(w, h)
             hgt = out.get("height", np.zeros((h, w), np.float32))
-            nrm[y0:y1, x0:x1] = _normal_from_height(hgt, spp, r["ns"])
+            nrm[y0:y1, x0:x1] = _normal_from_height(hgt, spp, r["ns"] * out.get("ns", 1.0))
             if "alpha" in out:
                 alpha[y0:y1, x0:x1] = out["alpha"]
         tex_dir.mkdir(parents=True, exist_ok=True)
@@ -639,7 +639,7 @@ def gen_metal(base="#3A3D42", rust=0.0, rough=0.45, metal=0.85, scratches=0.3, p
         alb = alb + scr[..., None] * 0.12
         r = np.clip(rough + 0.08 * n1 + 0.4 * rmask, 0, 1)
         m = np.clip(metal * (1 - rmask) * (0.6 if paint else 1.0) + scr * 0.3, 0, 1)
-        return dict(albedo=np.clip(alb, 0, 1), height=0.003 * n1 + 0.01 * rmask, rough=r, metal=m)
+        return dict(albedo=np.clip(alb, 0, 1), height=0.003 * n1 + 0.01 * rmask, rough=r, metal=m, ns=0.25)
     return g
 
 
@@ -662,7 +662,7 @@ def gen_wood(base="#6A4127", dark="#3B2214", grain_dir="v", plank=None, varnish=
             alb *= (1 - 0.5 * seam)[..., None]
             height -= 0.02 * seam
         rough = np.clip((0.75 if raw else 0.55 - varnish * 0.3) + 0.1 * fine, 0, 1)
-        return dict(albedo=np.clip(alb, 0, 1), height=height, rough=rough, metal=np.zeros((h, w), np.float32))
+        return dict(albedo=np.clip(alb, 0, 1), height=height, rough=rough, metal=np.zeros((h, w), np.float32), ns=0.3)
     return g
 
 
@@ -675,7 +675,7 @@ def gen_plastic(base="#26282C", rough=0.55, speck=0.0):
             sp = (rng.random((h, w)) < speck).astype(np.float32) * 0.15
             alb = alb + sp[..., None]
         return dict(albedo=np.clip(alb, 0, 1), height=0.0015 * n1, rough=np.clip(rough + 0.05 * n1, 0, 1),
-                    metal=np.zeros((h, w), np.float32))
+                    metal=np.zeros((h, w), np.float32), ns=0.12)
     return g
 
 
@@ -687,7 +687,7 @@ def gen_fabric(base="#2E3136"):
         weave = 0.5 + 0.25 * (np.sin(x * 1.7) + np.sin(y * 1.7))
         alb = hexc(base)[None, None, :] * (0.85 + 0.15 * weave[..., None] + 0.05 * n1[..., None])
         return dict(albedo=np.clip(alb, 0, 1), height=0.002 * weave, rough=np.full((h, w), 0.95, np.float32),
-                    metal=np.zeros((h, w), np.float32))
+                    metal=np.zeros((h, w), np.float32), ns=0.6)
     return g
 
 
@@ -718,7 +718,7 @@ def gen_glass(tint="#CFE3E8", cracked=False, alpha=0.35, crack_center=(0.5, 0.5)
             a = np.clip(a + cr * 0.6, 0, 1)
             height = -0.01 * cr
         return dict(albedo=np.clip(alb, 0, 1), height=height, rough=np.full((h, w), 0.06, np.float32),
-                    metal=np.zeros((h, w), np.float32), alpha=a)
+                    metal=np.zeros((h, w), np.float32), alpha=a, ns=0.3)
     return g
 
 
@@ -823,7 +823,21 @@ class Module:
         geo.cleanup()
         uv_unwrap(geo, atlas or self.atlas)
         bmesh.ops.triangulate(geo.bm, faces=list(geo.bm.faces), quad_method="BEAUTY", ngon_method="BEAUTY")
-        bmesh.ops.dissolve_degenerate(geo.bm, dist=1e-6, edges=list(geo.bm.edges))
+        # boolean output can leave slivers the glTF round trip drops: collapse them, then drop zero-area faces
+        bmesh.ops.dissolve_degenerate(geo.bm, dist=2e-4, edges=list(geo.bm.edges))
+        bmesh.ops.triangulate(geo.bm, faces=list(geo.bm.faces), quad_method="BEAUTY", ngon_method="BEAUTY")
+        slivers = [f for f in geo.bm.faces if f.calc_area() < 1e-7]
+        seen = set()
+        for f in geo.bm.faces:  # duplicate faces (same vertex set): glTF import validate() would drop them
+            key = frozenset(tuple(round(c, 5) for c in v.co) for v in f.verts)
+            if key in seen and f not in slivers:
+                slivers.append(f)
+            seen.add(key)
+        if slivers:
+            bmesh.ops.delete(geo.bm, geom=slivers, context="FACES_ONLY")
+        loose = [v for v in geo.bm.verts if not v.link_faces]
+        if loose:
+            bmesh.ops.delete(geo.bm, geom=loose, context="VERTS")
         piv = Vector(pivot)
         bmesh.ops.translate(geo.bm, vec=-piv, verts=list(geo.bm.verts))
         me = bpy.data.meshes.new(name)

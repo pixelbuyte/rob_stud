@@ -58,7 +58,26 @@ REF_NOTES = {
     "test_room_shell": "env_interaction_test_room.png: block-wall room with concrete floor, ceiling beams, "
                        "pipes; openings for door, breach wall, window; red alarm beacon.",
 }
-RENDER_COMPARE = {}  # filled in after review: module -> comparison sentence
+RENDER_COMPARE = {  # written after looking at the renders next to the sheet
+    "wall_concrete": "Vs sheet: same 4-step progression (pocks, exposed block behind missing chunks, ragged breach "
+                     "with rebar + rubble). Ours is stylised: bigger Voronoi chunks, an arch-shaped breach rather "
+                     "than the sheet's round crater, thinner rebar, no wet sheen or dust haze.",
+    "window_glass": "Vs sheet: dark frame + jagged remnants match; the sheet's frame is heavier and its shards larger. "
+                    "Cracked is a texture swap (same pane geometry).",
+    "door_wood": "Vs sheet: stained panelled door with lever and casing matches; the sheet's door is more weathered. "
+                 "The sheet shows no broken door; ours leaves two splintered hinge fragments.",
+    "office_chair": "Vs sheet: black 5-star task chair matches; ours has armrests and a chunkier base for Roblox "
+                    "readability; the tipped pose is the physics state, not a mesh variant.",
+    "desk_office": "Vs sheet: wooden desk with drawer pedestal matches; the drawer is baked (not openable). Broken "
+                   "collapses the unsupported half onto the floor with splinters.",
+    "crate_wood": "Vs sheet: slatted crate with edge boards matches; stencil is the original '///' + bar mark.",
+    "light_switch": "Vs sheet: off-white rocker plate matches, drawn slightly larger than real for readability.",
+    "ceiling_lamp": "Vs sheet: twin-tube hanging fixture matches; no diffuser grid or water drips. Broken swings "
+                    "from one rod with the tubes gone.",
+    "test_room_shell": "Vs sheet: block walls, concrete floor, ceiling beams, pipes, red alarm light, breach / door / "
+                       "window layout all read; missing the sheet's wet floor, paper and cable clutter, electrical "
+                       "panel and haze; overall lighting is dimmer.",
+}
 
 
 def write_tracker(mod, rendered):
@@ -67,6 +86,7 @@ def write_tracker(mod, rendered):
     worst = max(tps.values()) if tps else 0
     size = rig.get("size") or [round(b - a, 2) for a, b in zip(rig["bboxMin"], rig["bboxMax"])]
     moving = [n for n, p in rig["parts"].items() if p.get("role") in ("leaf", "moving")]
+    nmat = len({p["material"] for p in rig["parts"].values()})
     col = sum(len(s["collision"]) for s in rig["states"])
     renders = sorted(p.name for p in (mod.out / "renders").glob("*.png"))  # also kept across --no-render rebuilds
     rows = {
@@ -77,7 +97,7 @@ def write_tracker(mod, rendered):
                   "runtime), painted seams/cracks/marks in the atlas"),
         5: (True, "one atlas per module: planar regions for big faces (continuous across states), fit-projected "
                   "swatches elsewhere, 1.5 px padding, no cross-region overlap; shell uses tiling UVs"),
-        6: (True, f"PBR base colour + ORM + normal, {len(mod.materials) or 1} material(s), one per object; "
+        6: (True, f"PBR base colour + ORM + normal, {nmat} material(s), one per object; "
                   "house palette greys / wood browns, glow parts flat emissive"),
         7: (worst <= L.TRI_BUDGET, f"tris per state {tps} (budget {L.TRI_BUDGET}); {col} collision boxes "
                                    "across states (data, not mesh)"),
@@ -99,6 +119,9 @@ def parse_args():
         if argv[i] == "--only":
             only = argv[i + 1].split(",")
             i += 2
+        elif argv[i] == "--trackers-only":
+            render = None
+            i += 1
         elif argv[i] == "--no-render":
             render = False
             i += 1
@@ -110,6 +133,17 @@ def parse_args():
 def main():
     only, render = parse_args()
     ids = [m for m in MODULES if not only or m in only]
+    if render is None:  # rewrite TRACKER.md from the rig.json on disk, no build
+        import json
+        from types import SimpleNamespace
+        for mid in ids:
+            out = L.OUT_ROOT / mid
+            rig = json.loads((out / f"{mid}.rig.json").read_text(encoding="utf-8"))
+            ref = (REF_NOTES.get(mid, "").split(":")[0].split(" ")[0]) or "env_interaction_test_room.png"
+            mod = SimpleNamespace(id=mid, display=rig["displayName"], out=out, rig_data=rig, ref=ref)
+            write_tracker(mod, True)
+            L.log(f"tracker {mid}")
+        return
     results = {}
     t0 = time.time()
     for mid in ids:

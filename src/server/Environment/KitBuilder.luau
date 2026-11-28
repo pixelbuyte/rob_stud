@@ -89,7 +89,17 @@ local function buildVisual(kit: Kit, partName: string, folder: Folder, rootCF: C
 	if template then
 		local m = template:Clone()
 		m.Name = partName
-		m.CFrame = cf
+		-- the template is posed in module space (origin at 0,0,0): keep its exact orientation and offset
+		if leafOffset and kit.hinge and hingeCF then
+			local off = CFrame.new(-kit.hinge.pivot) * template.CFrame
+			m.CFrame = hingeCF * off
+			m:SetAttribute("LeafOffset", off)
+		else
+			m.CFrame = rootCF * template.CFrame
+		end
+		if kp.transparency then
+			m.Transparency = kp.transparency
+		end
 		visualFlags(m)
 		m.Parent = folder
 		table.insert(made, m)
@@ -111,7 +121,7 @@ local function buildVisual(kit: Kit, partName: string, folder: Folder, rootCF: C
 				end
 				p.Material = EnvConfig.CategoryMaterial[cat] or Enum.Material.Concrete
 				p.Color = EnvConfig.CategoryColor[cat] or Color3.new(0.5, 0.5, 0.5)
-				p.Transparency = if glass then 0.55 else 0
+				p.Transparency = kp.transparency or (if glass then 0.55 else 0)
 				visualFlags(p)
 				p.Parent = folder
 				table.insert(made, p)
@@ -124,7 +134,7 @@ local function buildVisual(kit: Kit, partName: string, folder: Folder, rootCF: C
 			local isGlow = kp.glowColor ~= nil
 			p.Material = if isGlow then Enum.Material.Neon else (EnvConfig.CategoryMaterial[cat] or Enum.Material.Concrete)
 			p.Color = kp.glowColor or EnvConfig.CategoryColor[cat] or Color3.new(0.5, 0.5, 0.5)
-			p.Transparency = if glass then 0.55 else 0
+			p.Transparency = kp.transparency or (if glass then 0.55 else 0)
 			visualFlags(p)
 			p.Parent = folder
 			table.insert(made, p)

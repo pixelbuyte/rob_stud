@@ -15,6 +15,7 @@ export type KitPart = {
 	tris: number,
 	showIn: { number }, -- 1-based state indices this part is visible in (empty = always for static parts)
 	attach: string?, -- "Root" (default) or "Leaf" (moves with the door hinge)
+	transparency: number?,
 	glowColor: Color3?,
 }
 export type KitState = {
@@ -87,9 +88,22 @@ function EnvKit.ids(): { string }
 end
 
 -- Imported mesh for a kit part, if the main session has imported the GLB (else nil -> callers build proxies).
+-- Templates live at ReplicatedStorage.BlacklineAssets.Destruction.<kitId> (main session import; MeshParts may be
+-- nested in "<Name>_Node" models), or the older ReplicatedStorage.EnvKitMeshes.<kitId>. A template part's CFrame is
+-- exact in module space: the module origin is (0, 0, 0), so place it with moduleCFrame * template.CFrame.
+local function kitTemplate(kitId: string): Instance?
+	local assets = ReplicatedStorage:FindFirstChild(EnvConfig.AssetRoot)
+	local dest = assets and assets:FindFirstChild(EnvConfig.AssetCategory)
+	local k = dest and dest:FindFirstChild(kitId)
+	if k then
+		return k
+	end
+	local legacy = ReplicatedStorage:FindFirstChild(EnvConfig.MeshFolderName)
+	return legacy and legacy:FindFirstChild(kitId) or nil
+end
+
 function EnvKit.meshTemplate(kitId: string, partName: string): BasePart?
-	local root = ReplicatedStorage:FindFirstChild(EnvConfig.MeshFolderName)
-	local kit = root and root:FindFirstChild(kitId)
+	local kit = kitTemplate(kitId)
 	if not kit then
 		return nil
 	end

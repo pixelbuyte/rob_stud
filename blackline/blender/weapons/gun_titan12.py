@@ -36,6 +36,7 @@ SKINS = [
                                                     "accent": dict(rgb=(90, 200, 255))}),
 ]
 WIDTH = 1.15
+SIGHT_KIND = "iron"
 FOREARM_R = (25.0, 5.0)
 FOREARM_L = (35.0, 40.0)
 MAG_SWING = 1.0
@@ -44,8 +45,10 @@ PALETTE_SECONDARY = "white"
 NOTES = (
     "Parts are Body, Slide, Mag, Trigger and Glow. Body, Slide, Mag and Trigger share one material "
     "(M_TITAN12_Body) and one 1024 atlas. The Slide is a hollow shell over a barrel that is part of the Body; it "
-    "travels +0.25 on Y from its pivot at rest and carries the iron sights, so Sight (rear notch, look along -Y) "
-    "moves with it when the slide cycles. Support is the centre of the left hand in the contract's sidearm hold: "
+    "travels +0.25 on Y from its pivot at rest and carries the iron sights (rear ears and front post, both tops "
+    "at z 0.76). Iron sights only: Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so "
+    "the ADS line along -Y clears the front post by 0.05 and nothing crosses it; the sights move with the Slide "
+    "when it cycles, the socket does not. Support is the centre of the left hand in the contract's sidearm hold: "
     "under the grip, cupping the right hand, so the two 0.9 proxy hands overlap by 0.3 in Z. The Mag sits inside a "
     "well through the grip; its pivot is its top centre. The well is slanted: slide the Mag out along Blender "
     "(0, 0.24, -0.97), which is Roblox (0, -0.97, 0.24), for about 0.6 before swinging it. The ejection port is "
@@ -110,7 +113,7 @@ def build(g):
     g.socket("Grip", (0.0, 0.0, 0.0))
     g.socket("Support", (0.0, 0.04, -0.60))
     g.socket("Muzzle", (0.0, -1.11, 0.555))
-    g.socket("Sight", (0.0, 0.21, 0.755))
+    g.socket("Sight", (0.0, 0.21, 0.81))          # at the rear sight, 0.05 above its top edge, on the bore line
     g.socket("MagWell", (0.0, -0.0135, 0.10))
     g.socket("Eject", (-0.19, -0.235, 0.59))
     g.socket("Charm", (0.0, -0.57, 0.15))

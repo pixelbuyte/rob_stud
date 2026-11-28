@@ -1109,11 +1109,12 @@
    "mass": 1.313
   }
  ],
+ "staticCollision": [],
  "maxDurability": 800,
  "fullDestructionAllowed": true,
  "resetState": "State0_Intact",
  "seed": 4117,
- "sourceHash": "02d212fc099f4a5b",
+ "sourceHash": "cf8eb24ef8a7ed22",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "size": [
   8.0,

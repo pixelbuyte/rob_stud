@@ -34,6 +34,7 @@ SKINS = [
          palette={"orange": dict(rgb=(52, 140, 72)), "white": dict(rgb=(216, 222, 214))}),
 ]
 WIDTH = 1.15
+SIGHT_KIND = "iron"
 FOREARM_R = (20.0, 45.0)
 FOREARM_L = (35.0, 25.0)
 SUPPORT_PART = "Pump"
@@ -43,8 +44,10 @@ NOTES = (
     "(M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at "
     "rest and the Support socket is on it, so move the left hand with the Pump. Support is the centre of the left "
     "hand under the Pump (hand cube overlaps it by 0.14), the same convention as Grip. MagWell is the shell "
-    "loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. Sight "
-    "is the iron-sight line: rear notch on the top block, front post on the rail, look along -Y. The ejection port "
+    "loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. Iron "
+    "sights only (rear notch on the top block, front post on the rail, both tops at z 0.88): Sight is on the bore "
+    "line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by "
+    "0.05 and nothing crosses it. The ejection port "
     "is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 "
     "width factor."
 )
@@ -72,7 +75,7 @@ def build(g):
     plate = [(-0.25, 0.42), (-0.17, 0.62), (0.33, 0.62), (0.35, 0.55), (0.27, 0.35), (-0.20, 0.35)]
     g.prism("Body", "white", plate, "x", 0.18, 0.222, bevel=0.012, name="Badge_L")
     g.prism("Body", "white", plate, "x", -0.222, -0.18, bevel=0.012, name="Badge_R")
-    # top rail, iron sights (rear notch block, front post): tops on the sight line z = 0.88
+    # top rail, iron sights (rear notch block, front post): tops at z = 0.88, 0.05 under the Sight socket's line
     g.box("Body", "frame", (-0.08, 0.08), (-1.13, -0.51), (0.70, 0.79), bevel=0.01, name="Rail")
     g.box("Body", "frame", (-0.11, 0.11), (-0.24, 0.10), (0.70, 0.81), bevel=0.015, name="SightBlock")
     g.box("Body", "frame", (0.045, 0.11), (-0.05, 0.10), (0.80, 0.88), bevel=0.01, name="RearSight_L")
@@ -119,7 +122,7 @@ def build(g):
     g.socket("Grip", (0.0, 0.0, 0.0))
     g.socket("Support", (0.0, -1.12, -0.38))
     g.socket("Muzzle", (0.0, -2.07, 0.40))
-    g.socket("Sight", (0.0, 0.02, 0.88))
+    g.socket("Sight", (0.0, 0.02, 0.93))          # at the rear sight, 0.05 above its top edge, on the bore line
     g.socket("MagWell", (0.0, -0.74, 0.21))
     g.socket("Eject", (-0.20, -0.74, 0.50))
     g.socket("Charm", (0.0, -1.83, 0.02))

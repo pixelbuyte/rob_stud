@@ -30,6 +30,7 @@ SKINS = [
     dict(tier="rare", glow=(255, 210, 90), palette={"olive": dict(rgb=(196, 166, 118))}),      # desert tan arch
 ]
 WIDTH = 1.15
+SIGHT_KIND = "scope"
 FOREARM_R = (20.0, 45.0)
 FOREARM_L = (35.0, 25.0)
 MAG_SWING = -1.0
@@ -37,8 +38,9 @@ PALETTE_SECONDARY = "olive"
 NOTES = (
     "Body, Mag, Bolt and Trigger share one material (M_DMR14_Body) and one 1024 atlas. Support is the centre of "
     "the left hand under the arch (hand cube overlaps its underside by about 0.14), the same convention as Grip. "
-    "Sight is the centre line of the scope, at its eyepiece end: the scope is an open tube, so look along -Y "
-    "through it. Glow includes a strip on the tube floor. The Mag is a short flush box ahead of the trigger guard "
+    "Sight is on the scope tube's centre line, inside the eyepiece. The tube is open end to end (it did not have "
+    "to be, since the game hides the model behind the scope overlay at full ADS), so nothing crosses the line. "
+    "Glow includes a strip on the tube floor, 0.068 under the line. The Mag is a short flush box ahead of the trigger guard "
     "(the sheet shows none) and rocks forward when it drops (negative rotation about X). The Bolt handle and "
     "ejection port are on the right side (-X), low on the receiver; the Bolt travels +0.25 on Y inside the port. "
     "All X dimensions carry a 1.15 width factor."

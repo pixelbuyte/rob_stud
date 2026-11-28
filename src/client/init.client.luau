@@ -40,3 +40,8 @@ for _, name in ORDER do
 		task.spawn(controller.start)
 	end
 end
+
+-- BLACKLINE reactive environment: prompts, debris, per-material impacts (src/client/Environment).
+local EnvClient = require(script:WaitForChild("Environment"):WaitForChild("EnvClient"))
+EnvClient.init()
+task.spawn(EnvClient.start)

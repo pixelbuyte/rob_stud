@@ -6,10 +6,10 @@
  "contract": 1,
  "origin": "frame: bottom-centre on floor; leaf states: on the hinge line (1.98, 0, 0)",
  "materialCategory": "wood",
- "trisTotal": 1332,
+ "trisTotal": 1774,
  "trisPerState": {
   "State0_Intact": 768,
-  "State1_Damaged": 720,
+  "State1_Damaged": 1162,
   "State2_Broken": 524
  },
  "bboxMin": [
@@ -41,11 +41,7 @@
    ],
    "tris": 408,
    "material": "M_door_wood",
-   "showIn": [
-    0,
-    1,
-    2
-   ],
+   "showIn": [],
    "role": "static"
   },
   "State0_Intact": {
@@ -79,7 +75,7 @@
     0.0
    ],
    "bboxMin": [
-    -1.69,
+    -1.96,
     -0.245,
     0.02
    ],
@@ -88,7 +84,7 @@
     0.245,
     7.48
    ],
-   "tris": 312,
+   "tris": 754,
    "material": "M_door_wood",
    "showIn": [
     1
@@ -324,63 +320,6 @@
    "collision": [
     {
      "center": [
-      -2.15,
-      0.0,
-      3.9
-     ],
-     "size": [
-      0.3,
-      1.0,
-      7.8
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
-    {
-     "center": [
-      2.15,
-      0.0,
-      3.9
-     ],
-     "size": [
-      0.3,
-      1.0,
-      7.8
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
-      7.65
-     ],
-     "size": [
-      4.0,
-      1.0,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
-    {
-     "center": [
       0.0,
       0.0,
       3.75
@@ -414,63 +353,6 @@
    ],
    "durability": 140,
    "collision": [
-    {
-     "center": [
-      -2.15,
-      0.0,
-      3.9
-     ],
-     "size": [
-      0.3,
-      1.0,
-      7.8
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
-    {
-     "center": [
-      2.15,
-      0.0,
-      3.9
-     ],
-     "size": [
-      0.3,
-      1.0,
-      7.8
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
-      7.65
-     ],
-     "size": [
-      4.0,
-      1.0,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
     {
      "center": [
       0.0,
@@ -508,65 +390,7 @@
     "State2_Broken"
    ],
    "durability": 0,
-   "collision": [
-    {
-     "center": [
-      -2.15,
-      0.0,
-      3.9
-     ],
-     "size": [
-      0.3,
-      1.0,
-      7.8
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
-    {
-     "center": [
-      2.15,
-      0.0,
-      3.9
-     ],
-     "size": [
-      0.3,
-      1.0,
-      7.8
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    },
-    {
-     "center": [
-      0.0,
-      0.0,
-      7.65
-     ],
-     "size": [
-      4.0,
-      1.0,
-      0.3
-     ],
-     "rotation": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "attach": "Root",
-     "material": "Wood"
-    }
-   ],
+   "collision": [],
    "traversable": true,
    "opening": {
     "min": [
@@ -712,17 +536,97 @@
    "mass": 0.074
   }
  ],
+ "staticCollision": [
+  {
+   "center": [
+    -2.15,
+    0.0,
+    3.9
+   ],
+   "size": [
+    0.3,
+    1.0,
+    7.8
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "Wood"
+  },
+  {
+   "center": [
+    2.15,
+    0.0,
+    3.9
+   ],
+   "size": [
+    0.3,
+    1.0,
+    7.8
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "Wood"
+  },
+  {
+   "center": [
+    0.0,
+    0.0,
+    7.65
+   ],
+   "size": [
+    4.0,
+    1.0,
+    0.3
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "attach": "Root",
+   "material": "Wood"
+  }
+ ],
  "maxDurability": 260,
  "fullDestructionAllowed": true,
  "resetState": "State0_Intact",
  "seed": 3307,
- "sourceHash": "02d212fc099f4a5b",
+ "sourceHash": "cf8eb24ef8a7ed22",
  "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
  "size": [
   4.6,
   1.0,
   7.8
  ],
+ "hinge": {
+  "pivot": [
+   1.98,
+   0,
+   0
+  ],
+  "axis": [
+   0,
+   0,
+   1
+  ],
+  "openAngle": 100,
+  "openToward": [
+   0,
+   1,
+   0
+  ],
+  "openSeconds": 0.45,
+  "closeSeconds": 0.4,
+  "swingBothWays": true
+ },
  "leaf": {
   "pivot": [
    1.98,
@@ -734,7 +638,7 @@
    0,
    1
   ],
-  "openAngle": 95,
+  "openAngle": 100,
   "swingBothWays": true,
   "swingTime": 0.35,
   "parts": [

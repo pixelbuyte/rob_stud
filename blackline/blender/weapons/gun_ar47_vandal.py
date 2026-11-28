@@ -32,6 +32,7 @@ SKINS = [
          palette={"red": dict(rgb=(28, 118, 132)), "plate": dict(rgb=(226, 230, 232))}),
 ]
 WIDTH = 1.15                        # X scale: the sheet's in-game panel shows the rifle about half a hand wide
+SIGHT_KIND = "iron"                 # rear notch + front post; Sight sits 0.05 above the rear sight's top edge
 FOREARM_R = (20.0, 45.0)            # preferred proxy forearm (yaw out, pitch down); the rig check picks the
 FOREARM_L = (35.0, 25.0)            # nearest direction that clears the gun
 MAG_SWING = -1.0                    # mag rocks forward (bottom toward the muzzle) when it drops
@@ -39,8 +40,9 @@ PALETTE_SECONDARY = "red"
 NOTES = (
     "Body, Mag, Bolt and Trigger share one material (M_AR47_Body) and one 1024 atlas, so a skin PNG recolours all "
     "of them. Support is the centre of the left hand (a 0.9 hand cube centred on it cups the handguard from below, "
-    "overlapping it by 0.14), the same convention as Grip. Sight is on the iron-sight line: rear notch and front "
-    "post on the hump, look along -Y. The Bolt handle and ejection port are on the right side (-X); the Bolt "
+    "overlapping it by 0.14), the same convention as Grip. Iron sights only (rear notch and front post on the "
+    "hump, both tops at z 0.845): Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so "
+    "the ADS line along -Y clears the front post by 0.05 and nothing crosses it. The Bolt handle and ejection port are on the right side (-X); the Bolt "
     "travels +0.25 on Y inside the port. The Mag rocks forward when it drops (negative rotation about X at its "
     "pivot). The Mag's orange stripe is painted, not part of Glow, because Glow does not move with the Mag. "
     "Trigger rotates about X at its pin. All X dimensions carry a 1.15 width factor."
@@ -87,7 +89,8 @@ def build(g):
     g.cyl("Body", "steel", (0.0, -2.10, 0.35), "y", 0.085, 0.22, seg=8, name="Barrel")
     g.cyl("Body", "steel", (0.0, -2.24, 0.35), "y", 0.115, 0.10, seg=8, bevel=0.02, name="MuzzleBlock")
     g.cyl("Body", "dark", (0.0, -2.25, 0.35), "y", 0.05, 0.12, seg=8, cut=True, name="Bore")
-    # iron sights on the hump: rear notch at its back, front post at its front; both tops on the sight line z = 0.845
+    # iron sights on the hump: rear notch at its back, front post at its front; both tops at z = 0.845, which is
+    # 0.05 under the Sight socket's line (ADS rule: nothing may cross that line)
     g.box("Body", "frame", (0.05, 0.12), (-0.42, -0.30), (0.77, 0.845), bevel=0.01, name="RearSight_L")
     g.box("Body", "frame", (-0.12, -0.05), (-0.42, -0.30), (0.77, 0.845), bevel=0.01, name="RearSight_R")
     g.box("Body", "frame", (-0.03, 0.03), (-0.76, -0.70), (0.77, 0.845), bevel=0.008, name="FrontPost")
@@ -119,7 +122,7 @@ def build(g):
     g.socket("Grip", (0.0, 0.0, 0.0))
     g.socket("Support", (0.0, -1.55, -0.12))      # left hand centre: palm under the handguard, 0.14 overlap
     g.socket("Muzzle", (0.0, -2.29, 0.35))
-    g.socket("Sight", (0.0, -0.36, 0.845))        # between the rear-sight ears, level with the front post top
+    g.socket("Sight", (0.0, -0.36, 0.895))        # at the rear sight, 0.05 above its top edge, on the bore line
     g.socket("MagWell", (0.0, -0.74, 0.16))
     g.socket("Eject", (-0.205, -0.80, 0.35))
     g.socket("Charm", (0.0, -2.11, 0.17))

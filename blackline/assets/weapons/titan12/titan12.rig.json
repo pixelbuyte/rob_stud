@@ -135,7 +135,7 @@
     "Sight": [
       0.0,
       0.21,
-      0.755
+      0.81
     ],
     "MagWell": [
       0.0,
@@ -190,5 +190,21 @@
       ]
     }
   ],
-  "notes": "Parts are Body, Slide, Mag, Trigger and Glow. Body, Slide, Mag and Trigger share one material (M_TITAN12_Body) and one 1024 atlas. The Slide is a hollow shell over a barrel that is part of the Body; it travels +0.25 on Y from its pivot at rest and carries the iron sights, so Sight (rear notch, look along -Y) moves with it when the slide cycles. Support is the centre of the left hand in the contract's sidearm hold: under the grip, cupping the right hand, so the two 0.9 proxy hands overlap by 0.3 in Z. The Mag sits inside a well through the grip; its pivot is its top centre. The well is slanted: slide the Mag out along Blender (0, 0.24, -0.97), which is Roblox (0, -0.97, 0.24), for about 0.6 before swinging it. The ejection port is on the right side (-X) of the Slide. All X dimensions carry a 1.15 width factor."
+  "sight": {
+    "kind": "iron",
+    "eye": [
+      0.0,
+      0.76,
+      0.81
+    ],
+    "crossings": [],
+    "clearance": {
+      "distance": 0.05,
+      "part": "Slide",
+      "y": -0.89
+    },
+    "rearSightTop": 0.76,
+    "eyeBack": 0.55
+  },
+  "notes": "Parts are Body, Slide, Mag, Trigger and Glow. Body, Slide, Mag and Trigger share one material (M_TITAN12_Body) and one 1024 atlas. The Slide is a hollow shell over a barrel that is part of the Body; it travels +0.25 on Y from its pivot at rest and carries the iron sights (rear ears and front post, both tops at z 0.76). Iron sights only: Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by 0.05 and nothing crosses it; the sights move with the Slide when it cycles, the socket does not. Support is the centre of the left hand in the contract's sidearm hold: under the grip, cupping the right hand, so the two 0.9 proxy hands overlap by 0.3 in Z. The Mag sits inside a well through the grip; its pivot is its top centre. The well is slanted: slide the Mag out along Blender (0, 0.24, -0.97), which is Roblox (0, -0.97, 0.24), for about 0.6 before swinging it. The ejection port is on the right side (-X) of the Slide. All X dimensions carry a 1.15 width factor."
 }

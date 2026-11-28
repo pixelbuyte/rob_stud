@@ -7,6 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.CrosswireShared.Net)
 Net.init()
 
+-- BLACKLINE reactive environment (destruction, interaction, props); see src/server/Environment.
+local Environment = require(script.Environment.Environment)
+Environment.init()
+
 local Systems = script.Systems
 local ORDER = { "MapSystem", "ArenaSystem", "TeamSystem", "SwitchSystem", "CoreSystem", "WeaponSystem", "GadgetSystem", "BotSystem", "MatchSystem", "DevCommands" }
 
@@ -30,5 +34,11 @@ for _, name in ORDER do
 		task.spawn(system.start)
 	end
 end
+
+Environment.start()
+-- Every bullet, pellet, melee or breaching-charge hit that isn't a character lands here.
+loaded.WeaponSystem.setEnvironmentHook(function(part: BasePart, damage: number, hitPos: Vector3, normal: Vector3, attacker: Player?)
+	Environment.applyDamage(part, damage, hitPos, normal, attacker)
+end)
 
 print("[Crosswire] server ready")

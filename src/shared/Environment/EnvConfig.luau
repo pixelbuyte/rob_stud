@@ -189,7 +189,9 @@ EnvConfig.Tags = {
 
 -- Where imported kit meshes are looked up (the main session imports each <id>.glb as a Folder/Model of MeshParts).
 -- Missing meshes fall back to box proxies built from the rig data, so everything works before any import.
-EnvConfig.MeshFolderName = "EnvKitMeshes" -- ReplicatedStorage.EnvKitMeshes.<kitId>.<PartName>
+EnvConfig.AssetRoot = "BlacklineAssets" -- ReplicatedStorage.BlacklineAssets.Destruction.<kitId> (main session import)
+EnvConfig.AssetCategory = "Destruction"
+EnvConfig.MeshFolderName = "EnvKitMeshes" -- legacy fallback: ReplicatedStorage.EnvKitMeshes.<kitId>.<PartName>
 EnvConfig.FxFolderName = "EnvFx" -- workspace folder for client cosmetic debris / marks
 
 return EnvConfig

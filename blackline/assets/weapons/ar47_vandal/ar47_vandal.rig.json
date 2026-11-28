@@ -135,7 +135,7 @@
     "Sight": [
       0.0,
       -0.36,
-      0.845
+      0.895
     ],
     "MagWell": [
       0.0,
@@ -195,5 +195,21 @@
       ]
     }
   ],
-  "notes": "Body, Mag, Bolt and Trigger share one material (M_AR47_Body) and one 1024 atlas, so a skin PNG recolours all of them. Support is the centre of the left hand (a 0.9 hand cube centred on it cups the handguard from below, overlapping it by 0.14), the same convention as Grip. Sight is on the iron-sight line: rear notch and front post on the hump, look along -Y. The Bolt handle and ejection port are on the right side (-X); the Bolt travels +0.25 on Y inside the port. The Mag rocks forward when it drops (negative rotation about X at its pivot). The Mag's orange stripe is painted, not part of Glow, because Glow does not move with the Mag. Trigger rotates about X at its pin. All X dimensions carry a 1.15 width factor."
+  "sight": {
+    "kind": "iron",
+    "eye": [
+      0.0,
+      0.19,
+      0.895
+    ],
+    "crossings": [],
+    "clearance": {
+      "distance": 0.05,
+      "part": "Body",
+      "y": -0.71
+    },
+    "rearSightTop": 0.845,
+    "eyeBack": 0.55
+  },
+  "notes": "Body, Mag, Bolt and Trigger share one material (M_AR47_Body) and one 1024 atlas, so a skin PNG recolours all of them. Support is the centre of the left hand (a 0.9 hand cube centred on it cups the handguard from below, overlapping it by 0.14), the same convention as Grip. Iron sights only (rear notch and front post on the hump, both tops at z 0.845): Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by 0.05 and nothing crosses it. The Bolt handle and ejection port are on the right side (-X); the Bolt travels +0.25 on Y inside the port. The Mag rocks forward when it drops (negative rotation about X at its pivot). The Mag's orange stripe is painted, not part of Glow, because Glow does not move with the Mag. Trigger rotates about X at its pin. All X dimensions carry a 1.15 width factor."
 }

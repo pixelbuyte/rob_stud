@@ -5,8 +5,10 @@
 
 Flags:
     --only <id>[,<id>]   build only these weapons (default: all in ORDER)
-    --renders            also write the Cycles CPU QC renders (hero, side, top, both rig checks, socket map)
+    --renders            also write the Cycles CPU QC renders (hero, side, top, both rig checks, socket map, ADS view)
     --no-export          skip the GLB export and its re-import check (rig.json is still written)
+    --draft              960 x 540 at 16 samples, for iteration only
+    --shots a,b          with --renders: only these of hero,side,top,rig_hands,rig_moved,sockets,ads
 
 Per weapon, into blackline/assets/weapons/<id>/:
     <id>.blend            source pieces with live Bevel modifiers (SRC_*), final parts, S_* socket empties, proxies
@@ -16,7 +18,9 @@ Per weapon, into blackline/assets/weapons/<id>/:
     textures/             normal + ORM maps (git-ignored, rebuilt here)
     renders/              QC renders (git-ignored)
 The script exits non-zero if a contract check fails: triangle budget, length range, open or zero-area geometry,
-a hand that floats or clips, a moving part that cuts the body, or a GLB that does not re-import as written.
+a hand that floats or clips, a moving part that cuts the body, a sight line that anything crosses (or a Sight
+socket that is not where the ADS rule puts it, see wpn_lib.check_sight), or a GLB that does not re-import as written.
+Each spec names its sight with SIGHT_KIND = "iron" | "optic" | "scope".
 """
 
 import importlib
@@ -131,6 +135,14 @@ def build_one(gid, do_export, do_renders):
     W.log(f"{gid}: rig checks done at {time.time() - t0:.0f}s")
     moved = W.moved_matrices(g, parts, getattr(spec, "MAG_SWING", 1.0))
     problems += W.check_moved(g, parts, moved)
+    sight_kind = getattr(spec, "SIGHT_KIND", None)
+    if sight_kind is None:
+        sight = {}
+        problems.append(f"spec has no SIGHT_KIND (one of {W.SIGHT_KINDS})")
+    else:
+        sight, sight_problems = W.check_sight(g, parts, sight_kind)
+        problems += sight_problems
+        W.log(f"{gid}: sight {sight}")
     W.log(f"{gid}: {total}/{budget} tris {tris}, length {length:.2f}, bbox {lo}..{hi}")
 
     # ---- rig.json --------------------------------------------------------------------------------------------------------
@@ -153,6 +165,8 @@ def build_one(gid, do_export, do_renders):
                      if hasattr(spec, "PALETTE_SECONDARY") else rgb_list(pal[keys[1]]["rgb"]),
                      accent=rgb_list(spec.GLOW)),
         skins=skins,
+        # measured on the final meshes by W.check_sight; eyeBack is how far behind Sight the ADS camera sits
+        sight=dict(sight, eyeBack=W.ADS_EYE_BACK),
         notes=getattr(spec, "NOTES", ""))
     W.write_rig(out_dir / f"{gid}.rig.json", rig)
 
@@ -179,6 +193,12 @@ def build_one(gid, do_export, do_renders):
         "rig_moved": W.camera(rcoll, "CAM_rig_moved", (-12, cy, cz - 0.3), (0, cy, cz - 0.3),
                               ortho=span * (1.3 if short else 1.15)),
     }
+    # ADS view: the eye 0.55 behind the Sight socket, looking along -Y. 17.5 mm on a 36 mm sensor is a 60 degree
+    # vertical field of view at 16:9; the near clip matches Roblox's 0.1 studs.
+    sk = g.sockets["Sight"]
+    cams["ads"] = W.camera(rcoll, "CAM_ads", (sk.x, sk.y + W.ADS_EYE_BACK, sk.z), (sk.x, sk.y - 10.0, sk.z),
+                           lens=17.5)
+    cams["ads"].data.clip_start = 0.1
     proxies_coll.hide_render = True
     blend_path = out_dir / f"{gid}.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path), check_existing=False, compress=True)
@@ -194,9 +214,25 @@ def build_one(gid, do_export, do_renders):
     # ---- renders -------------------------------------------------------------------------------------------------------------
     if do_renders:
         rdir = out_dir / "renders"
-        shots = (arg("--shots") or "hero,side,top,rig_hands,rig_moved,sockets").split(",")
+        shots = (arg("--shots") or "hero,side,top,rig_hands,rig_moved,sockets,ads").split(",")
         for name in [s for s in ("hero", "side", "top") if s in shots]:
             W.render(scene, cams[name], rdir / f"{gid}_{name}.png")
+        if "ads" in shots:
+            # a magenta dot 40 studs down the sight line: it sits at the exact centre of the frame, and it is only
+            # visible if nothing between the eye and the muzzle crosses the line
+            import bmesh
+            me = bpy.data.meshes.new("MK_aim")
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.3)
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(W.glow_material("MARK_AIM", (255, 40, 200), 8.0))
+            dot = bpy.data.objects.new("MK_aim", me)
+            dot.location = (sk.x, sk.y - 40.0, sk.z)
+            rcoll.objects.link(dot)
+            W.render(scene, cams["ads"], rdir / f"{gid}_ads.png")
+            bpy.data.objects.remove(dot)
+            bpy.data.meshes.remove(me)
         if "rig_hands" in shots:
             proxies_coll.hide_render = False
             W.render(scene, cams["rig_hands"], rdir / f"{gid}_rig_hands.png")

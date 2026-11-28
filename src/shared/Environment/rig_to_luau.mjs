@@ -112,6 +112,7 @@ function convert(rig) {
       `size = ${v3(size)}`, `tris = ${p.tris || 0}`, `showIn = { ${show.join(', ')} }`];
     if (p.attach) fields.push(`attach = ${str(p.attach)}`);
     if (p.glowColor) fields.push(`glowColor = ${color(p.glowColor)}`);
+    if (p.transparency != null) fields.push(`transparency = ${num(p.transparency)}`);
     L.push(`\t\t[${str(name)}] = { ${fields.join(', ')} },`);
   }
   L.push(`\t},`);

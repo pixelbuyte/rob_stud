@@ -194,7 +194,7 @@ def render(mod):
     cam = st.label_cam("Cam_Breach", (2.5, 4, 4.8), (0, 24, 3.6), lens=24)
     st.render(cam, "02_room_breach_view.png")
     # top orthographic with the shell collision (ceiling boxes skipped so the plan reads)
-    st.collision([b for b in mod.states[0]["collision"] if b["center"][2] < H])
+    st.collision([b for b in mod.states[0]["collision"] if 0 < b["center"][2] < H])  # walls only (floor z-fights)
     for o in list(st.coll.objects):
         if o.name.startswith("QC_Shell_Ceiling") or o.name.startswith("QC_Shell_Trim"):
             o.hide_render = True

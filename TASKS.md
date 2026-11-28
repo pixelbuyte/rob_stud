@@ -25,12 +25,11 @@ The plan and its reasons are in `DEVELOPMENT.md`. Each asset has its own 12-step
 | Phantom Karambit | melee | Gear | 10/12 (imported; renders finishing) |
 | Objective Breaching Charge | gadgets | Gear | 11/12 (in game: B mounts it on a wall; clamps, arming blink, breach) |
 | Recon Drone | gadgets | Gear | 11/12 (in game: G deploys; rotors spin, gimbal tilts, scans mark enemies) |
-| Test room kit (9 modules) | destruction | Destruction (Blender) + Environment services (Luau) | 10/12 (all 9 imported to `BlacklineAssets.Destruction`; services being written) |
+| Test room kit (9 modules) | destruction | Destruction (Blender) + Environment services (Luau) | 11/12 (wired in; `/cwenv room` builds the room with real meshes; a charge-strength hit breaches the wall; self-test 12/13, and the 1 fail is test timing) |
 
 ## Upcoming
 
-* Wire the Destruction lane's Environment services: `WeaponSystem.setEnvironmentHook`, init orders, kit import.
-  The Breaching Charge already calls the hook.
+* Interaction prompts (doors, switch, lamp) and late-join sync need a two-client test.
 * Import SG-12, DMR-14 and Titan-12 as the Guns lane finishes them (`node tools/blackline/rig2luau.mjs`, then File >
   Import with the GemMap preset into `ReplicatedStorage.BlacklineAssets.<Weapons|Melee|Gadgets>`).
 

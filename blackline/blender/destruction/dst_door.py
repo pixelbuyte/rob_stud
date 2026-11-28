@@ -53,23 +53,35 @@ def build_frame(idx):
     return g
 
 
-def leaf_body(g, with_handles=True):
+def leaf_boxes():
+    """(centre, size, region, regions) for the closed leaf components: core slab + raised stiles/rails."""
     cx, cz = (LX0 + LX1) / 2, (LZ0 + LZ1) / 2
-    g.cbox((cx, 0, cz), (LX1 - LX0, LEAF_T - 0.04, LZ1 - LZ0), "leaf", regions={"+x": "splinter", "-x": "splinter"})
+    out = [((cx, 0, cz), (LX1 - LX0, LEAF_T - 0.04, LZ1 - LZ0), "leaf", {"+x": "splinter", "-x": "splinter"})]
     raised = 0.02
     for s in (-1, 1):
         y = s * ((LEAF_T - 0.04) / 2 + raised / 2)
-        g.cbox((LX0 + 0.25, y, cz), (0.5, raised, LZ1 - LZ0), "leaf")
-        g.cbox((LX1 - 0.25, y, cz), (0.5, raised, LZ1 - LZ0), "leaf")
-        g.cbox((cx, y, LZ1 - 0.29), (LX1 - LX0 - 1.0, raised, 0.58), "leaf")
-        g.cbox((cx, y, 3.65), (LX1 - LX0 - 1.0, raised, 0.5), "leaf")
-        g.cbox((cx, y, LZ0 + 0.36), (LX1 - LX0 - 1.0, raised, 0.72), "leaf")
-        if with_handles:
+        out += [((LX0 + 0.25, y, cz), (0.5, raised, LZ1 - LZ0), "leaf", None),
+                ((LX1 - 0.25, y, cz), (0.5, raised, LZ1 - LZ0), "leaf", None),
+                ((cx, y, LZ1 - 0.29), (LX1 - LX0 - 1.0, raised, 0.58), "leaf", None),
+                ((cx, y, 3.65), (LX1 - LX0 - 1.0, raised, 0.5), "leaf", None),
+                ((cx, y, LZ0 + 0.36), (LX1 - LX0 - 1.0, raised, 0.72), "leaf", None)]
+    return out
+
+
+def leaf_hardware(g, with_handles=True):
+    if with_handles:
+        for s in (-1, 1):
             hy = s * (LEAF_T / 2 + 0.02)
             g.cyl((-1.6, hy, 3.4), (-1.6, hy + s * 0.12, 3.4), 0.09, 8, "metal")
             g.cbox((-1.4, hy + s * 0.12, 3.4), (0.42, 0.07, 0.08), "metal", chamfer=0.02)
     for z in (0.8, 3.75, 6.7):
         g.cyl((HX, 0, z - 0.22), (HX, 0, z + 0.22), 0.055, 8, "metal")
+
+
+def leaf_body(g, with_handles=True):
+    for c, s, r, regs in leaf_boxes():
+        g.cbox(c, s, r, regions=regs)
+    leaf_hardware(g, with_handles)
 
 
 def build_intact(idx):
@@ -78,31 +90,56 @@ def build_intact(idx):
     return g
 
 
-def build_damaged(idx, rng):
-    g = L.Geo(idx)
-    leaf_body(g)
-    cut = L.Geo(idx)
-    holes = [(-0.9, 5.1), (-0.4, 5.6), (0.3, 4.9), (-0.2, 2.1), (0.6, 2.7), (-1.1, 1.6), (0.9, 6.0), (0.1, 3.0)]
-    for (x, z) in holes:
+def damage_cutters(rng):
+    """Point clouds for every cutter (each becomes a convex hull): bullet holes, the latch corner, a panel split."""
+    clouds = []
+    for (x, z) in [(-0.9, 5.1), (-0.4, 5.6), (0.3, 4.9), (-0.2, 2.1), (0.6, 2.7), (-1.1, 1.6), (0.9, 6.0), (0.1, 3.0)]:
         r = rng.uniform(0.05, 0.09)
         pts = []
         for k in range(6):
             a = 2 * math.pi * k / 6 + rng.uniform(-0.2, 0.2)
             for y, f in ((-0.2, 1.6), (0.2, 1.0)):
                 pts.append((x + math.cos(a) * r * f, y, z + math.sin(a) * r * f))
-        cut.hull(pts, "splinter")
-    # knocked-out latch corner and a split along the lower panel
+        clouds.append(pts)
     pts = [(LX0 - 0.1 + rng.uniform(0, 0.5), y, rng.uniform(0.0, 1.2)) for y in (-0.2, 0.2) for _ in range(5)]
-    pts += [(LX0 - 0.2, 0, 0.0), (LX0 + 0.55, 0, 0.05)]
-    cut.hull(pts, "splinter")
+    clouds.append(pts + [(LX0 - 0.2, 0, -0.05), (LX0 + 0.55, 0, -0.05)])
     split = [(-0.35, 0.9), (-0.25, 1.4), (-0.42, 1.9), (-0.3, 2.5), (-0.38, 3.0)]
     for (x0, z0), (x1, z1) in zip(split, split[1:]):
         pts = []
         for (x, z) in ((x0, z0), (x1, z1)):
             for y in (-0.2, 0.2):
                 pts += [(x - 0.025, y, z), (x + 0.025, y, z)]
-        cut.hull(pts, "splinter")
-    return L.boolean_subtract(g, cut)
+        clouds.append(pts)
+    return clouds
+
+
+def build_damaged(idx, rng):
+    """Exact boolean per closed component (the solver needs each operand manifold, and the raised rails only touch
+    the core), then merged. Cut faces carry the splinter swatch."""
+    clouds = damage_cutters(rng)
+    out = L.Geo(idx)
+    for c, s, r, regs in leaf_boxes():
+        part = L.Geo(idx)
+        part.cbox(c, s, r, regions=regs)
+        lo = [c[i] - s[i] / 2 for i in range(3)]
+        hi = [c[i] + s[i] / 2 for i in range(3)]
+        hits = [pts for pts in clouds
+                if all(min(p[i] for p in pts) <= hi[i] and max(p[i] for p in pts) >= lo[i] for i in range(3))]
+        if hits:
+            cut = L.Geo(idx)
+            for pts in hits:
+                cut.hull(pts, "splinter")
+            part = L.boolean_subtract(part, cut)
+            rl = part.bm.faces.layers.int.get("rgn")
+            # faces not lying on the component's own box planes come from the cutters: splinter
+            for f in part.bm.faces:
+                on_box = any(all(abs(v.co[i] - b) < 1e-4 for v in f.verts) for i in range(3) for b in (lo[i], hi[i]))
+                if not on_box:
+                    f[rl] = idx["splinter"]
+        if len(part.bm.faces):
+            out.merge(part.bm, keep_tags=True)
+    leaf_hardware(out)
+    return out
 
 
 def _ccw(poly):
