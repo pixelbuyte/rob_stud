@@ -20,7 +20,7 @@ The plan and its reasons are in `DEVELOPMENT.md`. Each asset has its own 12-step
 | R-90 Striker | weapons | Guns | 10/12 (imported; equip with /cwgun r90_striker) |
 | SG-12 Breaker | weapons | Guns | 11/12 (in game: fires 9 pellets, pump racks with the left hand on it) |
 | DMR-14 Hunter | weapons | Guns | 11/12 (in game: scope overlay at full ADS, FOV 30) |
-| Titan-12 | weapons | Guns | 0/12 |
+| Titan-12 | weapons | Guns | 11/12 (imported; held in first and third person) |
 | Shadow Tanto | melee | Gear | 10/12 (in game; held and swung solo) |
 | Phantom Karambit | melee | Gear | 10/12 (imported; renders finishing) |
 | Objective Breaching Charge | gadgets | Gear | 11/12 (in game: B mounts it on a wall; clamps, arming blink, breach) |
