@@ -119,7 +119,7 @@ def build(g):
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, -0.93, 0.02))       # palm contact: underside of the fore-end (z 0.0), 0.02 inside
+    g.socket("Support", (0.0, -0.96, 0.02))       # palm contact: underside of the fore-end (z 0.0), 0.02 inside
     g.socket("Muzzle", (0.0, -1.78, 0.385))
     g.socket("Sight", (0.0, 0.16, 1.045))         # centre of the optic's opening, mid-way along the frame
     g.socket("MagWell", (0.0, 0.85, 0.17))

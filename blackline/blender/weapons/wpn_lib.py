@@ -941,18 +941,35 @@ def _box_bvh(size, matrix):
     return BVHTree.FromPolygons(vs, polys, epsilon=0.0)
 
 
-def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(35.0, 25.0), cup=False):
+def _sleeve_sections(matrix):
+    """A proxy sleeve split along its length: the wrist (the first 0.5, next to the hand) and the forearm beyond."""
+    return (_box_bvh((1.0, 0.5, 1.0), matrix @ Matrix.Translation((0.0, -1.05, 0.0))),
+            _box_bvh((1.0, 2.1, 1.0), matrix @ Matrix.Translation((0.0, 0.25, 0.0))))
+
+
+def _left_held(support_part, cup):
+    """Parts the left hand holds: the Body, the moving support part if there is one, and for a sidearm the Mag."""
+    return ["Body"] + ([support_part] if support_part else []) + (["Mag"] if cup else [])
+
+
+def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(35.0, 25.0), cup=False,
+                      support_part=None):
     """Contract rig check 1: a 0.9 cube hand at Grip and Support, each with a 1 x 1 x 2.6 sleeve running back from
     it. A forearm cannot run straight back through the stock or the mag, so each sleeve takes the direction nearest
     its preferred (yaw out, pitch down) that touches no part of the gun and no other proxy.
+    Support is on the surface the left hand holds, so that hand's cube is half inside the part and the wrist end
+    of its sleeve (1 x 1, wider than the hand) cannot avoid it: the left wrist may touch what the hand holds, but
+    the forearm beyond it may not, and neither may touch anything else.
     `cup=True` (sidearm hold): the left hand cups the right one from below, so each wrist starts against the
-    other hand; a sleeve may then touch the other hand, but still no part of the gun and not the other sleeve.
+    other hand; a sleeve may then touch the other hand, but not the other sleeve.
     Returns (objects, {side: (yaw, pitch)}, problems)."""
     skin = flat_material("PROXY_Skin", (242, 204, 140))
     cloth = flat_material("PROXY_Sleeve", (38, 40, 44))
-    trees = [_bvh(o) for n, o in parts.items() if n not in ("Glow", "Trigger")]
+    named = {n: _bvh(o) for n, o in parts.items() if n not in ("Glow", "Trigger")}
+    trees = list(named.values())
+    held_l = _left_held(support_part, cup)
+    not_held_l = [t for n, t in named.items() if n not in held_l]
     objs, chosen, problems = {}, {}, []
-    blockers = []
     for side, sock in (("R", "Grip"), ("L", "Support")):
         c = gun.sockets[sock]
         # cupped hands overlap; 0.004 off the left hand's width keeps their side faces from being coplanar, which
@@ -960,27 +977,48 @@ def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(3
         size = (0.896, 0.9, 0.9) if cup and side == "L" else (0.9, 0.9, 0.9)
         objs[f"Hand_{side}"] = _box_object(f"PROXY_Hand_{side}", size, Matrix.Translation(c), skin, collection)
     hand_tree = {s: _bvh(objs[f"Hand_{s}"]) for s in ("R", "L")}
+    # every direction that clears the gun for each arm, nearest the preferred one first; then the pair of
+    # directions with the smallest total deviation whose sleeves do not touch each other
+    cand = {}
     for side, sock, pref, sign in (("R", "Grip", prefer_r, -1.0), ("L", "Support", prefer_l, 1.0)):
         c = gun.sockets[sock]
         other = hand_tree["L" if side == "R" else "R"]
-        best = None
+        found = []
         for yaw in range(0, 81, 5):
-            for pitch in range(0, 76, 5):
+            for pitch in range(0, 91, 5):
                 m, _ = _sleeve_matrix(c, yaw, pitch, sign)
                 t = _box_bvh((1.0, 2.6, 1.0), m)
-                if (any(t.overlap(x) for x in trees) or (not cup and t.overlap(other))
-                        or any(t.overlap(b) for b in blockers)):
+                if side == "L":
+                    wrist, forearm = _sleeve_sections(m)
+                    cuts_gun = (any(wrist.overlap(x) for x in not_held_l) or any(forearm.overlap(x) for x in trees))
+                else:
+                    cuts_gun = any(t.overlap(x) for x in trees)
+                if cuts_gun or (not cup and t.overlap(other)):
                     continue
-                cost = abs(yaw - pref[0]) + abs(pitch - pref[1])
-                if best is None or cost < best[0]:
-                    best = (cost, yaw, pitch, m)
-        if best is None:
+                found.append((abs(yaw - pref[0]) + abs(pitch - pref[1]), yaw, pitch, m, t))
+        found.sort(key=lambda e: e[:3])
+        cand[side] = found
+        if not found:
             problems.append(f"Sleeve_{side}: no forearm direction clears the gun")
-            best = (0, pref[0], pref[1], _sleeve_matrix(c, pref[0], pref[1], sign)[0])
-        _, yaw, pitch, m = best
-        chosen[side] = (yaw, pitch)
-        objs[f"Sleeve_{side}"] = _box_object(f"PROXY_Sleeve_{side}", (1.0, 2.6, 1.0), m, cloth, collection)
-        blockers.append(_box_bvh((1.0, 2.6, 1.0), m))
+    best = None
+    for r in cand["R"]:
+        if best is not None and r[0] >= best[0]:
+            break
+        for le in cand["L"]:
+            if best is not None and r[0] + le[0] >= best[0]:
+                break
+            if not r[4].overlap(le[4]):
+                best = (r[0] + le[0], r, le)
+                break
+    if best is None and cand["R"] and cand["L"]:
+        problems.append("no pair of forearm directions keeps the two sleeves apart")
+    for side, sock, pref, sign, pick in (("R", "Grip", prefer_r, -1.0, best[1] if best else None),
+                                         ("L", "Support", prefer_l, 1.0, best[2] if best else None)):
+        if pick is None:
+            pick = cand[side][0] if cand[side] else (
+                0, pref[0], pref[1], _sleeve_matrix(gun.sockets[sock], pref[0], pref[1], sign)[0], None)
+        chosen[side] = (pick[1], pick[2])
+        objs[f"Sleeve_{side}"] = _box_object(f"PROXY_Sleeve_{side}", (1.0, 2.6, 1.0), pick[3], cloth, collection)
     return objs, chosen, problems
 
 
@@ -992,16 +1030,17 @@ def check_hands(gun, parts, proxies, support_part=None, cup=False):
     issues = []
     trees = {n: _bvh(o) for n, o in parts.items() if n != "Glow"}
     pt = {n: _bvh(o) for n, o in proxies.items()}
+    left_forearm = _sleeve_sections(proxies["Sleeve_L"].matrix_world)[1]
     for side in ("R", "L"):
-        held = ["Body"] + ([support_part] if side == "L" and support_part else [])
-        if cup:
-            held.append("Mag")              # either hand may wrap the mag that sits inside the grip
+        held = _left_held(support_part, cup) if side == "L" else ["Body"] + (["Mag"] if cup else [])
         if not any(pt[f"Hand_{side}"].overlap(trees[h]) for h in held if h in trees):
             issues.append(f"Hand_{side} floats: no contact with {' or '.join(held)}")
         for n, t in trees.items():
             if n not in held and pt[f"Hand_{side}"].overlap(t):
                 issues.append(f"Hand_{side} clips {n}")
-            if pt[f"Sleeve_{side}"].overlap(t):
+            # the left wrist may touch what the left hand holds (see build_proxy_hands); nothing else may be cut
+            sleeve = left_forearm if side == "L" and n in held else pt[f"Sleeve_{side}"]
+            if sleeve.overlap(t):
                 issues.append(f"Sleeve_{side} clips {n}")
     hands_touch = bool(pt["Hand_R"].overlap(pt["Hand_L"]))
     if hands_touch and not cup:

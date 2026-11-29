@@ -129,7 +129,7 @@ def build_one(gid, do_export, do_renders):
     rig_parts = {n: o for n, o in parts.items() if n != "Trigger"}
     proxies, forearms, sleeve_problems = W.build_proxy_hands(
         g, proxies_coll, rig_parts, getattr(spec, "FOREARM_R", (20.0, 45.0)), getattr(spec, "FOREARM_L", (35.0, 25.0)),
-        cup=getattr(spec, "SUPPORT_CUPS", False))
+        cup=getattr(spec, "SUPPORT_CUPS", False), support_part=getattr(spec, "SUPPORT_PART", None))
     bpy.context.view_layer.update()
     problems += sleeve_problems
     problems += W.check_hands(g, rig_parts, proxies, getattr(spec, "SUPPORT_PART", None),

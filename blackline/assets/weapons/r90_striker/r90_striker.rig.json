@@ -4,7 +4,7 @@
   "category": "weapons",
   "kind": "rifle",
   "contract": 1,
-  "trisTotal": 1840,
+  "trisTotal": 1932,
   "bboxMin": [
     -0.3082,
     -1.7771,
@@ -13,7 +13,7 @@
   "bboxMax": [
     0.2581,
     1.25,
-    1.14
+    1.18
   ],
   "parts": {
     "Body": {
@@ -30,9 +30,9 @@
       "bboxMax": [
         0.2553,
         1.25,
-        1.14
+        1.18
       ],
-      "tris": 1562,
+      "tris": 1614,
       "material": "M_R90_Body"
     },
     "Mag": {
@@ -106,9 +106,9 @@
       "bboxMax": [
         0.2581,
         1.08,
-        0.967
+        1.125
       ],
-      "tris": 90,
+      "tris": 130,
       "glowColor": [
         255,
         122,
@@ -124,8 +124,8 @@
     ],
     "Support": [
       0.0,
-      -0.93,
-      -0.31
+      -0.96,
+      0.02
     ],
     "Muzzle": [
       0.0,
@@ -134,8 +134,8 @@
     ],
     "Sight": [
       0.0,
-      0.075,
-      1.02
+      0.16,
+      1.045
     ],
     "MagWell": [
       0.0,
@@ -197,29 +197,34 @@
   ],
   "sight": {
     "kind": "optic",
-    "eye": [
-      0.0,
-      0.625,
-      1.02
-    ],
+    "line": {
+      "fromY": 2.25,
+      "toY": -2.777
+    },
     "crossings": [],
     "crossingsMoved": [],
     "clearance": {
-      "distance": 0.053,
-      "part": "Glow",
-      "y": 0.245
+      "distance": 0.09,
+      "part": "Body",
+      "y": 0.3
+    },
+    "endOn": "hole",
+    "window": {
+      "width": 0.242,
+      "height": 0.18,
+      "offX": 0.0002,
+      "offZ": -0.0
     },
     "opening": {
-      "left": 0.115,
-      "right": 0.115,
-      "up": 0.065,
-      "down": 0.065
+      "left": 0.1207,
+      "right": 0.1208,
+      "up": 0.09,
+      "down": 0.09
     },
     "frameY": [
-      -0.1,
-      0.31
-    ],
-    "eyeBack": 0.55
+      0.021,
+      0.3
+    ]
   },
-  "notes": "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the centre of the left hand under the fore-end (hand cube overlaps it by 0.14), the same convention as Grip. The optic is an open frame (no glass, lens plane or panel): Sight is the centre of its opening, 0.115 from each side wall and 0.065 from roof and floor, and the ADS line along -Y passes through it without touching anything. Glow includes a strip on the hood floor, 0.053 under the line. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
+  "notes": "Body, Mag, Bolt and Trigger share one material (M_R90_Body) and one 1024 atlas. Support is the palm's contact point on the underside of the fore-end, on the centre line (0.02 inside the surface): a hand centred on it wraps the fore-end. The optic is a short open frame (no glass, lens plane or panel): Sight is the centre of its opening, 0.121 from each side wall and 0.09 from roof and floor, mid-way along the frame, and the ADS line along -Y passes through it without touching anything. Nothing glows inside the window: the optic's lights are a rim on the frame's front face and a bar on each outer side. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
 }

@@ -4,7 +4,7 @@
   "category": "weapons",
   "kind": "shotgun",
   "contract": 1,
-  "trisTotal": 1576,
+  "trisTotal": 1532,
   "bboxMin": [
     -0.3047,
     -2.07,
@@ -13,7 +13,7 @@
   "bboxMax": [
     0.3047,
     0.73,
-    0.88
+    1.03
   ],
   "parts": {
     "Body": {
@@ -30,9 +30,9 @@
       "bboxMax": [
         0.3047,
         0.73,
-        0.88
+        1.03
       ],
-      "tris": 1284,
+      "tris": 1240,
       "material": "M_SG12_Body"
     },
     "Pump": {
@@ -80,14 +80,14 @@
         0.0
       ],
       "bboxMin": [
-        -0.0805,
+        -0.1615,
         -0.9,
         0.445
       ],
       "bboxMax": [
         0.242,
-        0.52,
-        0.732
+        0.02,
+        0.95
       ],
       "tris": 60,
       "glowColor": [
@@ -106,7 +106,7 @@
     "Support": [
       0.0,
       -1.12,
-      -0.38
+      -0.05
     ],
     "Muzzle": [
       0.0,
@@ -115,8 +115,8 @@
     ],
     "Sight": [
       0.0,
-      0.02,
-      0.93
+      -0.05,
+      0.915
     ],
     "MagWell": [
       0.0,
@@ -177,21 +177,35 @@
     }
   ],
   "sight": {
-    "kind": "iron",
-    "eye": [
-      0.0,
-      0.57,
-      0.93
-    ],
+    "kind": "optic",
+    "line": {
+      "fromY": 1.73,
+      "toY": -3.07
+    },
     "crossings": [],
     "crossingsMoved": [],
     "clearance": {
-      "distance": 0.05,
+      "distance": 0.08,
       "part": "Body",
-      "y": -1.04
+      "y": 0.07
     },
-    "rearSightTop": 0.88,
-    "eyeBack": 0.55
+    "endOn": "hole",
+    "window": {
+      "width": 0.23,
+      "height": 0.16,
+      "offX": 0.0007,
+      "offZ": 0.0
+    },
+    "opening": {
+      "left": 0.115,
+      "right": 0.115,
+      "up": 0.08,
+      "down": 0.08
+    },
+    "frameY": [
+      -0.17,
+      0.07
+    ]
   },
-  "notes": "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material (M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at rest and the Support socket is on it, so move the left hand with the Pump. Support is the centre of the left hand under the Pump (hand cube overlaps it by 0.14), the same convention as Grip. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. Iron sights only (rear notch on the top block, front post on the rail, both tops at z 0.88): Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by 0.05 and nothing crosses it. The ejection port is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 width factor."
+  "notes": "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material (M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at rest and the Support socket is on it, so move the left hand with the Pump. Support is the palm's contact point on the underside of the Pump, on the centre line (0.02 inside the surface): a hand centred on it wraps the Pump. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. The sight is the boxed frame on the top block, open front to back (no glass, lens plane or panel): Sight is the centre of its opening, 0.115 from each side wall and 0.08 from roof and floor, mid-way along the frame, and the ADS line along -Y passes through it without touching anything. There is no front post. The frame's orange lights are on its outer sides. The ejection port is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 width factor."
 }

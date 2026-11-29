@@ -3,18 +3,19 @@
 Reference: `docs/blackline/reference/weapon_sg12_breaker.png` · Lane: weapons · Budget: 3,500 tris
 
 Built by `blackline/blender/weapons/build_weapons.py --only sg12_breaker` from `gun_sg12_breaker.py`.
-Last full build 2026-11-28: 1,576 tris, length 2.80 studs, all contract checks (including the sight-line check added that day) and the GLB re-import check passed.
+Last full build 2026-11-28 (rebuilt that day for the ADS rule): 1,532 tris, length 2.80 studs, all contract checks
+(including the sight-line and Support checks added that day) and the GLB re-import check passed.
 
 | # | Step | Owner | Status | Notes / evidence |
 |---|---|---|---|---|
-| 1 | Reference analysed (proportions, parts, palette and markings written down) | lane | ☑ | Measured off the sheet's side view at 420 px per stud; numbers are in the docstring of `gun_sg12_breaker.py`. Big orange octagonal muzzle block, white upper, black body, orange grip foot, stub stock. Markings: `SG-12 ///`, hex `B` badge, charm with a `B`. |
-| 2 | Blockout (primitive proxy, correct length against R15) | lane | ☑ | 2.80 studs long (range 2.6–3.0), 0.61 wide at the muzzle block, 1.33 tall. Checked against 0.9-stud proxy hands in `renders/sg12_breaker_rig_hands.png`. |
-| 3 | Geometry (refined silhouette, separated exterior panels) | lane | ☑ | 27 source pieces under `SRC_sg12_breaker` in the `.blend`; the muzzle block is an octagonal prism with a lofted nose. Parts are boolean-unioned per part, so there are no interior faces; the build fails on any open edge or zero-area face. |
+| 1 | Reference analysed (proportions, parts, palette and markings written down) | lane | ☑ | Measured off the sheet's side view at 420 px per stud; numbers are in the docstring of `gun_sg12_breaker.py`. Big orange octagonal muzzle block, white upper, black body, small boxed sight on the top block, orange grip foot, stub stock. Markings: `SG-12 ///`, hex `B` badge, charm with a `B`. |
+| 2 | Blockout (primitive proxy, correct length against R15) | lane | ☑ | 2.80 studs long (range 2.6–3.0), 0.61 wide at the muzzle block, 1.48 tall including the sight. Checked against 0.9-stud proxy hands in `renders/sg12_breaker_rig_hands.png`. |
+| 3 | Geometry (refined silhouette, separated exterior panels) | lane | ☑ | 26 source pieces under `SRC_sg12_breaker` in the `.blend`; the muzzle block is an octagonal prism with a lofted nose and the sight is a short four-wall frame. Parts are boolean-unioned per part, so there are no interior faces; the build fails on any open edge or zero-area face. |
 | 4 | Surface details (bevels, grooves, vents, markings) | lane | ☑ | Bevel modifier on every piece (0.006–0.03), applied before the union. Painted: panel grooves, edge highlights, cavity shading, muzzle-block seams, badge and pump-plate screws, pump vent slots, grip grooves, orange accents, all text. |
-| 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | Six orthographic charts per part in one 1024 atlas at 219 px per stud. Nothing is mirrored. **Exception:** 61 faces hidden along their chart axis (inside the bore, ports and trigger guard) sit on flat colour swatches and overlap each other there. |
+| 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | Six orthographic charts per part in one 1024 atlas at 210 px per stud. Nothing is mirrored. **Exception:** 60 faces hidden along their chart axis (inside the bore, sight frame, ports and trigger guard) sit on flat colour swatches and overlap each other there. |
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | One material `M_SG12_Body` shared by Body, Pump and Trigger; `Glow` is untextured. Skins: `skins/sg12_breaker_standard.png` and `skins/sg12_breaker_rare.png` (green block and foot, green glow). |
-| 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | 1,576 of 3,500 tris: Body 1,284, Pump 188, Trigger 44, Glow 60. Four parts, two materials. |
-| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Pump at its rest position, Trigger at its pin. Sockets are in `sg12_breaker.rig.json` and shown in `renders/sg12_breaker_sockets.png`. `rig_hands.png`: the right hand is on the grip, the left hand on the Pump, neither clips anything else. `rig_moved.png`: the Pump slides 0.25 back without touching the Body at rest, halfway or at full travel. The script enforces this with mesh overlap tests. `Sight` follows the ADS rule; see "Sight" below. |
+| 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | 1,532 of 3,500 tris: Body 1,240, Pump 188, Trigger 44, Glow 60. Four parts, two materials. |
+| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Pump at its rest position, Trigger at its pin. Sockets are in `sg12_breaker.rig.json` and shown in `renders/sg12_breaker_sockets.png`. `rig_hands.png`: the right hand is on the grip, the left hand wraps the Pump, neither clips the charm. `rig_moved.png`: the Pump slides 0.25 back without touching the Body at rest, halfway or at full travel. The script enforces this with mesh overlap tests. `Sight` and `Support` have their own sections below. |
 | 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | `renders/sg12_breaker_{hero,side,top}.png`, Cycles CPU, 1280 × 720, 48 samples, denoised. Differences from the sheet are listed below. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ | |
 | 11 | Shop / loadout integration | main | ☐ | |
@@ -23,17 +24,42 @@ Last full build 2026-11-28: 1,576 tris, length 2.80 studs, all contract checks (
 ## Sight (ADS rule added 2026-11-28)
 
 The rule from the main session: in aim-down-sights the camera sits on the line through `Sight` along the gun's
-forward axis, about 0.55 studs behind the socket, and nothing may cross that line.
+forward axis, and nothing may cross that line. In the game the first-person copy is drawn at 0.45 scale with `Sight`
+`adsDistance` asset studs in front of the eye (1.4 for this gun, about 0.63 world studs), so the eye is behind the
+whole gun and the line has to be clear along the gun's full length.
 
-- **Iron sights only.** This gun has no reflex or holo optic (the sheet shows a plain top block), so the iron-sight
-  clause applies. `Sight` is now `[0, 0.02, 0.93]`: on the bore line, at the rear sight, 0.05 above its top edge
-  (measured top 0.88). It was at z 0.88, which put the camera line along the top face of the front post.
-- From 0.70 behind the socket to past the muzzle nothing crosses the line, `Glow` included. The closest surface is the
-  front post's top, 0.05 under it. The build measures this on the final meshes and fails otherwise (`check_sight` in
-  `wpn_lib.py`); the numbers are in the `sight` block of `sg12_breaker.rig.json`.
-- `renders/sg12_breaker_ads.png` is the view from the eye, 0.55 behind the socket, at a 60° vertical field of view.
-  The magenta dot is 40 studs down the line, so it marks the exact centre and is only visible if the line is clear.
-- Only the socket moved. The GLB did not change by a byte; `rig.json` is the only file that changed.
+- **Open-frame optic.** The sheet's detail, final and first-person panels show a small hooded box on the top block,
+  and the main session's message lists the SG-12 under reflex and holo optics. The first build read it as a plain
+  block and put iron sights on it (two ears and a front post). **That was wrong and has been replaced**: the box is
+  now a rectangular frame with no glass face, lens plane or panel, all four walls running from its front face to its
+  back face (y −0.17 to 0.07), and there is no front post.
+- `Sight` is `[0, -0.05, 0.915]`: the centre of the opening (0.115 from each side wall, 0.08 from roof and floor)
+  and mid-way along the frame. It was `[0, 0.02, 0.88]`, level with the tops of the old iron sights.
+- Nothing, `Glow` included, crosses the line anywhere from a stud behind the butt to a stud past the muzzle, at rest
+  or with the pump back. The closest surface is the frame itself, 0.08 from the line. Seen end-on the socket sits in
+  an enclosed see-through hole 0.23 × 0.16 and is at its centre. The build measures all of this on the final meshes
+  and fails otherwise (`check_sight` in `wpn_lib.py`); the numbers are in the `sight` block of
+  `sg12_breaker.rig.json`.
+- Nothing glows inside the window or under the eye. The frame's lights are on its outer sides, the top light ahead
+  of it is hidden behind the frame in ADS, and the light that sat on top of the stock was removed.
+- `renders/sg12_breaker_ads.png` is the view the game frames: from 1.4 behind the socket at a 62° vertical field of
+  view (`adsDistance` and `adsFov` copied from `src/shared/Weapons/Registry.luau` on 2026-11-28; if main retunes them
+  the picture goes out of date, the check does not). The magenta dot is 40 studs down the line, so it marks the exact
+  centre and is only visible if the line is clear. From there the clear window is about ±4.3° wide and ±3.0° tall.
+  The orange shape at the bottom of the window is the top of the muzzle block, 0.135 under the line.
+- **The GLB changed** (sight frame instead of iron sights, lights moved), and so did both skins and `rig.json`. The
+  main session imported the earlier build of this gun, so it needs importing again.
+
+## Support (moved 2026-11-28)
+
+- `Support` is now the palm's contact point: on the underside of the Pump, on the centre line, 0.02 inside the
+  surface (`[0, -1.12, -0.05]`). It was `[0, -1.12, -0.38]`, the centre of a 0.9 hand hanging 0.31 below the Pump.
+  The game centres its 0.5 first-person hand block on the socket and pulls the third-person palm onto it, so with
+  the old value the hand hung under the gun. The contract's own example puts Support on the handguard too.
+- The build now fails if `Support` is more than 0.03 from the surface the left hand holds (`check_support`).
+- `rig_hands.png` was re-rendered. The 0.9 proxy hand centred on the socket swallows the Pump's cross-section and
+  reaches the barrel housing above it, which is what a wrap looks like at that size. The left wrist is allowed to
+  touch what its hand holds; the forearm beyond it and every other part still have to be clear.
 
 ## Differences from the sheet
 
@@ -42,13 +68,16 @@ forward axis, about 0.55 studs behind the socket, and nothing may cross that lin
 - The charm hangs under the muzzle block. On the sheet it hangs from the trigger guard, which is inside the right hand
   of a blocky R15 character.
 - The glowing `///` bars are on the left side only; the right side has the ejection port there and a small painted `///`.
-- Iron sights (rear notch block and front post) were added for ADS. The sheet has a plain top block.
+- The boxed sight is an open frame, so the ADS camera can look through it. On the sheet its front face looks closed.
 - The lower body is simpler than the sheet's stepped underside, and there is a gap behind the Pump for its travel.
 
 ## Not verified here
 
-- Nothing has been imported into Roblox Studio (steps 10–12 belong to the main session).
+- This build has not been through Roblox Studio (steps 10–12 belong to the main session, which imported the earlier
+  build in its commit cf21445).
 - The Support socket rides on the Pump. Moving the left hand with the Pump during the pump action is rig-code work.
+- The proxy forearms clear the gun at steep angles (right 65° out, left 75° down).
+- How large the sight's window reads in ADS depends on `adsDistance` and `adsFov`, which are main's to tune.
 
 Reset for the next asset: when all 12 are ticked, note the time spent and anything worth reusing, then start the next
 tracker.

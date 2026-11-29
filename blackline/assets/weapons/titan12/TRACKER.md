@@ -3,7 +3,7 @@
 Reference: `docs/blackline/reference/weapon_titan12.png` · Lane: weapons · Budget: 2,500 tris
 
 Built by `blackline/blender/weapons/build_weapons.py --only titan12` from `gun_titan12.py`.
-Last full build 2026-11-28: 1,060 tris, length 1.44 studs, all contract checks (including the sight-line check added that day) and the GLB re-import check passed.
+Last full build 2026-11-28: 1,060 tris, length 1.44 studs, all contract checks (including the sight-line and Support checks added that day) and the GLB re-import check passed.
 
 | # | Step | Owner | Status | Notes / evidence |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Last full build 2026-11-28: 1,060 tris, length 1.44 studs, all contract checks (
 | 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | Six orthographic charts per part in one 1024 atlas at 274 px per stud. Nothing is mirrored. **Exception:** 46 faces hidden along their chart axis (inside the bore, slide channel, mag well, port and trigger guard) sit on flat colour swatches and overlap each other there. |
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | One material `M_TITAN12_Body` shared by Body, Slide, Mag and Trigger (base colour, normal, ORM); `Glow` is untextured. Skins: `skins/titan12_standard.png` and `skins/titan12_rare.png` (navy slide, cyan trigger and glow). |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | 1,060 of 2,500 tris: Body 584, Slide 248, Mag 84, Trigger 44, Glow 100. Five parts, two materials. |
-| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Slide at its rest position, Mag at its top centre in the well, Trigger at its pin. Sockets are in `titan12.rig.json` and shown in `renders/titan12_sockets.png`. `rig_hands.png`: the right hand is on the grip under the slide, the left hand cups it from below, around the bottom of the grip and the mag's base plate; neither clips the Slide. `rig_moved.png`: the Slide travels 0.25 back without touching the Body at rest, halfway or at full travel, and uncovers the barrel; the Mag dropped 0.6 and rotated 25° is clear of the grip. The script enforces this with mesh overlap tests. `Sight` follows the ADS rule; see "Sight" below. |
+| 8 | Animation preparation (pivots, sockets, both rig-check renders) | lane | ☑ | Pivots: Slide at its rest position, Mag at its top centre in the well, Trigger at its pin. Sockets are in `titan12.rig.json` and shown in `renders/titan12_sockets.png`. `rig_hands.png`: the right hand is on the grip under the slide, the left hand cups it from below, around the bottom of the grip and the mag's base plate; neither clips the Slide. `rig_moved.png`: the Slide travels 0.25 back without touching the Body at rest, halfway or at full travel, and uncovers the barrel; the Mag dropped 0.6 and rotated 25° is clear of the grip. The script enforces this with mesh overlap tests. `Sight` and `Support` have their own sections below. |
 | 9 | Blender render (hero shot, orthographics, compared with the sheet) | lane | ☑ | `renders/titan12_{hero,side,top}.png`, Cycles CPU, 1280 × 720, 48 samples, denoised. Differences from the sheet are listed below. |
 | 10 | Roblox import (MeshParts, rig built, scale checked in game) | main | ☐ | |
 | 11 | Shop / loadout integration | main | ☐ | |
@@ -23,19 +23,37 @@ Last full build 2026-11-28: 1,060 tris, length 1.44 studs, all contract checks (
 ## Sight (ADS rule added 2026-11-28)
 
 The rule from the main session: in aim-down-sights the camera sits on the line through `Sight` along the gun's
-forward axis, about 0.55 studs behind the socket, and nothing may cross that line.
+forward axis, and nothing may cross that line. In the game the first-person copy is drawn at 0.45 scale with `Sight`
+`adsDistance` asset studs in front of the eye (1.7 for this gun, about 0.77 world studs), so the eye is behind the
+whole gun and the line has to be clear along the gun's full length.
 
-- **Iron sights only.** This gun has no reflex or holo optic (the sheet shows plain top blocks), so the iron-sight
-  clause applies. `Sight` is now `[0, 0.21, 0.81]`: on the bore line, at the rear sight, 0.05 above its top edge
-  (measured top 0.76). It was at z 0.755, which put the camera line through the top of the front post.
-- From 0.70 behind the socket to past the muzzle nothing crosses the line, `Glow` included. The closest surface is the
-  front post's top (on `Slide`), 0.05 under it. The build measures this on the final meshes and fails otherwise
-  (`check_sight` in `wpn_lib.py`); the numbers are in the `sight` block of `titan12.rig.json`.
+- **Iron sights only.** This gun has no reflex or holo optic. The sheet shows plain top blocks, but the main
+  session's message lists the Titan-12 under optics, so irons need main's confirmation. `Sight` is `[0, 0.21, 0.81]`:
+  on the bore line, at the rear sight, 0.05 above its top edge (measured top 0.76). It was at z 0.755, which put the
+  camera line through the top of the front post. The 0.05 is taken in asset studs, like every other number in
+  `rig.json`.
+- Nothing, `Glow` included, crosses the line anywhere from a stud behind the butt to a stud past the muzzle, at rest
+  or with the slide back and the mag dropped. The closest surface is the front post's top (on `Slide`), 0.05 under
+  the line. Seen end-on the socket has open sky above it, and the rear sight is a pair of ears with a notch between
+  them (floor 0.68). The build measures all of this on the final meshes and fails otherwise (`check_sight` in
+  `wpn_lib.py`); the numbers are in the `sight` block of `titan12.rig.json`.
 - The sights are part of `Slide`. The socket is a fixed point in gun space; when the slide cycles the sight geometry
   moves 0.25 back along the line and nothing rises into it.
-- `renders/titan12_ads.png` is the view from the eye, 0.55 behind the socket, at a 60° vertical field of view. The
-  magenta dot is 40 studs down the line, so it marks the exact centre and is only visible if the line is clear.
-- Only the socket moved. The GLB did not change by a byte; `rig.json` is the only file that changed.
+- `renders/titan12_ads.png` is the view the game frames: from 1.7 behind the socket at a 62° vertical field of view
+  (`adsDistance` and `adsFov` copied from `src/shared/Weapons/Registry.luau` on 2026-11-28; if main retunes them the
+  picture goes out of date, the check does not). The magenta dot is 40 studs down the line, so it marks the exact
+  centre and is only visible if the line is clear.
+- Of the files the game uses, only `rig.json` changed: the GLB and both skins are byte-identical to the build before
+  the rule. The `.blend` and the hands, sockets and ADS renders were rewritten.
+
+## Support (moved 2026-11-28)
+
+- `Support` is now the palm's contact point for the sidearm hold: the middle of the Mag's base plate, 0.02 inside its
+  underside (`[0, 0.10, -0.485]`). It was `[0, 0.04, -0.60]`, the centre of a 0.9 hand, 0.095 below the base plate.
+  The game centres its 0.5 first-person hand block on the socket and pulls the third-person palm onto it; centred
+  here, that block holds the bottom of the grip and just overlaps the right hand's block.
+- The build now fails if `Support` is more than 0.03 from the surface the left hand holds (`check_support`).
+- `rig_hands.png` was re-rendered. The two 0.9 proxy hands now overlap by 0.415 in Z.
 
 ## Differences from the sheet
 
@@ -52,14 +70,16 @@ forward axis, about 0.55 studs behind the socket, and nothing may cross that lin
 ## Not verified here
 
 - Nothing has been imported into Roblox Studio (steps 10–12 belong to the main session).
-- **Cupped hold.** Support is the centre of the left hand, under the grip, as the contract says for sidearms. The two
-  0.9 proxy hands overlap by 0.3 in Z, and the rig check lets a forearm proxy touch the other hand for this gun only.
-  Whether real R15 arms look right in this hold needs a Studio check.
+- **Cupped hold.** Support is under the grip, as the contract says for sidearms. The two 0.9 proxy hands overlap by
+  0.415 in Z, and the rig check lets a forearm proxy touch the other hand for this gun only. Whether real R15 arms
+  look right in this hold needs a Studio check.
 - **Mag path.** The contract's moved pose (0.6 down, 25°) is clear of the grip, but the well is slanted, so a mag
   moved straight down passes through the grip wall on the way. Slide it out along Blender (0, 0.24, −0.97), which is
   Roblox (0, −0.97, 0.24), for about 0.6, then swing it. This is in the `notes` of `titan12.rig.json`.
 - The sights are part of `Slide`, so the sight picture moves 0.25 back when the slide cycles while the `Sight` socket
   stays put. How that reads in ADS needs a Studio check.
+- The main session has not yet confirmed that iron sights are acceptable on this gun, or that the 0.05 is in asset
+  studs.
 
 Reset for the next asset: when all 12 are ticked, note the time spent and anything worth reusing, then start the next
 tracker.

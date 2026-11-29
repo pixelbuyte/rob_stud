@@ -125,7 +125,7 @@
     "Support": [
       0.0,
       -1.75,
-      0.1
+      0.43
     ],
     "Muzzle": [
       0.0,
@@ -197,17 +197,23 @@
   ],
   "sight": {
     "kind": "scope",
-    "eye": [
-      0.0,
-      0.85,
-      1.02
-    ],
+    "line": {
+      "fromY": 1.82,
+      "toY": -3.98
+    },
     "crossings": [],
     "crossingsMoved": [],
     "clearance": {
       "distance": 0.068,
       "part": "Glow",
       "y": 0.2
+    },
+    "endOn": "hole",
+    "window": {
+      "width": 0.208,
+      "height": 0.158,
+      "offX": -0.0003,
+      "offZ": -0.0
     },
     "opening": {
       "left": 0.1035,
@@ -218,8 +224,7 @@
     "frameY": [
       -0.76,
       0.36
-    ],
-    "eyeBack": 0.55
+    ]
   },
-  "notes": "Body, Mag, Bolt and Trigger share one material (M_DMR14_Body) and one 1024 atlas. Support is the centre of the left hand under the arch (hand cube overlaps its underside by about 0.14), the same convention as Grip. Sight is on the scope tube's centre line, inside the eyepiece. The tube is open end to end (it did not have to be, since the game hides the model behind the scope overlay at full ADS), so nothing crosses the line. Glow includes a strip on the tube floor, 0.068 under the line. The Mag is a short flush box ahead of the trigger guard (the sheet shows none) and rocks forward when it drops (negative rotation about X). The Bolt handle and ejection port are on the right side (-X), low on the receiver; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
+  "notes": "Body, Mag, Bolt and Trigger share one material (M_DMR14_Body) and one 1024 atlas. Support is the palm's contact point on the underside of the arch, on the centre line (0.02 inside the surface): a hand centred on it wraps the arch. Sight is on the scope tube's centre line, inside the eyepiece. The tube is open end to end (it did not have to be, since the game hides the model behind the scope overlay at full ADS), so nothing crosses the line. Glow includes a strip on the tube floor, 0.068 under the line; it shows through the tube while the ADS blend still draws the model. The Mag is a short flush box ahead of the trigger guard (the sheet shows none) and rocks forward when it drops (negative rotation about X). The Bolt handle and ejection port are on the right side (-X), low on the receiver; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 width factor."
 }

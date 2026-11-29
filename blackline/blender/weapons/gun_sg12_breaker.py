@@ -122,7 +122,6 @@ def build(g):
         g.glow_side((y0, y0 + 0.07), (0.445, 0.575), 0.20, both=False, side=1, lean=0.45)   # '///' on the left side
     g.glow_top((-0.07, 0.07), (-0.44, -0.32), 0.72)          # top light ahead of the sight (the frame hides it in ADS)
     g.glow_side((-0.12, 0.02), (0.87, 0.95), 0.13)           # lights on the outside of the sight frame, both sides
-    g.glow_top((-0.05, 0.05), (0.42, 0.52), 0.60)            # stock light
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
