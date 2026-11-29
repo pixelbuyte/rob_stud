@@ -61,6 +61,15 @@ local function target(): number
 end
 
 local refs: { [string]: any } = {}
+
+-- Drone view: the on-foot crosshair hides (the drone layer draws its own reticle).
+function HudController.setDroneMode(on: boolean)
+	local cross = refs.crosshair
+	if cross then
+		cross.Visible = not on
+	end
+end
+
 local hitToken = 0
 local toastToken = 0
 local feedOrder = 0
@@ -183,6 +192,7 @@ local function build()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
 	}, gui)
+	refs.crosshair = cross
 	for _, spec in { { 0, -12, 2, 8 }, { 0, 12, 2, 8 }, { -12, 0, 8, 2 }, { 12, 0, 8, 2 }, { 0, 0, 2, 2 } } do
 		new("Frame", {
 			Size = UDim2.fromOffset(spec[3], spec[4]),
@@ -263,10 +273,14 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(120, 255, 170),
 		BorderSizePixel = 0,
 	}, healthBar)
+	-- The controls hotbar (ControlsController) shows health and ammo now; these panels stay as
+	-- data holders only.
+	ammo.Visible = false
+	health.Visible = false
 	refs.health = label(health, "Value", "100", UDim2.new(0, if touch then 40 else 52, 0.7, 0), UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5))
 
 	-- Core status line
-	refs.core = label(gui, "Core", "", UDim2.fromOffset(640, 28), if touch then UDim2.new(0.5, 0, 1, -16) else UDim2.new(0.5, 0, 1, -30), Vector2.new(0.5, 1))
+	refs.core = label(gui, "Core", "", UDim2.fromOffset(640, 28), UDim2.new(0.5, 0, 1, if touch then -96 else -104), Vector2.new(0.5, 1))
 
 	-- Kill feed (top right on desktop, under health on touch)
 	refs.feed = new("Frame", {

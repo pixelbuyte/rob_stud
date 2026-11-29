@@ -23,6 +23,7 @@ local aimActive = false
 local aimFov = Config.Blaster.AimFov
 local aimSensitivity = Config.Blaster.AimSensitivity
 local aimSeconds = 0.2
+local suspended = false
 
 function CameraController.kick(degrees: number, yawDegrees: number?)
 	kickPitch = math.min(kickPitch + degrees, 9)
@@ -40,6 +41,15 @@ function CameraController.setAim(active: boolean, fov: number, sensitivity: numb
 	aimSensitivity = sensitivity
 	aimSeconds = math.max(0.05, seconds)
 	UserInputService.MouseDeltaSensitivity = if active then sensitivity else 1
+end
+
+-- While the drone camera runs, the first-person FOV and recoil steps stand aside.
+function CameraController.setSuspended(on: boolean)
+	suspended = on
+	if on then
+		kickPitch = 0
+		kickYaw = 0
+	end
 end
 
 function CameraController.pitch(): number
@@ -72,7 +82,7 @@ function CameraController.start()
 	end)
 	RunService:BindToRenderStep("BlacklineCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		local cam = workspace.CurrentCamera
-		if cam == nil then
+		if cam == nil or suspended then
 			return
 		end
 		local target = if aimActive then aimFov else Config.Blaster.DefaultFov

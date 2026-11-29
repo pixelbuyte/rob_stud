@@ -1,0 +1,383 @@
+--!strict
+-- Pilots the local player's Recon Drone. When the server spawns a drone owned by this player
+-- (tag BlacklineDrone, attribute OwnerId), the client switches to drone mode:
+--   * InputController goes to "Drone", which clears every held input; the weapon model hides and
+--     the body stands still (WeaponController), and jumping is switched off;
+--   * the camera becomes Scriptable at the drone's CameraEye; a right-side touch drag, the mouse or
+--     the right stick looks around;
+--   * the left stick / WASD fly horizontally (read from the default controls), UP / DOWN, Space /
+--     Ctrl or the triggers climb;
+--   * the predicted pose goes to the server on DroneControl at ~20 Hz; the server validates it and
+--     writes Correct when it had to clamp, and the client snaps there.
+-- EXIT (button, G, pad B), an empty battery, the drone being shot down, or the pilot dying all
+-- restore the on-foot camera and controls. Dying goes through the normal respawn.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage.CrosswireShared
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Gadgets = require(Shared.Weapons.Gadgets)
+local CameraController = require(script.Parent.CameraController)
+local InputController = require(script.Parent.InputController)
+local EffectsController = require(script.Parent.EffectsController)
+
+local player = Players.LocalPlayer
+
+local DroneController = {}
+
+local RENDER_NAME = "BlacklineDronePilot"
+local CLIENT_RADIUS = 0.8
+local SEND_INTERVAL = 1 / 20
+local MAX_PITCH = math.rad(60)
+local MIN_PITCH = math.rad(-80)
+
+local drone: Model? = nil
+local def = Gadgets.get("recon_drone")
+local position = Vector3.zero
+local velocity = Vector3.zero
+local yaw = 0
+local pitch = 0
+local launchY = 0
+local eyeOffset = Vector3.new(0, -0.3, -0.4)
+local lookTouches: { [InputObject]: boolean } = {}
+local pendingLook = Vector2.zero
+local padLook = Vector2.zero
+local sendClock = 0
+local connections: { RBXScriptConnection } = {}
+local hidden: { BasePart } = {}
+local controls: any = nil
+local params: RaycastParams? = nil
+local paramsClock = 0
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+function DroneController.isPiloting(): boolean
+	return drone ~= nil
+end
+
+-- Battery left, 0..1 (1 when not piloting).
+function DroneController.battery(): number
+	local model = drone
+	if model == nil then
+		return 1
+	end
+	local endsAt = model:GetAttribute("EndsAt")
+	local duration = model:GetAttribute("Duration")
+	if typeof(endsAt) == "number" and typeof(duration) == "number" and duration > 0 then
+		return math.clamp((endsAt - serverNow()) / duration, 0, 1)
+	end
+	return 1
+end
+
+function DroneController.health(): number
+	local model = drone
+	local value = if model then model:GetAttribute("Health") else nil
+	local maxHealth = if def and def.health then def.health else 40
+	return if typeof(value) == "number" then math.clamp(value / maxHealth, 0, 1) else 1
+end
+
+local function getControls(): any
+	if controls == nil then
+		local scripts = player:FindFirstChild("PlayerScripts")
+		local module = if scripts then scripts:FindFirstChild("PlayerModule") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(function()
+				return (require(module) :: any):GetControls()
+			end)
+			if ok then
+				controls = result
+			end
+		end
+	end
+	return controls
+end
+
+local function moveVector(): Vector3
+	local c = getControls()
+	if c then
+		local ok, value = pcall(function()
+			return c:GetMoveVector()
+		end)
+		if ok and typeof(value) == "Vector3" then
+			return value
+		end
+	end
+	return Vector3.zero
+end
+
+local function humanoidOf(): Humanoid?
+	local character = player.Character
+	return if character then character:FindFirstChildOfClass("Humanoid") else nil
+end
+
+local function collisionParams(model: Model): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local list: { Instance } = { model, EffectsController.folder() }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(list, other.Character)
+		end
+	end
+	local gadgets = workspace:FindFirstChild("BlacklineGadgets")
+	if gadgets then
+		table.insert(list, gadgets)
+	end
+	local bots = workspace:FindFirstChild("CrosswireBots")
+	if bots then
+		table.insert(list, bots)
+	end
+	params.FilterDescendantsInstances = list
+	params.IgnoreWater = true
+	params.RespectCanCollide = true
+	return params
+end
+
+local exit: (reason: string) -> ()
+
+local function step(dt: number)
+	local model = drone
+	if model == nil then
+		return
+	end
+	if model.Parent == nil or model:GetAttribute("Destroyed") then
+		exit("destroyed")
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	if camera.CameraType ~= Enum.CameraType.Scriptable then
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
+
+	-- Look: mouse (locked to the centre on desktop), right-side touch drags, right stick.
+	local sens = math.rad(Config.Controls.DroneLookSensitivity)
+	if not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		local mouse = UserInputService:GetMouseDelta()
+		local mouseSens = math.rad(Config.Controls.DroneMouseSensitivity)
+		yaw -= mouse.X * mouseSens
+		pitch -= mouse.Y * mouseSens
+	end
+	yaw -= pendingLook.X * sens
+	pitch -= pendingLook.Y * sens
+	pendingLook = Vector2.zero
+	if padLook.Magnitude > 0.15 then
+		yaw -= padLook.X * math.rad(150) * dt
+		pitch += padLook.Y * math.rad(110) * dt
+	end
+	pitch = math.clamp(pitch, MIN_PITCH, MAX_PITCH)
+
+	-- Fly: stick / WASD relative to where the drone faces, plus climb.
+	local move = moveVector()
+	local flat = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(Vector3.new(move.X, 0, move.Z))
+	if flat.Magnitude > 1 then
+		flat = flat.Unit
+	end
+	local speed = if def and def.speed then def.speed else 18
+	local climb = if def and def.climb then def.climb else 10
+	local target = flat * speed + Vector3.yAxis * InputController.droneVertical() * climb
+	velocity += (target - velocity) * (1 - math.exp(-dt * 7))
+	local delta = velocity * dt
+	if delta.Magnitude > 0.0005 then
+		paramsClock -= dt
+		if params == nil or paramsClock <= 0 then
+			params = collisionParams(model)
+			paramsClock = 1
+		end
+		local hit = workspace:Spherecast(position, CLIENT_RADIUS, delta, params :: RaycastParams)
+		if hit then
+			position += delta.Unit * math.max(0, hit.Distance - 0.05)
+			velocity -= hit.Normal * math.min(0, velocity:Dot(hit.Normal)) -- slide along the surface
+		else
+			position += delta
+		end
+	end
+	local ceiling = launchY + (if def and def.ceiling then def.ceiling else 40)
+	if position.Y > ceiling then
+		position = Vector3.new(position.X, ceiling, position.Z)
+		velocity = Vector3.new(velocity.X, math.min(0, velocity.Y), velocity.Z)
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		local leash = position - root.Position
+		local range = (if def and def.range then def.range else 160) - 1
+		if leash.Magnitude > range then
+			position = root.Position + leash.Unit * range
+		end
+	end
+
+	local pose = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+	model:PivotTo(pose)
+	camera.CFrame = pose * CFrame.new(eyeOffset) * CFrame.Angles(pitch, 0, 0)
+	camera.FieldOfView = Config.Controls.DroneFov
+
+	sendClock += dt
+	if sendClock >= SEND_INTERVAL then
+		sendClock = 0
+		Net.unreliable("DroneControl"):FireServer(position, yaw, pitch)
+	end
+end
+
+local function setHidden(model: Model, on: boolean)
+	if on then
+		table.clear(hidden)
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = 1
+				table.insert(hidden, part)
+			end
+		end
+	else
+		for _, part in hidden do
+			if part.Parent then
+				part.LocalTransparencyModifier = 0
+			end
+		end
+		table.clear(hidden)
+	end
+end
+
+local function enter(model: Model)
+	if drone ~= nil then
+		return
+	end
+	local humanoid = humanoidOf()
+	if not (humanoid and humanoid.Health > 0) then
+		return
+	end
+	drone = model
+	local pivot = model:GetPivot()
+	position = pivot.Position
+	launchY = position.Y
+	velocity = Vector3.zero
+	local look = pivot.LookVector
+	yaw = math.atan2(-look.X, -look.Z)
+	pitch = math.rad(-12)
+	local eye = model:FindFirstChild("CameraEye", true)
+	if eye and eye:IsA("Attachment") then
+		eyeOffset = pivot:PointToObjectSpace(eye.WorldPosition)
+	end
+	table.clear(lookTouches)
+	pendingLook = Vector2.zero
+	padLook = Vector2.zero
+	sendClock = 0
+	params = nil
+
+	InputController.setMode("Drone")
+	CameraController.setSuspended(true)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	setHidden(model, true) -- the pilot looks out of the lens, not at the hull
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
+
+	table.insert(connections, model:GetAttributeChangedSignal("Correct"):Connect(function()
+		local corrected = model:GetAttribute("Correct")
+		if typeof(corrected) == "Vector3" then
+			position = corrected
+			velocity = Vector3.zero
+		end
+	end))
+	table.insert(connections, model.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			exit("destroyed")
+		end
+	end))
+	table.insert(connections, humanoid.Died:Connect(function()
+		exit("died")
+	end))
+	RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 3, step)
+end
+
+exit = function(reason: string)
+	local model = drone
+	if model == nil then
+		return
+	end
+	drone = nil
+	RunService:UnbindFromRenderStep(RENDER_NAME)
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	table.clear(lookTouches)
+	setHidden(model, false)
+	if reason == "exit" and model.Parent then
+		-- Ask the server to call the drone back (GadgetUse while it flies recalls it).
+		local camera = workspace.CurrentCamera
+		Net.event("GadgetUse"):FireServer("recon_drone", if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1))
+	end
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = Config.Blaster.DefaultFov
+	end
+	CameraController.setSuspended(false)
+	local humanoid = humanoidOf()
+	if humanoid then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	end
+	InputController.setMode("Foot")
+end
+
+function DroneController.exit()
+	exit("exit")
+end
+
+local function consider(instance: Instance)
+	if instance:IsA("Model") and instance:GetAttribute("OwnerId") == player.UserId and not instance:GetAttribute("Destroyed") then
+		enter(instance)
+	end
+end
+
+function DroneController.start()
+	CollectionService:GetInstanceAddedSignal("BlacklineDrone"):Connect(function(instance)
+		-- Attributes replicate with the instance; give the model a frame to finish arriving.
+		task.defer(consider, instance)
+	end)
+	for _, instance in CollectionService:GetTagged("BlacklineDrone") do
+		consider(instance)
+	end
+	InputController.DroneExitRequested:Connect(function()
+		exit("exit")
+	end)
+
+	-- Touch look: drags that start on the right of the screen and aren't on a button.
+	UserInputService.TouchStarted:Connect(function(input, processed)
+		local camera = workspace.CurrentCamera
+		if drone and not processed and camera and input.Position.X > camera.ViewportSize.X * 0.38 then
+			lookTouches[input] = true
+		end
+	end)
+	UserInputService.TouchMoved:Connect(function(input)
+		if drone and lookTouches[input] then
+			pendingLook += Vector2.new(input.Delta.X, input.Delta.Y)
+		end
+	end)
+	UserInputService.TouchEnded:Connect(function(input)
+		lookTouches[input] = nil
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			padLook = Vector2.new(input.Position.X, input.Position.Y)
+		end
+	end)
+	-- Losing the character any other way (reset, map change) also ends the flight.
+	player.CharacterRemoving:Connect(function()
+		exit("died")
+	end)
+end
+
+return DroneController

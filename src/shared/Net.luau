@@ -9,7 +9,8 @@
 --   WeaponReload()
 --   WeaponEquip(slot: "Primary" | "Secondary" | "Melee")
 --   AimPitch(pitch: number)   [unreliable, ~10 Hz; drives other players' third-person aim]
---   GadgetUse(gadgetId: string, look: Vector3)
+--   GadgetUse(gadgetId: string, look: Vector3)   [using the drone again while it flies recalls it]
+--   DroneControl(position: Vector3, yaw: number, pitch: number)   [unreliable, ~20 Hz; the pilot's predicted pose]
 -- Server -> Client
 --   WeaponState({ equipped, ack, equipIn, weapons = { [slot] = { id, ammo, reload } } })
 --   GadgetResult(gadgetId: string, ok: boolean)
@@ -34,7 +35,7 @@ export type EventName =
 	| "Damaged"
 	| "KillFeed"
 	| "Announce"
-export type UnreliableName = "ShotFx" | "AimPitch"
+export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl"
 
 local EVENTS: { EventName } = {
 	"WeaponFire",
@@ -49,7 +50,7 @@ local EVENTS: { EventName } = {
 	"KillFeed",
 	"Announce",
 }
-local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch" }
+local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "DroneControl" }
 
 local FOLDER_NAME = "CrosswireNet"
 

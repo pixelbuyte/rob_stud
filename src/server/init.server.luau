@@ -7,6 +7,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.CrosswireShared.Net)
 Net.init()
 
+-- Touch controls: a fixed thumbstick bottom-left (the BLACKLINE layout puts Sprint above it).
+local Players = game:GetService("Players")
+local StarterPlayer = game:GetService("StarterPlayer")
+StarterPlayer.DevTouchMovementMode = Enum.DevTouchMovementMode.Thumbstick
+local function touchMovement(player: Player)
+	player.DevTouchMovementMode = Enum.DevTouchMovementMode.Thumbstick
+end
+Players.PlayerAdded:Connect(touchMovement)
+for _, player in Players:GetPlayers() do
+	touchMovement(player)
+end
+
 -- BLACKLINE reactive environment (destruction, interaction, props); see src/server/Environment.
 local Environment = require(script.Environment.Environment)
 Environment.init()

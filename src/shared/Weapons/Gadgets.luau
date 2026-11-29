@@ -1,7 +1,8 @@
 --!strict
 -- BLACKLINE gadgets: data for the tactical and utility slots. The server owns every use
 -- (GadgetSystem); clients only animate rigs and draw effects (GadgetController).
--- Numbers come from the reference sheets: Recon Drone 12 s / 30 s cooldown.
+-- Numbers come from the reference sheets (drone cooldown 30 s). The piloted drone gets a longer
+-- battery than the sheet's 12 s so there is time to fly and look around.
 
 export type Def = {
 	id: string,
@@ -12,9 +13,11 @@ export type Def = {
 	padKey: Enum.KeyCode, -- gamepad
 	cooldown: number,
 	-- Recon drone
-	duration: number?,
-	rise: number?, -- studs above the deploy point
-	speed: number?, -- cruise studs per second
+	duration: number?, -- battery seconds
+	speed: number?, -- horizontal studs per second
+	climb: number?, -- vertical studs per second
+	range: number?, -- max studs from the pilot
+	ceiling: number?, -- max studs above the launch point
 	scanRadius: number?,
 	scanInterval: number?,
 	markSeconds: number?,
@@ -37,9 +40,11 @@ local defs: { [string]: Def } = {
 		key = Enum.KeyCode.G,
 		padKey = Enum.KeyCode.DPadLeft,
 		cooldown = 30,
-		duration = 12,
-		rise = 9,
-		speed = 16,
+		duration = 20,
+		speed = 18,
+		climb = 10,
+		range = 160,
+		ceiling = 40,
 		scanRadius = 70,
 		scanInterval = 1.5,
 		markSeconds = 2.2,
@@ -50,7 +55,7 @@ local defs: { [string]: Def } = {
 		displayName = "Breaching Charge",
 		short = "CHARGE",
 		asset = "breach_charge",
-		key = Enum.KeyCode.B,
+		key = Enum.KeyCode.Q,
 		padKey = Enum.KeyCode.DPadRight,
 		cooldown = 20,
 		placeRange = 8,

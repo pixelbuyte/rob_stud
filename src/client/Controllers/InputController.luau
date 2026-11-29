@@ -1,52 +1,90 @@
 --!strict
--- Unified input across mouse+keyboard, touch, and gamepad.
---   Keyboard/mouse: LMB fire, RMB aim (hold), R reload, 1/2/3 weapon slots, Q last weapon,
---                   wheel next/previous, Left Shift sprint (hold), F inspect
---   Touch:   FIRE buttons (right, and an optional left one), AIM toggle, R reload, SWAP next
---            weapon. Move/look use the default thumbstick + drag camera.
---   Gamepad: R2 fire, L2 aim, X reload, Y next weapon, L3 sprint (toggle), D-pad up inspect
+-- Unified input across keyboard/mouse, touch and gamepad, in two modes.
+--   Foot (default)
+--     Keyboard/mouse: LMB fire, RMB aim (hold), R reload, 1/2/3 weapon slots, V melee, wheel
+--                     next/previous, Left Shift sprint (hold), C crouch (toggle), F inspect,
+--                     G recon drone, Q breaching charge. Space jump comes from the default controls.
+--     Touch:          the buttons are built by ControlsController, which drives the setters below.
+--                     The FIRE pad doesn't sink its touch, so the thumb that fires also turns the camera.
+--     Gamepad:        R2 fire, L2 aim, X reload, Y next weapon, L3 sprint (toggle), B crouch (toggle),
+--                     D-pad up inspect, D-pad left drone, D-pad right charge.
+--   Drone
+--     Move with WASD / the left stick (read from the default controls by DroneController).
+--     Space / R2 up, Left Ctrl / C / L2 down, G / B (pad) exit. Touch: UP / DOWN / EXIT buttons.
+-- setMode() and the Roblox menu opening both clear every held input, so nothing stays pressed.
 
-local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.CrosswireShared
-local Config = require(Shared.Config)
+local Gadgets = require(Shared.Weapons.Gadgets)
 local Signal = require(Shared.Util.Signal)
 
-local player = Players.LocalPlayer
+export type Mode = "Foot" | "Drone"
 
 local InputController = {}
 InputController.ReloadRequested = Signal.new()
 InputController.AimChanged = Signal.new() -- (aiming: boolean)
 InputController.SlotRequested = Signal.new() -- ("Primary" | "Secondary" | "Melee" | "Next" | "Previous" | "Last")
 InputController.InspectRequested = Signal.new()
+InputController.GadgetRequested = Signal.new() -- (gadgetId: string)
+InputController.DroneExitRequested = Signal.new()
+InputController.ModeChanged = Signal.new() -- (mode: Mode)
 
+local mode: Mode = "Foot"
+
+-- Foot
 local mouseFire = false
 local padFire = false
-local touchFires: { [InputObject]: boolean } = {}
+local touchFire: InputObject? = nil
 local mouseAim = false
 local padAim = false
 local touchAim = false
 local lastAiming = false
 local keySprint = false
 local padSprint = false
+local touchSprint = false
+local crouching = false
 
-function InputController.isSprintHeld(): boolean
-	return keySprint or padSprint
+-- Drone
+local keyUp = false
+local keyDown = false
+local padUp = false
+local padDown = false
+local touchUp: InputObject? = nil
+local touchDown: InputObject? = nil
+
+local function live(input: InputObject?): boolean
+	return input ~= nil
+		and input.UserInputState ~= Enum.UserInputState.End
+		and input.UserInputState ~= Enum.UserInputState.Cancel
 end
 
--- Gamepad sprint is a toggle; the weapon controller ends it when the player stops or fires.
+function InputController.mode(): Mode
+	return mode
+end
+
+function InputController.isSprintHeld(): boolean
+	return mode == "Foot" and (keySprint or padSprint or touchSprint)
+end
+
+-- Gamepad and touch sprint are toggles; the weapon controller ends them when the player stops or fires.
 function InputController.endSprint()
 	padSprint = false
+	touchSprint = false
 end
 
 function InputController.isFiring(): boolean
-	return mouseFire or padFire or next(touchFires) ~= nil
+	return mode == "Foot" and (mouseFire or padFire or live(touchFire))
 end
 
 function InputController.isAiming(): boolean
-	return mouseAim or padAim or touchAim
+	return mode == "Foot" and (mouseAim or padAim or touchAim)
+end
+
+function InputController.isCrouching(): boolean
+	return mode == "Foot" and crouching
 end
 
 local function refreshAim()
@@ -57,140 +95,197 @@ local function refreshAim()
 	end
 end
 
+-- -1 (down) .. 1 (up) while piloting.
+function InputController.droneVertical(): number
+	if mode ~= "Drone" then
+		return 0
+	end
+	local up = keyUp or padUp or live(touchUp)
+	local down = keyDown or padDown or live(touchDown)
+	return (if up then 1 else 0) - (if down then 1 else 0)
+end
+
+-- Releases every held input (fire, aim, sprint, crouch, drone climb).
 function InputController.clear()
 	mouseFire = false
 	padFire = false
-	table.clear(touchFires)
+	touchFire = nil
 	mouseAim = false
 	padAim = false
 	touchAim = false
 	keySprint = false
 	padSprint = false
+	touchSprint = false
+	crouching = false
+	keyUp = false
+	keyDown = false
+	padUp = false
+	padDown = false
+	touchUp = nil
+	touchDown = nil
 	refreshAim()
 end
 
-local function makeButton(parent: Instance, name: string, text: string, size: number, anchor: Vector2, position: UDim2, accent: Color3): TextButton
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Text = text
-	button.Font = Enum.Font.GothamBlack
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.AutoButtonColor = false
-	button.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
-	button.BackgroundTransparency = 0.3
-	button.Size = UDim2.fromOffset(size, size)
-	button.AnchorPoint = anchor
-	button.Position = position
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = accent
-	stroke.Thickness = 3
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0.22, 0)
-	padding.PaddingRight = UDim.new(0.22, 0)
-	padding.PaddingTop = UDim.new(0.3, 0)
-	padding.PaddingBottom = UDim.new(0.3, 0)
-	padding.Parent = button
-	button.Parent = parent
-	return button
+function InputController.setMode(newMode: Mode)
+	if newMode == mode then
+		return
+	end
+	mode = newMode
+	InputController.clear()
+	InputController.ModeChanged:Fire(newMode)
 end
 
-local function buildTouchControls()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CrosswireTouch"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 6
-	gui.Parent = player:WaitForChild("PlayerGui")
+-- Touch setters (ControlsController)
+function InputController.setTouchFire(input: InputObject?)
+	touchFire = if mode == "Foot" then input else nil
+end
 
-	local accent = Color3.fromRGB(255, 255, 255)
-	-- Right-hand cluster sits above the default jump button (bottom-right) on short phones.
-	local fireButtons = { makeButton(gui, "Fire", "FIRE", 96, Vector2.new(1, 0.5), UDim2.new(1, -22, 0.5, 0), accent) }
-	if Config.Input.LeftFireButton then
-		-- Optional: fire with the left thumb while the right thumb drags to aim.
-		table.insert(fireButtons, makeButton(gui, "FireLeft", "FIRE", 72, Vector2.new(0, 0.5), UDim2.new(0, 24, 0.42, 0), accent))
-	end
-	local reload = makeButton(gui, "Reload", "R", 52, Vector2.new(1, 0.5), UDim2.new(1, -132, 0.38, 0), Color3.fromRGB(200, 210, 225))
-	local aim = makeButton(gui, "Aim", "AIM", 52, Vector2.new(1, 0.5), UDim2.new(1, -132, 0.62, 0), Color3.fromRGB(200, 210, 225))
-	local swap = makeButton(gui, "Swap", "SWAP", 52, Vector2.new(1, 0.5), UDim2.new(1, -196, 0.5, 0), Color3.fromRGB(255, 122, 26))
-	swap.Activated:Connect(function()
-		InputController.SlotRequested:Fire("Next")
-	end)
+function InputController.touchFireInput(): InputObject?
+	return if live(touchFire) then touchFire else nil
+end
 
-	for _, fire in fireButtons do
-		fire.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch then
-				touchFires[input] = true
-			end
-		end)
+function InputController.toggleTouchAim()
+	touchAim = mode == "Foot" and not touchAim
+	refreshAim()
+end
+
+function InputController.isTouchAim(): boolean
+	return touchAim
+end
+
+function InputController.toggleTouchSprint()
+	touchSprint = mode == "Foot" and not touchSprint
+	if touchSprint then
+		crouching = false
 	end
-	reload.Activated:Connect(function()
-		InputController.ReloadRequested:Fire()
-	end)
-	aim.Activated:Connect(function()
-		touchAim = not touchAim
-		local stroke = aim:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = if touchAim then Config.Colors.Switch else Color3.fromRGB(200, 210, 225)
+end
+
+function InputController.isTouchSprint(): boolean
+	return touchSprint
+end
+
+function InputController.setCrouch(on: boolean)
+	crouching = mode == "Foot" and on
+	if crouching then
+		touchSprint = false
+		padSprint = false
+	end
+end
+
+function InputController.setTouchClimb(direction: number, input: InputObject?)
+	if mode ~= "Drone" then
+		return
+	end
+	if direction > 0 then
+		touchUp = input
+	else
+		touchDown = input
+	end
+end
+
+local function gadgetFor(key: Enum.KeyCode): string?
+	for _, id in Gadgets.Loadout do
+		local def = Gadgets.get(id)
+		if def and (key == def.key or key == def.padKey) then
+			return id
 		end
+	end
+	return nil
+end
+
+local function droneBegan(input: InputObject, processed: boolean)
+	local key = input.KeyCode
+	if processed and input.UserInputType == Enum.UserInputType.Keyboard then
+		return
+	end
+	if key == Enum.KeyCode.Space then
+		keyUp = true
+	elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.C then
+		keyDown = true
+	elseif key == Enum.KeyCode.ButtonR2 then
+		padUp = true
+	elseif key == Enum.KeyCode.ButtonL2 then
+		padDown = true
+	elseif key == Enum.KeyCode.G or key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.DPadLeft then
+		InputController.DroneExitRequested:Fire()
+	end
+end
+
+local function footBegan(input: InputObject, processed: boolean)
+	local kind = input.UserInputType
+	local key = input.KeyCode
+	if kind == Enum.UserInputType.MouseButton1 then
+		if not processed then
+			mouseFire = true
+		end
+		return
+	elseif kind == Enum.UserInputType.MouseButton2 then
+		if not processed then
+			mouseAim = true
+			refreshAim()
+		end
+		return
+	end
+	if kind == Enum.UserInputType.Keyboard then
+		if processed then
+			return -- typing in chat or a text box
+		end
+		if key == Enum.KeyCode.R then
+			InputController.ReloadRequested:Fire()
+		elseif key == Enum.KeyCode.One then
+			InputController.SlotRequested:Fire("Primary")
+		elseif key == Enum.KeyCode.Two then
+			InputController.SlotRequested:Fire("Secondary")
+		elseif key == Enum.KeyCode.Three or key == Enum.KeyCode.V then
+			InputController.SlotRequested:Fire("Melee")
+		elseif key == Enum.KeyCode.LeftShift then
+			keySprint = true
+			crouching = false
+		elseif key == Enum.KeyCode.C then
+			InputController.setCrouch(not crouching)
+		elseif key == Enum.KeyCode.F then
+			InputController.InspectRequested:Fire()
+		else
+			local gadget = gadgetFor(key)
+			if gadget then
+				InputController.GadgetRequested:Fire(gadget)
+			end
+		end
+		return
+	end
+	-- Gamepad
+	if key == Enum.KeyCode.ButtonY then
+		InputController.SlotRequested:Fire("Next")
+	elseif key == Enum.KeyCode.ButtonL3 then
+		padSprint = not padSprint
+		if padSprint then
+			crouching = false
+		end
+	elseif key == Enum.KeyCode.ButtonB then
+		InputController.setCrouch(not crouching)
+	elseif key == Enum.KeyCode.DPadUp then
+		InputController.InspectRequested:Fire()
+	elseif key == Enum.KeyCode.ButtonR2 then
+		padFire = true
+	elseif key == Enum.KeyCode.ButtonL2 then
+		padAim = true
 		refreshAim()
-	end)
-	UserInputService.TouchEnded:Connect(function(input)
-		touchFires[input] = nil
-	end)
+	elseif key == Enum.KeyCode.ButtonX then
+		InputController.ReloadRequested:Fire()
+	else
+		local gadget = gadgetFor(key)
+		if gadget then
+			InputController.GadgetRequested:Fire(gadget)
+		end
+	end
 end
 
 function InputController.init()
 	UserInputService.InputBegan:Connect(function(input, processed)
-		local kind = input.UserInputType
-		local key = input.KeyCode
-		if kind == Enum.UserInputType.MouseButton1 then
-			if not processed then
-				mouseFire = true
-			end
-		elseif kind == Enum.UserInputType.MouseButton2 then
-			if not processed then
-				mouseAim = true
-				refreshAim()
-			end
-		elseif key == Enum.KeyCode.R then
-			if not processed then
-				InputController.ReloadRequested:Fire()
-			end
-		elseif key == Enum.KeyCode.One or key == Enum.KeyCode.Two or key == Enum.KeyCode.Three or key == Enum.KeyCode.Q then
-			if not processed then
-				local slot = if key == Enum.KeyCode.One
-					then "Primary"
-					elseif key == Enum.KeyCode.Two then "Secondary"
-					elseif key == Enum.KeyCode.Three then "Melee"
-					else "Last"
-				InputController.SlotRequested:Fire(slot)
-			end
-		elseif key == Enum.KeyCode.LeftShift then
-			if not processed then
-				keySprint = true
-			end
-		elseif key == Enum.KeyCode.F then
-			if not processed then
-				InputController.InspectRequested:Fire()
-			end
-		elseif key == Enum.KeyCode.ButtonY then
-			InputController.SlotRequested:Fire("Next")
-		elseif key == Enum.KeyCode.ButtonL3 then
-			padSprint = not padSprint
-		elseif key == Enum.KeyCode.DPadUp then
-			InputController.InspectRequested:Fire()
-		elseif key == Enum.KeyCode.ButtonR2 then
-			padFire = true
-		elseif key == Enum.KeyCode.ButtonL2 then
-			padAim = true
-			refreshAim()
-		elseif key == Enum.KeyCode.ButtonX then
-			InputController.ReloadRequested:Fire()
+		if mode == "Drone" then
+			droneBegan(input, processed)
+		else
+			footBegan(input, processed)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -203,25 +298,38 @@ function InputController.init()
 			refreshAim()
 		elseif key == Enum.KeyCode.ButtonR2 then
 			padFire = false
+			padUp = false
 		elseif key == Enum.KeyCode.ButtonL2 then
 			padAim = false
+			padDown = false
 			refreshAim()
 		elseif key == Enum.KeyCode.LeftShift then
 			keySprint = false
+		elseif key == Enum.KeyCode.Space then
+			keyUp = false
+		elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.C then
+			keyDown = false
+		end
+	end)
+	UserInputService.TouchEnded:Connect(function(input)
+		if input == touchFire then
+			touchFire = nil
+		end
+		if input == touchUp then
+			touchUp = nil
+		end
+		if input == touchDown then
+			touchDown = nil
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input, processed)
-		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+		if mode == "Foot" and input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
 			InputController.SlotRequested:Fire(if input.Position.Z > 0 then "Previous" else "Next")
 		end
 	end)
+	-- Losing focus or opening the Roblox menu mid-fight must not leave a trigger held.
 	UserInputService.WindowFocusReleased:Connect(InputController.clear)
-end
-
-function InputController.start()
-	if UserInputService.TouchEnabled then
-		buildTouchControls()
-	end
+	GuiService.MenuOpened:Connect(InputController.clear)
 end
 
 return InputController

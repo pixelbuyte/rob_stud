@@ -53,6 +53,9 @@ local scopeGui: ScreenGui? = nil
 -- Studio-only test overrides (BlacklineClientDev BindableFunction, see start()).
 local devAim = false
 local devFireUntil = 0
+local viewmodelShown = false
+local sprintMoved = false
+local crouchBlend = 0
 
 -- Marksman scope: a clear circle in a black field (a huge UIStroke on a round frame), crosshair, dot.
 local function buildScope()
@@ -385,7 +388,8 @@ end
 
 local function step(dt: number)
 	local def = current()
-	local firing = InputController.isFiring() or os.clock() < devFireUntil
+	local onFoot = InputController.mode() == "Foot"
+	local firing = onFoot and (InputController.isFiring() or os.clock() < devFireUntil)
 	local pressed = firing and not triggerWasDown
 	triggerWasDown = firing
 
@@ -405,15 +409,35 @@ local function step(dt: number)
 		local forward = if camera then camera.CFrame.LookVector * Vector3.new(1, 0, 1) else Vector3.zero
 		sprinting = forward.Magnitude > 0.01 and h.MoveDirection:Dot(forward.Unit) > 0.5 and (reloadEndsAt[equipped] or 0) <= os.clock()
 	end
-	if InputController.isSprintHeld() and (moving < 0.1 or firing) then
+	-- Toggled sprint (pad, touch) ends when the player fires, or stops after having run.
+	if sprinting then
+		sprintMoved = true
+	elseif not InputController.isSprintHeld() then
+		sprintMoved = false
+	end
+	if InputController.isSprintHeld() and (firing or (sprintMoved and moving < 0.1)) then
 		InputController.endSprint()
+		sprintMoved = false
+	end
+	-- Crouch (toggle): slower and a lower camera. Sprinting stands back up.
+	local crouching = alive and onFoot and InputController.isCrouching() and not sprinting
+	crouchBlend += ((if crouching then 1 else 0) - crouchBlend) * (1 - math.exp(-dt * 14))
+	if h then
+		local offset = Vector3.new(0, -Config.Movement.CrouchCameraDrop * crouchBlend, 0)
+		if (h.CameraOffset - offset).Magnitude > 0.005 then
+			h.CameraOffset = offset
+		end
 	end
 	if h and def and alive then
 		local speed = Config.Match.WalkSpeed * def.moveSpeed
-		if sprinting then
+		if not onFoot then
+			speed = 0 -- piloting the drone: the body stands still
+		elseif sprinting then
 			speed *= Config.Movement.SprintMultiplier
 		elseif aiming then
 			speed *= Config.Movement.AimMultiplier
+		elseif crouching then
+			speed *= Config.Movement.CrouchMultiplier
 		end
 		if math.abs(h.WalkSpeed - speed) > 0.05 then
 			h.WalkSpeed = speed
@@ -427,10 +451,16 @@ local function step(dt: number)
 		ViewmodelController.reload(ends - os.clock())
 	end
 
+	-- The weapon model shows only on foot and alive (hidden while piloting the drone).
+	local show = alive and onFoot
+	if show ~= viewmodelShown then
+		viewmodelShown = show
+		ViewmodelController.setVisible(show)
+	end
 	ViewmodelController.step(dt, { aiming = aiming, sprinting = sprinting, moveSpeed = moving, grounded = grounded })
 	local scope = scopeGui
 	if scope then
-		scope.Enabled = alive and def ~= nil and def.scope == true and ViewmodelController.aimAmount() > 0.92
+		scope.Enabled = show and def ~= nil and def.scope == true and ViewmodelController.aimAmount() > 0.92
 	end
 
 	if alive and def and firing and not sprinting then
@@ -503,11 +533,11 @@ local function onCharacter(character: Model)
 	nextSwingAt = 0
 	requestedSlot = nil
 	equipLocal("Primary")
-	ViewmodelController.setVisible(true)
+	crouchBlend = 0
 	h.Died:Connect(function()
 		if humanoid == h then
 			alive = false
-			ViewmodelController.setVisible(false)
+			InputController.clear()
 			refreshCamera()
 		end
 	end)
@@ -515,6 +545,40 @@ end
 
 function WeaponController.equippedDef(): Def?
 	return current()
+end
+
+function WeaponController.equippedSlot(): Slot
+	return equipped
+end
+
+function WeaponController.isAlive(): boolean
+	return alive
+end
+
+-- For the hotbar: the weapon in a slot, its (predicted) magazine and reload progress (0..1 or nil).
+function WeaponController.slotInfo(slot: Slot): (Def?, number, number?)
+	local def = defs[slot]
+	if def == nil then
+		return nil, 0, nil
+	end
+	if slot == equipped then
+		return def, WeaponController.predictedAmmo(), reloadProgress()
+	end
+	return def, serverAmmo[slot] or 0, nil
+end
+
+-- True when a reload would do something (a gun, not full, not already reloading).
+function WeaponController.canReload(): boolean
+	local def = current()
+	return alive
+		and def ~= nil
+		and def.fireMode ~= "Melee"
+		and (reloadEndsAt[equipped] or 0) <= os.clock()
+		and WeaponController.predictedAmmo() < def.magazine
+end
+
+function WeaponController.reloadProgress(): number?
+	return reloadProgress()
 end
 
 function WeaponController.init()

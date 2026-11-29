@@ -1,8 +1,9 @@
 --!strict
--- BLACKLINE gadgets, client side: input, cooldown HUD, and rig animation / effects.
+-- BLACKLINE gadgets, client side: use requests, and rig animation / effects. The hotbar and the
+-- touch GADGET button live in ControlsController; piloting the drone lives in DroneController.
 --   Recon Drone (tag BlacklineDrone): rotors spin on their hub pivots (Motor6D.Transform about
---     local Y, i.e. Blender Z), the gimbal pitches the camera down about its axle, and the lens rides
---     with the gimbal. A scan ring pulses on each LastScan, and the drone sparks out when destroyed.
+--     local Y, i.e. Blender Z), the gimbal follows the pilot's look pitch (LookPitch) about its
+--     axle, and the lens rides with the gimbal. A scan ring pulses on each LastScan, and the drone sparks out when destroyed.
 --   Breaching Charge (tag BlacklineCharge): the clamps swing shut about their hinges, the screen
 --     blinks faster until ArmedAt, then a breach flash on DetonatedAt.
 --   Marked enemies (SpottedUntil / SpottedTeam == my team) get a red outline.
@@ -13,13 +14,13 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local EffectsController = require(script.Parent.EffectsController)
+local InputController = require(script.Parent.InputController)
 local Sfx = require(script.Parent.Parent.Util.Sfx)
 
 local player = Players.LocalPlayer
@@ -30,7 +31,6 @@ local ORANGE = Color3.fromRGB(255, 122, 26)
 local SCAN_BLUE = Color3.fromRGB(70, 190, 255)
 local MARK_RED = Color3.fromRGB(255, 60, 60)
 
-local labels: { [string]: TextLabel } = {}
 local lastScan: { [Model]: number } = {}
 local highlights: { [Model]: Highlight } = {}
 local seenDetonation: { [Model]: boolean } = {}
@@ -38,6 +38,15 @@ local chargeBorn: { [Model]: number } = {}
 
 local function serverNow(): number
 	return workspace:GetServerTimeNow()
+end
+
+-- Seconds until a gadget is ready again (0 when ready).
+function GadgetController.cooldownLeft(id: string): number
+	local readyAt = player:GetAttribute(Gadgets.readyAttribute(id))
+	if typeof(readyAt) == "number" then
+		return math.max(0, readyAt - serverNow())
+	end
+	return 0
 end
 
 local function use(id: string)
@@ -55,74 +64,7 @@ local function use(id: string)
 	Net.event("GadgetUse"):FireServer(id, camera.CFrame.LookVector)
 end
 
-local function buildHud()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "BlacklineGadgets"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 5
-	local touch = UserInputService.TouchEnabled
-	local row = Instance.new("Frame")
-	row.Name = "Row"
-	row.BackgroundTransparency = 1
-	row.AnchorPoint = if touch then Vector2.new(1, 0) else Vector2.new(1, 1)
-	row.Position = if touch then UDim2.new(1, -16, 0, 112) else UDim2.new(1, -24, 1, -104)
-	row.Size = UDim2.fromOffset(170, 26)
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = row
-	for index, id in Gadgets.Loadout do
-		local def = Gadgets.get(id)
-		if def then
-			local button = Instance.new("TextButton")
-			button.Name = id
-			button.LayoutOrder = index
-			button.Size = UDim2.fromOffset(82, 26)
-			button.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
-			button.BackgroundTransparency = 0.25
-			button.AutoButtonColor = false
-			button.Font = Enum.Font.GothamBold
-			button.TextScaled = true
-			button.TextColor3 = Color3.new(1, 1, 1)
-			button.Text = def.short
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = ORANGE
-			stroke.Thickness = 1.5
-			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			stroke.Parent = button
-			local padding = Instance.new("UIPadding")
-			padding.PaddingTop = UDim.new(0, 4)
-			padding.PaddingBottom = UDim.new(0, 4)
-			padding.Parent = button
-			button.Activated:Connect(function()
-				use(id)
-			end)
-			button.Parent = row
-			labels[id] = button
-		end
-	end
-	row.Parent = gui
-	gui.Parent = player:WaitForChild("PlayerGui")
-end
-
-local function updateHud()
-	local t = serverNow()
-	for id, label in labels do
-		local def = Gadgets.get(id)
-		if def then
-			local readyAt = player:GetAttribute(Gadgets.readyAttribute(id))
-			local keyName = string.gsub(def.key.Name, "^%a+%.", "")
-			if typeof(readyAt) == "number" and readyAt > t then
-				label.Text = string.format("%s %ds", def.short, math.ceil(readyAt - t))
-				label.TextColor3 = Color3.fromRGB(150, 156, 168)
-			else
-				label.Text = if UserInputService.TouchEnabled then def.short else string.format("[%s] %s", keyName, def.short)
-				label.TextColor3 = Color3.new(1, 1, 1)
-			end
-		end
-	end
-end
+GadgetController.use = use
 
 local function motorsOf(model: Model): { [string]: Motor6D }
 	local out: { [string]: Motor6D } = {}
@@ -178,7 +120,8 @@ local function animateDrone(model: Model, t: number)
 	-- Gimbal looks down and sweeps a little; the lens turns about the same axle.
 	local gimbal = motors.Gimbal
 	if gimbal then
-		local pitch = math.rad(-32 + math.sin(t * 0.9) * 8)
+		local look = model:GetAttribute("LookPitch")
+		local pitch = if typeof(look) == "number" then math.clamp(look, math.rad(-80), math.rad(20)) else math.rad(-32 + math.sin(t * 0.9) * 8)
 		local turn = CFrame.Angles(pitch, 0, 0)
 		gimbal.Transform = turn
 		local lens = motors.Lens
@@ -281,18 +224,7 @@ local function updateMarks()
 end
 
 function GadgetController.start()
-	task.spawn(buildHud)
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then
-			return
-		end
-		for _, id in Gadgets.Loadout do
-			local def = Gadgets.get(id)
-			if def and (input.KeyCode == def.key or input.KeyCode == def.padKey) then
-				use(id)
-			end
-		end
-	end)
+	InputController.GadgetRequested:Connect(use)
 	Net.event("GadgetResult").OnClientEvent:Connect(function(id: any, ok: any)
 		if ok ~= true then
 			Sfx.play("Empty") -- e.g. no wall in reach for the charge
@@ -327,7 +259,6 @@ function GadgetController.start()
 		if markClock >= 0.2 then
 			markClock = 0
 			updateMarks()
-			updateHud()
 		end
 	end)
 end

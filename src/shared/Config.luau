@@ -82,6 +82,8 @@ Config.Viewmodel = {
 Config.Movement = {
 	SprintMultiplier = 1.32,
 	AimMultiplier = 0.75,
+	CrouchMultiplier = 0.55,
+	CrouchCameraDrop = 1.3, -- studs the first-person camera lowers while crouched
 }
 
 Config.Core = {
@@ -254,9 +256,27 @@ Config.Bots = {
 }
 
 Config.Input = {
-	-- One FIRE button on touch by default. The optional left button lets players fire
+	-- One FIRE pad on touch by default. The optional left button lets players fire
 	-- with the left thumb while the right thumb drags to aim; off until playtests ask for it.
 	LeftFireButton = false,
+}
+
+-- Player controls UI (ControlsController). Sizes are base pixels on a 390-pixel-tall phone
+-- screen; everything scales with the screen's short side between MinScale and MaxScale.
+Config.Controls = {
+	BaseShortSide = 390,
+	MinScale = 0.78,
+	MaxScale = 1.3,
+	DesktopScale = 1.05,
+	FireSize = 108,
+	ButtonSize = 58,
+	DroneButtonSize = 70,
+	ButtonTransparency = 0.32,
+	DisabledTransparency = 0.62,
+	DroneLookSensitivity = 0.3, -- degrees per touch pixel
+	DroneMouseSensitivity = 0.22, -- degrees per mouse pixel
+	DroneFov = 80,
+	DesktopHintSeconds = 30,
 }
 
 Config.Dev = {
