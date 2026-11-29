@@ -220,6 +220,11 @@ function ArenaSystem.queue(id: string): boolean
 	return true
 end
 
+-- Every arena in the rotation (for the map vote).
+function ArenaSystem.list(): { Arena }
+	return table.clone(arenas)
+end
+
 function ArenaSystem.describe(): string
 	local names = {}
 	for _, a in arenas do

@@ -35,6 +35,22 @@ export type Key =
 	| "ShutterReadyAt"
 	| "ShutterClosed"
 	| "ShutterWarnSide"
+	-- map vote (VoteSystem)
+	| "VoteOpen"
+	| "VoteRound"
+	| "VoteEndsAt"
+	| "VoteOptions"
+	| "VoteCounts"
+	| "VoteWinner"
+	| "VoteEligible"
+	-- player flow (docs/blackline/FLOW_SPEC.md)
+	| "SessionPhase"
+	| "SessionId"
+	| "SessionArena"
+	| "SessionEndsAt"
+	| "ResultsEndsAt"
+	| "QueueCount"
+	| "QueueNeeded"
 
 local FOLDER_NAME = "CrosswireState"
 

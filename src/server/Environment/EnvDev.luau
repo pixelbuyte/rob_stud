@@ -5,6 +5,7 @@
 --   Dev.buildTestRoom()          -- workspace.EnvTestRoom, from the test_room_shell kit (or a parts shell if absent)
 --   Dev.selfTest()               -- headless logic checks, prints PASS/FAIL per check, returns (passed, results)
 --   Dev.damage("wall_concrete", 200)   Dev.breachAll()   Dev.reset()   Dev.stats()
+--   Dev.mapTest("Blacksite")     -- arena placement data checks (+ a live place / register / remove when the arena is up)
 --
 -- The room follows the M2 brief: main room + back room split by a partition holding the destructible wall, the
 -- door (with its light switch beside it) and the glass window; chair + crates as physics props, an office desk with a
@@ -243,6 +244,51 @@ function EnvDev.stats(): { [string]: number }
 	local s = Environment.stats()
 	print("[EnvDev]", s)
 	return s
+end
+
+-- ------------------------------------------------------------------------------------------------ arena placements
+-- Validates an arena's placement data (kits exist, no overlaps, inside bounds, clear of spawn pads). With an arena
+-- model in Workspace it also places everything, checks that it registered, and (unless keep) removes it again.
+--   Dev.mapTest("Blacksite")                       -- uses workspace.Blacksite if present
+--   Dev.mapTest("Blacksite", workspace.Blacksite, true)
+function EnvDev.mapTest(arenaId: string?, arenaModel: Model?, keep: boolean?): boolean
+	local id = arenaId or "Blacksite"
+	local model = arenaModel
+	if not model then
+		local found = Workspace:FindFirstChild(id)
+		model = if found and found:IsA("Model") then found else nil
+	end
+	local ok, results = Environment.validateArena(id, model)
+	for _, r in results do
+		print(("[EnvDev] %s  %s  %s"):format(if r.ok then "PASS" else "FAIL", r.name, r.detail))
+	end
+	if model and model:IsDescendantOf(Workspace) then
+		local MapPlacer = require(script.Parent.MapPlacer)
+		local folder = Environment.placeForArena(id, model)
+		local walls, doors, windows = 0, 0, 0
+		for _, d in (if folder then folder:GetDescendants() else {}) do
+			if d:IsA("Model") then
+				if d:GetAttribute("KitId") == "wall_concrete" and DestructionService.entryForPart(d.PrimaryPart :: BasePart) then
+					walls += 1
+				elseif d:GetAttribute("KitId") == "window_glass" and DestructionService.entryForPart(d.PrimaryPart :: BasePart) then
+					windows += 1
+				elseif CollectionService:HasTag(d, "EnvRollingDoor") then
+					doors += 1
+				end
+			end
+		end
+		local placedOk = folder ~= nil and walls >= 4 and doors >= 2 and windows >= 1
+		print(("[EnvDev] %s  live placement: %d walls, %d loading doors, %d windows registered"):format(
+			if placedOk then "PASS" else "FAIL", walls, doors, windows))
+		ok = ok and placedOk
+		if not keep then
+			MapPlacer.clear()
+		end
+	else
+		print("[EnvDev] (arena model not in Workspace: data checks only)")
+	end
+	print(("[EnvDev] mapTest %s %s"):format(id, if ok then "PASSED" else "FAILED"))
+	return ok
 end
 
 -- ------------------------------------------------------------------------------------------------ self test

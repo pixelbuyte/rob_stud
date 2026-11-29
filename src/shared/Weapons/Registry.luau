@@ -246,8 +246,8 @@ local defs: { [string]: Def } = {
 		moveSpeed = 1.12,
 		equipSeconds = 0.3,
 		melee = { range = 7, radius = 1.4, swingSeconds = 0.55, hitDelay = 0.12 },
-		displayScale = 1.4,
-		hipOffset = Vector3.new(1, -0.95, -1.6),
+		displayScale = 1.6,
+		hipOffset = Vector3.new(0.68, -0.6, -1.75),
 		adsDistance = 1.2,
 		sound = "Swing",
 	},
@@ -278,8 +278,8 @@ local defs: { [string]: Def } = {
 		moveSpeed = 1.12,
 		equipSeconds = 0.3,
 		melee = { range = 7, radius = 1.4, swingSeconds = 0.55, hitDelay = 0.12 },
-		displayScale = 1.4,
-		hipOffset = Vector3.new(1, -0.95, -1.55),
+		displayScale = 1.6,
+		hipOffset = Vector3.new(0.68, -0.6, -1.7),
 		adsDistance = 1.2,
 		sound = "Swing",
 	},
@@ -296,6 +296,37 @@ Registry.StarterLoadout = {
 
 -- Bots carry the starter primary, so they play by the same numbers as people.
 Registry.BotWeapon = "ar47_vandal"
+
+-- What the loadout picker offers per slot, in display order. Listed explicitly (not derived from
+-- defs) so a def can exist for tests or a work-in-progress rig without becoming pickable; the
+-- server (LoadoutSystem) accepts only ids on these lists.
+Registry.Options = {
+	Primary = { "ar47_vandal", "r90_striker", "sg12_breaker", "dmr14_hunter" },
+	Secondary = { "titan12" },
+	Melee = { "shadow_tanto", "phantom_karambit" },
+} :: { [Slot]: { string } }
+
+-- Short role tag shown on the loadout cards. The R-90 is a Rifle by category (shared handling
+-- rules) but plays as the SMG of the lineup, so the tag says what it does, not what it is.
+Registry.Roles = {
+	ar47_vandal = "RIFLE",
+	r90_striker = "SMG",
+	sg12_breaker = "SHOTGUN",
+	dmr14_hunter = "MARKSMAN",
+	titan12 = "PISTOL",
+	shadow_tanto = "KNIFE",
+	phantom_karambit = "KNIFE",
+} :: { [string]: string }
+
+-- True when `id` is a pickable weapon for `slot` (and really belongs in that slot).
+function Registry.isOption(slot: Slot, id: string): boolean
+	local list = Registry.Options[slot]
+	if list == nil or table.find(list, id) == nil then
+		return false
+	end
+	local def = defs[id]
+	return def ~= nil and def.slot == slot
+end
 
 function Registry.get(id: string): Def?
 	return defs[id]

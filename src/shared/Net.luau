@@ -9,11 +9,17 @@
 --   WeaponReload()
 --   WeaponEquip(slot: "Primary" | "Secondary" | "Melee")
 --   AimPitch(pitch: number)   [unreliable, ~10 Hz; drives other players' third-person aim]
+--   Player flow (docs/blackline/FLOW_SPEC.md): FlowEnterHQ(), FlowReturnHQ(), QueueJoin(), QueueLeave(),
+--     BriefingReady(), ShopBuy(itemIds), ShopEquip(itemId), DailyClaim(), SettingsSave(settings),
+--     ResultsRequest()
+--   VoteCast(arenaId: string)   [post-match map vote; one live vote per player, changeable]
+--   LoadoutSelect(slot: "Primary" | "Secondary" | "Melee", weaponId: string)
 --   GadgetUse(gadgetId: string, look: Vector3)   [using the drone again while it flies recalls it]
 --   DroneControl(position: Vector3, yaw: number, pitch: number)   [unreliable, ~20 Hz; the pilot's predicted pose]
 -- Server -> Client
 --   WeaponState({ equipped, ack, equipIn, weapons = { [slot] = { id, ammo, reload } } })
 --   GadgetResult(gadgetId: string, ok: boolean)
+--   FlowNotice(kind: string, text: string)   Results(payload)   (player flow)
 --   HitConfirm(kind: Types.HitKind)
 --   Damaged(fromPosition: Vector3)
 --   KillFeed(killer: string, killerTeam: string, victim: string, victimTeam: string)
@@ -30,6 +36,20 @@ export type EventName =
 	| "WeaponEquip"
 	| "WeaponState"
 	| "GadgetUse"
+	| "VoteCast"
+	| "FlowEnterHQ"
+	| "FlowReturnHQ"
+	| "QueueJoin"
+	| "QueueLeave"
+	| "BriefingReady"
+	| "ShopBuy"
+	| "ShopEquip"
+	| "DailyClaim"
+	| "SettingsSave"
+	| "FlowNotice"
+	| "Results"
+	| "ResultsRequest"
+	| "LoadoutSelect"
 	| "GadgetResult"
 	| "HitConfirm"
 	| "Damaged"
@@ -44,6 +64,20 @@ local EVENTS: { EventName } = {
 	"WeaponEquip",
 	"WeaponState",
 	"GadgetUse",
+	"VoteCast",
+	"FlowEnterHQ",
+	"FlowReturnHQ",
+	"QueueJoin",
+	"QueueLeave",
+	"BriefingReady",
+	"ShopBuy",
+	"ShopEquip",
+	"DailyClaim",
+	"SettingsSave",
+	"FlowNotice",
+	"Results",
+	"ResultsRequest",
+	"LoadoutSelect",
 	"GadgetResult",
 	"HitConfirm",
 	"Damaged",

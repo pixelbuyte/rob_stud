@@ -20,6 +20,10 @@ local ORDER = {
 	"GadgetController",
 	"DroneController",
 	"ControlsController",
+	"LoadoutController",
+	"VoteController",
+	"ScoreboardController",
+	"FlowController",
 }
 
 local loaded: { [string]: any } = {}

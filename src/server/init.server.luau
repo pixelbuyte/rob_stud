@@ -24,7 +24,7 @@ local Environment = require(script.Environment.Environment)
 Environment.init()
 
 local Systems = script.Systems
-local ORDER = { "MapSystem", "ArenaSystem", "TeamSystem", "SwitchSystem", "CoreSystem", "WeaponSystem", "GadgetSystem", "BotSystem", "MatchSystem", "DevCommands" }
+local ORDER = { "MapSystem", "ArenaSystem", "DataService", "TeamSystem", "SwitchSystem", "CoreSystem", "WeaponSystem", "GadgetSystem", "LoadoutSystem", "StatsSystem", "BotSystem", "VoteSystem", "PropSystem", "MatchSystem", "RewardSystem", "ShopSystem", "SessionSystem", "DevCommands" }
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

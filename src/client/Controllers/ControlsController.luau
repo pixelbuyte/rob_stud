@@ -52,8 +52,8 @@ local FONT = Enum.Font.GothamBold
 local FONT_HEAVY = Enum.Font.GothamBlack
 
 -- Base layout (pixels before UIScale)
-local CLUSTER = Vector2.new(230, 266)
-local JOY_HIT = 150
+local CLUSTER = Vector2.new(250, 285)
+local JOY_HIT = 126
 local JOY_LIFT = 30 -- the stick sits a little up from the bottom edge, where thumbs rest
 local CARD = Vector2.new(62, 42) -- touch bar weapon card
 local GCARD = Vector2.new(42, 42) -- touch bar gadget card
@@ -94,8 +94,11 @@ local lastTouch = touchCapable and not UserInputService.KeyboardEnabled
 local buttons: { Button } = {}
 local refs: { [string]: any } = {}
 local weaponChips: { [string]: Chip } = {}
+-- Gadget chips and cards are per slot (Gadget1 / Gadget2) and follow the player's
+-- Equipped_Gadget1 / Equipped_Gadget2 attributes (Gadgets.Loadout when unset).
 local gadgetChips: { [string]: Chip } = {}
-local selectedGadget = Gadgets.Loadout[1]
+local slotIds: { [string]: string? } = {} -- the gadget id in each slot right now
+local selectedSlot: Gadgets.Slot = "Gadget1" -- the touch GADGET button uses this slot
 local fireTouches: { [InputObject]: boolean } = {}
 local stickInput: InputObject? = nil
 local stickValue = Vector2.zero
@@ -252,6 +255,16 @@ local function drawFallback(box: Instance, kind: string)
 		end
 	elseif kind == "breach_charge" then
 		bar(box, 0.78, 0.4, 0.5, 0.52)
+	elseif kind == "decoy_projector" then
+		-- Two figures, the back one smaller: the operator and the hologram.
+		dot(box, 0.2, 0.36, 0.3)
+		round(bar(box, 0.34, 0.34, 0.36, 0.66), UDim.new(0.35, 0))
+		dot(box, 0.16, 0.68, 0.36)
+		round(bar(box, 0.26, 0.28, 0.68, 0.66), UDim.new(0.35, 0))
+	elseif kind == "ghost_module" then
+		-- A hood with a visor slit.
+		ring(box, 0.8, 2)
+		bar(box, 0.5, 0.13, 0.5, 0.48)
 	elseif kind == "jump" or kind == "up" then
 		chevron(box, "up", 0.5, 0.42, 0.7)
 	elseif kind == "crouch" or kind == "down" then
@@ -271,7 +284,8 @@ local function drawFallback(box: Instance, kind: string)
 end
 
 local function icon(parent: Instance, kind: string, size: number, y: number, color: Color3?): GuiObject
-	local id = IMG.Icons[ICON_SPRITE[kind] or kind] or ""
+	-- Gadgets name their own sprite (Gadgets.iconId); an empty id draws the fallback shape.
+	local id = if Gadgets.get(kind) then Gadgets.iconId(kind) else (IMG.Icons[ICON_SPRITE[kind] or kind] or "")
 	local wide = kind == "Primary" or kind == "Secondary"
 	if id ~= "" then
 		local image: ImageLabel = new("ImageLabel", {
@@ -552,22 +566,20 @@ local function buildPanels(gui: ScreenGui)
 		weaponChips[slot] = c
 	end
 	new("Frame", { Name = "Gap", LayoutOrder = 10, Size = UDim2.fromOffset(4, CHIP.Y), BackgroundTransparency = 1 }, strip)
-	for index, id in Gadgets.Loadout do
-		local def = Gadgets.get(id)
-		if def then
-			local keyName = string.gsub(def.key.Name, "^%a+%.", "")
-			local c = chip(id, 10 + index, id, keyName)
-			c.root.InputBegan:Connect(function(input)
-				if input.UserInputState == Enum.UserInputState.Begin and input.UserInputType == Enum.UserInputType.Touch then
-					selectedGadget = id -- the GADGET hexagon uses the selected one
-				end
-			end)
-			gadgetChips[id] = c
-		end
+	-- One chip per gadget slot; refreshGadgets swaps the icon when the equipped gadget changes.
+	for index, slot in Gadgets.SLOTS do
+		local c = chip(slot, 10 + index, "", Gadgets.SlotKeys[slot].label)
+		c.root.InputBegan:Connect(function(input)
+			if input.UserInputState == Enum.UserInputState.Begin and input.UserInputType == Enum.UserInputType.Touch then
+				selectedSlot = slot -- the GADGET hexagon uses the selected slot
+			end
+		end)
+		gadgetChips[slot] = c
 	end
 
 	-- Keyboard hints for the first seconds after each spawn (bottom centre is free on desktop).
-	refs.hints = text(gui, "Hints", "RMB aim   R reload   SHIFT sprint   C crouch   SPACE jump   V melee   G drone   Q charge", UDim2.fromOffset(620, 14), UDim2.new(0.5, 0, 1, -26), Vector2.new(0.5, 1), MUTED, FONT)
+	-- The gadget part of the text follows the equipped gadgets (refreshGadgets).
+	refs.hints = text(gui, "Hints", "RMB aim   R reload   SHIFT sprint   C crouch   SPACE jump   V melee", UDim2.fromOffset(620, 14), UDim2.new(0.5, 0, 1, -26), Vector2.new(0.5, 1), MUTED, FONT)
 end
 
 -- Touch: one compact bar at the bottom centre (health line, weapon cards with ammo, gadget cards)
@@ -630,21 +642,64 @@ local function buildTouchBar(gui: ScreenGui)
 		touchWeaponCards[slot] = { root = root, fill = fill, name = name, value = value, icon = nil }
 	end
 	new("Frame", { Name = "Gap", LayoutOrder = 10, Size = UDim2.fromOffset(6, CARD.Y), BackgroundTransparency = 1 }, row)
-	for index, id in Gadgets.Loadout do
-		local def = Gadgets.get(id)
-		local root, fill = card(id, GCARD, 10 + index)
-		local glyph = icon(root, id, 0.5, 0.4)
-		local name = text(root, "Name", if def then def.short else id, UDim2.new(1, -4, 0, 9), UDim2.new(0.5, 0, 1, -3), Vector2.new(0.5, 1), MUTED, FONT_HEAVY)
+	for index, slot in Gadgets.SLOTS do
+		local root, fill = card(slot, GCARD, 10 + index)
+		local glyph = icon(root, "", 0.5, 0.4)
+		local name = text(root, "Name", "", UDim2.new(1, -4, 0, 9), UDim2.new(0.5, 0, 1, -3), Vector2.new(0.5, 1), MUTED, FONT_HEAVY)
 		name.ZIndex = 3
 		local value = text(root, "Cooldown", "", UDim2.new(1, -6, 0, 18), UDim2.fromScale(0.5, 0.42), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
 		value.ZIndex = 6
 		root.InputBegan:Connect(function(input)
 			if pressed(input) then
-				selectedGadget = id -- the GADGET button uses the selected one
+				selectedSlot = slot -- the GADGET button uses the selected slot
 			end
 		end)
-		touchGadgetCards[id] = { root = root, fill = fill, name = name, value = value, icon = glyph }
+		touchGadgetCards[slot] = { root = root, fill = fill, name = name, value = value, icon = glyph }
 	end
+end
+
+-- Rebuilds the gadget chips, cards and hints from the equipped gadgets (Equipped_Gadget1/2).
+local function refreshGadgets()
+	for _, slot in Gadgets.SLOTS do
+		local id = Gadgets.equippedId(player, slot)
+		slotIds[slot] = id
+		local def = if id then Gadgets.get(id) else nil
+		local c = gadgetChips[slot]
+		if c then
+			c.icon:Destroy()
+			c.icon = icon(c.root, id or "", 0.62, 0.5)
+		end
+		local card = touchGadgetCards[slot]
+		if card then
+			local old = card.icon
+			if old then
+				old:Destroy()
+			end
+			card.icon = icon(card.root, id or "", 0.5, 0.4)
+			card.name.Text = if def then def.short else ""
+		end
+	end
+	-- The GADGET button keeps a slot that holds something.
+	if slotIds[selectedSlot] == nil then
+		for _, slot in Gadgets.SLOTS do
+			if slotIds[slot] ~= nil then
+				selectedSlot = slot
+				break
+			end
+		end
+	end
+	local hint = "RMB aim   R reload   SHIFT sprint   C crouch   SPACE jump   V melee"
+	for _, slot in Gadgets.SLOTS do
+		local id = slotIds[slot]
+		local def = if id then Gadgets.get(id) else nil
+		if def then
+			hint ..= "   " .. Gadgets.SlotKeys[slot].label .. " " .. string.lower(def.short)
+		end
+	end
+	refs.hints.Text = hint
+	local droneSlot = Gadgets.slotOf(player, "recon_drone")
+	local exitKey = if droneSlot then Gadgets.SlotKeys[droneSlot].label else "G"
+	refs.droneHints.Text = "WASD move    SPACE up    CTRL down    MOUSE look    " .. exitKey .. " exit"
 end
 
 local function shortName(def: Registry.Def): string
@@ -701,9 +756,11 @@ local function updatePanels()
 			tint(c.fill, if isEquipped then ORANGE_DIM else GRAPHITE, if isEquipped then 0.05 else 0.3)
 			c.name.TextColor3 = if isEquipped then ORANGE else MUTED
 		end
-		for id, c in touchGadgetCards do
-			local left = GadgetController.cooldownLeft(id)
-			local selected = id == selectedGadget
+		for slot, c in touchGadgetCards do
+			local id = slotIds[slot]
+			local left = if id then GadgetController.cooldownLeft(id) else 0
+			local selected = slot == selectedSlot
+			c.root.Visible = id ~= nil
 			c.value.Text = if left > 0 then tostring(math.ceil(left)) else ""
 			tint(c.fill, if selected then ORANGE_DIM else GRAPHITE, if left > 0 then 0.5 else 0.3)
 			if c.icon then
@@ -722,9 +779,11 @@ local function updatePanels()
 		fadeIcon(c.icon, if isEquipped then 0 else 0.3, if isEquipped then ORANGE else WHITE)
 		c.key.Visible = showKeys
 	end
-	for id, c in gadgetChips do
-		local left = GadgetController.cooldownLeft(id)
-		local selected = touchUI() and id == selectedGadget
+	for slot, c in gadgetChips do
+		local id = slotIds[slot]
+		local left = if id then GadgetController.cooldownLeft(id) else 0
+		local selected = touchUI() and slot == selectedSlot
+		c.root.Visible = id ~= nil
 		c.value.Text = if left > 0 then tostring(math.ceil(left)) else ""
 		tint(c.fill, if selected then ORANGE_DIM else GRAPHITE, if left > 0 then 0.5 else 0.25)
 		fadeIcon(c.icon, if left > 0 then 0.75 else 0, if selected then ORANGE else WHITE)
@@ -853,23 +912,27 @@ local function buildCluster(gui: ScreenGui)
 	-- FIRE: sinks its touch; that touch turns the camera through CameraController.addLook.
 	-- Arrangement the owner picked from the first layout: RELOAD and GADGET above FIRE, AIM to its
 	-- left, CROUCH and JUMP below; the whole cluster hugs the right edge.
-	refs.fire = makeButton(cluster, "Fire", C.FireSize, Vector2.new(150, 150), { "fire" }, nil, true, true, function(input)
+	refs.fire = makeButton(cluster, "Fire", C.FireSize, Vector2.new(160, 160), { "fire" }, nil, true, true, function(input)
 		fireTouches[input] = true
 		InputController.addTouchFire(input)
 	end)
-	refs.aim = makeButton(cluster, "Aim", S, Vector2.new(62, 150), { "aim" }, "AIM", false, false, function()
+	refs.aim = makeButton(cluster, "Aim", S, Vector2.new(62, 160), { "aim" }, "AIM", false, false, function()
 		InputController.toggleTouchAim()
 	end)
 	refs.reload = makeButton(cluster, "Reload", S, Vector2.new(118, 62), { "reload" }, "RELOAD", false, false, function()
 		InputController.ReloadRequested:Fire()
 	end)
-	refs.gadget = makeButton(cluster, "Gadget", S, Vector2.new(204, 36), Gadgets.Loadout, nil, false, false, function()
-		GadgetController.use(selectedGadget)
+	-- One icon per gadget; update() shows the one in the selected slot.
+	refs.gadget = makeButton(cluster, "Gadget", S, Vector2.new(214, 40), Gadgets.ids(), nil, false, false, function()
+		local id = slotIds[selectedSlot]
+		if id then
+			GadgetController.use(id)
+		end
 	end)
-	refs.crouch = makeButton(cluster, "Crouch", S, Vector2.new(100, 238), { "crouch" }, "CROUCH", false, false, function()
+	refs.crouch = makeButton(cluster, "Crouch", S, Vector2.new(104, 252), { "crouch" }, "CROUCH", false, false, function()
 		InputController.setCrouch(not InputController.isCrouching())
 	end)
-	refs.jump = makeButton(cluster, "Jump", S, Vector2.new(200, 238), { "jump" }, "JUMP", false, false, function()
+	refs.jump = makeButton(cluster, "Jump", S, Vector2.new(214, 252), { "jump" }, "JUMP", false, false, function()
 		local h = humanoid()
 		if h and h.Health > 0 then
 			InputController.setCrouch(false)
@@ -1080,10 +1143,12 @@ local function update()
 		reload.progress = WeaponController.reloadProgress()
 		reload.available = WeaponController.canReload() or reload.progress ~= nil
 		local gadget: Button = refs.gadget
-		local gadgetDef = Gadgets.get(selectedGadget)
-		local left = GadgetController.cooldownLeft(selectedGadget)
-		showIcon(gadget, if left > 0 then nil else selectedGadget)
-		gadget.available = alive and left <= 0
+		local gadgetId = slotIds[selectedSlot]
+		local gadgetDef = if gadgetId then Gadgets.get(gadgetId) else nil
+		local left = if gadgetId then GadgetController.cooldownLeft(gadgetId) else 0
+		showIcon(gadget, if left > 0 then nil else gadgetId)
+		gadget.available = alive and gadgetDef ~= nil and left <= 0
+		gadget.active = gadgetId ~= nil and GadgetController.isActive(gadgetId) -- decoy standing, cloak running
 		gadget.progress = if left > 0 and gadgetDef then 1 - left / gadgetDef.cooldown else nil
 		gadget.badge.Visible = left > 0
 		gadget.badge.Text = tostring(math.ceil(left))
@@ -1139,6 +1204,10 @@ function ControlsController.start()
 	buildJoystick(gui)
 	buildCluster(gui)
 	buildDrone(gui)
+	refreshGadgets()
+	for _, slot in Gadgets.SLOTS do
+		player:GetAttributeChangedSignal("Equipped_" .. slot):Connect(refreshGadgets)
+	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local function refreshMode()

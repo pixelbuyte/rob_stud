@@ -21,6 +21,40 @@ Config.Match = {
 	JumpPower = 50,
 }
 
+-- Post-match map vote (VoteSystem / VoteController). Replaces the plain PostMatch wait.
+Config.Vote = {
+	Seconds = 20,
+	Options = 3, -- maps offered each time (the map just played is left out when there are enough)
+	-- The session vote (docs/blackline/FLOW_SPEC.md) offers these, filtered to arenas that exist.
+	Pool = { "Blacksite", "District09", "Frostline" },
+	CastCooldown = 0.25, -- seconds between accepted VoteCast requests per player
+	RevealSeconds = 3.5, -- how long the winner reveal stays up
+}
+
+-- Player flow: opening -> HQ -> queue -> vote -> briefing -> match -> results (FLOW_SPEC.md).
+Config.Flow = {
+	BriefingSeconds = 15,
+	ResultsSeconds = 25,
+	OpeningMinSeconds = 1.5,
+}
+
+-- Per-map presentation for the vote cards and the briefing. Thumbnails are in-game captures of
+-- each map's landmark (uploaded by the main session); an empty id shows a styled placeholder.
+Config.Maps = {
+	Floodline = { DisplayName = "FLOODLINE STATION", Description = "Flooded metro plaza split by a canal.", Objective = "Carry the Core to your deposit pad. First to 3 captures wins.", Thumbnail = "rbxassetid://82756406522436" },
+	Blacksite = { DisplayName = "BLACKSITE", Description = "Fenced research compound with a central yard.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://101435659707827" },
+	District09 = { DisplayName = "DISTRICT 09", Description = "Brick warehouse district with tight alleys and a sky bridge.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://118202104054380" },
+	Frostline = { DisplayName = "FROSTLINE", Description = "Snowbound mountain outpost with long sightlines.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://90620878671060" },
+	CanalWard = { DisplayName = "CANAL WARD", Description = "Old town canals, bridges and courtyards.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://82089019530137" },
+} :: { [string]: { DisplayName: string, Description: string, Objective: string, Thumbnail: string } }
+
+-- Shop (Credits only; never Robux) and daily supplies.
+Config.Shop = {
+	DailyCredits = 150,
+	DailyCooldownHours = 20,
+	StartingCredits = 250,
+}
+
 -- Map rotation. "Floodline" is the Core map in Workspace; the others are Models in
 -- ServerStorage.CrosswireArenas (team deathmatch). Missing arenas are skipped.
 Config.Arenas = {
@@ -268,9 +302,10 @@ Config.Controls = {
 	MinScale = 0.78,
 	MaxScale = 1.3,
 	DesktopScale = 1.05,
-	FireSize = 96,
-	ButtonSize = 52,
-	JoystickSize = 120,
+	FireSize = 108,
+	ButtonSize = 60,
+	JoystickSize = 100,
+	AutoSprintSeconds = 0.35, -- holding the stick straight ahead this long starts a sprint
 	JoystickDeadzone = 0.12,
 	DroneButtonSize = 62,
 	ButtonTransparency = 0.18,

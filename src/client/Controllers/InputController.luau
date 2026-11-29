@@ -3,22 +3,27 @@
 --   Foot (default)
 --     Keyboard/mouse: LMB fire, RMB aim (hold), R reload, 1/2/3 weapon slots, V melee, wheel
 --                     next/previous, Left Shift sprint (hold), C crouch (toggle), F inspect,
---                     G recon drone, Q breaching charge. Space jump comes from the default controls.
+--                     G gadget slot 1, Q gadget slot 2 (whatever the player has equipped in
+--                     Equipped_Gadget1 / Equipped_Gadget2; Gadgets.Loadout when unset).
+--                     Space jump comes from the default controls.
 --     Touch:          the joystick and buttons are built by ControlsController, which drives the
 --                     setters below. Every finger on FIRE holds the trigger and turns the camera
 --                     (CameraController.addLook). Pushing the stick fully forward sprints.
 --     Gamepad:        R2 fire, L2 aim, X reload, Y next weapon, L3 sprint (toggle), B crouch (toggle),
---                     D-pad up inspect, D-pad left drone, D-pad right charge.
+--                     D-pad up inspect, D-pad left gadget slot 1, D-pad right gadget slot 2.
 --   Drone
 --     Move with WASD / the left stick (read from the default controls by DroneController).
---     Space / R2 up, Left Ctrl / C / L2 down, G / B (pad) exit. Touch: UP / DOWN / EXIT buttons.
+--     Space / R2 up, Left Ctrl / C / L2 down; B (pad) or the drone's own slot key (G / D-pad left
+--     when it sits in Gadget1) exits. Touch: UP / DOWN / EXIT buttons.
 -- setMode() and the Roblox menu opening both clear every held input, so nothing stays pressed.
 
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.CrosswireShared
+local Config = require(Shared.Config)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local Signal = require(Shared.Util.Signal)
 
@@ -33,6 +38,7 @@ InputController.GadgetRequested = Signal.new() -- (gadgetId: string)
 InputController.DroneExitRequested = Signal.new()
 InputController.ModeChanged = Signal.new() -- (mode: Mode)
 
+local player = Players.LocalPlayer
 local mode: Mode = "Foot"
 
 -- Foot
@@ -41,7 +47,7 @@ local padFire = false
 local touchFires: { [InputObject]: boolean } = {}
 local tapPending = false -- a press that began and ended between two frames still fires once
 local stick = Vector2.zero -- touch joystick, x right / y down, length <= 1
-local stickSprint = false
+local stickForwardSince: number? = nil -- auto-sprint: the stick has been pushed straight ahead since
 local mouseAim = false
 local padAim = false
 local touchAim = false
@@ -70,7 +76,11 @@ function InputController.mode(): Mode
 end
 
 function InputController.isSprintHeld(): boolean
-	return mode == "Foot" and (keySprint or padSprint or touchSprint or stickSprint)
+	-- Setting_autoSprint (SettingsScreen) turns the push-forward sprint off; nil keeps the default (on).
+	local stickRun = stickForwardSince ~= nil
+		and player:GetAttribute("Setting_autoSprint") ~= false
+		and os.clock() - stickForwardSince >= Config.Controls.AutoSprintSeconds
+	return mode == "Foot" and (keySprint or padSprint or touchSprint or stickRun)
 end
 
 -- Gamepad and touch sprint are toggles; the weapon controller ends them when the player stops or fires.
@@ -129,7 +139,7 @@ function InputController.clear()
 	table.clear(touchFires)
 	tapPending = false
 	stick = Vector2.zero
-	stickSprint = false
+	stickForwardSince = nil
 	mouseAim = false
 	padAim = false
 	touchAim = false
@@ -170,7 +180,13 @@ end
 -- Touch joystick (ControlsController). Pushing it to the forward edge sprints, like most mobile shooters.
 function InputController.setStick(value: Vector2)
 	stick = if mode == "Foot" or mode == "Drone" then value else Vector2.zero
-	stickSprint = mode == "Foot" and value.Magnitude > 0.94 and value.Y < -0.8
+	-- Going straight (mostly forward, pushed most of the way) starts a sprint after a short hold.
+	local forward = mode == "Foot" and value.Magnitude > 0.8 and value.Y < -0.75
+	if forward then
+		stickForwardSince = stickForwardSince or os.clock()
+	else
+		stickForwardSince = nil
+	end
 end
 
 function InputController.stickVector(): Vector2
@@ -216,14 +232,14 @@ function InputController.setTouchClimb(direction: number, input: InputObject?)
 	end
 end
 
+-- The gadget a key uses: G / D-pad left = slot 1, Q / D-pad right = slot 2, per the player's
+-- equipped gadgets (server-mirrored attributes).
 local function gadgetFor(key: Enum.KeyCode): string?
-	for _, id in Gadgets.Loadout do
-		local def = Gadgets.get(id)
-		if def and (key == def.key or key == def.padKey) then
-			return id
-		end
+	local slot = Gadgets.slotForKey(key)
+	if slot == nil then
+		return nil
 	end
-	return nil
+	return Gadgets.equippedId(player, slot)
 end
 
 local function droneBegan(input: InputObject, processed: boolean)
@@ -239,7 +255,12 @@ local function droneBegan(input: InputObject, processed: boolean)
 		padUp = true
 	elseif key == Enum.KeyCode.ButtonL2 then
 		padDown = true
-	elseif key == Enum.KeyCode.G or key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.DPadLeft then
+	elseif
+		key == Enum.KeyCode.ButtonB
+		or gadgetFor(key) == "recon_drone"
+		-- The slots changed mid-flight and no longer hold the drone: any gadget key still exits.
+		or (Gadgets.slotForKey(key) ~= nil and Gadgets.slotOf(player, "recon_drone") == nil)
+	then
 		InputController.DroneExitRequested:Fire()
 	end
 end

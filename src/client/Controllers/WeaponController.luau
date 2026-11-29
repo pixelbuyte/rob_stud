@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Progression = require(Shared.Progression)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Registry = require(Shared.Weapons.Registry)
 local Spread = require(Shared.Weapons.Spread)
@@ -288,6 +289,17 @@ local function requestReload()
 	Net.event("WeaponReload"):FireServer()
 end
 
+-- The equipped tracer (Tracer attribute, mirrored by DataService from the shop) colours your own
+-- shots only (FLOW_SPEC shop catalog). The free default keeps the team colour.
+local function ownTracerColor(): Color3?
+	local id = player:GetAttribute("Tracer")
+	if typeof(id) ~= "string" or id == "tracer_default" then
+		return nil
+	end
+	local item = Progression.shopItem(id)
+	return if item and item.kind == "Tracer" then item.color else nil
+end
+
 local function fire(def: Def)
 	local camera = workspace.CurrentCamera
 	if camera == nil then
@@ -337,9 +349,10 @@ local function fire(def: Def)
 	Net.event("WeaponFire"):FireServer(sentSeq, origin, sendDirection, seed, aiming, claimedPart, claimedPos)
 
 	local color = TeamUtil.color(myTeam)
+	local tracerColor = ownTracerColor() or color
 	local muzzle = ViewmodelController.muzzle() or CFrame.new(origin)
 	for _, hitPos in hits do
-		EffectsController.tracer(muzzle.Position, hitPos, color)
+		EffectsController.tracer(muzzle.Position, hitPos, tracerColor)
 		EffectsController.impact(hitPos, color)
 	end
 	EffectsController.muzzleFlash(muzzle, color)
@@ -457,8 +470,9 @@ local function step(dt: number)
 		ViewmodelController.reload(ends - os.clock())
 	end
 
-	-- The weapon model shows only on foot and alive (hidden while piloting the drone).
-	local show = alive and onFoot
+	-- The weapon model shows only on foot, alive, armed and in the first-person match camera
+	-- (hidden while piloting the drone, and in HQ / menus where the camera is third person).
+	local show = alive and onFoot and def ~= nil and CameraController.getMode() == "Match"
 	if show ~= viewmodelShown then
 		viewmodelShown = show
 		ViewmodelController.setVisible(show)
@@ -481,6 +495,14 @@ local function onState(payload: any)
 	local t = os.clock()
 	local weapons = payload.weapons
 	local changedDefs = false
+	if payload.armed == false then
+		-- Outside InMatch the server empties the hands (HQ, briefing, results): forget the old
+		-- weapons so nothing fires, aims or shows a viewmodel until the next deployment arms us.
+		table.clear(defs)
+		table.clear(serverAmmo)
+		table.clear(reloadEndsAt)
+		requestedSlot = nil
+	end
 	if typeof(weapons) == "table" then
 		for _, slot in Registry.SLOTS do
 			local entry = weapons[slot]

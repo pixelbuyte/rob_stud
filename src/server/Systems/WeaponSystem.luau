@@ -15,10 +15,23 @@
 -- between it and the target, and the target is within speed * ping + LagHitBase of it.
 -- Shotgun pellets come from Spread.pellets with the client's seed, so both sides trace the same rays.
 -- Melee: a server spherecast from the server head, rate-limited by the weapon's swing time.
+--
+-- Player flow (docs/blackline/FLOW_SPEC.md): a player is armed only while deployed
+-- (FlowState "InMatch"; a Studio test that never set a FlowState also counts). Everyone else
+-- spawns with empty hands (WeaponState weapons = {}, armed = false), keeps their preferred
+-- loadout for the next deployment, and takes no weapon damage. SessionSystem can also flip a
+-- living player with WeaponSystem.setArmed(player, armed).
+--
+-- Signals
+--   Eliminated(shooterTeam, shooterName, victimTeam, attacker: Player | Model | nil,
+--              victimCharacter: Model, victimPlayer: Player?)     on every elimination
+--   Damaged(attacker: Player | Model | nil, victimCharacter: Model, victimPlayer: Player?,
+--           amount: number)                                        health actually removed
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
@@ -52,6 +65,7 @@ type Held = {
 type PlayerState = {
 	loadout: { [Slot]: string },
 	held: { [Slot]: Held },
+	armed: boolean,
 	equipped: Slot,
 	equipReadyAt: number,
 	events: number,
@@ -62,8 +76,17 @@ type PlayerState = {
 }
 
 local WeaponSystem = {}
--- (shooterTeam: TeamName, shooterName: string, victimTeam: string) on every elimination
+-- (shooterTeam: TeamName, shooterName: string, victimTeam: string, attacker: Player | Model | nil,
+--  victimCharacter: Model, victimPlayer: Player?) on every elimination
 WeaponSystem.Eliminated = Signal.new()
+-- (attacker: Player | Model | nil, victimCharacter: Model, victimPlayer: Player?, amount: number)
+WeaponSystem.Damaged = Signal.new()
+
+-- Deployed players fight; everyone in HQ (or on the results screen) is unarmed and untouchable.
+local function deployed(player: Player): boolean
+	local flow = player:GetAttribute("FlowState")
+	return flow == "InMatch" or (flow == nil and RunService:IsStudio())
+end
 
 -- Destruction / interaction hook, wired by the Environment services when they exist:
 -- (part, damage, hitPosition, normal, attacker?)
@@ -120,9 +143,11 @@ local function stateOf(player: Player): PlayerState
 	local state = states[player]
 	if state == nil then
 		local loadout = table.clone(Registry.StarterLoadout)
+		local armed = deployed(player)
 		state = {
 			loadout = loadout,
-			held = freshHeld(loadout),
+			held = if armed then freshHeld(loadout) else {},
+			armed = armed,
 			equipped = "Primary",
 			equipReadyAt = 0,
 			events = 0,
@@ -151,6 +176,7 @@ local function sendState(player: Player, state: PlayerState)
 		ack = state.ackSeq,
 		equipIn = math.max(0, state.equipReadyAt - now),
 		weapons = weapons,
+		armed = state.armed,
 	})
 end
 
@@ -306,7 +332,8 @@ local function confirm(shooter: Player?, kind: Types.HitKind)
 end
 
 -- Applies damage to one character. Returns nothing; sends hit confirms and kill events.
-local function damageCharacter(shooter: Player?, shooterName: string, shooterTeam: Types.TeamName, origin: Vector3, character: Model, victim: Player?, victimTeam: Types.TeamName?, amount: number)
+-- `attackerModel` is the shooting bot's model when there is no shooting Player.
+local function damageCharacter(shooter: Player?, shooterName: string, shooterTeam: Types.TeamName, origin: Vector3, character: Model, victim: Player?, victimTeam: Types.TeamName?, amount: number, attackerModel: Model?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.Health <= 0 then
 		return
@@ -318,11 +345,21 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 	if (victim or character:GetAttribute("CrosswireBot")) and not State.isCombatLive() then
 		return
 	end
+	-- Nobody outside the match (HQ, results) can be hurt, wherever they stand.
+	if victim and not deployed(victim) then
+		return
+	end
 	if character:FindFirstChildOfClass("ForceField") then
 		confirm(shooter, "Shielded")
 		return
 	end
+	local before = humanoid.Health
 	humanoid:TakeDamage(amount)
+	local dealt = before - math.max(humanoid.Health, 0)
+	local attacker: (Player | Model)? = if shooter then shooter else attackerModel
+	if dealt > 0 then
+		WeaponSystem.Damaged:Fire(attacker, character, victim, dealt)
+	end
 	if victim then
 		Net.event("Damaged"):FireClient(victim, origin)
 	end
@@ -330,7 +367,7 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 		confirm(shooter, "Eliminated")
 		local victimName = if victim then victim.DisplayName else character.Name
 		Net.event("KillFeed"):FireAllClients(shooterName, shooterTeam, victimName, victimTeam or "")
-		WeaponSystem.Eliminated:Fire(shooterTeam, shooterName, victimTeam or "")
+		WeaponSystem.Eliminated:Fire(shooterTeam, shooterName, victimTeam or "", attacker, character, victim)
 	else
 		confirm(shooter, "Hit")
 	end
@@ -422,7 +459,7 @@ function WeaponSystem.npcFire(shooterModel: Model, shooterTeam: Types.TeamName, 
 	local amount = Registry.damageAt(def, (hit.position - origin).Magnitude)
 	if hit.character then
 		local head = hit.instance and hit.instance.Name == "Head"
-		damageCharacter(nil, shooterModel.Name, shooterTeam, origin, hit.character, hit.victim, hit.victimTeam, math.floor(amount * (if head then def.headMultiplier else 1) + 0.5))
+		damageCharacter(nil, shooterModel.Name, shooterTeam, origin, hit.character, hit.victim, hit.victimTeam, math.floor(amount * (if head then def.headMultiplier else 1) + 0.5), shooterModel)
 	else
 		hitWorld(nil, hit, amount, { false })
 	end
@@ -640,6 +677,7 @@ local function onAimPitch(player: Player, pitch: any)
 end
 
 -- Puts a weapon in one of the player's loadout slots (loadout screen, dev tests) and equips it.
+-- An unarmed player (HQ, results) only gets the slot preference; the weapon comes on deployment.
 function WeaponSystem.setLoadout(player: Player, id: string): boolean
 	local def = Registry.get(id)
 	if def == nil then
@@ -647,6 +685,10 @@ function WeaponSystem.setLoadout(player: Player, id: string): boolean
 	end
 	local state = stateOf(player)
 	state.loadout[def.slot] = id
+	if not state.armed then
+		sendState(player, state)
+		return true
+	end
 	state.held[def.slot] = newHeld(def)
 	local character = aliveCharacter(player)
 	if character then
@@ -658,10 +700,51 @@ function WeaponSystem.setLoadout(player: Player, id: string): boolean
 	return true
 end
 
+-- The loadout screen: this weapon is used from the next spawn on (the current life keeps its
+-- weapons, so a mid-fight pick can't refill a magazine). Returns false for an unknown id or a
+-- weapon that doesn't belong in that slot.
+function WeaponSystem.setPreferred(player: Player, slot: Registry.Slot, id: string): boolean
+	local def = Registry.get(id)
+	if def == nil or def.slot ~= slot then
+		return false
+	end
+	stateOf(player).loadout[slot] = id
+	return true
+end
+
 function WeaponSystem.equippedDef(player: Player): Def?
 	local state = states[player]
 	local held = if state then state.held[state.equipped] else nil
 	return if held then held.def else nil
+end
+
+-- Arms (fresh magazines from the preferred loadout, Primary in hand) or disarms a player.
+-- Spawning does this on its own from FlowState; SessionSystem calls it for living characters.
+function WeaponSystem.setArmed(player: Player, armed: boolean)
+	local state = stateOf(player)
+	state.armed = armed
+	for _, held in state.held do
+		cancelReload(held)
+	end
+	state.held = if armed then freshHeld(state.loadout) else {}
+	state.equipped = "Primary"
+	state.equipReadyAt = os.clock()
+	local character = player.Character
+	if character then
+		local primary = state.held.Primary
+		if armed and primary and aliveCharacter(player) then
+			WorldWeapon.attach(character, primary.def)
+		else
+			WorldWeapon.remove(character)
+			CollectionService:RemoveTag(character, WorldWeapon.TAG)
+		end
+	end
+	sendState(player, state)
+end
+
+function WeaponSystem.isArmed(player: Player): boolean
+	local state = states[player]
+	return state ~= nil and state.armed
 end
 
 function WeaponSystem.init()
@@ -670,16 +753,9 @@ function WeaponSystem.init()
 	Net.event("WeaponReload").OnServerEvent:Connect(onReload)
 	Net.event("WeaponEquip").OnServerEvent:Connect(onEquip)
 	Net.unreliable("AimPitch").OnServerEvent:Connect(onAimPitch)
-	TeamSystem.CharacterSpawned:Connect(function(player: Player, character: Model)
-		local state = stateOf(player)
-		state.held = freshHeld(state.loadout)
-		state.equipped = "Primary"
-		state.equipReadyAt = os.clock()
-		local held = state.held.Primary
-		if held then
-			WorldWeapon.attach(character, held.def)
-		end
-		sendState(player, state)
+	TeamSystem.CharacterSpawned:Connect(function(player: Player, _character: Model)
+		-- Every new life starts from the flow state: weapons on the arena, empty hands in HQ.
+		WeaponSystem.setArmed(player, deployed(player))
 	end)
 	TeamSystem.CharacterDied:Connect(function(_player: Player, character: Model)
 		CollectionService:RemoveTag(character, WorldWeapon.TAG)

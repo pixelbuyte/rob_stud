@@ -2,10 +2,18 @@
 -- Studio-only test commands. Never active in live servers (RunService:IsStudio() gate).
 --
 -- Chat:   /cwsolo  /cwduo  /cwend  /cwtime <s>  /cwscore <teal|amber>  /cwbridge  /cwshutter
---         /cwdummy  /cwkill  /cwtp <core|deck|tunnel|tealpad|amberpad|catwalk>  /cwstate
---         /cwmap <floodline|blacksite|frostline|district09|canalward> (next match; /cwend to skip there)  /cwmaps
+--         /cwdummy  /cwkill  /cwtp <core|deck|tunnel|tealpad|amberpad|catwalk>  /cwstate  /cwflow
+--         /cwmap <floodline|blacksite|frostline|district09|canalward> (next session skips the vote)  /cwmaps
+--         /cwbots [n|off]  /cwbotskill <easy|normal|hard>
 --         /cwgun <ar47_vandal|r90_striker|sg12_breaker|dmr14_hunter|titan12|shadow_tanto|phantom_karambit>
 --         /cwenv <room|test|breach|reset|charge>  (destruction test room at (0, 0, 400); test = headless self-test)
+-- Player flow (SessionSystem):
+--   /cwsolo   queue size 1, queues you and starts a session with bots right away
+--   /cwduo    queue size 2 (two Studio clients)
+--   /cwend    ends the current session phase (vote closes, match ends, briefing/results countdown stops)
+--   /cwtime   seconds left in the current phase (match, briefing or results)
+--   /cwflow   prints the session phase, the queue and every player's FlowState
+--   /cwreward runs the last session's reward again; it must not change anyone's Credits or XP
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -28,6 +36,7 @@ local ArenaSystem = require(script.Parent.ArenaSystem)
 local BotSystem = require(script.Parent.BotSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local MatchSystem = require(script.Parent.MatchSystem)
+local SessionSystem = require(script.Parent.SessionSystem)
 local SwitchSystem = require(script.Parent.SwitchSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 
@@ -80,22 +89,37 @@ local function spawnDummy(player: Player?): string
 end
 
 local handlers: { [string]: Handler } = {
-	solo = function()
+	solo = function(player)
 		MatchSystem.devSetMinPlayers(1)
-		return "MinPlayers = 1 (solo match)"
+		if MatchSystem.botFill() <= 0 then
+			MatchSystem.devSetBotFill(Config.Bots.FillToTeamSize)
+		end
+		local target = player or Players:GetPlayers()[1]
+		if target == nil then
+			return "QueueNeeded = 1 (no player to queue)"
+		end
+		return "QueueNeeded = 1, bots on; " .. target.Name .. " " .. SessionSystem.devQueue(target)
 	end,
 	duo = function()
 		MatchSystem.devSetMinPlayers(2)
-		return "MinPlayers = 2"
+		return "QueueNeeded = 2"
 	end,
 	["end"] = function()
-		MatchSystem.devEndMatch()
-		return "Ending the current phase"
+		if not SessionSystem.isRunning() then
+			MatchSystem.devEndMatch()
+			return "No session running"
+		end
+		return SessionSystem.devSkip()
 	end,
 	time = function(_, args)
 		local seconds = tonumber(args[2] or "") or 10
-		MatchSystem.devSetTimeLeft(seconds)
-		return "Phase time left = " .. seconds
+		return SessionSystem.devSetTimeLeft(seconds)
+	end,
+	flow = function()
+		return SessionSystem.describe()
+	end,
+	reward = function()
+		return SessionSystem.devReaward()
 	end,
 	score = function(player, args)
 		local which = string.lower(args[2] or "")
@@ -109,8 +133,8 @@ local handlers: { [string]: Handler } = {
 			return BotSystem.describe()
 		end
 		local size = if arg == "off" then 0 else (tonumber(arg) or Config.Bots.FillToTeamSize)
-		BotSystem.setFill(size)
-		return "Bot fill per team = " .. size
+		MatchSystem.devSetBotFill(size)
+		return "Bot fill per team during sessions = " .. MatchSystem.botFill()
 	end,
 	botskill = function(_, args)
 		local name = args[2] or ""
@@ -194,8 +218,8 @@ local handlers: { [string]: Handler } = {
 	end,
 	map = function(_, args)
 		local id = args[2] or ""
-		if ArenaSystem.queue(id) then
-			return "Next match: " .. id .. " (use /cwend to get there now)"
+		if SessionSystem.devForceArena(id) then
+			return "Next session plays " .. id .. " and skips the vote"
 		end
 		return "Unknown map. Arenas: " .. ArenaSystem.describe()
 	end,
@@ -204,6 +228,7 @@ local handlers: { [string]: Handler } = {
 	end,
 	state = function()
 		local keys = {
+			"SessionPhase", "SessionId", "SessionArena", "SessionEndsAt", "QueueCount", "QueueNeeded",
 			"ArenaId", "Mode", "ScoreToWin",
 			"Phase", "PhaseEndsAt", "ScoreTeal", "ScoreAmber", "Winner", "PlayerCount", "MinPlayers", "MatchIndex",
 			"CoreState", "CoreCarrier", "CoreTeam", "CoreReturnAt",

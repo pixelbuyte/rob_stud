@@ -17,6 +17,7 @@
 --   move      PathfindingService routes, strafe-fighting inside EngageRange, unstick by
 --             jumping and re-pathing
 
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -27,6 +28,7 @@ local Config = require(Shared.Config)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Types = require(Shared.Types)
+local Gadgets = require(Shared.Weapons.Gadgets)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 local ArenaSystem = require(script.Parent.ArenaSystem)
 local CoreSystem = require(script.Parent.CoreSystem)
@@ -305,7 +307,13 @@ local geometryCachedAt = 0
 local function geometry(): RaycastParams
 	local now = os.clock()
 	if geometryCache == nil or now - geometryCachedAt > 0.25 then
-		geometryCache = MapSystem.geometryParams()
+		local params = MapSystem.geometryParams()
+		-- Gadgets (drones, decoys) are not walls: a decoy must not hide itself from the bot.
+		local gadgets = workspace:FindFirstChild("BlacklineGadgets")
+		if gadgets then
+			params:AddToFilter(gadgets)
+		end
+		geometryCache = params
 		geometryCachedAt = now
 	end
 	return geometryCache :: RaycastParams
@@ -325,7 +333,23 @@ local function enemiesOf(team: Types.TeamName): { Model }
 			end
 		end
 	end
+	-- Enemy decoy holograms (GadgetSystem) draw fire like a real enemy while they last.
+	for _, decoy in CollectionService:GetTagged(Gadgets.DECOY_TAG) do
+		if decoy:IsA("Model") and decoy.Parent and decoy:GetAttribute("Team") ~= team and decoy:GetAttribute("DissipatedAt") == nil then
+			table.insert(list, decoy)
+		end
+	end
 	return list
+end
+
+-- A cloaked enemy (Ghost Module) is only noticed up close.
+local function hiddenByCloak(enemy: Model, distance: number): boolean
+	local untilAt = enemy:GetAttribute(Gadgets.GHOST_UNTIL)
+	if typeof(untilAt) ~= "number" or untilAt <= workspace:GetServerTimeNow() then
+		return false
+	end
+	local def = Gadgets.get("ghost_module")
+	return distance > (if def and def.revealRange then def.revealRange else 16)
 end
 
 local function aimPointOf(model: Model): Vector3?
@@ -347,7 +371,7 @@ local function acquireTarget(bot: Bot): (Model?, Vector3?)
 		if point then
 			local toward = point - head.Position
 			local distance = toward.Magnitude
-			if distance <= skill().SightRange and distance > 0.1 then
+			if distance <= skill().SightRange and distance > 0.1 and not hiddenByCloak(enemy, distance) then
 				local inView = distance < 28 or root.CFrame.LookVector:Dot(toward.Unit) > cone
 				-- keep the current target unless someone is much closer
 				local score = if enemy == bot.target then distance * 0.6 else distance

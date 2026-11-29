@@ -1,0 +1,565 @@
+--!strict
+-- BLACKLINE player data (docs/blackline/FLOW_SPEC.md, "Player data"). One profile per player in
+-- DataStore BlacklineProfile_v1, key u_<userId>.
+--
+-- API
+--   DataService.get(player): Profile?          the loaded profile (treat it as read-only), nil until loaded
+--   DataService.update(player, fn): boolean    fn(profile) mutates it (must not yield); mirrors the
+--                                              attributes, fires Changed and saves debounced. false if
+--                                              the profile has not loaded.
+--   DataService.ready(player): Profile?        yields until the profile has loaded; nil if the player left
+--   DataService.isVolatile(player): boolean    true when the load failed and nothing will be saved
+--   DataService.Changed                        Signal (player, profile) after every update and the load
+--
+-- Safety
+--   * Every DataStore call is pcall'd and retried with backoff.
+--   * A failed load never leads to a save: the player plays on in-memory defaults, the profile is
+--     flagged Volatile (player attribute ProfileVolatile = true, a FlowNotice warns them) and it is
+--     never written, so the stored profile cannot be overwritten with defaults.
+--   * Studio without API access (or an unpublished place) runs every profile in memory and warns once.
+--   * Saves are debounced (SAVE_DEBOUNCE), run on leave, and BindToClose waits for pending saves.
+--   * A player who rejoins this server before their leave-save landed gets the in-memory profile
+--     back (not a stale DataStore read); a failed leave-save is retried by the autosave loop.
+--   * No cross-server session lock: joining another server within seconds of leaving can still
+--     read the value from before the last save.
+--
+-- Attributes mirrored on the Player (clients read these, never the DataStore):
+--   Credits, XP, Level, Equipped_<Primary|Secondary|Melee|Gadget1|Gadget2>, Tracer,
+--   Owned (comma list, sorted, free items included), DailyReadyAt (server time; 0 = ready now),
+--   Setting_<name>, ProfileLoaded (true once loaded), ProfileVolatile (true when nothing will save).
+--
+-- Profile note: `rewarded` maps sessionKey -> the server time it was awarded (FLOW_SPEC shows
+-- `true`); the time lets RewardSystem keep only the newest entries. Check it with `~= nil`.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.CrosswireShared
+local Net = require(Shared.Net)
+local Progression = require(Shared.Progression)
+local Signal = require(Shared.Util.Signal)
+
+export type Stats = { kills: number, deaths: number, captures: number, matches: number, wins: number }
+
+export type Profile = {
+	version: number,
+	xp: number,
+	level: number,
+	credits: number,
+	owned: { [string]: boolean },
+	equipped: { [string]: string },
+	settings: { [string]: number | boolean },
+	dailyClaimedAt: number,
+	rewarded: { [string]: number },
+	stats: Stats,
+}
+
+local DataService = {}
+DataService.Changed = Signal.new() -- (player: Player, profile: Profile)
+
+-- Infrastructure constants (not gameplay tuning).
+local STORE_NAME = "BlacklineProfile_v1"
+local KEY_PREFIX = "u_"
+local PROFILE_VERSION = 1
+local LOAD_ATTEMPTS = 4
+local SAVE_ATTEMPTS = 3
+local RETRY_BASE_SECONDS = 1 -- 1, 2, 4 ... between attempts
+local SAVE_DEBOUNCE = 8 -- seconds; DataStores allow one write per key every 6 s
+local AUTOSAVE_SECONDS = 120
+local CLOSE_TIMEOUT = 25
+local MAX_OWNED = 500 -- sanity bound when reconciling stored data
+local MAX_REWARDED = 200
+
+type Record = {
+	userId: number,
+	profile: Profile,
+	volatile: boolean,
+	dirty: boolean,
+	saving: boolean,
+	saveQueued: boolean,
+	saveScheduled: boolean,
+}
+
+local store: DataStore? = nil
+local memoryOnly = false
+local warnedMemory = false
+local records: { [Player]: Record } = {}
+local loading: { [Player]: boolean } = {}
+local waiters: { [Player]: { thread } } = {}
+local pendingSaves = 0
+-- Players who left while their last save was still pending (dirty, in flight or failed), by
+-- userId. A rejoin to this server reuses that profile instead of reading a DataStore value the
+-- pending save hasn't replaced yet (which would roll back purchases and rewards).
+local departed: { [number]: Record } = {}
+-- Players whose PlayerRemoving already ran (weak keys; ready() must not wait on them).
+local gone: { [Player]: boolean } = setmetatable({} :: { [Player]: boolean }, { __mode = "k" })
+
+local function keyFor(userId: number): string
+	return KEY_PREFIX .. tostring(userId)
+end
+
+local function useMemory(reason: string)
+	memoryOnly = true
+	if not warnedMemory then
+		warnedMemory = true
+		warn("[Blackline] DataStores unavailable (" .. reason .. "); player data runs in memory and will not be saved.")
+	end
+end
+
+-- Studio without "Enable Studio Access to API Services", or an unpublished place.
+local function isNoAccessError(message: string): boolean
+	if not RunService:IsStudio() then
+		return false
+	end
+	local lower = string.lower(message)
+	return string.find(lower, "studioaccesstoapisnotallowed", 1, true) ~= nil
+		or string.find(lower, "studio access", 1, true) ~= nil
+		or string.find(lower, "publish this place", 1, true) ~= nil
+		or string.find(lower, "api services", 1, true) ~= nil
+end
+
+-- Reconcile ------------------------------------------------------------------------------------
+
+local function wholeNumber(value: any, default: number, min: number, max: number): number
+	if typeof(value) ~= "number" or value ~= value then
+		return default
+	end
+	return math.clamp(math.floor(value), min, max)
+end
+
+local function defaultSettings(): { [string]: number | boolean }
+	local settings: { [string]: number | boolean } = {}
+	for name, spec in Progression.Settings do
+		settings[name] = spec.default
+	end
+	return settings
+end
+
+local function defaultProfile(): Profile
+	return {
+		version = PROFILE_VERSION,
+		xp = 0,
+		level = 1,
+		credits = Progression.StartingCredits,
+		owned = { tracer_default = true },
+		equipped = table.clone(Progression.DefaultEquipped),
+		settings = defaultSettings(),
+		dailyClaimedAt = 0,
+		rewarded = {},
+		stats = { kills = 0, deaths = 0, captures = 0, matches = 0, wins = 0 },
+	}
+end
+
+-- Builds a clean profile from whatever the DataStore returned: missing or mistyped fields get
+-- defaults, unknown fields are dropped. Item validity (owned ids, equipped ids) is checked by the
+-- systems that use them (LoadoutSystem falls back to defaults for anything it can't equip).
+local function reconcile(raw: any): Profile
+	local profile = defaultProfile()
+	if typeof(raw) ~= "table" then
+		return profile
+	end
+	profile.xp = wholeNumber(raw.xp, 0, 0, 1e9)
+	profile.level = Progression.levelFromXp(profile.xp)
+	profile.credits = wholeNumber(raw.credits, Progression.StartingCredits, 0, 1e9)
+	profile.dailyClaimedAt = wholeNumber(raw.dailyClaimedAt, 0, 0, 1e10)
+
+	if typeof(raw.owned) == "table" then
+		local n = 0
+		for id, value in raw.owned do
+			if typeof(id) == "string" and value == true and #id <= 64 then
+				profile.owned[id] = true
+				n += 1
+				if n >= MAX_OWNED then
+					break
+				end
+			end
+		end
+	end
+
+	if typeof(raw.equipped) == "table" then
+		for slot, default in Progression.DefaultEquipped do
+			local id = raw.equipped[slot]
+			profile.equipped[slot] = if typeof(id) == "string" and #id > 0 and #id <= 64 then id else default
+		end
+		-- The tracer is checked here (LoadoutSystem only checks weapons and gadgets).
+		local tracer = profile.equipped.tracer
+		local tracerItem = Progression.shopItem(tracer)
+		if tracerItem == nil or tracerItem.kind ~= "Tracer" or not Progression.owns(profile.owned, tracer) then
+			profile.equipped.tracer = Progression.DefaultEquipped.tracer
+		end
+	end
+
+	if typeof(raw.settings) == "table" then
+		for name in Progression.Settings do
+			local ok, value = Progression.cleanSetting(name, raw.settings[name])
+			if ok and value ~= nil then
+				profile.settings[name] = value
+			end
+		end
+	end
+
+	if typeof(raw.rewarded) == "table" then
+		local n = 0
+		for key, value in raw.rewarded do
+			if typeof(key) == "string" then
+				-- Older data may hold `true`; it still guards, it just sorts as oldest.
+				profile.rewarded[key] = if typeof(value) == "number" and value == value then value else 0
+				n += 1
+				if n >= MAX_REWARDED then
+					break
+				end
+			end
+		end
+	end
+
+	if typeof(raw.stats) == "table" then
+		local s = raw.stats
+		profile.stats = {
+			kills = wholeNumber(s.kills, 0, 0, 1e9),
+			deaths = wholeNumber(s.deaths, 0, 0, 1e9),
+			captures = wholeNumber(s.captures, 0, 0, 1e9),
+			matches = wholeNumber(s.matches, 0, 0, 1e9),
+			wins = wholeNumber(s.wins, 0, 0, 1e9),
+		}
+	end
+	return profile
+end
+
+-- A plain deep copy for the DataStore (no shared references with the live profile).
+local function snapshot(profile: Profile): { [string]: any }
+	return {
+		version = PROFILE_VERSION,
+		xp = profile.xp,
+		level = profile.level,
+		credits = profile.credits,
+		owned = table.clone(profile.owned),
+		equipped = table.clone(profile.equipped),
+		settings = table.clone(profile.settings),
+		dailyClaimedAt = profile.dailyClaimedAt,
+		rewarded = table.clone(profile.rewarded),
+		stats = table.clone(profile.stats),
+	}
+end
+
+-- Attribute mirror -------------------------------------------------------------------------------
+
+local function ownedList(profile: Profile): string
+	local list: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for id, value in profile.owned do
+		if value == true and not seen[id] then
+			seen[id] = true
+			table.insert(list, id)
+		end
+	end
+	for id, item in Progression.ShopCatalog do
+		if item.free and not seen[id] then
+			seen[id] = true
+			table.insert(list, id)
+		end
+	end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+
+local function mirror(player: Player, profile: Profile)
+	player:SetAttribute("Credits", profile.credits)
+	player:SetAttribute("XP", profile.xp)
+	player:SetAttribute("Level", profile.level)
+	for _, slot in Progression.EquipSlots do
+		player:SetAttribute("Equipped_" .. slot, profile.equipped[slot])
+	end
+	player:SetAttribute("Tracer", profile.equipped.tracer)
+	player:SetAttribute("Owned", ownedList(profile))
+	player:SetAttribute("DailyReadyAt", Progression.dailyReadyAt(profile.dailyClaimedAt))
+	for name, value in profile.settings do
+		player:SetAttribute("Setting_" .. name, value)
+	end
+end
+
+-- Saving -----------------------------------------------------------------------------------------
+
+local function persistent(record: Record): boolean
+	return not memoryOnly and not record.volatile and store ~= nil
+end
+
+local function save(record: Record): boolean
+	if not persistent(record) then
+		record.dirty = false
+		return true
+	end
+	if record.saving then
+		record.saveQueued = true
+		return false
+	end
+	local dataStore = store :: DataStore
+	record.saving = true
+	record.dirty = false
+	pendingSaves += 1
+	local userId = record.userId
+	local key = keyFor(userId)
+	local data = snapshot(record.profile)
+	local ok = false
+	for attempt = 1, SAVE_ATTEMPTS do
+		local success, err = pcall(function()
+			dataStore:SetAsync(key, data, { userId })
+		end)
+		if success then
+			ok = true
+			break
+		end
+		warn(string.format("[Blackline] profile save failed for %d (attempt %d): %s", userId, attempt, tostring(err)))
+		if attempt < SAVE_ATTEMPTS then
+			task.wait(RETRY_BASE_SECONDS * 2 ^ (attempt - 1))
+		end
+	end
+	if not ok then
+		record.dirty = true -- try again on the next debounce, autosave or leave
+	end
+	pendingSaves -= 1
+	record.saving = false
+	if record.saveQueued then
+		record.saveQueued = false
+		if record.dirty then
+			task.spawn(save, record)
+		end
+	end
+	if departed[userId] == record and not record.saving and not record.dirty then
+		departed[userId] = nil -- the stored value is current again
+	end
+	return ok
+end
+
+local function scheduleSave(player: Player, record: Record)
+	if record.saveScheduled or not persistent(record) then
+		return
+	end
+	record.saveScheduled = true
+	task.delay(SAVE_DEBOUNCE, function()
+		record.saveScheduled = false
+		if record.dirty and records[player] == record then
+			save(record)
+		end
+	end)
+end
+
+-- Loading ----------------------------------------------------------------------------------------
+
+local function wake(player: Player, profile: Profile?)
+	local list = waiters[player]
+	waiters[player] = nil
+	if list then
+		for _, thread in list do
+			task.spawn(thread, profile)
+		end
+	end
+end
+
+-- Returns (ok, raw data). ok = false only when every attempt failed for a real outage.
+local function fetch(userId: number): (boolean, any)
+	local dataStore = store
+	if memoryOnly or dataStore == nil then
+		return true, nil
+	end
+	local key = keyFor(userId)
+	for attempt = 1, LOAD_ATTEMPTS do
+		local success, result = pcall(function(): any
+			-- Outer parentheses keep only the value (GetAsync also returns DataStoreKeyInfo).
+			return ((dataStore :: DataStore):GetAsync(key))
+		end)
+		if success then
+			return true, result
+		end
+		local message = tostring(result)
+		if isNoAccessError(message) then
+			useMemory(message)
+			return true, nil
+		end
+		warn(string.format("[Blackline] profile load failed for %d (attempt %d): %s", userId, attempt, message))
+		if attempt < LOAD_ATTEMPTS then
+			task.wait(RETRY_BASE_SECONDS * 2 ^ (attempt - 1))
+		end
+	end
+	return false, nil
+end
+
+local function load(player: Player)
+	if records[player] or loading[player] then
+		return
+	end
+	local userId = player.UserId
+	local record: Record
+	local previous = departed[userId]
+	if previous then
+		-- Rejoined this server before the last save landed: the in-memory profile is the newest.
+		-- Mark it dirty so this session writes it again (covers a leave-save that failed).
+		departed[userId] = nil
+		record = {
+			userId = userId,
+			profile = previous.profile,
+			volatile = false,
+			dirty = true,
+			saving = false,
+			saveQueued = false,
+			saveScheduled = false,
+		}
+	else
+		loading[player] = true
+		local ok, raw = fetch(userId)
+		if not loading[player] or player.Parent ~= Players then
+			-- Left while loading: nothing to keep, nothing to save.
+			loading[player] = nil
+			return
+		end
+		loading[player] = nil
+		record = {
+			userId = userId,
+			profile = reconcile(raw),
+			volatile = not ok,
+			dirty = false,
+			saving = false,
+			saveQueued = false,
+			saveScheduled = false,
+		}
+	end
+	records[player] = record
+	if record.dirty then
+		scheduleSave(player, record)
+	end
+	mirror(player, record.profile)
+	player:SetAttribute("ProfileVolatile", record.volatile)
+	player:SetAttribute("ProfileLoaded", true)
+	if record.volatile then
+		warn("[Blackline] profile for " .. player.UserId .. " failed to load; this session will not be saved.")
+		Net.event("FlowNotice"):FireClient(player, "DataError", "Your progress couldn't load. Nothing from this session will be saved; rejoin to try again.")
+	end
+	wake(player, record.profile)
+	DataService.Changed:Fire(player, record.profile)
+end
+
+local function onPlayerRemoving(player: Player)
+	gone[player] = true
+	loading[player] = nil
+	local record = records[player]
+	records[player] = nil
+	wake(player, nil)
+	if record and persistent(record) and (record.dirty or record.saving) then
+		departed[record.userId] = record
+		if record.dirty then
+			task.spawn(save, record)
+		end
+	end
+end
+
+-- API --------------------------------------------------------------------------------------------
+
+function DataService.get(player: Player): Profile?
+	local record = records[player]
+	return if record then record.profile else nil
+end
+
+function DataService.isVolatile(player: Player): boolean
+	local record = records[player]
+	return record ~= nil and record.volatile
+end
+
+-- True once the profile has loaded (volatile or not).
+function DataService.isLoaded(player: Player): boolean
+	return records[player] ~= nil
+end
+
+function DataService.ready(player: Player): Profile?
+	local record = records[player]
+	if record then
+		return record.profile
+	end
+	if gone[player] or player.Parent ~= Players then
+		return nil
+	end
+	local list = waiters[player]
+	if list == nil then
+		list = {}
+		waiters[player] = list
+	end
+	table.insert(list :: { thread }, coroutine.running())
+	return coroutine.yield()
+end
+
+function DataService.update(player: Player, fn: (Profile) -> ()): boolean
+	local record = records[player]
+	if record == nil then
+		return false
+	end
+	fn(record.profile)
+	local profile = record.profile
+	profile.credits = math.max(0, math.floor(profile.credits))
+	profile.xp = math.max(0, math.floor(profile.xp))
+	profile.level = Progression.levelFromXp(profile.xp)
+	mirror(player, profile)
+	record.dirty = true
+	scheduleSave(player, record)
+	DataService.Changed:Fire(player, profile)
+	return true
+end
+
+function DataService.init()
+	if game.PlaceId == 0 then
+		useMemory("unpublished place")
+	else
+		local ok, result = pcall(function(): DataStore
+			return DataStoreService:GetDataStore(STORE_NAME)
+		end)
+		if ok then
+			store = result
+		else
+			useMemory(tostring(result))
+		end
+	end
+	Players.PlayerAdded:Connect(function(player: Player)
+		task.spawn(load, player)
+	end)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	game:BindToClose(function()
+		if not memoryOnly then
+			for _, record in records do
+				if record.dirty or record.saving then
+					task.spawn(save, record)
+				end
+			end
+			for _, record in departed do
+				if record.dirty and not record.saving then
+					task.spawn(save, record)
+				end
+			end
+		end
+		local started = os.clock()
+		while pendingSaves > 0 and os.clock() - started < CLOSE_TIMEOUT do
+			task.wait(0.1)
+		end
+	end)
+end
+
+function DataService.start()
+	-- Players who joined before init connected PlayerAdded (Studio play solo).
+	for _, player in Players:GetPlayers() do
+		task.spawn(load, player)
+	end
+	while true do
+		task.wait(AUTOSAVE_SECONDS)
+		for _, record in records do
+			if record.dirty and not record.saving then
+				task.spawn(save, record)
+			end
+		end
+		-- Retry leave-saves that failed (the player is gone; the profile is still in memory).
+		for _, record in departed do
+			if record.dirty and not record.saving then
+				task.spawn(save, record)
+			end
+		end
+	end
+end
+
+return DataService

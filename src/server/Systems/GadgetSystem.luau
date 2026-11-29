@@ -12,8 +12,21 @@
 --   Breaching Charge: raycast from the head to a wall within placeRange, mounted by its Mount
 --     socket with its back to the wall. It arms for armSeconds, then breaches through the
 --     Environment hook (destructible walls, glass, doors). It does no player damage.
--- Rigs come from RigBuilder (imported mesh or nothing): a gadget whose asset isn't imported yet
--- simply can't be used.
+--   Decoy Projector: a hologram copy of the user's character (anchored, non-collide, queryable so
+--     shots hit it) stands on the ground where they aim, within range (or a few studs ahead). It
+--     lasts duration seconds; hitsToDissipate shots (pellets of one blast count once) dissipate it.
+--     Tag BlacklineDecoy, attributes OwnerId, Team, BornAt, EndsAt, Hits, DissipatedAt. Bots treat
+--     it as an enemy (BotSystem reads the tag). Clients animate it (GadgetController).
+--   Ghost Module: a partial cloak. The character gets GhostStart / GhostUntil (server time);
+--     clients draw it see-through (enemies more than teammates) and bots only notice it up close.
+--     Firing (WeaponFire / WeaponMelee), taking damage or using another gadget ends it early.
+-- Drone and charge rigs come from RigBuilder (imported mesh or nothing): until the asset is
+-- imported they can't be used. The decoy projector and ghost module are worn devices welded to the
+-- character while they run: the RigBuilder rig when it exists, otherwise a small proxy box.
+--
+-- Every use is checked: rate, types, a gadget the player has equipped (Equipped_Gadget1/2, or the
+-- default Gadgets.Loadout), alive, FlowState InMatch (Studio tests without a FlowState pass), live
+-- play (Studio may test outside it) and the per-gadget cooldown.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -37,10 +50,33 @@ local GadgetSystem = {}
 
 GadgetSystem.DRONE_TAG = "BlacklineDrone"
 GadgetSystem.CHARGE_TAG = "BlacklineCharge"
+GadgetSystem.DECOY_TAG = Gadgets.DECOY_TAG
 
 local folder: Folder
 local active: { [Player]: { [string]: Model } } = {}
 local eventCounts: { [Player]: { count: number, window: number } } = {}
+local devices: { [Player]: { [string]: Model } } = {} -- worn decoy projector / ghost module
+
+type DecoyState = {
+	model: Model,
+	owner: Player,
+	def: Gadgets.Def,
+	hits: number,
+	lastHit: number, -- os.clock() of the last counted hit
+	ending: boolean,
+}
+local decoys: { [Model]: DecoyState } = {}
+
+type GhostState = {
+	character: Model,
+	damage: RBXScriptConnection?,
+}
+local ghosts: { [Player]: GhostState } = {}
+
+local HOLOGRAM_PART_LIMIT = 80 -- body parts, accessories and the held weapon
+local DECOY_STEP = 1.5 -- studs between placement candidates, from the aim point back to minRange
+local DEVICE_LINGER = 0.6 -- seconds a worn device stays after its effect ends
+local DEFAULT_HOLOGRAM = Color3.fromRGB(63, 208, 224)
 
 type DroneState = {
 	model: Model,
@@ -197,7 +233,8 @@ end
 local function clearActive(player: Player, id: string)
 	local list = active[player]
 	local model = if list then list[id] else nil
-	if model then
+	if list and model then
+		decoys[model] = nil
 		model:Destroy()
 		list[id] = nil
 	end
@@ -540,6 +577,434 @@ local function placeCharge(player: Player, character: Model, head: BasePart, def
 	return true
 end
 
+-- Worn devices --------------------------------------------------------------------------------
+
+local function prepareDevicePart(part: BasePart)
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false -- never blocks or receives shots
+	part.CanTouch = false
+	part.Massless = true
+	part.CastShadow = false
+end
+
+local function removeDevice(player: Player, id: string)
+	local list = devices[player]
+	local model = if list then list[id] else nil
+	if list and model then
+		list[id] = nil
+		model:Destroy()
+	end
+end
+
+local function removeAllDevices(player: Player)
+	local list = devices[player]
+	if list then
+		for _, model in list do
+			model:Destroy()
+		end
+	end
+	devices[player] = nil
+end
+
+-- A small box with a glow strip on its front (-Z), until the Gear lane's mesh is imported. The
+-- Handle sits on the Grip (the back face), like a RigBuilder rig.
+local function proxyDevice(def: Gadgets.Def): (Model, BasePart)
+	local model = Instance.new("Model")
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.Transparency = 1
+	prepareDevicePart(handle)
+	handle.Parent = model
+	model.PrimaryPart = handle
+	local size = def.proxySize or Vector3.new(0.6, 0.5, 0.3)
+	local function piece(name: string, pieceSize: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = pieceSize
+		part.Color = color
+		part.Material = material
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		prepareDevicePart(part)
+		part.CFrame = offset
+		local weld = Instance.new("Weld")
+		weld.Part0 = handle
+		weld.Part1 = part
+		weld.C0 = offset
+		weld.Parent = part
+		part.Parent = model
+	end
+	piece("Body", size, CFrame.new(0, 0, -size.Z / 2), Color3.fromRGB(43, 45, 49), Enum.Material.SmoothPlastic)
+	piece("Glow", Vector3.new(size.X * 0.55, size.Y * 0.35, 0.04), CFrame.new(0, 0, -size.Z - 0.02), def.glowColor or DEFAULT_HOLOGRAM, Enum.Material.Neon)
+	local emitter = Instance.new("Attachment")
+	emitter.Name = "Emitter"
+	emitter.Position = Vector3.new(0, 0, -size.Z - 0.05)
+	emitter.Parent = handle
+	return model, handle
+end
+
+-- The imported mesh (ReplicatedStorage.BlacklineAssets...<asset> + Weapons.RigData.<asset>) when it
+-- exists, otherwise the proxy box.
+local function deviceModel(def: Gadgets.Def): (Model, BasePart)
+	local rig = RigBuilder.rigFor(def.asset)
+	if rig then
+		local ok, result = pcall(RigBuilder.build, def.asset)
+		if ok then
+			return result.model, result.handle
+		end
+		warn("[Blackline] gadget device rig failed: " .. tostring(result))
+	end
+	return proxyDevice(def)
+end
+
+-- Welds the gadget's device to the character for as long as the ability runs. Named
+-- BlacklineGadget_<id> so the decoy copy and clients can tell it from the body.
+local function attachDevice(player: Player, character: Model, def: Gadgets.Def): Model?
+	removeDevice(player, def.id)
+	local mount = character:FindFirstChild(def.mountPart or "UpperTorso")
+		or character:FindFirstChild("Torso")
+		or character:FindFirstChild("HumanoidRootPart")
+	if not (mount and mount:IsA("BasePart")) then
+		return nil
+	end
+	local model, handle = deviceModel(def)
+	model.Name = Gadgets.DEVICE_PREFIX .. def.id
+	local offset = def.mountOffset or CFrame.identity
+	handle.CFrame = mount.CFrame * offset
+	local weld = Instance.new("Weld")
+	weld.Name = "BlacklineGadgetMount"
+	weld.Part0 = mount
+	weld.Part1 = handle
+	weld.C0 = offset
+	weld.Parent = handle
+	model.Parent = character
+	local list = devices[player] or {}
+	devices[player] = list
+	list[def.id] = model
+	return model
+end
+
+-- Ghost Module --------------------------------------------------------------------------------
+
+-- Ends the cloak. `broken` marks an early end (fire, damage, equipment) for the clients' effect.
+local function endGhost(player: Player, broken: boolean)
+	local state = ghosts[player]
+	if state == nil then
+		return
+	end
+	ghosts[player] = nil
+	local damage = state.damage
+	if damage then
+		damage:Disconnect()
+	end
+	local character = state.character
+	if character.Parent then
+		local untilAt = character:GetAttribute(Gadgets.GHOST_UNTIL)
+		if typeof(untilAt) == "number" and untilAt > now() then
+			character:SetAttribute(Gadgets.GHOST_UNTIL, now())
+		end
+		if broken then
+			character:SetAttribute("GhostBroken", now())
+		end
+	end
+	task.delay(DEVICE_LINGER, function()
+		if ghosts[player] == nil then
+			removeDevice(player, "ghost_module")
+		end
+	end)
+end
+
+local function breakGhost(player: Player)
+	if ghosts[player] then
+		endGhost(player, true)
+	end
+end
+
+local function startGhost(player: Player, character: Model, def: Gadgets.Def): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil then
+		return false
+	end
+	endGhost(player, false)
+	local startAt = now()
+	local total = (def.activateSeconds or 0.5) + (def.duration or 4)
+	character:SetAttribute("GhostBroken", nil)
+	character:SetAttribute(Gadgets.GHOST_START, startAt)
+	character:SetAttribute(Gadgets.GHOST_UNTIL, startAt + total)
+	local state: GhostState = { character = character, damage = nil }
+	ghosts[player] = state
+	-- Taking damage ends the cloak (healing doesn't).
+	local lastHealth = humanoid.Health
+	state.damage = humanoid.HealthChanged:Connect(function(health: number)
+		local hurt = health < lastHealth - 0.01
+		lastHealth = health
+		if hurt and ghosts[player] == state then
+			endGhost(player, true)
+		end
+	end)
+	attachDevice(player, character, def)
+	task.delay(total, function()
+		if ghosts[player] == state then
+			endGhost(player, false)
+		end
+	end)
+	return true
+end
+
+-- Decoy Projector -----------------------------------------------------------------------------
+
+-- Map geometry for overlap tests: like MapSystem.geometryParams (characters, bots, cosmetics and
+-- runtime objects left out), plus live gadgets, and only parts that collide.
+local function geometryOverlap(): OverlapParams
+	local list: { Instance } = { MapSystem.refs.cosmetic, MapSystem.runtime, MapSystem.dummies, MapSystem.bots, folder }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(list, other.Character)
+		end
+	end
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = list
+	overlap.RespectCanCollide = true
+	return overlap
+end
+
+-- Where the hologram stands: on the ground along the flat look direction, at the aim point within
+-- range (or defaultRange when the aim ray hits nothing), stepping back toward the player until a
+-- spot has ground, room for a body, and nothing solid between it and the player. Returns the
+-- hologram's root CFrame (facing the way the player looks).
+local function findDecoySpot(character: Model, root: BasePart, head: BasePart, def: Gadgets.Def, look: Vector3): CFrame?
+	local params = MapSystem.geometryParams()
+	params:AddToFilter(folder)
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.05 then
+		local rootLook = root.CFrame.LookVector
+		flat = Vector3.new(rootLook.X, 0, rootLook.Z)
+	end
+	if flat.Magnitude < 0.05 then
+		return nil
+	end
+	flat = flat.Unit
+	local range = def.range or 25
+	local minRange = math.min(def.minRange or 4, range)
+	-- The root's height above the ground under the player: the copy keeps the same stance.
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local rootHeight = if humanoid then humanoid.HipHeight + root.Size.Y / 2 else 3
+	local below = workspace:Raycast(root.Position, Vector3.new(0, -12, 0), params)
+	if below then
+		rootHeight = math.clamp(root.Position.Y - below.Position.Y, 1, 6)
+	end
+	local want = def.defaultRange or 7
+	local aim = workspace:Raycast(head.Position, look * range, params)
+	if aim then
+		local offset = aim.Position - root.Position
+		want = Vector3.new(offset.X, 0, offset.Z).Magnitude - DECOY_STEP
+	end
+	want = math.clamp(want, minRange, range)
+	local overlap = geometryOverlap()
+	local bodyHeight = rootHeight + 1.9 -- ground to the top of the head
+	local d = want
+	while d >= minRange - 0.001 do
+		local ahead = root.Position + flat * d
+		if workspace:Raycast(root.Position, ahead - root.Position, params) == nil then
+			local ground = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -(rootHeight + 10), 0), params)
+			if ground and ground.Normal.Y > 0.6 then
+				local foot = ground.Position
+				local box = CFrame.lookAt(foot, foot + flat) + Vector3.new(0, 0.3 + bodyHeight / 2, 0)
+				if #workspace:GetPartBoundsInBox(box, Vector3.new(1.8, bodyHeight, 1), overlap) == 0 then
+					local center = foot + Vector3.new(0, rootHeight, 0)
+					return CFrame.lookAt(center, center + flat)
+				end
+			end
+		end
+		d -= DECOY_STEP
+	end
+	return nil
+end
+
+-- True when `part` belongs to a worn gadget device rather than the body.
+local function isDevicePart(part: Instance, character: Model): boolean
+	local node = part.Parent
+	while node and node ~= character do
+		if string.sub(node.Name, 1, #Gadgets.DEVICE_PREFIX) == Gadgets.DEVICE_PREFIX then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- A translucent copy of every visible body part, accessory and held weapon, posed as the character
+-- is now and moved to `placed`. Parts are flat children of the model; "HumanoidRootPart" is an
+-- invisible anchor that bots aim from (BotSystem.aimPointOf).
+local function buildHologram(character: Model, root: BasePart, placed: CFrame, def: Gadgets.Def): Model?
+	local model = Instance.new("Model")
+	model.Name = "Decoy"
+	local color = def.hologramColor or DEFAULT_HOLOGRAM
+	local rootFrame = root.CFrame
+	local count = 0
+	for _, source in character:GetDescendants() do
+		if count >= HOLOGRAM_PART_LIMIT then
+			break
+		end
+		if source:IsA("BasePart") and source ~= root and source.Transparency < 0.95 and not isDevicePart(source, character) then
+			-- Clone returns nil for a non-Archivable part; it never throws.
+			local copy: Instance? = source:Clone()
+			if copy and copy:IsA("BasePart") then
+				for _, child in copy:GetChildren() do
+					if not child:IsA("DataModelMesh") then
+						child:Destroy()
+					end
+				end
+				copy.Anchored = true
+				copy.CanCollide = false
+				copy.CanTouch = false
+				copy.CanQuery = true -- shots hit it
+				copy.CastShadow = false
+				copy.Massless = true
+				copy.Material = Enum.Material.ForceField
+				copy.Color = color
+				copy.Transparency = math.max(source.Transparency, 0.1)
+				copy.CFrame = placed * rootFrame:ToObjectSpace(source.CFrame)
+				copy.Parent = model
+				count += 1
+			end
+		end
+	end
+	if count == 0 then
+		model:Destroy()
+		return nil
+	end
+	local anchor = Instance.new("Part")
+	anchor.Name = "HumanoidRootPart"
+	anchor.Size = root.Size
+	anchor.Transparency = 1
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanTouch = false
+	anchor.CanQuery = false
+	anchor.CFrame = placed
+	anchor.Parent = model
+	model.PrimaryPart = anchor
+	-- Glow and outline. Occluded, so the hologram never shows through walls.
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = color
+	highlight.FillTransparency = 0.8
+	highlight.OutlineColor = color
+	highlight.OutlineTransparency = 0.25
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = model
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Brightness = 1.2
+	light.Range = 10
+	light.Shadows = false
+	light.Parent = anchor
+	return model
+end
+
+-- Starts the dissipate: shots pass through at once, clients play the effect, then it is removed.
+local function dissipateDecoy(model: Model)
+	local state = decoys[model]
+	if state == nil or state.ending then
+		return
+	end
+	state.ending = true
+	model:SetAttribute("DissipatedAt", now())
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanQuery = false
+		end
+	end
+	local owner = state.owner
+	local id = state.def.id
+	task.delay(state.def.fadeSeconds or 0.6, function()
+		decoys[model] = nil
+		local list = active[owner]
+		if list and list[id] == model then
+			list[id] = nil
+		end
+		model:Destroy()
+		if list == nil or list[id] == nil then
+			removeDevice(owner, id) -- unless a newer decoy is running
+		end
+	end)
+end
+
+local function deployDecoy(player: Player, character: Model, head: BasePart, def: Gadgets.Def, look: Vector3): boolean
+	local team = TeamUtil.teamOf(player)
+	if team == nil then
+		return false
+	end
+	local rootInstance = character:FindFirstChild("HumanoidRootPart")
+	if not (rootInstance and rootInstance:IsA("BasePart")) then
+		return false
+	end
+	local root = rootInstance :: BasePart
+	local placed = findDecoySpot(character, root, head, def, look)
+	if placed == nil then
+		return false -- no ground or no room within range
+	end
+	local model = buildHologram(character, root, placed, def)
+	if model == nil then
+		return false
+	end
+	local bornAt = now()
+	local duration = def.duration or 8
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("Team", team)
+	model:SetAttribute("BornAt", bornAt)
+	model:SetAttribute("EndsAt", bornAt + duration)
+	model:SetAttribute("Hits", 0)
+	local list = active[player] or {}
+	active[player] = list
+	clearActive(player, def.id)
+	model.Parent = folder
+	CollectionService:AddTag(model, Gadgets.DECOY_TAG)
+	list[def.id] = model
+	decoys[model] = { model = model, owner = player, def = def, hits = 0, lastHit = -math.huge, ending = false }
+	attachDevice(player, character, def)
+	task.delay(duration, function()
+		dissipateDecoy(model) -- no-op when it already dissipated or was cleared
+	end)
+	return true
+end
+
+-- Shots that hit a decoy count toward dissipating it instead of reaching the environment.
+local function decoyHit(instance: Instance): boolean
+	local model = instance:FindFirstAncestorWhichIsA("Model")
+	local state = if model and model:IsA("Model") then decoys[model] else nil
+	if state == nil then
+		return false
+	end
+	if state.ending then
+		return true
+	end
+	local t = os.clock()
+	if t - state.lastHit >= (state.def.hitDebounce or 0.06) then
+		state.lastHit = t
+		state.hits += 1
+		state.model:SetAttribute("Hits", state.hits)
+		if state.hits >= (state.def.hitsToDissipate or 2) then
+			dissipateDecoy(state.model)
+		end
+	end
+	return true
+end
+
+-- Use requests ----------------------------------------------------------------------------------
+
+-- Gadgets work only on deployed players. A Studio test that never set a FlowState still may.
+local function inMatch(player: Player): boolean
+	local flow = player:GetAttribute("FlowState")
+	if flow == "InMatch" then
+		return true
+	end
+	return flow == nil and RunService:IsStudio()
+end
+
 local function onUse(player: Player, id: any, look: any)
 	local counter = eventCounts[player]
 	local t = os.clock()
@@ -548,12 +1013,12 @@ local function onUse(player: Player, id: any, look: any)
 		eventCounts[player] = counter
 	end
 	counter.count += 1
-	if counter.count > 6 or typeof(id) ~= "string" or not Validate.finiteVector3(look) then
+	if counter.count > 6 or typeof(id) ~= "string" or #id > 64 or not Validate.finiteVector3(look) then
 		return
 	end
 	local def = Gadgets.get(id)
-	if def == nil or table.find(Gadgets.Loadout, id) == nil then
-		return
+	if def == nil or Gadgets.slotOf(player, id) == nil then
+		return -- not one of this player's two equipped gadgets
 	end
 	local direction = look :: Vector3
 	if direction.Magnitude < 0.5 or direction.Magnitude > 1.5 then
@@ -562,6 +1027,9 @@ local function onUse(player: Player, id: any, look: any)
 	direction = direction.Unit
 	local character, head = aliveCharacter(player)
 	if not (character and head) then
+		return
+	end
+	if not inMatch(player) then
 		return
 	end
 	if not State.isCombatLive() and not RunService:IsStudio() then
@@ -573,11 +1041,21 @@ local function onUse(player: Player, id: any, look: any)
 	if not ready(player, def) then
 		return
 	end
-	local ok = if id == "recon_drone"
-		then deployDrone(player, character, head, def, direction)
-		else placeCharge(player, character, head, def, direction)
+	local ok = false
+	if id == "recon_drone" then
+		ok = deployDrone(player, character, head, def, direction)
+	elseif id == "breach_charge" then
+		ok = placeCharge(player, character, head, def, direction)
+	elseif id == "decoy_projector" then
+		ok = deployDecoy(player, character, head, def, direction)
+	elseif id == "ghost_module" then
+		ok = startGhost(player, character, def)
+	end
 	if ok then
 		startCooldown(player, def)
+		if id ~= "ghost_module" then
+			breakGhost(player) -- using equipment ends the cloak
+		end
 	end
 	Net.event("GadgetResult"):FireClient(player, id, ok)
 end
@@ -607,14 +1085,37 @@ function GadgetSystem.init()
 	WeaponSystem.addWorldHandler(function(instance: Instance, amount: number): boolean
 		return droneHit(instance, amount)
 	end)
+	WeaponSystem.addWorldHandler(function(instance: Instance, _amount: number): boolean
+		return decoyHit(instance)
+	end)
+	-- Firing or swinging ends the cloak. These run beside WeaponSystem's own handlers; a rejected
+	-- shot still ends it, which only ever costs the sender.
+	Net.event("WeaponFire").OnServerEvent:Connect(function(player: Player)
+		breakGhost(player)
+	end)
+	Net.event("WeaponMelee").OnServerEvent:Connect(function(player: Player)
+		breakGhost(player)
+	end)
 	TeamSystem.CharacterDied:Connect(function(player: Player)
 		clearActive(player, "breach_charge")
 		clearActive(player, "recon_drone")
+		endGhost(player, false)
+		removeAllDevices(player) -- a decoy already standing keeps running
 	end)
 	-- A new character makes every drone collision filter stale (see characterEpoch).
 	local function watchCharacters(player: Player)
 		player.CharacterAdded:Connect(function()
 			characterEpoch += 1
+		end)
+		-- Leaving the arena (walked out to HQ, results, a session that ended) takes the player's
+		-- drone, charge, cloak and worn devices with them; a decoy already standing keeps running.
+		player:GetAttributeChangedSignal("FlowState"):Connect(function()
+			if player:GetAttribute("FlowState") ~= "InMatch" then
+				clearActive(player, "breach_charge")
+				clearActive(player, "recon_drone")
+				endGhost(player, false)
+				removeAllDevices(player)
+			end
 		end)
 	end
 	Players.PlayerAdded:Connect(watchCharacters)
@@ -625,16 +1126,19 @@ function GadgetSystem.init()
 		local list = active[player]
 		if list then
 			for _, model in list do
+				decoys[model] = nil
 				model:Destroy()
 			end
 		end
 		active[player] = nil
 		drones[player] = nil
 		eventCounts[player] = nil
+		endGhost(player, false)
+		removeAllDevices(player)
 	end)
 end
 
--- Match reset: remove every live gadget and clear cooldowns and marks.
+-- Match reset: remove every live gadget and clear cooldowns, cloaks and marks.
 function GadgetSystem.reset()
 	for player, list in active do
 		for _, model in list do
@@ -643,11 +1147,38 @@ function GadgetSystem.reset()
 		active[player] = nil
 	end
 	table.clear(drones)
+	table.clear(decoys)
+	local cloaked: { Player } = {}
+	for player in ghosts do
+		table.insert(cloaked, player)
+	end
+	for _, player in cloaked do
+		endGhost(player, false)
+	end
+	for player in devices do
+		local list = devices[player]
+		for _, model in list do
+			model:Destroy()
+		end
+	end
+	table.clear(devices)
 	for _, player in Players:GetPlayers() do
 		for id in Gadgets.all() do
 			player:SetAttribute(Gadgets.readyAttribute(id), nil)
 		end
+		local character = player.Character
+		if character then
+			character:SetAttribute(Gadgets.GHOST_START, nil)
+			character:SetAttribute(Gadgets.GHOST_UNTIL, nil)
+			character:SetAttribute("GhostBroken", nil)
+		end
 	end
+end
+
+-- True while a character's ghost cloak runs (server time). For other systems that care.
+function GadgetSystem.isCloaked(character: Model): boolean
+	local untilAt = character:GetAttribute(Gadgets.GHOST_UNTIL)
+	return typeof(untilAt) == "number" and untilAt > now()
 end
 
 return GadgetSystem

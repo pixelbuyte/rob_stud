@@ -165,7 +165,7 @@ local function build()
 	}, gui)
 
 	-- Score + clock
-	local top = panel(gui, "TopBar", UDim2.fromOffset(if touch then 290 else 380, 58), UDim2.new(0.5, 0, 0, 52), Vector2.new(0.5, 0))
+	local top = panel(gui, "TopBar", UDim2.fromOffset(if touch then 350 else 460, if touch then 66 else 74), UDim2.new(0.5, 0, 0, 50), Vector2.new(0.5, 0))
 	refs.teal = label(top, "Teal", "▲ 0", UDim2.new(0.28, 0, 0.8, 0), UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5), Config.Teams.Teal.Color)
 	refs.amber = label(top, "Amber", "0 ◆", UDim2.new(0.28, 0, 0.8, 0), UDim2.new(1, -12, 0.5, 0), Vector2.new(1, 0.5), Config.Teams.Amber.Color)
 	refs.clock = label(top, "Clock", "--:--", UDim2.new(0.36, 0, 0.6, 0), UDim2.new(0.5, 0, 0, 4), Vector2.new(0.5, 0))
@@ -194,7 +194,7 @@ local function build()
 		if id ~= "" then
 			new("ImageLabel", {
 				Name = "Emblem",
-				Size = UDim2.fromOffset(26, 26),
+				Size = UDim2.fromOffset(34, 34),
 				Position = UDim2.new(anchorX, x, 0.5, 0),
 				AnchorPoint = Vector2.new(anchorX, 0.5),
 				BackgroundTransparency = 1,
@@ -214,12 +214,12 @@ local function build()
 
 	-- Touch: chips tuck right under the score bar, the status line goes below them, and both
 	-- stay well above the crosshair even on 360-pixel-tall phones.
-	refs.status = label(gui, "Status", "", UDim2.fromOffset(if touch then 300 else 640, if touch then 20 else 28), UDim2.new(0.5, 0, 0, if touch then 134 else 116), Vector2.new(0.5, 0))
+	refs.status = label(gui, "Status", "", UDim2.fromOffset(if touch then 300 else 640, if touch then 20 else 28), UDim2.new(0.5, 0, 0, if touch then 144 else 132), Vector2.new(0.5, 0))
 
 	local chips = new("Frame", {
 		Name = "Switches",
 		Size = UDim2.fromOffset(if touch then 300 else 400, if touch then 18 else 22),
-		Position = UDim2.new(0.5, 0, 0, if touch then 113 else 148),
+		Position = UDim2.new(0.5, 0, 0, if touch then 121 else 164),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
 	}, gui)
@@ -494,8 +494,15 @@ local function onKillFeed(killer: any, killerTeam: any, victim: any, victimTeam:
 	end)
 end
 
+-- Deployed on the arena (FlowState InMatch; no FlowState at all = an old-style Studio test).
+-- Match announcements and world markers go to everyone, but HQ players must not hear or see them.
+local function deployed(): boolean
+	local flow = player:GetAttribute("FlowState")
+	return flow == nil or flow == "InMatch"
+end
+
 local function onAnnounce(message: any)
-	if typeof(message) ~= "table" then
+	if typeof(message) ~= "table" or not deployed() then
 		return
 	end
 	local a = message :: Types.Announcement
@@ -590,7 +597,8 @@ local function update()
 	elseif phase == "SuddenDeath" then
 		status = if deathmatch then "SUDDEN DEATH: NEXT KILL WINS" else "SUDDEN DEATH: NEXT SCORE WINS"
 	elseif phase == "PostMatch" then
-		status = string.format("NEXT MATCH IN %d", math.max(0, math.ceil(endsAt - now)))
+		-- The session flow ends PostMatch at once (the results screen follows); the old loop counted down.
+		status = if endsAt > now then string.format("NEXT MATCH IN %d", math.ceil(endsAt - now)) else "MATCH OVER"
 	end
 	refs.status.Text = status
 
@@ -658,7 +666,8 @@ local function update()
 	end
 	local corePart = findCore()
 	coreMarker.Adornee = corePart
-	coreMarker.Enabled = corePart ~= nil and not carryingSelf and phase ~= "Waiting" and not deathmatch
+	local onArena = deployed()
+	coreMarker.Enabled = onArena and corePart ~= nil and not carryingSelf and phase ~= "Waiting" and not deathmatch
 	if corePart then
 		local camera = workspace.CurrentCamera
 		local distance = if camera then (camera.CFrame.Position - corePart.Position).Magnitude else 0
@@ -669,7 +678,7 @@ local function update()
 	end
 	local pad = findDeposit(myTeam)
 	depositMarker.Adornee = pad
-	depositMarker.Enabled = carryingSelf and pad ~= nil and not deathmatch
+	depositMarker.Enabled = onArena and carryingSelf and pad ~= nil and not deathmatch
 	refs.depositMarkerTitle.Text = TeamUtil.symbol(myTeam) .. " DEPOSIT"
 	refs.depositMarkerTitle.TextColor3 = TeamUtil.color(myTeam)
 

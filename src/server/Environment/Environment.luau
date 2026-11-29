@@ -7,7 +7,16 @@
 --        The WeaponSystem hook: every validated bullet / pellet / melee hit on a non-character part, and the
 --        Breaching Charge (1000 at the mount, 500 within 5 studs). Routes to the destructible (walls, glass, doors,
 --        furniture, lamps) and / or the physics prop that owns `part`. Returns true when an environment object took it.
---   Environment.reset()  full restore at match end (EnvironmentResetService)
+--   Environment.reset()  full restore at match end (EnvironmentResetService); also removes every arena placement
+--   Environment.placeForArena(arenaId: string, arenaModel: Model) -> Folder?
+--        CONTRACT: call once per match, AFTER the arena model is parented to Workspace (and after Environment.start).
+--        Builds the arena's map-specific objects from src/shared/Environment/Maps/<arenaId>.luau (Blacksite:
+--        6 destructible warehouse partitions, 2 roll-up loading doors, a glazed security office with 2 breakable
+--        windows) into <arenaModel>.EnvMap. Positions are layout space; set a CFrame attribute "LayoutOrigin" on the
+--        arena model if it is not assembled at the world origin. Arenas without a Maps module return nil (no-op).
+--        Calling it again replaces the previous placements. Environment.reset() destroys them, so the next match
+--        (any arena) starts clean: call placeForArena again when the next arena goes live.
+--   Environment.validateArena(arenaId, arenaModel?) -> (ok, results)   data checks (EnvDev.mapTest prints them)
 --   Environment.build(kitId, cframe, options?) -> Model?   build a kit module in place (EnvDev, map integration)
 --   Environment.setInteractionGate(fn?)  optional "is a match running" check for doors / switches
 --   Environment.stats()  counts for profiling and the dev harness
@@ -25,6 +34,8 @@ local ElectricalService = require(script.Parent.ElectricalService)
 local InteractionService = require(script.Parent.InteractionService)
 local PhysicsPropService = require(script.Parent.PhysicsPropService)
 local EnvironmentResetService = require(script.Parent.EnvironmentResetService)
+local RollingDoorService = require(script.Parent.RollingDoorService)
+local MapPlacer = require(script.Parent.MapPlacer)
 
 local Environment = {}
 Environment.StateChanged = DestructionService.StateChanged -- (model, state, previous, entry)
@@ -96,6 +107,28 @@ end
 
 function Environment.reset()
 	EnvironmentResetService.resetAll()
+	RollingDoorService.resetAll()
+	MapPlacer.clear()
+end
+
+function Environment.placeForArena(arenaId: string, arenaModel: Model): Folder?
+	assert(started, "[Env] call Environment.start() before placeForArena")
+	if typeof(arenaModel) ~= "Instance" or not arenaModel:IsA("Model") then
+		return nil
+	end
+	if not arenaModel:IsDescendantOf(workspace) then
+		warn("[Env] placeForArena: the arena must be in Workspace first (" .. arenaId .. ")")
+	end
+	return MapPlacer.place(arenaId, arenaModel, Environment.build)
+end
+
+function Environment.validateArena(arenaId: string, arenaModel: Model?): (boolean, { { name: string, ok: boolean, detail: string } })
+	local results = MapPlacer.validate(arenaId, arenaModel)
+	local ok = true
+	for _, r in results do
+		ok = ok and r.ok
+	end
+	return ok, results
 end
 
 function Environment.build(kitId: string, cf: CFrame, options: KitBuilder.BuildOptions?): Model?
@@ -115,6 +148,7 @@ end
 
 function Environment.setInteractionGate(fn: (() -> boolean)?)
 	InteractionService.setGate(fn)
+	RollingDoorService.setGate(fn)
 end
 
 function Environment.stats(): { [string]: number }
@@ -130,6 +164,7 @@ function Environment.stats(): { [string]: number }
 		damaged = broken,
 		awakeProps = PhysicsPropService.awakeCount(),
 		resets = EnvironmentResetService.count(),
+		rollingDoors = RollingDoorService.count(),
 	}
 end
 
@@ -147,6 +182,7 @@ function Environment.start()
 	ElectricalService.start()
 	InteractionService.start()
 	PhysicsPropService.start()
+	RollingDoorService.start()
 end
 
 return Environment

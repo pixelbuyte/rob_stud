@@ -200,6 +200,54 @@ local function stepSwings()
 	end
 end
 
+-- ------------------------------------------------------------------------------------------------ rolling doors
+-- Server poses the curtain only at the end of a roll; clients animate it in between (mirrors RollingDoorService.pose).
+type Roll = { root: BasePart, curtain: BasePart, bar: BasePart, from: number, to: number, t0: number, dur: number }
+local rolls: { [Model]: Roll } = {}
+local ROLLED = 0.8
+
+local function poseCurtain(r: Roll, h: number)
+	local w = r.curtain.Size.X
+	r.curtain.Size = Vector3.new(w, math.max(h, 0.05), r.curtain.Size.Z)
+	r.curtain.CFrame = r.root.CFrame * CFrame.new(0, -h / 2, 0)
+	r.bar.CFrame = r.root.CFrame * CFrame.new(0, -h - r.bar.Size.Y / 2 + 0.15, 0)
+end
+
+local function watchRollingDoor(model: Instance)
+	if not model:IsA("Model") then
+		return
+	end
+	model:GetAttributeChangedSignal("OpenAt"):Connect(function()
+		local root = model:FindFirstChild("Root") :: BasePart?
+		local curtain = model:FindFirstChild("Curtain") :: BasePart?
+		local bar = model:FindFirstChild("BottomBar") :: BasePart?
+		local at = (model:GetAttribute("OpenAt") :: number?) or 0
+		if not (root and curtain and bar) or Workspace:GetServerTimeNow() - at > LATE_JOIN_GRACE then
+			return
+		end
+		local height = (model:GetAttribute("Height") :: number?) or 12
+		local open = model:GetAttribute("Open") == true
+		rolls[model] = { root = root, curtain = curtain, bar = bar, from = curtain.Size.Y, to = if open then ROLLED else height,
+			t0 = os.clock(), dur = (model:GetAttribute("RollSeconds") :: number?) or 2 }
+	end)
+end
+
+local function stepRolls()
+	local t = os.clock()
+	for model, r in rolls do
+		if not model.Parent then
+			rolls[model] = nil
+			continue
+		end
+		local a = math.clamp((t - r.t0) / r.dur, 0, 1)
+		local e = a * a * (3 - 2 * a)
+		poseCurtain(r, r.from + (r.to - r.from) * e)
+		if a >= 1 then
+			rolls[model] = nil
+		end
+	end
+end
+
 -- ------------------------------------------------------------------------------------------------ lamps / alarms
 local flicker: { [Model]: Light } = {}
 local alarms: { [Model]: { light: PointLight, part: BasePart? } } = {}
@@ -357,7 +405,7 @@ function EnvClient.start()
 			SurfaceImpact.play(nil, pos, normal, if type(surface) == "string" then surface else nil)
 		end
 	end)
-	for tag, fn in { [T.Door] = watchDoor, [T.Lamp] = watchLamp, [T.Alarm] = watchAlarm } do
+	for tag, fn in { [T.Door] = watchDoor, [T.Lamp] = watchLamp, [T.Alarm] = watchAlarm, EnvRollingDoor = watchRollingDoor } do
 		for _, m in CollectionService:GetTagged(tag) do
 			task.spawn(fn, m)
 		end
@@ -367,6 +415,7 @@ function EnvClient.start()
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt)
 		stepSwings()
+		stepRolls()
 		stepLights(dt)
 		acc += dt
 		if acc > 0.25 then

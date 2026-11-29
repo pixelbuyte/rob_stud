@@ -16,7 +16,10 @@ The sync tool ignores this file and `rig_to_luau.mjs` (it only syncs `.luau`).
 | | `ElectricalService` | Switch groups, broken and flickering lamps, emergency light when a group goes dark |
 | | `PhysicsPropService` | Awake-prop budget, velocity clamps, sleep or anchor, server network ownership |
 | | `EnvironmentResetService` | Full in-place restore at match end |
-| | `EnvDev` | Studio harness: `buildTestRoom()`, `selfTest()`, `damage()`, `breachAll()`, `reset()` |
+| | `RollingDoorService` | Roll-up loading doors built from parts: prompts on both sides, occupancy-safe closing |
+| | `MapPlacer` | Per-arena placements from `Maps/<ArenaId>.luau` (`Environment.placeForArena`), validation |
+| | `EnvDev` | Studio harness: `buildTestRoom()`, `selfTest()`, `mapTest()`, `damage()`, `breachAll()`, `reset()` |
+| `src/shared/Environment/Maps` | `Blacksite` | 6 warehouse partitions, 2 loading doors, a glazed security office with 2 windows (layout space) |
 | `src/client/Environment` | `EnvClient` | Debris, shards, sparks, door swings, lamp flicker, alarm beacons, quality presets, prompt keys |
 | | `SurfaceImpact` | Pooled impact puffs, chips, sparks, marks (ring buffer) and sounds for each material |
 
