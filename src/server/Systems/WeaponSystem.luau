@@ -439,8 +439,17 @@ local function validOrigin(origin: any, head: BasePart): boolean
 		return false
 	end
 	-- The origin may not sit on the far side of a wall or shutter from the head.
-	if offset.Magnitude > 0.05 and workspace:Raycast(head.Position, offset, MapSystem.geometryParams()) then
-		return false
+	if offset.Magnitude > 0.05 then
+		local params = MapSystem.geometryParams()
+		-- Gadgets (recon drones) are queryable so shots can hit them in the main resolve, but they
+		-- are not walls: an enemy drone hovering in front of a face must not void that player's shots.
+		local gadgets = workspace:FindFirstChild("BlacklineGadgets")
+		if gadgets then
+			params:AddToFilter(gadgets)
+		end
+		if workspace:Raycast(head.Position, offset, params) then
+			return false
+		end
 	end
 	return true
 end

@@ -268,15 +268,56 @@ Config.Controls = {
 	MinScale = 0.78,
 	MaxScale = 1.3,
 	DesktopScale = 1.05,
-	FireSize = 108,
-	ButtonSize = 58,
-	DroneButtonSize = 70,
-	ButtonTransparency = 0.32,
-	DisabledTransparency = 0.62,
+	FireSize = 96,
+	ButtonSize = 52,
+	JoystickSize = 130,
+	JoystickDeadzone = 0.12,
+	DroneButtonSize = 62,
+	ButtonTransparency = 0.18,
+	DisabledTransparency = 0.6,
+	FireLookSensitivity = 1, -- multiplier on the default touch-camera rate for drags that start on FIRE
 	DroneLookSensitivity = 0.3, -- degrees per touch pixel
 	DroneMouseSensitivity = 0.22, -- degrees per mouse pixel
 	DroneFov = 80,
 	DesktopHintSeconds = 30,
+	-- Sprites uploaded from assets/ui/blackline (tools/ui/make_blackline_sprites.py). An empty id
+	-- falls back to plain rounded shapes, so the controls still work before an upload.
+	Images = {
+		HexButton = "rbxassetid://97832454928906",
+		HexFill = "rbxassetid://101854662227225",
+		HexBorder = "rbxassetid://73705617449692",
+		FireButton = "rbxassetid://127182706871758",
+		CircleFill = "rbxassetid://102355454152192",
+		CircleBorder = "rbxassetid://118575542371620",
+		Panel = "rbxassetid://104048470088386", -- 96x48, SliceCenter 16,16,80,32
+		PanelFill = "rbxassetid://128775272102929",
+		ScorePlate = "rbxassetid://117999107664674", -- 160x64, SliceCenter 18,6,142,46
+		Slash = "rbxassetid://90242749461665",
+		BarFill = "rbxassetid://105483759284616",
+		JoystickBase = "rbxassetid://83284388975654",
+		JoystickKnob = "rbxassetid://90229266763903",
+		EmblemAmber = "rbxassetid://99515449575991",
+		EmblemTeal = "rbxassetid://117577331695092",
+		Diamond = "rbxassetid://75679543466118",
+		Icons = {
+			bullet = "rbxassetid://79969251792184",
+			crosshair = "rbxassetid://111372941180286",
+			reload = "rbxassetid://99705789414922",
+			grenade = "rbxassetid://90621783836077",
+			drone = "rbxassetid://77728288780085",
+			charge = "rbxassetid://98891659325539",
+			sprint = "rbxassetid://97419323382623",
+			jump = "rbxassetid://118217746100118",
+			crouch = "rbxassetid://97838563114499",
+			scope = "rbxassetid://123999500994680",
+			knife = "rbxassetid://136799772621458",
+			up = "rbxassetid://73046591532409",
+			down = "rbxassetid://109078230890993",
+			exit = "rbxassetid://103494158302764",
+			rifle = "rbxassetid://72852216748533",
+			pistol = "rbxassetid://96391397352014",
+		} :: { [string]: string },
+	},
 }
 
 Config.Dev = {

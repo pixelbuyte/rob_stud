@@ -434,10 +434,16 @@ local function step(dt: number)
 			speed = 0 -- piloting the drone: the body stands still
 		elseif sprinting then
 			speed *= Config.Movement.SprintMultiplier
-		elseif aiming then
-			speed *= Config.Movement.AimMultiplier
-		elseif crouching then
-			speed *= Config.Movement.CrouchMultiplier
+		else
+			-- Aiming and crouching both slow you; together you get the slower of the two.
+			local factor = 1
+			if aiming then
+				factor = math.min(factor, Config.Movement.AimMultiplier)
+			end
+			if crouching then
+				factor = math.min(factor, Config.Movement.CrouchMultiplier)
+			end
+			speed *= factor
 		end
 		if math.abs(h.WalkSpeed - speed) > 0.05 then
 			h.WalkSpeed = speed

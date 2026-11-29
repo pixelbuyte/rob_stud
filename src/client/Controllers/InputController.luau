@@ -4,8 +4,9 @@
 --     Keyboard/mouse: LMB fire, RMB aim (hold), R reload, 1/2/3 weapon slots, V melee, wheel
 --                     next/previous, Left Shift sprint (hold), C crouch (toggle), F inspect,
 --                     G recon drone, Q breaching charge. Space jump comes from the default controls.
---     Touch:          the buttons are built by ControlsController, which drives the setters below.
---                     The FIRE pad doesn't sink its touch, so the thumb that fires also turns the camera.
+--     Touch:          the joystick and buttons are built by ControlsController, which drives the
+--                     setters below. Every finger on FIRE holds the trigger and turns the camera
+--                     (CameraController.addLook). Pushing the stick fully forward sprints.
 --     Gamepad:        R2 fire, L2 aim, X reload, Y next weapon, L3 sprint (toggle), B crouch (toggle),
 --                     D-pad up inspect, D-pad left drone, D-pad right charge.
 --   Drone
@@ -37,7 +38,10 @@ local mode: Mode = "Foot"
 -- Foot
 local mouseFire = false
 local padFire = false
-local touchFire: InputObject? = nil
+local touchFires: { [InputObject]: boolean } = {}
+local tapPending = false -- a press that began and ended between two frames still fires once
+local stick = Vector2.zero -- touch joystick, x right / y down, length <= 1
+local stickSprint = false
 local mouseAim = false
 local padAim = false
 local touchAim = false
@@ -66,7 +70,7 @@ function InputController.mode(): Mode
 end
 
 function InputController.isSprintHeld(): boolean
-	return mode == "Foot" and (keySprint or padSprint or touchSprint)
+	return mode == "Foot" and (keySprint or padSprint or touchSprint or stickSprint)
 end
 
 -- Gamepad and touch sprint are toggles; the weapon controller ends them when the player stops or fires.
@@ -75,8 +79,21 @@ function InputController.endSprint()
 	touchSprint = false
 end
 
+local function touchFiring(): boolean
+	for input in touchFires do
+		if live(input) then
+			return true
+		end
+		touchFires[input] = nil
+	end
+	return false
+end
+
+-- Called once per frame by the weapon controller. A tap shorter than a frame still counts once.
 function InputController.isFiring(): boolean
-	return mode == "Foot" and (mouseFire or padFire or live(touchFire))
+	local pending = tapPending
+	tapPending = false
+	return mode == "Foot" and (mouseFire or padFire or touchFiring() or pending)
 end
 
 function InputController.isAiming(): boolean
@@ -109,7 +126,10 @@ end
 function InputController.clear()
 	mouseFire = false
 	padFire = false
-	touchFire = nil
+	table.clear(touchFires)
+	tapPending = false
+	stick = Vector2.zero
+	stickSprint = false
 	mouseAim = false
 	padAim = false
 	touchAim = false
@@ -136,12 +156,25 @@ function InputController.setMode(newMode: Mode)
 end
 
 -- Touch setters (ControlsController)
-function InputController.setTouchFire(input: InputObject?)
-	touchFire = if mode == "Foot" then input else nil
+function InputController.addTouchFire(input: InputObject)
+	if mode == "Foot" then
+		touchFires[input] = true
+		tapPending = true
+	end
 end
 
-function InputController.touchFireInput(): InputObject?
-	return if live(touchFire) then touchFire else nil
+function InputController.isTouchFiring(): boolean
+	return touchFiring()
+end
+
+-- Touch joystick (ControlsController). Pushing it to the forward edge sprints, like most mobile shooters.
+function InputController.setStick(value: Vector2)
+	stick = if mode == "Foot" or mode == "Drone" then value else Vector2.zero
+	stickSprint = mode == "Foot" and value.Magnitude > 0.94 and value.Y < -0.8
+end
+
+function InputController.stickVector(): Vector2
+	return stick
 end
 
 function InputController.toggleTouchAim()
@@ -195,8 +228,8 @@ end
 
 local function droneBegan(input: InputObject, processed: boolean)
 	local key = input.KeyCode
-	if processed and input.UserInputType == Enum.UserInputType.Keyboard then
-		return
+	if processed then
+		return -- chat, the Roblox menu or a selected GUI already took it
 	end
 	if key == Enum.KeyCode.Space then
 		keyUp = true
@@ -217,6 +250,7 @@ local function footBegan(input: InputObject, processed: boolean)
 	if kind == Enum.UserInputType.MouseButton1 then
 		if not processed then
 			mouseFire = true
+			tapPending = true
 		end
 		return
 	elseif kind == Enum.UserInputType.MouseButton2 then
@@ -267,6 +301,7 @@ local function footBegan(input: InputObject, processed: boolean)
 		InputController.InspectRequested:Fire()
 	elseif key == Enum.KeyCode.ButtonR2 then
 		padFire = true
+		tapPending = true
 	elseif key == Enum.KeyCode.ButtonL2 then
 		padAim = true
 		refreshAim()
@@ -312,9 +347,7 @@ function InputController.init()
 		end
 	end)
 	UserInputService.TouchEnded:Connect(function(input)
-		if input == touchFire then
-			touchFire = nil
-		end
+		touchFires[input] = nil
 		if input == touchUp then
 			touchUp = nil
 		end

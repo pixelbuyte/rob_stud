@@ -16,6 +16,7 @@ local Net = require(Shared.Net)
 local Registry = require(Shared.Weapons.Registry)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
 local CameraController = require(script.Parent.CameraController)
+local InputController = require(script.Parent.InputController)
 
 local player = Players.LocalPlayer
 
@@ -28,6 +29,7 @@ local MAX_DISTANCE = 350
 local smoothed: { [Model]: number } = {}
 local lastSent = 0
 local lastSentPitch = 0
+local lastFootPitch = 0
 
 local function hideLocal(weapon: Instance)
 	for _, part in weapon:GetDescendants() do
@@ -42,6 +44,12 @@ local function step(dt: number)
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	local mine = player.Character
 	local blend = 1 - math.exp(-dt * 12)
+	-- While piloting the drone the camera is the drone's: hold the body's gun at the last on-foot
+	-- pitch, so other players don't see it follow (and give away) where the drone looks.
+	if InputController.mode() == "Foot" then
+		lastFootPitch = CameraController.pitch()
+	end
+	local aimPitch = lastFootPitch
 	for _, instance in CollectionService:GetTagged(TAG) do
 		if not instance:IsA("Model") then
 			continue
@@ -60,7 +68,7 @@ local function step(dt: number)
 		end
 		local pitch: number
 		if character == mine then
-			pitch = CameraController.pitch()
+			pitch = aimPitch
 			hideLocal(weapon)
 		else
 			local root = character:FindFirstChild("HumanoidRootPart")
@@ -80,7 +88,7 @@ local function step(dt: number)
 	-- Tell the server where we look, so other clients can pose our weapon.
 	local t = os.clock()
 	if mine and t - lastSent >= SEND_INTERVAL then
-		local pitch = CameraController.pitch()
+		local pitch = aimPitch
 		if math.abs(pitch - lastSentPitch) > 0.02 then
 			lastSent = t
 			lastSentPitch = pitch

@@ -24,6 +24,12 @@ local aimFov = Config.Blaster.AimFov
 local aimSensitivity = Config.Blaster.AimSensitivity
 local aimSeconds = 0.2
 local suspended = false
+-- Touch drag from the FIRE pad (pixels), applied once per frame after the default camera. The
+-- default camera rebuilds its CFrame from the current look each frame, so the turn persists.
+local pendingLook = Vector2.zero
+-- Same per-pixel rates as the PlayerModule touch camera, so FIRE-drag and open-screen drag match.
+local TOUCH_RATE = Vector2.new(0.00945 * math.pi, 0.003375 * math.pi)
+local MAX_PITCH = math.rad(80)
 
 function CameraController.kick(degrees: number, yawDegrees: number?)
 	kickPitch = math.min(kickPitch + degrees, 9)
@@ -46,10 +52,22 @@ end
 -- While the drone camera runs, the first-person FOV and recoil steps stand aside.
 function CameraController.setSuspended(on: boolean)
 	suspended = on
+	pendingLook = Vector2.zero
 	if on then
 		kickPitch = 0
 		kickYaw = 0
 	end
+end
+
+-- A touch that sinks into the FIRE pad turns the camera through here.
+function CameraController.addLook(delta: Vector2)
+	if not suspended then
+		pendingLook += delta
+	end
+end
+
+function CameraController.clearLook()
+	pendingLook = Vector2.zero
 end
 
 function CameraController.pitch(): number
@@ -84,6 +102,15 @@ function CameraController.start()
 		local cam = workspace.CurrentCamera
 		if cam == nil or suspended then
 			return
+		end
+		if pendingLook.Magnitude > 0 then
+			local settings = UserSettings():GetService("UserGameSettings")
+			local k = (if aimActive then aimSensitivity else 1) * settings.MouseSensitivity * Config.Controls.FireLookSensitivity
+			local look = cam.CFrame.LookVector
+			local yaw = math.atan2(-look.X, -look.Z) - pendingLook.X * TOUCH_RATE.X * k
+			local pitch = math.clamp(math.asin(math.clamp(look.Y, -1, 1)) - pendingLook.Y * TOUCH_RATE.Y * k, -MAX_PITCH, MAX_PITCH)
+			cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+			pendingLook = Vector2.zero
 		end
 		local target = if aimActive then aimFov else Config.Blaster.DefaultFov
 		local blend = 1 - math.exp(-dt * 4 / aimSeconds)

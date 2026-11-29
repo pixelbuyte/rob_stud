@@ -68,6 +68,14 @@ function HudController.setDroneMode(on: boolean)
 	if cross then
 		cross.Visible = not on
 	end
+	-- On phones the kill feed sits top left, where the RECON FEED header goes.
+	if refs.touch and refs.feed then
+		refs.feed.Visible = not on
+	end
+	-- The Core line sits over the drone's UP / DOWN / EXIT on phones; the drone has its own HUD.
+	if refs.core then
+		refs.core.Visible = not on
+	end
 end
 
 local hitToken = 0
@@ -137,6 +145,7 @@ end
 
 local function build()
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	refs.touch = touch
 	local gui = new("ScreenGui", {
 		Name = "CrosswireHUD",
 		ResetOnSpawn = false,
@@ -161,6 +170,47 @@ local function build()
 	refs.amber = label(top, "Amber", "0 ◆", UDim2.new(0.28, 0, 0.8, 0), UDim2.new(1, -12, 0.5, 0), Vector2.new(1, 0.5), Config.Teams.Amber.Color)
 	refs.clock = label(top, "Clock", "--:--", UDim2.new(0.36, 0, 0.6, 0), UDim2.new(0.5, 0, 0, 4), Vector2.new(0.5, 0))
 	refs.phase = label(top, "Phase", "", UDim2.new(0.44, 0, 0.28, 0), UDim2.new(0.5, 0, 1, -4), Vector2.new(0.5, 1), MUTED, FONT_MED)
+	-- BLACKLINE skin: an angled score plate with team emblems and orange accents, once the
+	-- sprites are uploaded (Config.Controls.Images).
+	local images = Config.Controls.Images
+	if images.ScorePlate ~= "" then
+		top.BackgroundTransparency = 1
+		local corner = top:FindFirstChildOfClass("UICorner")
+		if corner then
+			corner:Destroy()
+		end
+		new("ImageLabel", {
+			Name = "Plate",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = images.ScorePlate,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(18, 6, 142, 46),
+			ImageTransparency = 0.08,
+			ZIndex = 0,
+		}, top)
+	end
+	local function emblem(id: string, color: Color3, anchorX: number, x: number)
+		if id ~= "" then
+			new("ImageLabel", {
+				Name = "Emblem",
+				Size = UDim2.fromOffset(26, 26),
+				Position = UDim2.new(anchorX, x, 0.5, 0),
+				AnchorPoint = Vector2.new(anchorX, 0.5),
+				BackgroundTransparency = 1,
+				Image = id,
+				ImageColor3 = color,
+			}, top)
+		end
+	end
+	if images.EmblemTeal ~= "" and images.EmblemAmber ~= "" then
+		emblem(images.EmblemTeal, Config.Teams.Teal.Color, 0, 10)
+		emblem(images.EmblemAmber, Config.Teams.Amber.Color, 1, -10)
+		refs.teal.Position = UDim2.new(0, 40, 0.5, 0)
+		refs.amber.Position = UDim2.new(1, -40, 0.5, 0)
+		refs.teal.Size = UDim2.new(0.22, 0, 0.7, 0)
+		refs.amber.Size = UDim2.new(0.22, 0, 0.7, 0)
+	end
 
 	-- Touch: chips tuck right under the score bar, the status line goes below them, and both
 	-- stay well above the crosshair even on 360-pixel-tall phones.
@@ -280,7 +330,8 @@ local function build()
 	refs.health = label(health, "Value", "100", UDim2.new(0, if touch then 40 else 52, 0.7, 0), UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5))
 
 	-- Core status line
-	refs.core = label(gui, "Core", "", UDim2.fromOffset(640, 28), UDim2.new(0.5, 0, 1, if touch then -96 else -104), Vector2.new(0.5, 1))
+	-- Clear of the controls: above the slot strip on phones, above the key hints on desktop.
+	refs.core = label(gui, "Core", "", UDim2.fromOffset(if touch then 260 else 520, if touch then 22 else 26), UDim2.new(0.5, 0, 1, if touch then -136 else -52), Vector2.new(0.5, 1))
 
 	-- Kill feed (top right on desktop, under health on touch)
 	refs.feed = new("Frame", {

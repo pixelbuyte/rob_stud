@@ -1,20 +1,19 @@
 --!strict
--- Player controls UI (the BLACKLINE "Player Controls Build System").
---   Hotbar, every platform, bottom centre: health bar, weapon slots with ammo (the equipped slot
---     in orange) and gadget slots with cooldowns. Keyboard players see the key on each slot.
---   Touch, on foot: Sprint sits above the Roblox thumbstick (bottom left). The right cluster has a
---     large orange FIRE pad under the thumb, with AIM, RELOAD and GADGET around it and JUMP and
---     CROUCH below. The FIRE pad is a plain Frame that doesn't sink its touch: the touch that starts
---     on it fires, and the default camera keeps turning with the same thumb, so the shots follow it.
---     Every other control is a button that acts only on a touch that starts on it, so dragging the
---     camera across one never triggers it. Tap AIM toggles aim; hold FIRE for automatic fire, and
---     semi-automatic weapons fire once per fresh press (WeaponController).
---   Drone: the hotbar and combat buttons hide; a RECON FEED header with the battery, a reticle,
---     and UP / DOWN / EXIT buttons (touch) or key hints (keyboard) show instead.
---   Looks: translucent graphite buttons with white icons; orange for FIRE and anything active. Each
---     control shows normal, pressed, active and unavailable states, reload progress and gadget
---     cooldowns fill from the bottom. Everything scales with the screen's short side and stays
---     inside the Roblox safe area. The default jump button is hidden so there is exactly one jump.
+-- Player controls UI (the BLACKLINE "Player Controls Build System"), styled after the owner's
+-- mock-up: angular graphite panels with light borders, orange "//" accents, hexagon buttons.
+--   Every platform: HP panel bottom left, ammo panel bottom right, and a slot strip above the ammo
+--     (three weapons, then the gadgets with cooldowns). Keyboard players get key hints.
+--   Touch, on foot: our own joystick bottom left (pushing it fully forward sprints). The right
+--     cluster has a big round FIRE with AIM, RELOAD and GADGET above it, CROUCH and JUMP to its
+--     left and SPRINT below right. The Roblox thumbstick and jump button are switched off so there
+--     is exactly one of each.
+--   FIRE sinks its touch and turns the camera itself (CameraController.addLook), so the shots
+--     follow the thumb, and a second finger dragging open screen still pans the default camera.
+--     Several fingers can hold FIRE. Every control acts only on a touch that starts on it, so a
+--     drag across never triggers one, and greyed-out controls ignore presses.
+--   Drone: the combat UI hides; a RECON FEED panel with the battery, a reticle, the joystick, and
+--     UP / DOWN / EXIT (touch) or key hints (keyboard) show instead.
+-- Sprites come from Config.Controls.Images; with no ids yet, plain rounded shapes stand in.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -27,6 +26,7 @@ local Config = require(Shared.Config)
 local Registry = require(Shared.Weapons.Registry)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local InputController = require(script.Parent.InputController)
+local CameraController = require(script.Parent.CameraController)
 local WeaponController = require(script.Parent.WeaponController)
 local GadgetController = require(script.Parent.GadgetController)
 local DroneController = require(script.Parent.DroneController)
@@ -37,24 +37,37 @@ local player = Players.LocalPlayer
 local ControlsController = {}
 
 local C = Config.Controls
-local GRAPHITE = Color3.fromRGB(26, 29, 36)
-local GRAPHITE_PRESSED = Color3.fromRGB(72, 78, 92)
+local IMG = C.Images
+local GRAPHITE = Color3.fromRGB(24, 27, 34)
+local GRAPHITE_PRESSED = Color3.fromRGB(70, 76, 90)
+local BORDER = Color3.fromRGB(201, 205, 212)
 local ORANGE = Color3.fromRGB(255, 122, 26)
 local ORANGE_PRESSED = Color3.fromRGB(255, 166, 96)
+local ORANGE_DIM = Color3.fromRGB(120, 58, 16)
 local FILL = Color3.fromRGB(140, 70, 20)
 local WHITE = Color3.new(1, 1, 1)
 local MUTED = Color3.fromRGB(150, 156, 168)
 local RED = Color3.fromRGB(255, 80, 80)
-local GREEN = Color3.fromRGB(120, 255, 170)
 local FONT = Enum.Font.GothamBold
 local FONT_HEAVY = Enum.Font.GothamBlack
 
+-- Base layout (pixels before UIScale)
+local CLUSTER = Vector2.new(240, 260)
+local JOY_HIT = 156
+local HP_SIZE = Vector2.new(164, 38)
+local AMMO_SIZE = Vector2.new(116, 40)
+local STRIP_SIZE = Vector2.new(224, 34)
+local CHIP = Vector2.new(40, 34)
+
+type Shape = { image: ImageLabel, usesImage: boolean }
+
 type Button = {
-	root: TextButton,
+	root: ImageButton,
+	fill: Shape,
+	border: ImageLabel?,
 	scale: UIScale,
 	gradient: UIGradient,
-	stroke: UIStroke,
-	icons: { [string]: CanvasGroup },
+	icons: { [string]: GuiObject },
 	label: TextLabel?,
 	badge: TextLabel,
 	accent: boolean,
@@ -65,26 +78,30 @@ type Button = {
 	onPress: (input: InputObject) -> (),
 }
 
-type Card = {
-	root: TextButton,
-	stroke: UIStroke,
-	name: TextLabel,
-	ammo: TextLabel,
+type Chip = {
+	root: ImageButton,
+	fill: Shape,
+	icon: GuiObject,
 	key: TextLabel,
-	bar: Frame,
-	fill: Frame,
-	icon: CanvasGroup?,
+	value: TextLabel,
 }
 
-local touchUI = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local touchCapable = UserInputService.TouchEnabled
+local lastTouch = touchCapable and not UserInputService.KeyboardEnabled
 local buttons: { Button } = {}
 local refs: { [string]: any } = {}
-local weaponCards: { [string]: Card } = {}
-local gadgetCards: { [string]: Card } = {}
+local weaponChips: { [string]: Chip } = {}
+local gadgetChips: { [string]: Chip } = {}
 local selectedGadget = Gadgets.Loadout[1]
-local firePress: InputObject? = nil
+local fireTouches: { [InputObject]: boolean } = {}
+local stickInput: InputObject? = nil
+local stickValue = Vector2.zero
+local stickWasMoving = false
 local spawnedAt = os.clock()
-local slowClock = 0
+
+local function touchUI(): boolean
+	return touchCapable and lastTouch
+end
 
 local function new(className: string, props: { [string]: any }, parent: Instance?): any
 	local instance = Instance.new(className)
@@ -115,8 +132,60 @@ local function text(parent: Instance, name: string, value: string, size: UDim2, 
 	}, parent)
 end
 
+-- An image layer that can be tinted (ImageColor3) and faded, or a rounded plain frame when the
+-- sprite hasn't been uploaded yet. `slice` turns on 9-slice scaling for panels.
+local function shape(parent: Instance, name: string, id: string, z: number, slice: Rect?, corner: UDim?): Shape
+	local usesImage = id ~= ""
+	local image: ImageLabel = new("ImageLabel", {
+		Name = name,
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = if usesImage then 1 else 0.2,
+		BackgroundColor3 = GRAPHITE,
+		BorderSizePixel = 0,
+		Image = id,
+		ZIndex = z,
+	}, parent)
+	if usesImage and slice then
+		image.ScaleType = Enum.ScaleType.Slice
+		image.SliceCenter = slice
+	end
+	if not usesImage then
+		round(image, corner)
+	end
+	return { image = image, usesImage = usesImage }
+end
+
+local function tint(s: Shape, color: Color3, transparency: number)
+	if s.usesImage then
+		s.image.ImageColor3 = color
+		s.image.ImageTransparency = transparency
+	else
+		s.image.BackgroundColor3 = color
+		s.image.BackgroundTransparency = transparency
+	end
+end
+
 -- Icons -----------------------------------------------------------------------------------------
--- Drawn from frames inside a square box (scale units), so they stay crisp at any size.
+-- Uploaded white icons when available; otherwise simple shapes drawn from frames.
+
+local ICON_SPRITE: { [string]: string } = {
+	fire = "bullet",
+	aim = "crosshair",
+	reload = "reload",
+	recon_drone = "drone",
+	breach_charge = "charge",
+	jump = "jump",
+	crouch = "crouch",
+	sprint = "sprint",
+	up = "up",
+	down = "down",
+	exit = "exit",
+	Primary = "rifle",
+	Secondary = "pistol",
+	Melee = "knife",
+}
 
 local function bar(parent: Instance, w: number, h: number, x: number, y: number, rotation: number?): Frame
 	return new("Frame", {
@@ -135,7 +204,7 @@ local function dot(parent: Instance, size: number, x: number, y: number): Frame
 	return f
 end
 
-local function ring(parent: Instance, size: number, thickness: number, x: number?, y: number?): (Frame, UIStroke)
+local function ring(parent: Instance, size: number, thickness: number, x: number?, y: number?)
 	local f = new("Frame", {
 		Size = UDim2.fromScale(size, size),
 		Position = UDim2.fromScale(x or 0.5, y or 0.5),
@@ -143,145 +212,156 @@ local function ring(parent: Instance, size: number, thickness: number, x: number
 		BackgroundTransparency = 1,
 	}, parent)
 	round(f)
-	local stroke = new("UIStroke", { Color = WHITE, Thickness = thickness }, f)
-	return f, stroke
+	new("UIStroke", { Color = WHITE, Thickness = thickness }, f)
 end
 
 local function chevron(parent: Instance, direction: string, cx: number, cy: number, size: number)
 	local length = size * 0.62
 	local d = length * 0.707 / 2
-	local t = 0.1
 	if direction == "up" then
-		bar(parent, length, t, cx - d, cy, -45)
-		bar(parent, length, t, cx + d, cy, 45)
+		bar(parent, length, 0.1, cx - d, cy, -45)
+		bar(parent, length, 0.1, cx + d, cy, 45)
 	elseif direction == "down" then
-		bar(parent, length, t, cx - d, cy, 45)
-		bar(parent, length, t, cx + d, cy, -45)
-	else -- right
-		bar(parent, length, t, cx, cy - d, 45)
-		bar(parent, length, t, cx, cy + d, -45)
+		bar(parent, length, 0.1, cx - d, cy, 45)
+		bar(parent, length, 0.1, cx + d, cy, -45)
+	else
+		bar(parent, length, 0.1, cx, cy - d, 45)
+		bar(parent, length, 0.1, cx, cy + d, -45)
 	end
 end
 
-local function drawIcon(box: Instance, kind: string)
-	if kind == "fire" then
+local function drawFallback(box: Instance, kind: string)
+	if kind == "fire" or kind == "aim" then
 		ring(box, 0.6, 2.5)
 		bar(box, 0.08, 0.26, 0.5, 0.1)
 		bar(box, 0.08, 0.26, 0.5, 0.9)
 		bar(box, 0.26, 0.08, 0.1, 0.5)
 		bar(box, 0.26, 0.08, 0.9, 0.5)
 		dot(box, 0.13, 0.5, 0.5)
-	elseif kind == "aim" then
-		ring(box, 0.86, 2)
-		ring(box, 0.42, 1.5)
-		dot(box, 0.12, 0.5, 0.5)
 	elseif kind == "reload" then
-		local _, stroke = ring(box, 0.76, 2.5)
-		new("UIGradient", {
-			Rotation = 0,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(0.72, 0),
-				NumberSequenceKeypoint.new(0.73, 1),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}, stroke)
+		ring(box, 0.76, 2.5)
 		chevron(box, "up", 0.84, 0.36, 0.42)
 	elseif kind == "recon_drone" then
 		bar(box, 0.78, 0.08, 0.5, 0.5, 45)
 		bar(box, 0.78, 0.08, 0.5, 0.5, -45)
-		local body = bar(box, 0.32, 0.32, 0.5, 0.5)
-		round(body, UDim.new(0.25, 0))
 		for _, p in { { 0.2, 0.2 }, { 0.8, 0.2 }, { 0.2, 0.8 }, { 0.8, 0.8 } } do
 			ring(box, 0.26, 1.5, p[1], p[2])
 		end
 	elseif kind == "breach_charge" then
-		local slab = new("Frame", {
-			Size = UDim2.fromScale(0.78, 0.46),
-			Position = UDim2.fromScale(0.5, 0.52),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundTransparency = 1,
-		}, box)
-		round(slab, UDim.new(0.15, 0))
-		new("UIStroke", { Color = WHITE, Thickness = 2 }, slab)
-		dot(box, 0.13, 0.66, 0.52)
-		bar(box, 0.24, 0.08, 0.36, 0.52)
-		bar(box, 0.08, 0.2, 0.5, 0.2)
-	elseif kind == "jump" then
+		bar(box, 0.78, 0.4, 0.5, 0.52)
+	elseif kind == "jump" or kind == "up" then
 		chevron(box, "up", 0.5, 0.42, 0.7)
-		bar(box, 0.6, 0.09, 0.5, 0.84)
-	elseif kind == "crouch" then
-		bar(box, 0.6, 0.09, 0.5, 0.16)
+	elseif kind == "crouch" or kind == "down" then
 		chevron(box, "down", 0.5, 0.58, 0.7)
 	elseif kind == "sprint" then
 		chevron(box, "right", 0.36, 0.5, 0.62)
 		chevron(box, "right", 0.66, 0.5, 0.62)
-	elseif kind == "up" then
-		chevron(box, "up", 0.5, 0.36, 0.7)
-		chevron(box, "up", 0.5, 0.66, 0.7)
-	elseif kind == "down" then
-		chevron(box, "down", 0.5, 0.34, 0.7)
-		chevron(box, "down", 0.5, 0.64, 0.7)
 	elseif kind == "exit" then
 		bar(box, 0.8, 0.1, 0.5, 0.5, 45)
 		bar(box, 0.8, 0.1, 0.5, 0.5, -45)
+	elseif kind == "Primary" or kind == "Secondary" then
+		bar(box, 0.86, 0.22, 0.5, 0.42)
+		bar(box, 0.18, 0.36, 0.42, 0.66, 12)
+	elseif kind == "Melee" then
+		bar(box, 0.8, 0.12, 0.5, 0.5, -35)
 	end
 end
 
-local function iconBox(parent: Instance, kind: string, size: number, y: number): CanvasGroup
-	local box = new("CanvasGroup", {
+local function icon(parent: Instance, kind: string, size: number, y: number, color: Color3?): GuiObject
+	local id = IMG.Icons[ICON_SPRITE[kind] or kind] or ""
+	local wide = kind == "Primary" or kind == "Secondary"
+	if id ~= "" then
+		local image: ImageLabel = new("ImageLabel", {
+			Name = "Icon_" .. kind,
+			Size = if wide then UDim2.fromScale(size * 1.3, size * 0.65) else UDim2.fromScale(size, size),
+			SizeConstraint = if wide then Enum.SizeConstraint.RelativeXY else Enum.SizeConstraint.RelativeYY,
+			Position = UDim2.fromScale(0.5, y),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Image = id,
+			ImageColor3 = color or WHITE,
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = 4,
+		}, parent)
+		return image
+	end
+	local box: CanvasGroup = new("CanvasGroup", {
 		Name = "Icon_" .. kind,
 		Size = UDim2.fromScale(size, size),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		Position = UDim2.fromScale(0.5, y),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
+		GroupColor3 = color or WHITE,
+		ZIndex = 4,
 	}, parent)
-	new("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
-	drawIcon(box, kind)
+	drawFallback(box, kind)
 	return box
+end
+
+local function fadeIcon(target: GuiObject, transparency: number, color: Color3?)
+	if target:IsA("ImageLabel") then
+		target.ImageTransparency = transparency
+		if color then
+			target.ImageColor3 = color
+		end
+	elseif target:IsA("CanvasGroup") then
+		target.GroupTransparency = transparency
+		if color then
+			target.GroupColor3 = color
+		end
+	end
 end
 
 -- Buttons ---------------------------------------------------------------------------------------
 
-local function makeButton(parent: Instance, name: string, size: number, center: Vector2, kinds: { string }, caption: string?, accent: boolean, onPress: (InputObject) -> ()): Button
-	local root: TextButton = new("TextButton", {
+local function makeButton(parent: Instance, name: string, size: number, center: Vector2, kinds: { string }, caption: string?, isRound: boolean, accent: boolean, onPress: (InputObject) -> ()): Button
+	local root: ImageButton = new("ImageButton", {
 		Name = name,
-		Text = "",
+		Image = "",
 		AutoButtonColor = false,
+		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(size, size),
 		Position = UDim2.fromOffset(center.X, center.Y),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = WHITE,
-		BackgroundTransparency = C.ButtonTransparency,
-		BorderSizePixel = 0,
 	}, parent)
-	round(root)
-	local stroke: UIStroke = new("UIStroke", {
-		Color = WHITE,
-		Transparency = 0.72,
-		Thickness = 1.5,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	}, root)
-	local gradient: UIGradient = new("UIGradient", { Rotation = -90, Color = ColorSequence.new(GRAPHITE) }, root)
+	local fill = shape(root, "Fill", if isRound then IMG.CircleFill else IMG.HexFill, 1, nil, UDim.new(if isRound then 0.5 else 0.3, 0))
+	local gradient: UIGradient = new("UIGradient", { Rotation = -90 }, fill.image)
+	local borderId = if isRound then IMG.CircleBorder else IMG.HexBorder
+	local border: ImageLabel? = nil
+	if borderId ~= "" then
+		border = new("ImageLabel", {
+			Name = "Border",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = borderId,
+			ImageColor3 = if accent then ORANGE else BORDER,
+			ZIndex = 2,
+		}, root)
+	else
+		new("UIStroke", { Color = if accent then ORANGE else BORDER, Transparency = 0.35, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, fill.image)
+	end
 	local scale: UIScale = new("UIScale", {}, root)
-	local icons: { [string]: CanvasGroup } = {}
+	local icons: { [string]: GuiObject } = {}
 	for index, kind in kinds do
-		local box = iconBox(root, kind, if caption then 0.42 else 0.5, if caption then 0.42 else 0.5)
-		box.Visible = index == 1
-		icons[kind] = box
+		local i = icon(root, kind, if caption then 0.42 else 0.5, if caption then 0.42 else 0.5, if accent then ORANGE else WHITE)
+		i.Visible = index == 1
+		icons[kind] = i
 	end
 	local label: TextLabel? = nil
 	if caption then
-		label = text(root, "Caption", caption, UDim2.fromScale(0.74, 0.15), UDim2.fromScale(0.5, 0.78), Vector2.new(0.5, 0.5))
+		label = text(root, "Caption", caption, UDim2.fromScale(0.7, 0.14), UDim2.fromScale(0.5, 0.79), Vector2.new(0.5, 0.5))
+		label.ZIndex = 4
 	end
-	local badge = text(root, "Badge", "", UDim2.fromScale(0.62, 0.36), UDim2.fromScale(0.5, 0.44), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
-	badge.ZIndex = 3
+	local badge = text(root, "Badge", "", UDim2.fromScale(0.6, 0.34), UDim2.fromScale(0.5, 0.48), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
+	badge.ZIndex = 5
 	badge.Visible = false
 	local button: Button = {
 		root = root,
+		fill = fill,
+		border = border,
 		scale = scale,
 		gradient = gradient,
-		stroke = stroke,
 		icons = icons,
 		label = label,
 		badge = badge,
@@ -293,9 +373,16 @@ local function makeButton(parent: Instance, name: string, size: number, center: 
 		onPress = onPress,
 	}
 	root.InputBegan:Connect(function(input)
+		-- Only a touch that starts here counts; a drag that slides in arrives in the Change state.
+		if input.UserInputState ~= Enum.UserInputState.Begin then
+			return
+		end
 		local kind = input.UserInputType
-		if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then
-			button.pressed = input
+		if kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1 then
+			return
+		end
+		button.pressed = input
+		if button.available then
 			button.onPress(input)
 		end
 	end)
@@ -318,24 +405,30 @@ end
 
 local function paint(b: Button)
 	local pressed = b.pressed ~= nil and b.available
-	local lit = b.accent or b.active
-	local base = if lit then (if pressed then ORANGE_PRESSED else ORANGE) elseif pressed then GRAPHITE_PRESSED else GRAPHITE
-	b.gradient.Color = sequence(b.progress, base)
-	b.root.BackgroundTransparency = if not b.available then C.DisabledTransparency elseif lit then 0.1 else C.ButtonTransparency
-	b.stroke.Transparency = if lit then 0.45 else 0.72
+	local lit = b.active
+	local fillColor = if lit then (if pressed then ORANGE_PRESSED else ORANGE)
+		elseif pressed then GRAPHITE_PRESSED
+		else GRAPHITE
+	-- The fill is white (sprite) or a white frame; the gradient carries the colour and progress.
+	b.gradient.Color = sequence(b.progress, fillColor)
+	tint(b.fill, WHITE, if not b.available then C.DisabledTransparency elseif lit then 0.08 else C.ButtonTransparency)
+	if b.border and not b.accent then
+		b.border.ImageColor3 = if lit then ORANGE else BORDER
+		b.border.ImageTransparency = if b.available then 0.15 else 0.55
+	end
 	b.scale.Scale = if pressed then 0.9 else 1
 	local fade = if b.available then 0 else 0.55
-	for _, box in b.icons do
-		box.GroupTransparency = fade
+	for _, target in b.icons do
+		fadeIcon(target, fade, if b.accent and not lit then ORANGE elseif b.accent then WHITE else nil)
 	end
 	if b.label then
 		b.label.TextTransparency = fade
 	end
 end
 
-local function showIcon(b: Button, kind: string)
-	for name, box in b.icons do
-		box.Visible = name == kind
+local function showIcon(b: Button, kind: string?)
+	for name, target in b.icons do
+		target.Visible = name == kind
 	end
 end
 
@@ -344,308 +437,327 @@ local function humanoid(): Humanoid?
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
 end
 
--- Hotbar ----------------------------------------------------------------------------------------
+-- Panels: HP, ammo, slot strip --------------------------------------------------------------------
 
-local function shortName(def: Registry.Def): string
-	local name = def.displayName
-	if def.fireMode == "Melee" then
-		return string.upper(string.match(name, "(%S+)$") or name)
+local PANEL_SLICE = Rect.new(16, 16, 80, 32)
+
+local function slash(parent: Instance, x: number, height: number): GuiObject
+	if IMG.Slash ~= "" then
+		return new("ImageLabel", {
+			Name = "Slash",
+			Size = UDim2.fromOffset(height, height),
+			Position = UDim2.new(0, x, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundTransparency = 1,
+			Image = IMG.Slash,
+			ZIndex = 3,
+		}, parent)
 	end
-	return string.upper(string.match(name, "^(%S+)") or name)
+	local label = text(parent, "Slash", "//", UDim2.fromOffset(height, height), UDim2.new(0, x, 0.5, 0), Vector2.new(0, 0.5), ORANGE, FONT_HEAVY)
+	label.ZIndex = 3
+	return label
 end
 
-local function makeCard(parent: Instance, name: string, width: number, order: number, keyHint: string, iconKind: string?): Card
-	local root: TextButton = new("TextButton", {
+local function holder(gui: Instance, name: string, size: Vector2, anchor: Vector2): (Frame, UIScale)
+	local frame: Frame = new("Frame", {
 		Name = name,
-		Text = "",
-		AutoButtonColor = false,
-		LayoutOrder = order,
-		Size = UDim2.fromOffset(width, 46),
-		BackgroundColor3 = GRAPHITE,
-		BackgroundTransparency = 0.4,
-		BorderSizePixel = 0,
-	}, parent)
-	round(root, UDim.new(0, 8))
-	local stroke: UIStroke = new("UIStroke", {
-		Color = WHITE,
-		Transparency = 0.82,
-		Thickness = 1.5,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	}, root)
-	local key = text(root, "Key", keyHint, UDim2.fromOffset(14, 11), UDim2.fromOffset(5, 4), Vector2.zero, MUTED)
-	key.TextXAlignment = Enum.TextXAlignment.Left
-	key.Visible = not touchUI and keyHint ~= ""
-	local icon: CanvasGroup? = nil
-	local label: TextLabel
-	local ammo: TextLabel
-	if iconKind then
-		icon = iconBox(root, iconKind, 0.5, 0.44)
-		label = text(root, "Name", "", UDim2.new(1, -6, 0, 10), UDim2.new(0.5, 0, 1, -4), Vector2.new(0.5, 1), WHITE)
-		ammo = text(root, "Cooldown", "", UDim2.new(1, -8, 0, 20), UDim2.fromScale(0.5, 0.44), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
-		ammo.ZIndex = 3
-	else
-		label = text(root, "Name", "", UDim2.new(1, -22, 0, 11), UDim2.new(1, -5, 0, 4), Vector2.new(1, 0), WHITE)
-		label.TextXAlignment = Enum.TextXAlignment.Right
-		ammo = text(root, "Ammo", "", UDim2.new(1, -10, 0, 19), UDim2.new(0.5, 0, 1, -8), Vector2.new(0.5, 1), WHITE, FONT_HEAVY)
-	end
-	local barFrame: Frame = new("Frame", {
-		Name = "Bar",
-		Size = UDim2.new(1, -12, 0, 3),
-		Position = UDim2.new(0.5, 0, 1, -4),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Color3.fromRGB(50, 54, 64),
-		BorderSizePixel = 0,
-		Visible = false,
-	}, root)
-	local fill: Frame = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, barFrame)
-	return { root = root, stroke = stroke, name = label, ammo = ammo, key = key, bar = barFrame, fill = fill, icon = icon }
-end
-
-local function buildHotbar(gui: ScreenGui)
-	local hotbar = new("Frame", {
-		Name = "Hotbar",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -6),
-		Size = UDim2.fromOffset(314, 68),
+		Size = UDim2.fromOffset(size.X, size.Y),
+		AnchorPoint = anchor,
 		BackgroundTransparency = 1,
 	}, gui)
-	refs.hotbarScale = new("UIScale", {}, hotbar)
-	refs.hotbar = hotbar
+	return frame, new("UIScale", {}, frame)
+end
 
-	-- Health: number chip + bar across the top.
-	local health = new("Frame", {
-		Name = "Health",
-		Size = UDim2.new(1, 0, 0, 14),
-		BackgroundTransparency = 1,
-	}, hotbar)
-	refs.healthText = text(health, "Value", "100", UDim2.fromOffset(30, 14), UDim2.fromOffset(0, 0), Vector2.zero, WHITE, FONT_HEAVY)
-	refs.healthText.TextXAlignment = Enum.TextXAlignment.Left
-	local track = new("Frame", {
-		Size = UDim2.new(1, -34, 0, 7),
-		Position = UDim2.new(0, 34, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = GRAPHITE,
-		BackgroundTransparency = 0.3,
+local function buildPanels(gui: ScreenGui)
+	-- HP
+	local hp, hpScale = holder(gui, "HP", HP_SIZE, Vector2.new(0, 1))
+	refs.hp, refs.hpScale = hp, hpScale
+	shape(hp, "Panel", IMG.Panel, 1, PANEL_SLICE, UDim.new(0, 6))
+	slash(hp, 6, 22)
+	local hpLabel = text(hp, "Label", "HP", UDim2.fromOffset(22, 12), UDim2.fromOffset(30, 6), Vector2.zero, MUTED, FONT_HEAVY)
+	hpLabel.ZIndex = 3
+	refs.hpValue = text(hp, "Value", "100", UDim2.fromOffset(44, 20), UDim2.fromOffset(54, 2), Vector2.zero, WHITE, FONT_HEAVY)
+	refs.hpValue.TextXAlignment = Enum.TextXAlignment.Left
+	refs.hpValue.ZIndex = 3
+	local track: Frame = new("Frame", {
+		Name = "Track",
+		Size = UDim2.new(1, -40, 0, 6),
+		Position = UDim2.new(0, 30, 1, -9),
+		AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = Color3.fromRGB(60, 64, 74),
+		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
-	}, health)
-	round(track, UDim.new(0, 3))
-	refs.healthFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0 }, track)
-	round(refs.healthFill, UDim.new(0, 3))
+		ZIndex = 3,
+	}, hp)
+	refs.hpFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = ORANGE, BorderSizePixel = 0, ZIndex = 4 }, track)
 
-	local row = new("Frame", {
-		Name = "Slots",
-		Size = UDim2.new(1, 0, 0, 46),
-		Position = UDim2.fromOffset(0, 20),
+	-- Ammo
+	local ammo, ammoScale = holder(gui, "Ammo", AMMO_SIZE, Vector2.new(1, 1))
+	refs.ammo, refs.ammoScale = ammo, ammoScale
+	shape(ammo, "Panel", IMG.Panel, 1, PANEL_SLICE, UDim.new(0, 6))
+	slash(ammo, 6, 22)
+	refs.ammoCount = text(ammo, "Count", "30", UDim2.fromOffset(40, 26), UDim2.new(0, 32, 0.5, 0), Vector2.new(0, 0.5), WHITE, FONT_HEAVY)
+	refs.ammoCount.TextXAlignment = Enum.TextXAlignment.Right
+	refs.ammoCount.ZIndex = 3
+	refs.ammoMax = text(ammo, "Max", "/ 30", UDim2.fromOffset(38, 16), UDim2.new(0, 76, 0.5, 2), Vector2.new(0, 0.5), MUTED, FONT_HEAVY)
+	refs.ammoMax.TextXAlignment = Enum.TextXAlignment.Left
+	refs.ammoMax.ZIndex = 3
+	refs.weaponName = text(ammo, "Weapon", "", UDim2.fromOffset(110, 11), UDim2.new(1, -4, 0, -3), Vector2.new(1, 1), ORANGE, FONT_HEAVY)
+	refs.weaponName.TextXAlignment = Enum.TextXAlignment.Right
+	local reloadTrack: Frame = new("Frame", {
+		Size = UDim2.new(1, -16, 0, 3),
+		Position = UDim2.new(0.5, 0, 1, -4),
+		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundTransparency = 1,
-	}, hotbar)
+		ZIndex = 3,
+	}, ammo)
+	refs.reloadFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4 }, reloadTrack)
+
+	-- Slot strip: weapons, then gadgets.
+	local strip, stripScale = holder(gui, "Slots", STRIP_SIZE, Vector2.new(1, 1))
+	refs.strip, refs.stripScale = strip, stripScale
 	new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 4),
-	}, row)
-	for index, slot in Registry.SLOTS do
-		local card = makeCard(row, slot, 66, index, tostring(index), nil)
-		card.root.Activated:Connect(function()
-			InputController.SlotRequested:Fire(slot)
-		end)
-		weaponCards[slot] = card
+	}, strip)
+	local function chip(name: string, order: number, kind: string, key: string): Chip
+		local root: ImageButton = new("ImageButton", {
+			Name = name,
+			Image = "",
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(CHIP.X, CHIP.Y),
+		}, strip)
+		local fill = shape(root, "Fill", IMG.PanelFill, 1, PANEL_SLICE, UDim.new(0, 5))
+		local glyph = icon(root, kind, 0.62, 0.5)
+		local keyLabel = text(root, "Key", key, UDim2.fromOffset(12, 10), UDim2.fromOffset(3, 2), Vector2.zero, MUTED, FONT_HEAVY)
+		keyLabel.ZIndex = 5
+		local value = text(root, "Value", "", UDim2.new(1, -4, 0, 16), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
+		value.ZIndex = 6
+		return { root = root, fill = fill, icon = glyph, key = keyLabel, value = value }
 	end
-	new("Frame", { Name = "Gap", LayoutOrder = 10, Size = UDim2.fromOffset(4, 46), BackgroundTransparency = 1 }, row)
+	for index, slot in Registry.SLOTS do
+		local c = chip(slot, index, slot, tostring(index))
+		c.root.InputBegan:Connect(function(input)
+			if input.UserInputState == Enum.UserInputState.Begin and input.UserInputType == Enum.UserInputType.Touch then
+				InputController.SlotRequested:Fire(slot)
+			end
+		end)
+		weaponChips[slot] = c
+	end
+	new("Frame", { Name = "Gap", LayoutOrder = 10, Size = UDim2.fromOffset(4, CHIP.Y), BackgroundTransparency = 1 }, strip)
 	for index, id in Gadgets.Loadout do
 		local def = Gadgets.get(id)
 		if def then
 			local keyName = string.gsub(def.key.Name, "^%a+%.", "")
-			local card = makeCard(row, id, 46, 10 + index, keyName, id)
-			card.root.Activated:Connect(function()
-				if touchUI then
-					selectedGadget = id -- the GADGET button uses the selected one
-				else
-					GadgetController.use(id)
+			local c = chip(id, 10 + index, id, keyName)
+			c.root.InputBegan:Connect(function(input)
+				if input.UserInputState == Enum.UserInputState.Begin and input.UserInputType == Enum.UserInputType.Touch then
+					selectedGadget = id -- the GADGET hexagon uses the selected one
 				end
 			end)
-			gadgetCards[id] = card
+			gadgetChips[id] = c
 		end
 	end
 
-	-- Keyboard hints for the first seconds after each spawn.
-	if not touchUI then
-		refs.hints = text(gui, "Hints", "RMB aim   R reload   SHIFT sprint   C crouch   SPACE jump   V melee   F inspect", UDim2.fromOffset(560, 14), UDim2.new(0.5, 0, 1, -84), Vector2.new(0.5, 1), MUTED, FONT)
-	end
+	-- Keyboard hints for the first seconds after each spawn (bottom centre is free on desktop).
+	refs.hints = text(gui, "Hints", "RMB aim   R reload   SHIFT sprint   C crouch   SPACE jump   V melee   G drone   Q charge", UDim2.fromOffset(620, 14), UDim2.new(0.5, 0, 1, -26), Vector2.new(0.5, 1), MUTED, FONT)
 end
 
-local function updateHotbar()
+local function shortName(def: Registry.Def): string
+	local name = def.displayName
+	return string.upper(if def.fireMode == "Melee" then (string.match(name, "(%S+)$") or name) else name)
+end
+
+local function updatePanels()
 	local h = humanoid()
 	local hp = if h then math.max(0, h.Health) else 0
 	local maxHp = if h and h.MaxHealth > 0 then h.MaxHealth else 100
-	refs.healthText.Text = tostring(math.ceil(hp))
-	refs.healthFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
-	refs.healthFill.BackgroundColor3 = if hp <= maxHp * 0.25 then RED else GREEN
+	refs.hpValue.Text = tostring(math.ceil(hp))
+	refs.hpFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
+	refs.hpFill.BackgroundColor3 = if hp <= maxHp * 0.25 then RED else ORANGE
 
 	local equipped = WeaponController.equippedSlot()
-	for slot, card in weaponCards do
-		local def, ammo, reload = WeaponController.slotInfo(slot :: Registry.Slot)
+	local def, ammo, reload = WeaponController.slotInfo(equipped)
+	if def and def.fireMode ~= "Melee" then
+		refs.ammoCount.Text = tostring(ammo)
+		refs.ammoCount.TextColor3 = if ammo <= math.floor(def.magazine / 4) then Config.Colors.Warning else WHITE
+		refs.ammoMax.Text = "/ " .. def.magazine
+	else
+		refs.ammoCount.Text = "—"
+		refs.ammoCount.TextColor3 = WHITE
+		refs.ammoMax.Text = ""
+	end
+	refs.weaponName.Text = if def then shortName(def) else ""
+	refs.weaponName.Visible = not touchUI() -- on phones the orange slot chip already says which gun
+	refs.reloadFill.Size = UDim2.fromScale(reload or 0, 1)
+
+	local showKeys = not touchUI()
+	for slot, c in weaponChips do
+		local slotDef = WeaponController.slotInfo(slot :: Registry.Slot)
 		local isEquipped = slot == equipped
-		card.root.Visible = def ~= nil
-		if def then
-			card.name.Text = shortName(def)
-			if def.fireMode == "Melee" then
-				card.ammo.Text = "MELEE"
-				card.ammo.TextColor3 = WHITE
-			else
-				card.ammo.Text = string.format("%d / %d", ammo, def.magazine)
-				card.ammo.TextColor3 = if ammo <= math.floor(def.magazine / 4) then Config.Colors.Warning else WHITE
-			end
-			card.bar.Visible = reload ~= nil
-			if reload then
-				card.fill.Size = UDim2.fromScale(reload, 1)
-			end
-		end
-		card.stroke.Color = if isEquipped then ORANGE else WHITE
-		card.stroke.Transparency = if isEquipped then 0 else 0.82
-		card.stroke.Thickness = if isEquipped then 2 else 1.5
-		card.name.TextColor3 = if isEquipped then ORANGE else MUTED
-		card.root.BackgroundTransparency = if isEquipped then 0.18 else 0.45
+		c.root.Visible = slotDef ~= nil
+		tint(c.fill, if isEquipped then ORANGE_DIM else GRAPHITE, if isEquipped then 0.05 else 0.25)
+		fadeIcon(c.icon, if isEquipped then 0 else 0.3, if isEquipped then ORANGE else WHITE)
+		c.key.Visible = showKeys
 	end
-	for id, card in gadgetCards do
-		local def = Gadgets.get(id)
+	for id, c in gadgetChips do
 		local left = GadgetController.cooldownLeft(id)
-		local selected = touchUI and id == selectedGadget
-		card.name.Text = if def then def.short else id
-		card.ammo.Text = if left > 0 then tostring(math.ceil(left)) else ""
-		if card.icon then
-			card.icon.GroupTransparency = if left > 0 then 0.75 else 0
-		end
-		card.stroke.Color = if selected then ORANGE else WHITE
-		card.stroke.Transparency = if selected then 0 else 0.82
-		card.name.TextColor3 = if selected then ORANGE else MUTED
-		card.root.BackgroundTransparency = if left > 0 then 0.6 else 0.4
+		local selected = touchUI() and id == selectedGadget
+		c.value.Text = if left > 0 then tostring(math.ceil(left)) else ""
+		tint(c.fill, if selected then ORANGE_DIM else GRAPHITE, if left > 0 then 0.5 else 0.25)
+		fadeIcon(c.icon, if left > 0 then 0.75 else 0, if selected then ORANGE else WHITE)
+		c.key.Visible = showKeys
 	end
-	if refs.hints then
-		refs.hints.Visible = os.clock() - spawnedAt < C.DesktopHintSeconds
+	refs.hints.Visible = not touchUI() and os.clock() - spawnedAt < C.DesktopHintSeconds
+end
+
+-- Touch: joystick and the right cluster -----------------------------------------------------------
+
+local function releaseStick()
+	stickInput = nil
+	stickValue = Vector2.zero
+	InputController.setStick(Vector2.zero)
+	if refs.knob then
+		refs.knob.Position = UDim2.fromScale(0.5, 0.5)
 	end
 end
 
--- Touch: on-foot cluster ------------------------------------------------------------------------
-
-local function buildFootTouch(gui: ScreenGui)
-	local S = C.ButtonSize
-	local F = C.FireSize
-	local cluster = new("Frame", {
-		Name = "Cluster",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -10, 1, -6),
-		Size = UDim2.fromOffset(250, 280),
+local function buildJoystick(gui: ScreenGui)
+	local hit, scale = holder(gui, "Joystick", Vector2.new(JOY_HIT, JOY_HIT), Vector2.new(0, 1))
+	refs.joy, refs.joyScale = hit, scale
+	local area: ImageButton = new("ImageButton", {
+		Name = "Area",
+		Image = "",
+		AutoButtonColor = false,
 		BackgroundTransparency = 1,
-	}, gui)
-	refs.clusterScale = new("UIScale", {}, cluster)
-	refs.cluster = cluster
-
-	-- FIRE: a plain (non-sinking) Frame so the default camera keeps turning with the firing thumb.
-	local fireCenter = Vector2.new(158, 130)
-	local fire = new("Frame", {
-		Name = "FirePad",
-		Active = false,
-		Size = UDim2.fromOffset(F, F),
-		Position = UDim2.fromOffset(fireCenter.X, fireCenter.Y),
+		Size = UDim2.fromScale(1, 1),
+	}, hit)
+	local baseSize = C.JoystickSize
+	local base: ImageLabel = new("ImageLabel", {
+		Name = "Base",
+		Size = UDim2.fromOffset(baseSize, baseSize),
+		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = ORANGE,
-		BackgroundTransparency = 0.12,
-		BorderSizePixel = 0,
-	}, cluster)
-	round(fire)
-	refs.fireStroke = new("UIStroke", { Color = WHITE, Transparency = 0.5, Thickness = 2 }, fire)
-	refs.fireScale = new("UIScale", {}, fire)
-	iconBox(fire, "fire", 0.4, 0.42)
-	text(fire, "Caption", "FIRE", UDim2.fromScale(0.5, 0.13), UDim2.fromScale(0.5, 0.76), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
-	refs.fire = fire
-
-	-- Around FIRE: AIM, RELOAD and GADGET above, JUMP and CROUCH below.
-	local radius = F / 2 + S / 2 + 10
-	local function around(degrees: number): Vector2
-		local a = math.rad(degrees)
-		return fireCenter + Vector2.new(math.cos(a) * radius, -math.sin(a) * radius)
+		BackgroundColor3 = GRAPHITE,
+		BackgroundTransparency = if IMG.JoystickBase ~= "" then 1 else 0.5,
+		Image = IMG.JoystickBase,
+		ImageTransparency = 0.1,
+	}, hit)
+	if IMG.JoystickBase == "" then
+		round(base)
+		new("UIStroke", { Color = BORDER, Transparency = 0.5, Thickness = 2 }, base)
 	end
-	refs.aim = makeButton(cluster, "Aim", S, around(172), { "aim" }, "AIM", false, function()
+	local knob: ImageLabel = new("ImageLabel", {
+		Name = "Knob",
+		Size = UDim2.fromOffset(baseSize * 0.42, baseSize * 0.42),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(170, 174, 182),
+		BackgroundTransparency = if IMG.JoystickKnob ~= "" then 1 else 0.1,
+		Image = IMG.JoystickKnob,
+		ZIndex = 2,
+	}, hit)
+	if IMG.JoystickKnob == "" then
+		round(knob)
+	end
+	refs.knob = knob
+
+	local function track(input: InputObject)
+		local center = base.AbsolutePosition + base.AbsoluteSize / 2
+		local radius = math.max(1, base.AbsoluteSize.X / 2)
+		local offset = Vector2.new(input.Position.X, input.Position.Y) - center
+		local clamped = if offset.Magnitude > radius then offset.Unit * radius else offset
+		local value = clamped / radius
+		if value.Magnitude < C.JoystickDeadzone then
+			value = Vector2.zero
+		end
+		stickValue = value
+		InputController.setStick(value)
+		local s = math.max(0.01, scale.Scale) -- knob offsets are in unscaled holder pixels
+		knob.Position = UDim2.new(0.5, clamped.X / s, 0.5, clamped.Y / s)
+	end
+	area.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch and input.UserInputState == Enum.UserInputState.Begin and stickInput == nil then
+			stickInput = input
+			track(input)
+		end
+	end)
+	UserInputService.TouchMoved:Connect(function(input)
+		if input == stickInput then
+			track(input)
+		end
+	end)
+end
+
+local function buildCluster(gui: ScreenGui)
+	local S = C.ButtonSize
+	local cluster, scale = holder(gui, "Cluster", CLUSTER, Vector2.new(1, 1))
+	refs.cluster, refs.clusterScale = cluster, scale
+
+	-- FIRE: sinks its touch; that touch turns the camera through CameraController.addLook.
+	refs.fire = makeButton(cluster, "Fire", C.FireSize, Vector2.new(130, 165), { "fire" }, nil, true, true, function(input)
+		fireTouches[input] = true
+		InputController.addTouchFire(input)
+	end)
+	refs.aim = makeButton(cluster, "Aim", S, Vector2.new(110, 82), { "aim" }, "AIM", false, false, function()
 		InputController.toggleTouchAim()
 	end)
-	refs.reload = makeButton(cluster, "Reload", S, around(128), { "reload" }, "RELOAD", false, function()
+	refs.reload = makeButton(cluster, "Reload", S, Vector2.new(196, 104), { "reload" }, "RELOAD", false, false, function()
 		InputController.ReloadRequested:Fire()
 	end)
-	refs.gadget = makeButton(cluster, "Gadget", S, around(82), Gadgets.Loadout, "GADGET", false, function()
+	refs.gadget = makeButton(cluster, "Gadget", S, Vector2.new(205, 32), Gadgets.Loadout, nil, false, false, function()
 		GadgetController.use(selectedGadget)
 	end)
-	refs.jump = makeButton(cluster, "Jump", S, around(-58), { "jump" }, "JUMP", false, function()
+	refs.crouch = makeButton(cluster, "Crouch", S, Vector2.new(44, 150), { "crouch" }, "CROUCH", false, false, function()
+		InputController.setCrouch(not InputController.isCrouching())
+	end)
+	refs.jump = makeButton(cluster, "Jump", S, Vector2.new(66, 226), { "jump" }, "JUMP", false, false, function()
 		local h = humanoid()
 		if h and h.Health > 0 then
 			InputController.setCrouch(false)
 			h.Jump = true
 		end
 	end)
-	refs.crouch = makeButton(cluster, "Crouch", S, around(-122), { "crouch" }, "CROUCH", false, function()
-		InputController.setCrouch(not InputController.isCrouching())
-	end)
-
-	-- SPRINT above the Roblox thumbstick (placed by placeSprint once the thumbstick exists).
-	local holder = new("Frame", {
-		Name = "SprintHolder",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 70, 1, -150),
-		Size = UDim2.fromOffset(S, S),
-		BackgroundTransparency = 1,
-	}, gui)
-	refs.sprintScale = new("UIScale", {}, holder)
-	refs.sprintHolder = holder
-	refs.sprint = makeButton(holder, "Sprint", S, Vector2.new(S / 2, S / 2), { "sprint" }, "SPRINT", false, function()
+	refs.sprint = makeButton(cluster, "Sprint", S, Vector2.new(208, 222), { "sprint" }, "SPRINT", false, false, function()
 		InputController.toggleTouchSprint()
 	end)
 
-	-- The touch that starts on the FIRE pad holds the trigger until it lifts.
-	UserInputService.TouchStarted:Connect(function(input, processed)
-		if processed or InputController.mode() ~= "Foot" or not cluster.Visible then
-			return
-		end
-		local playerGui = player:FindFirstChildOfClass("PlayerGui")
-		if playerGui == nil then
-			return
-		end
-		for _, hit in playerGui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y) do
-			if hit == fire or hit:IsDescendantOf(fire) then
-				firePress = input
-				InputController.setTouchFire(input)
-				return
-			end
+	UserInputService.TouchMoved:Connect(function(input)
+		if fireTouches[input] then
+			CameraController.addLook(Vector2.new(input.Delta.X, input.Delta.Y))
 		end
 	end)
 end
 
--- Touch / keyboard: drone layout ----------------------------------------------------------------
+-- Drone layout ----------------------------------------------------------------------------------
 
 local function bracket(parent: Instance, anchor: Vector2, position: UDim2)
-	local holder = new("Frame", {
+	local frame = new("Frame", {
 		Size = UDim2.fromOffset(26, 26),
 		AnchorPoint = anchor,
 		Position = position,
 		BackgroundTransparency = 1,
 	}, parent)
-	local horizontal = if anchor.X == 0 then 0 else 1
-	local vertical = if anchor.Y == 0 then 0 else 1
 	new("Frame", {
 		Size = UDim2.new(1, 0, 0, 2),
-		Position = UDim2.fromScale(0, vertical),
-		AnchorPoint = Vector2.new(0, vertical),
+		Position = UDim2.fromScale(0, anchor.Y),
+		AnchorPoint = Vector2.new(0, anchor.Y),
 		BackgroundColor3 = WHITE,
 		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
-	}, holder)
+	}, frame)
 	new("Frame", {
 		Size = UDim2.new(0, 2, 1, 0),
-		Position = UDim2.fromScale(horizontal, 0),
-		AnchorPoint = Vector2.new(horizontal, 0),
+		Position = UDim2.fromScale(anchor.X, 0),
+		AnchorPoint = Vector2.new(anchor.X, 0),
 		BackgroundColor3 = WHITE,
 		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
-	}, holder)
+	}, frame)
 end
 
 local function buildDrone(gui: ScreenGui)
@@ -656,8 +768,6 @@ local function buildDrone(gui: ScreenGui)
 		Visible = false,
 	}, gui)
 	refs.droneLayer = layer
-
-	-- Camera-feed framing: corner brackets and a centre reticle.
 	bracket(layer, Vector2.new(0, 0), UDim2.fromOffset(18, 76))
 	bracket(layer, Vector2.new(1, 0), UDim2.new(1, -18, 0, 76))
 	bracket(layer, Vector2.new(0, 1), UDim2.new(0, 18, 1, -18))
@@ -673,88 +783,67 @@ local function buildDrone(gui: ScreenGui)
 	bracket(reticle, Vector2.new(1, 0), UDim2.fromScale(1, 0))
 	bracket(reticle, Vector2.new(0, 1), UDim2.fromScale(0, 1))
 	bracket(reticle, Vector2.new(1, 1), UDim2.fromScale(1, 1))
-	dot(reticle, 0.06, 0.5, 0.5).SizeConstraint = Enum.SizeConstraint.RelativeYY
+	new("Frame", {
+		Size = UDim2.fromOffset(4, 4),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+	}, reticle)
 
-	-- RECON FEED header with the battery.
-	local header = new("Frame", {
-		Name = "Header",
-		Size = UDim2.fromOffset(214, 52),
-		Position = UDim2.fromOffset(16, 12),
-		BackgroundColor3 = GRAPHITE,
-		BackgroundTransparency = 0.3,
+	-- RECON FEED panel with the battery.
+	local header, headerScale = holder(layer, "Header", Vector2.new(184, 48), Vector2.new(0, 1))
+	refs.droneHeader, refs.droneHeaderScale = header, headerScale
+	shape(header, "Panel", IMG.Panel, 1, PANEL_SLICE, UDim.new(0, 6))
+	refs.recDot = new("Frame", {
+		Size = UDim2.fromOffset(8, 8),
+		Position = UDim2.fromOffset(12, 13),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = RED,
 		BorderSizePixel = 0,
-	}, layer)
-	round(header, UDim.new(0, 8))
-	refs.recDot = dot(header, 0, 0, 0)
-	refs.recDot.Size = UDim2.fromOffset(9, 9)
-	refs.recDot.Position = UDim2.fromOffset(16, 16)
-	refs.recDot.BackgroundColor3 = RED
-	local title = text(header, "Title", "RECON FEED", UDim2.fromOffset(120, 16), UDim2.fromOffset(28, 8), Vector2.zero, WHITE, FONT_HEAVY)
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	local batteryLabel = text(header, "BatteryLabel", "BATTERY", UDim2.fromOffset(56, 11), UDim2.fromOffset(12, 32), Vector2.zero, MUTED)
-	batteryLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local track = new("Frame", {
-		Size = UDim2.fromOffset(100, 8),
-		Position = UDim2.fromOffset(72, 33),
-		BackgroundColor3 = Color3.fromRGB(50, 54, 64),
-		BorderSizePixel = 0,
+		ZIndex = 3,
 	}, header)
-	round(track, UDim.new(0, 3))
-	refs.batteryFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0 }, track)
-	round(refs.batteryFill, UDim.new(0, 3))
-	refs.batteryText = text(header, "Percent", "100%", UDim2.fromOffset(34, 12), UDim2.new(1, -8, 0, 31), Vector2.new(1, 0), WHITE)
+	round(refs.recDot)
+	local title = text(header, "Title", "RECON FEED", UDim2.fromOffset(120, 14), UDim2.fromOffset(26, 6), Vector2.zero, WHITE, FONT_HEAVY)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.ZIndex = 3
+	local battery = text(header, "BatteryLabel", "BATTERY", UDim2.fromOffset(50, 10), UDim2.fromOffset(12, 28), Vector2.zero, MUTED, FONT_HEAVY)
+	battery.TextXAlignment = Enum.TextXAlignment.Left
+	battery.ZIndex = 3
+	local track: Frame = new("Frame", {
+		Size = UDim2.fromOffset(84, 6),
+		Position = UDim2.fromOffset(64, 30),
+		BackgroundColor3 = Color3.fromRGB(60, 64, 74),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, header)
+	refs.batteryFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = ORANGE, BorderSizePixel = 0, ZIndex = 4 }, track)
+	refs.batteryText = text(header, "Percent", "100%", UDim2.fromOffset(30, 11), UDim2.new(1, -6, 0, 27), Vector2.new(1, 0), WHITE, FONT_HEAVY)
 	refs.batteryText.TextXAlignment = Enum.TextXAlignment.Right
+	refs.batteryText.ZIndex = 3
 
-	if touchUI then
-		local D = C.DroneButtonSize
-		local cluster = new("Frame", {
-			Name = "DroneCluster",
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -10, 1, -8),
-			Size = UDim2.fromOffset(220, 240),
-			BackgroundTransparency = 1,
-		}, layer)
-		refs.droneScale = new("UIScale", {}, cluster)
-		refs.up = makeButton(cluster, "Up", D, Vector2.new(166, 64), { "up" }, "UP", false, function(input)
-			InputController.setTouchClimb(1, input)
-		end)
-		refs.down = makeButton(cluster, "Down", D, Vector2.new(166, 160), { "down" }, "DOWN", false, function(input)
-			InputController.setTouchClimb(-1, input)
-		end)
-		refs.exit = makeButton(cluster, "Exit", C.ButtonSize, Vector2.new(70, 176), { "exit" }, "EXIT", false, function()
-			DroneController.exit()
-		end)
-	else
-		text(layer, "Hints", "WASD move    SPACE up    CTRL down    MOUSE look    G exit", UDim2.fromOffset(520, 16), UDim2.new(0.5, 0, 1, -22), Vector2.new(0.5, 1), WHITE, FONT)
-	end
-end
-
-local function updateDrone()
-	local battery = DroneController.battery()
-	refs.batteryFill.Size = UDim2.fromScale(battery, 1)
-	refs.batteryFill.BackgroundColor3 = if battery <= 0.25 then RED else GREEN
-	refs.batteryText.Text = string.format("%d%%", math.floor(battery * 100 + 0.5))
-	refs.recDot.BackgroundTransparency = if os.clock() % 1 < 0.6 then 0 else 0.8
+	local cluster, scale = holder(layer, "DroneCluster", Vector2.new(240, 240), Vector2.new(1, 1))
+	refs.droneCluster, refs.droneScale = cluster, scale
+	local D = C.DroneButtonSize
+	refs.up = makeButton(cluster, "Up", D, Vector2.new(182, 66), { "up" }, "UP", false, false, function(input)
+		InputController.setTouchClimb(1, input)
+	end)
+	refs.down = makeButton(cluster, "Down", D, Vector2.new(182, 158), { "down" }, "DOWN", false, false, function(input)
+		InputController.setTouchClimb(-1, input)
+	end)
+	refs.exit = makeButton(cluster, "Exit", C.ButtonSize, Vector2.new(92, 186), { "exit" }, "EXIT", false, false, function()
+		DroneController.exit()
+	end)
+	refs.droneHints = text(layer, "Hints", "WASD move    SPACE up    CTRL down    MOUSE look    G exit", UDim2.fromOffset(520, 16), UDim2.new(0.5, 0, 1, -22), Vector2.new(0.5, 1), WHITE, FONT)
 end
 
 -- Layout ----------------------------------------------------------------------------------------
-
-local function hideDefaultJump()
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local touchGui = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
-	local frame = if touchGui then touchGui:FindFirstChild("TouchControlFrame") else nil
-	local jump = if frame then frame:FindFirstChild("JumpButton") else nil
-	if jump and jump:IsA("GuiObject") and jump.Visible then
-		jump.Visible = false -- our JUMP sits in the right cluster
-	end
-	return frame
-end
 
 local function scaleFor(): number
 	local camera = workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(844, 390)
 	local short = math.min(size.X, size.Y)
-	if touchUI then
+	if touchUI() then
 		return math.clamp(short / C.BaseShortSide, C.MinScale, C.MaxScale)
 	end
 	return C.DesktopScale * math.clamp(short / 800, 0.9, 1.3)
@@ -762,65 +851,73 @@ end
 
 local function layout()
 	local u = scaleFor()
-	refs.hotbarScale.Scale = if touchUI then u * 0.9 else u
-	if touchUI then
-		refs.clusterScale.Scale = u
-		refs.sprintScale.Scale = u
-		if refs.droneScale then
-			refs.droneScale.Scale = u
+	for _, key in { "hpScale", "ammoScale", "stripScale", "joyScale", "clusterScale", "droneScale", "droneHeaderScale" } do
+		if refs[key] then
+			refs[key].Scale = u
 		end
+	end
+	if touchUI() then
+		local joyRight = 10 + JOY_HIT * u
+		refs.joy.Position = UDim2.new(0, 10, 1, -8)
+		refs.hp.Position = UDim2.new(0, joyRight + 6, 1, -12)
+		local clusterLeft = 8 + CLUSTER.X * u + 8
+		refs.ammo.Position = UDim2.new(1, -clusterLeft, 1, -12)
+		refs.strip.Position = UDim2.new(1, -clusterLeft, 1, -(12 + AMMO_SIZE.Y * u + 14))
+		refs.cluster.Position = UDim2.new(1, -8, 1, -6)
+		refs.droneCluster.Position = UDim2.new(1, -8, 1, -6)
+		refs.droneHeader.AnchorPoint = Vector2.new(0, 1)
+		refs.droneHeader.Position = UDim2.new(0, 14, 1, -(8 + JOY_HIT * u + 8))
+	else
+		refs.hp.Position = UDim2.new(0, 24, 1, -24)
+		refs.ammo.Position = UDim2.new(1, -24, 1, -24)
+		refs.strip.Position = UDim2.new(1, -24, 1, -(24 + AMMO_SIZE.Y * u + 16))
+		refs.droneHeader.AnchorPoint = Vector2.new(0, 0)
+		refs.droneHeader.Position = UDim2.fromOffset(16, 16)
 	end
 end
 
--- Sprint goes just above the thumbstick, wherever the default controls put it.
-local function placeSprint(controlFrame: Instance?)
-	local holder = refs.sprintHolder
-	if holder == nil then
-		return
-	end
-	local u = scaleFor()
-	local stick = if controlFrame then controlFrame:FindFirstChild("ThumbstickFrame") else nil
-	local layerAbs = refs.gui.AbsolutePosition
-	if stick and stick:IsA("GuiObject") and stick.AbsoluteSize.X > 0 then
-		local x = stick.AbsolutePosition.X + stick.AbsoluteSize.X / 2 - layerAbs.X
-		local y = stick.AbsolutePosition.Y - (C.ButtonSize * u) / 2 - 16 * u - layerAbs.Y
-		holder.Position = UDim2.fromOffset(x, y)
-	else
-		holder.Position = UDim2.new(0, 70 * u, 1, -165 * u)
-	end
+-- The Roblox thumbstick and jump button make way for ours while the touch layout is showing.
+local function setDefaultTouchControls(enabled: boolean)
+	pcall(function()
+		GuiService.TouchControlsEnabled = enabled
+	end)
 end
 
 -- Per frame -------------------------------------------------------------------------------------
 
-local function update(dt: number)
+local function update()
 	local mode = InputController.mode()
 	local onFoot = mode == "Foot"
-	refs.hotbar.Visible = onFoot
+	local touch = touchUI()
+	local alive = WeaponController.isAlive()
+	refs.hp.Visible = onFoot
+	refs.ammo.Visible = onFoot
+	refs.strip.Visible = onFoot
 	refs.droneLayer.Visible = not onFoot
+	refs.joy.Visible = touch
+	refs.cluster.Visible = touch and onFoot
+	refs.droneCluster.Visible = touch
+	refs.droneHints.Visible = not touch
 	HudController.setDroneMode(not onFoot)
+
 	if onFoot then
-		updateHotbar()
+		updatePanels()
 	else
-		updateDrone()
+		refs.hints.Visible = false
+		local battery = DroneController.battery()
+		refs.batteryFill.Size = UDim2.fromScale(battery, 1)
+		refs.batteryFill.BackgroundColor3 = if battery <= 0.25 then RED else ORANGE
+		refs.batteryText.Text = string.format("%d%%", math.floor(battery * 100 + 0.5))
+		refs.recDot.BackgroundTransparency = if os.clock() % 1 < 0.6 then 0 else 0.8
 	end
 
-	if touchUI then
-		refs.cluster.Visible = onFoot
-		refs.sprintHolder.Visible = onFoot
-		local alive = WeaponController.isAlive()
+	if touch then
 		local def = WeaponController.equippedDef()
 		local gun = def ~= nil and def.fireMode ~= "Melee"
-
-		-- FIRE pad
-		local held = InputController.touchFireInput()
-		if held == nil then
-			firePress = nil
-		end
-		local reloading = WeaponController.reloadProgress() ~= nil
-		refs.fireScale.Scale = if held then 0.93 else 1
-		refs.fire.BackgroundColor3 = if held then ORANGE_PRESSED else ORANGE
-		refs.fire.BackgroundTransparency = if alive and not reloading then 0.12 else 0.5
-		refs.fireStroke.Transparency = if held then 0.1 else 0.5
+		local fire: Button = refs.fire
+		fire.available = alive
+		fire.active = InputController.isTouchFiring()
+		fire.progress = WeaponController.reloadProgress()
 
 		local aim: Button = refs.aim
 		aim.available = alive and gun
@@ -828,21 +925,14 @@ local function update(dt: number)
 		local reload: Button = refs.reload
 		reload.progress = WeaponController.reloadProgress()
 		reload.available = WeaponController.canReload() or reload.progress ~= nil
-		reload.active = false
 		local gadget: Button = refs.gadget
 		local gadgetDef = Gadgets.get(selectedGadget)
 		local left = GadgetController.cooldownLeft(selectedGadget)
-		showIcon(gadget, selectedGadget)
+		showIcon(gadget, if left > 0 then nil else selectedGadget)
 		gadget.available = alive and left <= 0
 		gadget.progress = if left > 0 and gadgetDef then 1 - left / gadgetDef.cooldown else nil
 		gadget.badge.Visible = left > 0
 		gadget.badge.Text = tostring(math.ceil(left))
-		if gadget.label then
-			gadget.label.Text = if gadgetDef then gadgetDef.short else "GADGET"
-		end
-		for _, box in gadget.icons do
-			box.Visible = box.Visible and left <= 0
-		end
 		local jump: Button = refs.jump
 		jump.available = alive
 		if jump.pressed and alive then
@@ -856,17 +946,9 @@ local function update(dt: number)
 		crouch.active = InputController.isCrouching()
 		local sprint: Button = refs.sprint
 		sprint.available = alive
-		sprint.active = InputController.isTouchSprint()
-		if refs.up then
-			refs.up.active = InputController.droneVertical() > 0
-			refs.down.active = InputController.droneVertical() < 0
-		end
-
-		slowClock -= dt
-		if slowClock <= 0 then
-			slowClock = 0.5
-			placeSprint(hideDefaultJump())
-		end
+		sprint.active = InputController.isSprintHeld()
+		refs.up.active = InputController.droneVertical() > 0
+		refs.down.active = InputController.droneVertical() < 0
 	end
 	for _, b in buttons do
 		if b.pressed and (b.pressed.UserInputState == Enum.UserInputState.End or b.pressed.UserInputState == Enum.UserInputState.Cancel) then
@@ -876,23 +958,51 @@ local function update(dt: number)
 	end
 end
 
+-- Moves the character from our joystick, after the default control script has run.
+local function stickStep()
+	if not touchUI() or InputController.mode() ~= "Foot" then
+		return
+	end
+	local moving = stickValue.Magnitude > 0
+	if moving or stickWasMoving then
+		player:Move(Vector3.new(stickValue.X, 0, stickValue.Y), true)
+	end
+	stickWasMoving = moving
+end
+
 function ControlsController.start()
 	local gui: ScreenGui = new("ScreenGui", {
 		Name = "BlacklineControls",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = false,
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = 6,
 	})
 	refs.gui = gui
-	buildHotbar(gui)
-	if touchUI then
-		buildFootTouch(gui)
-	end
+	buildPanels(gui)
+	buildJoystick(gui)
+	buildCluster(gui)
 	buildDrone(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
-	layout()
 
+	local function refreshMode()
+		setDefaultTouchControls(not touchUI())
+		layout()
+	end
+	refreshMode()
+	-- Touch laptops, tablets with keyboards and Chromebooks switch layouts with the last input.
+	UserInputService.LastInputTypeChanged:Connect(function(kind)
+		local wasTouch = lastTouch
+		if kind == Enum.UserInputType.Touch then
+			lastTouch = touchCapable
+		elseif kind == Enum.UserInputType.Keyboard or kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseMovement then
+			lastTouch = false
+		end
+		if lastTouch ~= wasTouch then
+			refreshMode()
+		end
+	end)
 	local function watchCamera()
 		local camera = workspace.CurrentCamera
 		if camera then
@@ -909,19 +1019,22 @@ function ControlsController.start()
 				b.pressed = nil
 			end
 		end
-		if input == firePress then
-			firePress = nil
+		fireTouches[input] = nil
+		if input == stickInput then
+			releaseStick()
 		end
 	end
 	UserInputService.InputEnded:Connect(release)
 	UserInputService.TouchEnded:Connect(release)
-	-- Mode changes and the Roblox menu clear held inputs in InputController; drop the pressed
-	-- looks with them so nothing appears stuck.
+	-- Mode changes, the Roblox menu and respawns clear held inputs in InputController; drop the
+	-- pressed looks, the FIRE touches and the stick with them so nothing appears stuck.
 	local function releaseAll()
 		for _, b in buttons do
 			b.pressed = nil
 		end
-		firePress = nil
+		table.clear(fireTouches)
+		CameraController.clearLook()
+		releaseStick()
 	end
 	InputController.ModeChanged:Connect(releaseAll)
 	GuiService.MenuOpened:Connect(releaseAll)
@@ -929,6 +1042,7 @@ function ControlsController.start()
 		spawnedAt = os.clock()
 		releaseAll()
 	end)
+	RunService:BindToRenderStep("BlacklineStick", Enum.RenderPriority.Input.Value + 1, stickStep)
 	RunService.RenderStepped:Connect(update)
 end
 

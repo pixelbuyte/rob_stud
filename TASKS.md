@@ -43,6 +43,24 @@ The plan and its reasons are in `DEVELOPMENT.md`. Each asset has its own 12-step
 
 ## Done
 
+* 2026-11-29 (main): player controls rework (BLACKLINE Player Controls Build System).
+  * Touch layout: thumbstick bottom left with SPRINT above it. Large orange FIRE pad that keeps turning the camera
+    with the firing thumb. AIM (toggle), RELOAD and GADGET around FIRE, JUMP and CROUCH below; the default jump is
+    hidden.
+  * Hotbar on every platform: health, weapon slots with ammo, gadget cooldowns; key hints on desktop.
+  * Crouch (C / B / touch): client camera drop and slower movement. Other players don't see the pose yet.
+  * The Recon Drone is now piloted: Scriptable camera, stick or WASD moves, drag or mouse looks, UP/DOWN/EXIT, and a
+    RECON FEED battery bar. The server validates speed, range, ceiling and walls.
+  * Verified in Studio (desktop, and the iPhone 17 Pro emulator):
+    * fire while dragging turns the view;
+    * a drag across AIM no longer triggers it (fixed after the test);
+    * drone launch, climb, look and exit;
+    * drone shot down returns to on foot;
+    * death while flying respawns cleanly (camera, jump and walk speed restored);
+    * the mode change clears aim.
+  * Not verified on a device: menu-while-firing (code path only) and real-phone performance.
+  * Screenshots and asset contact sheets are in `docs/blackline/showcase/`.
+
 * 2026-11-29 (main): two-player Studio test passed: weapons, weapon switching, and breached-wall state and collision synced between clients. Gun wobble fixed. Published to Roblox at the owner's request (place version 48).
 
 * 2026-11-28 (main): data-driven weapon framework. `src/shared/Weapons/` holds Registry (5 guns + 2 melee), ProxyRigs,

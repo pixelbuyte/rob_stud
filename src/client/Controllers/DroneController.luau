@@ -8,7 +8,9 @@
 --   * the left stick / WASD fly horizontally (read from the default controls), UP / DOWN, Space /
 --     Ctrl or the triggers climb;
 --   * the predicted pose goes to the server on DroneControl at ~20 Hz; the server validates it and
---     writes Correct when it had to clamp, and the client snaps there.
+--     writes Correct + CorrectSeq when it had to clamp, and the client snaps there. Prediction
+--     uses the radius and map bounds the server publishes on the drone, and the same sweep rule,
+--     so an honest pilot rarely gets corrected.
 -- EXIT (button, G, pad B), an empty battery, the drone being shot down, or the pilot dying all
 -- restore the on-foot camera and controls. Dying goes through the normal respawn.
 
@@ -31,7 +33,11 @@ local player = Players.LocalPlayer
 local DroneController = {}
 
 local RENDER_NAME = "BlacklineDronePilot"
-local CLIENT_RADIUS = 0.8
+-- Collision radius until the drone's "Radius" attribute arrives (GadgetSystem.DRONE_RADIUS). It must
+-- not be larger than the server's: the server stops the drone that close to walls, and a bigger
+-- client sphere would start inside them, where shapecasts don't see them.
+local DEFAULT_RADIUS = 0.6
+local SURFACE_GAP = 0.05 -- same as the server: a blocked move stops this far short of the surface
 local SEND_INTERVAL = 1 / 20
 local MAX_PITCH = math.rad(60)
 local MIN_PITCH = math.rad(-80)
@@ -53,6 +59,9 @@ local hidden: { BasePart } = {}
 local controls: any = nil
 local params: RaycastParams? = nil
 local paramsClock = 0
+local radius = DEFAULT_RADIUS
+local boundsMin: Vector3? = nil
+local boundsMax: Vector3? = nil
 
 local function serverNow(): number
 	return workspace:GetServerTimeNow()
@@ -140,6 +149,35 @@ local function collisionParams(model: Model): RaycastParams
 	return params
 end
 
+-- The server's sweep rule (GadgetSystem sweep): a spherecast skips parts the sphere already
+-- touches at its start, so a centre ray backs it up; a surface seen only from the end point means
+-- the drone starts inside a part, and then it doesn't move (the server destroys an embedded
+-- drone). Returns the new position and the blocking hit, for sliding.
+local function sweep(from: Vector3, path: Vector3, rayParams: RaycastParams): (Vector3, RaycastResult?)
+	local length = path.Magnitude
+	if length < 0.0005 then
+		return from, nil
+	end
+	local unit = path.Unit
+	local allowed = length
+	local blocker: RaycastResult? = nil
+	local sphere = workspace:Spherecast(from, radius, path, rayParams)
+	if sphere then
+		allowed = math.max(0, sphere.Distance - SURFACE_GAP)
+		blocker = sphere
+	end
+	local ray = workspace:Raycast(from, unit * (allowed + radius + SURFACE_GAP), rayParams)
+	if ray then
+		allowed = math.min(allowed, math.max(0, ray.Distance - radius - SURFACE_GAP))
+		blocker = ray
+	end
+	local to = from + unit * allowed
+	if allowed > 0.001 and workspace:Raycast(to, from - to, rayParams) then
+		return from, nil
+	end
+	return to, blocker
+end
+
 local exit: (reason: string) -> ()
 
 local function step(dt: number)
@@ -178,7 +216,10 @@ local function step(dt: number)
 	pitch = math.clamp(pitch, MIN_PITCH, MAX_PITCH)
 
 	-- Fly: stick / WASD relative to where the drone faces, plus climb.
-	local move = moveVector()
+	-- Keyboard / gamepad from the default controls, plus the BLACKLINE touch joystick
+	-- (ControlsController switches the Roblox thumbstick off on phones).
+	local stick = InputController.stickVector()
+	local move = moveVector() + Vector3.new(stick.X, 0, stick.Y)
 	local flat = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(Vector3.new(move.X, 0, move.Z))
 	if flat.Magnitude > 1 then
 		flat = flat.Unit
@@ -187,33 +228,42 @@ local function step(dt: number)
 	local climb = if def and def.climb then def.climb else 10
 	local target = flat * speed + Vector3.yAxis * InputController.droneVertical() * climb
 	velocity += (target - velocity) * (1 - math.exp(-dt * 7))
-	local delta = velocity * dt
-	if delta.Magnitude > 0.0005 then
-		paramsClock -= dt
-		if params == nil or paramsClock <= 0 then
-			params = collisionParams(model)
-			paramsClock = 1
-		end
-		local hit = workspace:Spherecast(position, CLIENT_RADIUS, delta, params :: RaycastParams)
-		if hit then
-			position += delta.Unit * math.max(0, hit.Distance - 0.05)
-			velocity -= hit.Normal * math.min(0, velocity:Dot(hit.Normal)) -- slide along the surface
-		else
-			position += delta
-		end
-	end
+	-- Same order as the server: clamp the goal (ceiling, leash, map bounds), then sweep to it, so
+	-- the clamps can never carry the drone through a wall.
+	local goal = position + velocity * dt
 	local ceiling = launchY + (if def and def.ceiling then def.ceiling else 40)
-	if position.Y > ceiling then
-		position = Vector3.new(position.X, ceiling, position.Z)
+	if goal.Y > ceiling then
+		goal = Vector3.new(goal.X, ceiling, goal.Z)
 		velocity = Vector3.new(velocity.X, math.min(0, velocity.Y), velocity.Z)
 	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if root and root:IsA("BasePart") then
-		local leash = position - root.Position
+		local leash = goal - root.Position
 		local range = (if def and def.range then def.range else 160) - 1
 		if leash.Magnitude > range then
-			position = root.Position + leash.Unit * range
+			goal = root.Position + leash.Unit * range
+		end
+	end
+	local lo, hi = boundsMin, boundsMax
+	if lo and hi then
+		goal = Vector3.new(
+			math.max(lo.X, math.min(hi.X, goal.X)),
+			math.max(lo.Y, math.min(hi.Y, goal.Y)),
+			math.max(lo.Z, math.min(hi.Z, goal.Z))
+		)
+	end
+	local path = goal - position
+	if path.Magnitude > 0.0005 then
+		paramsClock -= dt
+		if params == nil or paramsClock <= 0 then
+			params = collisionParams(model)
+			paramsClock = 1
+		end
+		local moved, hit = sweep(position, path, params :: RaycastParams)
+		position = moved
+		if hit then
+			velocity -= hit.Normal * math.min(0, velocity:Dot(hit.Normal)) -- slide along the surface
 		end
 	end
 
@@ -273,6 +323,13 @@ local function enter(model: Model)
 	padLook = Vector2.zero
 	sendClock = 0
 	params = nil
+	-- Attributes replicate with the instance, so these are already here.
+	local publishedRadius = model:GetAttribute("Radius")
+	radius = if typeof(publishedRadius) == "number" and publishedRadius > 0 then publishedRadius else DEFAULT_RADIUS
+	local lo = model:GetAttribute("BoundsMin")
+	local hi = model:GetAttribute("BoundsMax")
+	boundsMin = if typeof(lo) == "Vector3" then lo else nil
+	boundsMax = if typeof(hi) == "Vector3" then hi else nil
 
 	InputController.setMode("Drone")
 	CameraController.setSuspended(true)
@@ -283,7 +340,9 @@ local function enter(model: Model)
 		camera.CameraType = Enum.CameraType.Scriptable
 	end
 
-	table.insert(connections, model:GetAttributeChangedSignal("Correct"):Connect(function()
+	-- Listen on the sequence, not on Correct itself: a repeated correction to the same point
+	-- doesn't change Correct (and isn't replicated), but CorrectSeq changes every time.
+	table.insert(connections, model:GetAttributeChangedSignal("CorrectSeq"):Connect(function()
 		local corrected = model:GetAttribute("Correct")
 		if typeof(corrected) == "Vector3" then
 			position = corrected

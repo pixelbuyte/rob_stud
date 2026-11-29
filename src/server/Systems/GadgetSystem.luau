@@ -1,10 +1,12 @@
 --!strict
 -- BLACKLINE gadgets, server side. Owns cooldowns, placement, flight, scanning and breaching.
 --   Recon Drone: launched just in front of the player and flown by them. The pilot's client sends
---     its predicted pose on DroneControl (~20 Hz); the server checks speed, range, ceiling and that
---     the path is clear, applies it, and writes Correct when it had to clamp. The battery (duration)
---     runs out, the pilot can recall it (GadgetUse again), shots destroy it, and it dies with the
---     pilot. Every scanInterval it marks enemies its camera can see within scanRadius: a marked
+--     its predicted pose on DroneControl (~20 Hz); the server checks speed (a movement budget that
+--     refills with time), range, ceiling, map bounds and that the path is clear, applies it, and
+--     writes Correct + CorrectSeq when it had to clamp. The battery (duration) runs out, the pilot
+--     can recall it (GadgetUse again), shots destroy it, it dies with the pilot, and geometry that
+--     closes on it (a door, deck or shutter) destroys it. Every scanInterval it marks enemies in a
+--     cone around where its camera looks, within scanRadius and in line of sight: a marked
 --     character gets SpottedUntil (server time) and SpottedTeam, and clients outline it for that
 --     team. Shots damage the drone through WeaponSystem's world-hit handlers.
 --   Breaching Charge: raycast from the head to a wall within placeRange, mounted by its Mount
@@ -25,6 +27,8 @@ local TeamUtil = require(Shared.Util.TeamUtil)
 local Validate = require(Shared.Util.Validate)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
+local Layout = require(script.Parent.Parent.Map.Layout)
+local ArenaSystem = require(script.Parent.ArenaSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
@@ -45,16 +49,130 @@ type DroneState = {
 	yaw: number,
 	pitch: number,
 	launchY: number,
-	updatedAt: number,
+	updatedAt: number, -- server time of the last accepted control packet (budget refill clock)
+	budgetH: number, -- horizontal studs the drone may still move before the budget refills
+	budgetV: number, -- vertical studs, likewise
 	params: RaycastParams,
+	paramsEpoch: number, -- characterEpoch when params was built
+	correctSeq: number,
+	boundsMin: Vector3, -- the drone's centre stays inside this box
+	boundsMax: Vector3,
 	controlCount: number,
 	controlWindow: number,
 }
 local drones: { [Player]: DroneState } = {}
-local DRONE_RADIUS = 0.6 -- server collision radius (the client uses a slightly larger one)
+
+-- Collision radius. It is published on the drone as the "Radius" attribute so the pilot's client
+-- sweeps with exactly the same sphere (a bigger client sphere starts inside walls the server
+-- stopped it short of, and shapecasts ignore parts they start in).
+local DRONE_RADIUS = 0.6
+local SURFACE_GAP = 0.05 -- a blocked move stops this far short of the surface
+local BUDGET_SECONDS = 0.4 -- the movement a drone may bank, in seconds of full speed
+local BUDGET_SLACK = 1.1 -- the budget refills slightly faster than the design speed (network jitter)
+local LAUNCH_PULLBACK = 0.5 -- launch sweeps start this far behind the head, inside the pilot's body
+local EMBED_PROBE = 4 -- length of the probes that tell whether the drone sits inside geometry
+local PROBE_AXES = { Vector3.yAxis, Vector3.xAxis, Vector3.zAxis }
+local SCAN_COS_HALF_ANGLE = math.cos(math.rad(60)) -- the scan sees a 60 degree half-angle cone
+
+-- Bumped whenever any player gets a new character. Drone collision filters list the characters
+-- that existed when they were built, so a filter older than the current epoch is rebuilt;
+-- otherwise a player who respawns mid-flight would be solid to the server drone only.
+local characterEpoch = 0
+local boundsCache: { [Model]: { Vector3 } } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
+end
+
+local function droneParams(): RaycastParams
+	local params = MapSystem.geometryParams() -- excludes every current player character
+	params:AddToFilter(folder)
+	params.RespectCanCollide = true
+	return params
+end
+
+local function currentParams(state: DroneState): RaycastParams
+	if state.paramsEpoch ~= characterEpoch then
+		state.params = droneParams()
+		state.paramsEpoch = characterEpoch
+	end
+	return state.params
+end
+
+-- Where the drone's centre may get to moving `path` from `from`, or nil when `from` is inside
+-- geometry. A spherecast ignores parts the sphere already overlaps at its start, and a ray ignores
+-- a part it starts inside, so one sweep alone can carry the drone through a wall:
+--   * the spherecast stops the sphere short of the first surface it would touch;
+--   * a ray from the centre catches a wall the sphere already touches (the spherecast skips it);
+--   * a ray back from the end point sees a surface the start was inside of: refuse that move.
+local function sweep(from: Vector3, path: Vector3, params: RaycastParams): Vector3?
+	local length = path.Magnitude
+	if length < 0.001 then
+		return from
+	end
+	local unit = path.Unit
+	local allowed = length
+	local sphere = workspace:Spherecast(from, DRONE_RADIUS, path, params)
+	if sphere then
+		allowed = math.max(0, sphere.Distance - SURFACE_GAP)
+	end
+	local ray = workspace:Raycast(from, unit * (allowed + DRONE_RADIUS + SURFACE_GAP), params)
+	if ray then
+		allowed = math.min(allowed, math.max(0, ray.Distance - DRONE_RADIUS - SURFACE_GAP))
+	end
+	local to = from + unit * allowed
+	if allowed > 0.001 and workspace:Raycast(to, from - to, params) then
+		return nil
+	end
+	return to
+end
+
+-- True when `pos` is inside a part: a probe from `pos` sees nothing, but the same probe cast back
+-- towards `pos` hits a surface (rays don't report the part they start inside).
+local function embedded(pos: Vector3, params: RaycastParams): boolean
+	for _, axis in PROBE_AXES do
+		local probe = axis * EMBED_PROBE
+		if workspace:Raycast(pos, probe, params) == nil and workspace:Raycast(pos + probe, -probe, params) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- The playable box of the live map: Floodline's Layout bounds, or the bounding box of a rotation
+-- arena (they have no authored bounds; cached, the arena models don't move).
+local function arenaBounds(): (Vector3, Vector3)
+	local arena = ArenaSystem.active()
+	if arena == nil or arena.model == MapSystem.refs.model then
+		return Layout.BoundsMin, Layout.BoundsMax
+	end
+	local cached = boundsCache[arena.model]
+	if cached == nil then
+		local cf, size = arena.model:GetBoundingBox()
+		local lo = Vector3.one * math.huge
+		local hi = -Vector3.one * math.huge
+		for _, sx in { -0.5, 0.5 } do
+			for _, sy in { -0.5, 0.5 } do
+				for _, sz in { -0.5, 0.5 } do
+					local corner = cf:PointToWorldSpace(size * Vector3.new(sx, sy, sz))
+					lo = lo:Min(corner)
+					hi = hi:Max(corner)
+				end
+			end
+		end
+		cached = { lo, hi }
+		boundsCache[arena.model] = cached
+	end
+	return cached[1], cached[2]
+end
+
+-- math.clamp errors when min > max; this one doesn't.
+local function clampBox(p: Vector3, lo: Vector3, hi: Vector3): Vector3
+	return Vector3.new(
+		math.max(lo.X, math.min(hi.X, p.X)),
+		math.max(lo.Y, math.min(hi.Y, p.Y)),
+		math.max(lo.Z, math.min(hi.Z, p.Z))
+	)
 end
 
 local function aliveCharacter(player: Player): (Model?, BasePart?)
@@ -119,7 +237,9 @@ local function enemyCharacters(team: string): { Model }
 	return out
 end
 
-local function scan(drone: Model, eye: Vector3, def: Gadgets.Def, team: string)
+-- Marks enemies the drone's camera can see: within scanRadius, inside the cone around `look`
+-- (where the pilot points the camera), and in line of sight.
+local function scan(drone: Model, eye: Vector3, look: Vector3, def: Gadgets.Def, team: string)
 	local radius = def.scanRadius or 60
 	local params = MapSystem.geometryParams()
 	params:AddToFilter(folder)
@@ -129,7 +249,9 @@ local function scan(drone: Model, eye: Vector3, def: Gadgets.Def, team: string)
 		local head = character:FindFirstChild("Head")
 		if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
 			local offset = head.Position - eye
-			if offset.Magnitude <= radius and workspace:Raycast(eye, offset, params) == nil then
+			local distance = offset.Magnitude
+			local inCone = distance < 0.01 or offset.Unit:Dot(look) >= SCAN_COS_HALF_ANGLE
+			if distance <= radius and inCone and workspace:Raycast(eye, offset, params) == nil then
 				character:SetAttribute("SpottedUntil", markUntil)
 				character:SetAttribute("SpottedTeam", team)
 			end
@@ -139,9 +261,25 @@ local function scan(drone: Model, eye: Vector3, def: Gadgets.Def, team: string)
 end
 
 local function deployDrone(player: Player, character: Model, head: BasePart, def: Gadgets.Def, look: Vector3): boolean
-	local built = buildRig(def)
 	local team = TeamUtil.teamOf(player)
-	if built == nil or team == nil then
+	if team == nil then
+		return false
+	end
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.05 then flat.Unit else Vector3.new(0, 0, -1)
+	local params = droneParams()
+	-- Launch a little in front of and above the head, short of any wall in the way. The sweep
+	-- starts a little behind the head, inside the pilot's own body (characters are excluded), so a
+	-- wall the head is pressed against lies ahead of the sweep instead of around its start.
+	local origin = head.Position - flat * LAUNCH_PULLBACK
+	local goal = head.Position + Vector3.new(0, 1.2, 0) + flat * 2.5
+	local swept = sweep(origin, goal - origin, params)
+	if swept == nil then
+		return false -- the pilot's head is inside geometry
+	end
+	local launch: Vector3 = swept
+	local built = buildRig(def)
+	if built == nil then
 		return false
 	end
 	local model = built.model
@@ -152,18 +290,19 @@ local function deployDrone(player: Player, character: Model, head: BasePart, def
 			part.CanQuery = true
 		end
 	end
+	-- The map box, shrunk by the radius, but never so far that it excludes the launch point (that
+	-- would teleport the drone on its first packet).
+	local lo, hi = arenaBounds()
+	local inset = Vector3.one * DRONE_RADIUS
+	local boundsMin = (lo + inset):Min(launch)
+	local boundsMax = (hi - inset):Max(launch)
 	model:SetAttribute("OwnerId", player.UserId)
 	model:SetAttribute("Team", team)
 	model:SetAttribute("Health", def.health or 40)
-	local flat = Vector3.new(look.X, 0, look.Z)
-	flat = if flat.Magnitude > 0.05 then flat.Unit else Vector3.new(0, 0, -1)
-	local params = MapSystem.geometryParams()
-	params:AddToFilter(folder)
-	params.RespectCanCollide = true
-	-- Launch a little in front of and above the head, short of any wall in the way.
-	local launch = head.Position + Vector3.new(0, 1.2, 0)
-	local reach = workspace:Spherecast(head.Position, DRONE_RADIUS, launch - head.Position + flat * 2.5, params)
-	launch = if reach then head.Position + (launch - head.Position + flat * 2.5).Unit * math.max(0, reach.Distance - 0.1) else launch + flat * 2.5
+	-- The pilot's client predicts with the same radius and bounds the server enforces.
+	model:SetAttribute("Radius", DRONE_RADIUS)
+	model:SetAttribute("BoundsMin", boundsMin)
+	model:SetAttribute("BoundsMax", boundsMax)
 	local yaw = math.atan2(-flat.X, -flat.Z)
 	model:PivotTo(CFrame.new(launch) * CFrame.Angles(0, yaw, 0))
 	local duration = def.duration or 20
@@ -183,7 +322,13 @@ local function deployDrone(player: Player, character: Model, head: BasePart, def
 		pitch = -0.25,
 		launchY = launch.Y,
 		updatedAt = now(),
+		budgetH = (def.speed or 18) * BUDGET_SECONDS,
+		budgetV = (def.climb or 10) * BUDGET_SECONDS,
 		params = params,
+		paramsEpoch = characterEpoch,
+		correctSeq = 0,
+		boundsMin = boundsMin,
+		boundsMax = boundsMax,
 		controlCount = 0,
 		controlWindow = os.clock(),
 	}
@@ -202,8 +347,14 @@ local function deployDrone(player: Player, character: Model, head: BasePart, def
 			end
 			if now() >= nextScan then
 				nextScan = now() + (def.scanInterval or 1.5)
+				if embedded(state.position, currentParams(state)) then
+					-- Something closed on a parked drone (door, deck, shutter). A ray from inside
+					-- a wall doesn't see that wall, so scanning from here would see through it.
+					break
+				end
 				local eye = built.sockets.CameraEye and built.sockets.CameraEye.WorldPosition or model:GetPivot().Position
-				scan(model, eye, def, team)
+				local look = (CFrame.Angles(0, state.yaw, 0) * CFrame.Angles(state.pitch, 0, 0)).LookVector
+				scan(model, eye, look, def, team)
 			end
 			task.wait(0.1)
 		end
@@ -239,16 +390,31 @@ local function onDroneControl(player: Player, position: any, yaw: any, pitch: an
 		return
 	end
 	local def = state.def
-	local target = position :: Vector3
+	local reported = position :: Vector3
+	local target = reported
 	local nowT = now()
-	local elapsed = math.clamp(nowT - state.updatedAt, 0, 0.5)
-	local maxStep = ((def.speed or 18) + (def.climb or 10)) * (elapsed + 0.12) * 1.25 + 0.5
-	local delta = target - state.position
 	local corrected = false
-	if delta.Magnitude > maxStep then
-		target = state.position + delta.Unit * maxStep
+	-- Speed: a movement budget per drone that refills with server time (capped at a short burst)
+	-- and is spent by the movement actually applied. Extra packets add no allowance, so flooding
+	-- DroneControl gains nothing. Horizontal and vertical are limited separately.
+	local speed = def.speed or 18
+	local climb = def.climb or 10
+	local dt = math.max(0, nowT - state.updatedAt)
+	state.updatedAt = nowT
+	state.budgetH = math.min(speed * BUDGET_SECONDS, state.budgetH + speed * BUDGET_SLACK * dt)
+	state.budgetV = math.min(climb * BUDGET_SECONDS, state.budgetV + climb * BUDGET_SLACK * dt)
+	local delta = target - state.position
+	local flat = Vector3.new(delta.X, 0, delta.Z)
+	local dy = delta.Y
+	if flat.Magnitude > state.budgetH then
+		flat = if flat.Magnitude > 1e-4 then flat.Unit * state.budgetH else Vector3.zero
 		corrected = true
 	end
+	if math.abs(dy) > state.budgetV then
+		dy = math.sign(dy) * state.budgetV
+		corrected = true
+	end
+	target = state.position + flat + Vector3.new(0, dy, 0)
 	-- Ceiling above the launch point, and a leash to the pilot.
 	local ceiling = state.launchY + (def.ceiling or 40)
 	if target.Y > ceiling then
@@ -265,26 +431,43 @@ local function onDroneControl(player: Player, position: any, yaw: any, pitch: an
 			corrected = true
 		end
 	end
-	-- The path must be clear of map geometry.
-	local path = target - state.position
-	if path.Magnitude > 0.01 then
-		local hit = workspace:Spherecast(state.position, DRONE_RADIUS, path, state.params)
-		if hit then
-			target = state.position + path.Unit * math.max(0, hit.Distance - 0.05)
-			corrected = true
-		end
+	-- Inside the map's playable box (no hovering over the boundary walls).
+	local boxed = clampBox(target, state.boundsMin, state.boundsMax)
+	if boxed ~= target then
+		target = boxed
+		corrected = true
 	end
+	-- The path must be clear of map geometry, and must never cross a surface.
+	local swept = sweep(state.position, target - state.position, currentParams(state))
+	if swept == nil then
+		-- The drone is inside geometry (a door, deck or shutter closed on it). It can't be moved
+		-- out safely, and it would scan through the wall it sits in: the battery loop destroys it.
+		state.model:SetAttribute("Health", 0)
+		return
+	end
+	if (swept - target).Magnitude > 1e-3 then
+		target = swept
+		corrected = true
+	end
+	-- Spend the budget on the movement actually applied.
+	local moved = target - state.position
+	state.budgetH = math.max(0, state.budgetH - Vector3.new(moved.X, 0, moved.Z).Magnitude)
+	state.budgetV = math.max(0, state.budgetV - math.abs(moved.Y))
 	state.position = target
 	state.yaw = yaw :: number
 	state.pitch = math.clamp(pitch :: number, -1.4, 1.1)
-	state.updatedAt = nowT
 	state.model:PivotTo(CFrame.new(target) * CFrame.Angles(0, state.yaw, 0))
 	local shownPitch = state.model:GetAttribute("LookPitch")
 	if typeof(shownPitch) ~= "number" or math.abs(shownPitch - state.pitch) > 0.04 then
 		state.model:SetAttribute("LookPitch", state.pitch)
 	end
-	if corrected and (target - (position :: Vector3)).Magnitude > 1.5 then
+	if corrected and (target - reported).Magnitude > 1.5 then
+		-- Setting an attribute to the value it already holds sends nothing, so a drone pinned at
+		-- the same point would stop correcting the pilot. CorrectSeq always changes, and the client
+		-- snaps on it (Correct is written first, so it is current when CorrectSeq arrives).
+		state.correctSeq += 1
 		state.model:SetAttribute("Correct", target)
+		state.model:SetAttribute("CorrectSeq", state.correctSeq)
 	end
 end
 
@@ -428,6 +611,16 @@ function GadgetSystem.init()
 		clearActive(player, "breach_charge")
 		clearActive(player, "recon_drone")
 	end)
+	-- A new character makes every drone collision filter stale (see characterEpoch).
+	local function watchCharacters(player: Player)
+		player.CharacterAdded:Connect(function()
+			characterEpoch += 1
+		end)
+	end
+	Players.PlayerAdded:Connect(watchCharacters)
+	for _, player in Players:GetPlayers() do
+		watchCharacters(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		local list = active[player]
 		if list then
