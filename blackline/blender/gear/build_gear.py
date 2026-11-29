@@ -24,9 +24,9 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import gear_lib as gl  # noqa: E402
 
-ASSETS = ["shadow_tanto", "recon_drone", "breach_charge", "phantom_karambit"]
+ASSETS = ["shadow_tanto", "recon_drone", "breach_charge", "phantom_karambit", "decoy_projector", "ghost_module"]
 MODULES = {"shadow_tanto": "gear_tanto", "recon_drone": "gear_drone", "breach_charge": "gear_charge",
-           "phantom_karambit": "gear_karambit"}
+           "phantom_karambit": "gear_karambit", "decoy_projector": "gear_decoy", "ghost_module": "gear_ghost"}
 
 
 def parse():
@@ -74,7 +74,19 @@ def renders(asset, spec, args):
     sleeve_mat.use_nodes = True
     sleeve_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*gl.srgb_to_lin(gl.hexc("#2B2D31")), 1)
     hands = []
-    for s in spec.get("hand_sockets", ["Grip"]):
+    wear = spec.get("wear_proxy")  # worn items: a torso block behind the mount instead of a hand
+    if wear:
+        torso_mat = gl.bpy.data.materials.new("M_Torso")
+        torso_mat.use_nodes = True
+        torso_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (
+            *gl.srgb_to_lin(gl.hexc("#6E747C")), 1)
+        tp = gl.Part("Torso_Proxy")
+        p = Vector(asset.sockets["Grip"])
+        tp.cbox(p + Vector((0, wear["size"][1] / 2, 0)) + Vector(wear.get("offset", (0, 0, 0))), wear["size"], "skin")
+        ob = tp.to_object(rc)
+        ob.data.materials.append(torso_mat)
+        hands.append(ob)
+    for s in ([] if wear else spec.get("hand_sockets", ["Grip"])):
         if s not in asset.sockets:
             continue
         p = Vector(asset.sockets[s])
@@ -135,6 +147,19 @@ def renders(asset, spec, args):
     # --- comparison with the sheet's final panel
     ref = gl.REF_DIR / spec["reference"]
     gl.gkr.compare(ref, shots["hero"], rdir / "compare_hero.png", height=600, crop=spec.get("ref_crop"))
+
+    # --- UI icon: 256x256 orthographic front view on a transparent background
+    if spec.get("icon"):
+        for ob in rc.objects:
+            if ob.name.startswith("Floor"):
+                ob.hide_render = True
+        scene.render.film_transparent = True
+        scene.render.resolution_x = scene.render.resolution_y = 256
+        ext = max(mx[0] - mn[0], mx[2] - mn[2])
+        icam = gl.cam_look(scene, rc, "CAM_Icon", c + Vector((0, -size * 3, 0)), c, ortho=ext * 1.12)
+        gl.do_render(scene, icam, rdir / "icon.png")
+        scene.render.film_transparent = False
+        scene.render.resolution_x, scene.render.resolution_y = 1280, 720
 
 
 # ----------------------------------------------------------------------------------------------------------------------

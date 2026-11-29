@@ -1,0 +1,178 @@
+{
+  "id": "decoy_projector",
+  "displayName": "Decoy Projector",
+  "category": "gadgets",
+  "kind": "decoy_projector",
+  "contract": 1,
+  "trisTotal": 1404,
+  "bboxMin": [
+    -0.412,
+    -0.367,
+    -0.275
+  ],
+  "bboxMax": [
+    0.325,
+    0.005,
+    0.295
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.4,
+        -0.367,
+        -0.275
+      ],
+      "bboxMax": [
+        0.325,
+        0.005,
+        0.295
+      ],
+      "tris": 1320,
+      "material": "M_Decoy_Main"
+    },
+    "Screen": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.198,
+        -0.344,
+        -0.153
+      ],
+      "bboxMax": [
+        0.198,
+        -0.338,
+        0.153
+      ],
+      "tris": 28,
+      "material": "M_Decoy_Screen",
+      "glowColor": [
+        53,
+        200,
+        255
+      ]
+    },
+    "EmitterLens": {
+      "pivot": [
+        -0.35,
+        -0.335,
+        0.115
+      ],
+      "bboxMin": [
+        -0.3751,
+        -0.351,
+        0.086
+      ],
+      "bboxMax": [
+        -0.3249,
+        -0.335,
+        0.144
+      ],
+      "tris": 20,
+      "material": "M_Decoy_Glow",
+      "glowColor": [
+        53,
+        200,
+        255
+      ]
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.412,
+        -0.351,
+        -0.14
+      ],
+      "bboxMax": [
+        0.312,
+        -0.2035,
+        0.11
+      ],
+      "tris": 36,
+      "material": "M_Decoy_Glow",
+      "glowColor": [
+        53,
+        200,
+        255
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Emitter": [
+      -0.35,
+      -0.351,
+      0.115
+    ],
+    "ScreenIcon": [
+      0.0,
+      -0.344,
+      0.0
+    ]
+  },
+  "palette": {
+    "primary": [
+      90,
+      87,
+      81
+    ],
+    "secondary": [
+      30,
+      32,
+      35
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/decoy_projector_standard.png",
+      "glowColor": [
+        53,
+        200,
+        255
+      ]
+    }
+  ],
+  "notes": "Belt-worn ability device, fictional prop. Grip = outer face of the belt clip (it sits on the hip, back faces +Y). Emitter = front of the hexagonal lens on the asset's right; the beam leaves along -Y. EmitterLens tilts about local X to aim (origin at the lens rear centre). ScreenIcon = centre of the front screen surface. Screen has its own emissive texture; textures/decoy_projector_screen_cooldown.png is the hourglass state on the same UVs for the cooldown phase.",
+  "emitter": {
+    "part": "EmitterLens",
+    "axis": "X",
+    "minDeg": -15,
+    "maxDeg": 25,
+    "socket": "Emitter",
+    "beamDir": [
+      0,
+      -1,
+      0
+    ]
+  },
+  "screenStates": {
+    "ready": "textures/decoy_projector_screen.png",
+    "cooldown": "textures/decoy_projector_screen_cooldown.png"
+  },
+  "wear": {
+    "mount": "hip",
+    "socket": "Grip",
+    "note": "Grip is the clip's outer face; the back (+Y) faces the body"
+  }
+}

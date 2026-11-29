@@ -50,6 +50,8 @@ let count = 0;
 for (const category of fs.readdirSync(assets)) {
   const catDir = path.join(assets, category);
   if (!fs.statSync(catDir).isDirectory()) continue;
+  // Only hand-held items get RigData; destruction and HQ props use their own data paths.
+  if (!["weapons", "melee", "gadgets"].includes(category)) continue;
   for (const id of fs.readdirSync(catDir)) {
     if (only.size && !only.has(id)) continue;
     const file = path.join(catDir, id, `${id}.rig.json`);

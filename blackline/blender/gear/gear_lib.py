@@ -678,6 +678,11 @@ class Asset:
         alb, rough, metal, height = paint_atlas(charts, 512, self.spec["region_mats"], self.spec["decals"],
                                                 self.spec["skins"][0]["palette"], seed=5)
         img = save_img(alb, self.tex_dir / f"{self.id}_{p.name.lower()}.png")
+        # alternate states of the same part (e.g. a screen's cooldown icon): same UVs, different decals
+        for state, decals in self.spec.get("own_variants", {}).get(p.name, {}).items():
+            va, _, _, _ = paint_atlas(charts, 512, self.spec["region_mats"], decals,
+                                      self.spec["skins"][0]["palette"], seed=5)
+            save_img(va, self.tex_dir / f"{self.id}_{p.name.lower()}_{state}.png")
         m = make_material(f"M_{self.spec['mat_prefix']}_{p.name}", img, rough=0.35, metal=0.0,
                           emission=np.array(self.spec["skins"][0]["glow"]) / 255.0, emission_strength=0.0)
         nt = m.node_tree

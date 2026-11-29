@@ -1,0 +1,594 @@
+{
+ "id": "command_table",
+ "displayName": "HQ Command Table",
+ "category": "hq",
+ "kind": "command_table",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; Screen_* origins at each screen centre",
+ "materialCategory": "metal",
+ "trisTotal": 934,
+ "trisPerState": {
+  "State0_Default": 934
+ },
+ "bboxMin": [
+  -6.055,
+  -2.605,
+  0.0
+ ],
+ "bboxMax": [
+  6.055,
+  2.5,
+  6.4373
+ ],
+ "parts": {
+  "Legs": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -6.045,
+    -2.04,
+    0.0
+   ],
+   "bboxMax": [
+    6.045,
+    2.4,
+    4.7523
+   ],
+   "tris": 456,
+   "material": "M_command_table",
+   "showIn": [],
+   "role": "static"
+  },
+  "Desk": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -6.0,
+    -2.57,
+    2.88
+   ],
+   "bboxMax": [
+    6.0,
+    2.5,
+    3.3
+   ],
+   "tris": 88,
+   "material": "M_command_table",
+   "showIn": [],
+   "role": "static"
+  },
+  "Screen_Center": {
+   "pivot": [
+    0.0,
+    0.85,
+    5.05
+   ],
+   "bboxMin": [
+    -3.1,
+    0.4225,
+    3.8754
+   ],
+   "bboxMax": [
+    3.1,
+    1.2775,
+    6.2246
+   ],
+   "tris": 2,
+   "material": "M_command_table_Screen",
+   "showIn": [
+    0
+   ],
+   "role": "screen",
+   "textured": false
+  },
+  "Screen_Deploy": {
+   "pivot": [
+    -4.55,
+    -1.05,
+    4.3
+   ],
+   "bboxMin": [
+    -5.7202,
+    -1.7718,
+    3.7266
+   ],
+   "bboxMax": [
+    -3.3798,
+    -0.3282,
+    4.8734
+   ],
+   "tris": 2,
+   "material": "M_command_table_Screen",
+   "showIn": [
+    0
+   ],
+   "role": "screen",
+   "textured": false
+  },
+  "Screen_Loadout": {
+   "pivot": [
+    4.55,
+    -1.05,
+    4.3
+   ],
+   "bboxMin": [
+    3.3798,
+    -1.7718,
+    3.7266
+   ],
+   "bboxMax": [
+    5.7202,
+    -0.3282,
+    4.8734
+   ],
+   "tris": 2,
+   "material": "M_command_table_Screen",
+   "showIn": [
+    0
+   ],
+   "role": "screen",
+   "textured": false
+  },
+  "Bezels": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -6.0219,
+    -1.8925,
+    3.4653
+   ],
+   "bboxMax": [
+    6.0219,
+    1.6607,
+    6.4373
+   ],
+   "tris": 156,
+   "material": "M_command_table",
+   "showIn": [],
+   "role": "static"
+  },
+  "Trim": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -6.055,
+    -2.605,
+    0.1
+   ],
+   "bboxMax": [
+    6.055,
+    2.3,
+    5.0744
+   ],
+   "tris": 156,
+   "material": "M_command_table",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -5.75,
+    -2.52,
+    0.33
+   ],
+   "bboxMax": [
+    5.75,
+    1.3545,
+    6.4205
+   ],
+   "tris": 72,
+   "material": "M_command_table_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   3.3
+  ],
+  "PromptDeploy": [
+   -3.6229,
+   -3.9032,
+   4.3
+  ],
+  "PromptLoadout": [
+   3.6229,
+   -3.9032,
+   4.3
+  ],
+  "CameraCenter": [
+   0.0,
+   -5.258,
+   7.2731
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Legs",
+    "Desk",
+    "Bezels",
+    "Trim",
+    "Glow",
+    "Screen_Center",
+    "Screen_Deploy",
+    "Screen_Loadout"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      -4.9,
+      0.2,
+      1.5
+     ],
+     "size": [
+      2.2,
+      4.4,
+      3.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      4.9,
+      0.2,
+      1.5
+     ],
+     "size": [
+      2.2,
+      4.4,
+      3.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.9,
+      1.6
+     ],
+     "size": [
+      7.6,
+      0.4,
+      3.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      3.15
+     ],
+     "size": [
+      12.0,
+      5.0,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      1.0004,
+      4.9953
+     ],
+     "size": [
+      6.8,
+      0.37,
+      3.0
+     ],
+     "rotation": [
+      -20.0,
+      -0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -4.5753,
+      -0.9721,
+      4.2426
+     ],
+     "size": [
+      2.6,
+      0.25,
+      1.8
+     ],
+     "rotation": [
+      -35.0,
+      -0.0,
+      18.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      4.5753,
+      -0.9721,
+      4.2426
+     ],
+     "size": [
+      2.6,
+      0.25,
+      1.8
+     ],
+     "rotation": [
+      -35.0,
+      -0.0,
+      -18.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -4.7532,
+      -0.4246,
+      5.3915
+     ],
+     "size": [
+      2.6,
+      0.14,
+      0.7
+     ],
+     "rotation": [
+      -8.0,
+      -0.0,
+      18.0
+     ],
+     "attach": "Root",
+     "collide": false,
+     "material": "Metal"
+    },
+    {
+     "center": [
+      4.7532,
+      -0.4246,
+      5.3915
+     ],
+     "size": [
+      2.6,
+      0.14,
+      0.7
+     ],
+     "rotation": [
+      -8.0,
+      -0.0,
+      -18.0
+     ],
+     "attach": "Root",
+     "collide": false,
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Default",
+ "seed": 11011,
+ "sourceHash": "a069abeed5cb6311",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  12.0,
+  5.0,
+  6.437
+ ],
+ "screens": {
+  "Screen_Center": {
+   "center": [
+    0.0,
+    0.85,
+    5.05
+   ],
+   "size": [
+    6.2,
+    2.5
+   ],
+   "normal": [
+    0.0,
+    -0.9397,
+    0.342
+   ],
+   "up": [
+    0.0,
+    0.342,
+    0.9397
+   ],
+   "right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    -20.0,
+    0.0,
+    0.0
+   ],
+   "rotationOrder": "XYZ",
+   "surfaceGuiFace": "Front",
+   "uv": "u 0..1 left to right, v 0..1 bottom to top, seen from the front"
+  },
+  "Screen_Deploy": {
+   "center": [
+    -4.55,
+    -1.05,
+    4.3
+   ],
+   "size": [
+    2.2,
+    1.4
+   ],
+   "normal": [
+    0.2531,
+    -0.7791,
+    0.5736
+   ],
+   "up": [
+    -0.1772,
+    0.5455,
+    0.8192
+   ],
+   "right": [
+    0.9511,
+    0.309,
+    0.0
+   ],
+   "rotation": [
+    -35.0,
+    0.0,
+    18.0
+   ],
+   "rotationOrder": "XYZ",
+   "surfaceGuiFace": "Front",
+   "uv": "u 0..1 left to right, v 0..1 bottom to top, seen from the front"
+  },
+  "Screen_Loadout": {
+   "center": [
+    4.55,
+    -1.05,
+    4.3
+   ],
+   "size": [
+    2.2,
+    1.4
+   ],
+   "normal": [
+    -0.2531,
+    -0.7791,
+    0.5736
+   ],
+   "up": [
+    0.1772,
+    0.5455,
+    0.8192
+   ],
+   "right": [
+    0.9511,
+    -0.309,
+    0.0
+   ],
+   "rotation": [
+    -35.0,
+    0.0,
+    -18.0
+   ],
+   "rotationOrder": "XYZ",
+   "surfaceGuiFace": "Front",
+   "uv": "u 0..1 left to right, v 0..1 bottom to top, seen from the front"
+  }
+ },
+ "camera": {
+  "socket": "CameraCenter",
+  "position": [
+   0.0,
+   -5.258,
+   7.2731
+  ],
+  "lookAt": [
+   0.0,
+   0.85,
+   5.05
+  ],
+  "fov": 50
+ },
+ "prompts": {
+  "PromptDeploy": {
+   "screen": "Screen_Deploy",
+   "label": "DEPLOY",
+   "action": "Deploy"
+  },
+  "PromptLoadout": {
+   "screen": "Screen_Loadout",
+   "label": "LOADOUT",
+   "action": "Loadout"
+  }
+ },
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ],
+  "screen": [
+   10,
+   20,
+   28
+  ]
+ }
+}
