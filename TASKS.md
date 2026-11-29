@@ -43,6 +43,8 @@ The plan and its reasons are in `DEVELOPMENT.md`. Each asset has its own 12-step
 
 ## Done
 
+* 2026-11-29 (main): two-player Studio test passed: weapons, weapon switching, and breached-wall state and collision synced between clients. Gun wobble fixed. Published to Roblox at the owner's request (place version 48).
+
 * 2026-11-28 (main): data-driven weapon framework. `src/shared/Weapons/` holds Registry (5 guns + 2 melee), ProxyRigs,
   RigBuilder, Spread and RigData; `WeaponSystem` (server); Weapon, Viewmodel and CharacterRig controllers (client).
   Verified in a solo Studio play test:
