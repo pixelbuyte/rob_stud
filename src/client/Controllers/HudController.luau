@@ -331,7 +331,7 @@ local function build()
 
 	-- Core status line
 	-- Clear of the controls: above the slot strip on phones, above the key hints on desktop.
-	refs.core = label(gui, "Core", "", UDim2.fromOffset(if touch then 260 else 520, if touch then 22 else 26), UDim2.new(0.5, 0, 1, if touch then -136 else -52), Vector2.new(0.5, 1))
+	refs.core = label(gui, "Core", "", UDim2.fromOffset(if touch then 260 else 520, if touch then 22 else 26), UDim2.new(0.5, 0, 1, if touch then -78 else -52), Vector2.new(0.5, 1))
 
 	-- Kill feed (top right on desktop, under health on touch)
 	refs.feed = new("Frame", {

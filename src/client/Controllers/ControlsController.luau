@@ -3,10 +3,10 @@
 -- mock-up: angular graphite panels with light borders, orange "//" accents, hexagon buttons.
 --   Every platform: HP panel bottom left, ammo panel bottom right, and a slot strip above the ammo
 --     (three weapons, then the gadgets with cooldowns). Keyboard players get key hints.
---   Touch, on foot: our own joystick bottom left (pushing it fully forward sprints). The right
---     cluster has a big round FIRE with AIM, RELOAD and GADGET above it, CROUCH and JUMP to its
---     left and SPRINT below right. The Roblox thumbstick and jump button are switched off so there
---     is exactly one of each.
+--   Touch, on foot: our own joystick (styled like the Roblox one, a little up from the bottom; full
+--     forward sprints) with SPRINT above it, one compact bar bottom centre (health, weapon cards
+--     with ammo, gadgets), and the right cluster against the edge: FIRE, AIM to its left, RELOAD
+--     and GADGET above, CROUCH and JUMP below. The Roblox thumbstick and jump are switched off.
 --   FIRE sinks its touch and turns the camera itself (CameraController.addLook), so the shots
 --     follow the thumb, and a second finger dragging open screen still pans the default camera.
 --     Several fingers can hold FIRE. Every control acts only on a touch that starts on it, so a
@@ -52,8 +52,11 @@ local FONT = Enum.Font.GothamBold
 local FONT_HEAVY = Enum.Font.GothamBlack
 
 -- Base layout (pixels before UIScale)
-local CLUSTER = Vector2.new(240, 260)
-local JOY_HIT = 156
+local CLUSTER = Vector2.new(230, 266)
+local JOY_HIT = 150
+local JOY_LIFT = 30 -- the stick sits a little up from the bottom edge, where thumbs rest
+local CARD = Vector2.new(62, 42) -- touch bar weapon card
+local GCARD = Vector2.new(42, 42) -- touch bar gadget card
 local HP_SIZE = Vector2.new(164, 38)
 local AMMO_SIZE = Vector2.new(116, 40)
 local STRIP_SIZE = Vector2.new(224, 34)
@@ -567,6 +570,83 @@ local function buildPanels(gui: ScreenGui)
 	refs.hints = text(gui, "Hints", "RMB aim   R reload   SHIFT sprint   C crouch   SPACE jump   V melee   G drone   Q charge", UDim2.fromOffset(620, 14), UDim2.new(0.5, 0, 1, -26), Vector2.new(0.5, 1), MUTED, FONT)
 end
 
+-- Touch: one compact bar at the bottom centre (health line, weapon cards with ammo, gadget cards)
+-- so the middle of the screen stays clear. Desktop keeps the corner panels.
+type TCard = { root: ImageButton, fill: Shape, name: TextLabel, value: TextLabel, icon: GuiObject? }
+local touchWeaponCards: { [string]: TCard } = {}
+local touchGadgetCards: { [string]: TCard } = {}
+
+local function buildTouchBar(gui: ScreenGui)
+	local width = CARD.X * 3 + GCARD.X * 2 + 4 * 3 + 10
+	local frame, scale = holder(gui, "TouchBar", Vector2.new(width, CARD.Y + 16), Vector2.new(0.5, 1))
+	refs.touchBar, refs.touchBarScale = frame, scale
+	refs.tbHp = text(frame, "HP", "100", UDim2.fromOffset(28, 12), UDim2.fromOffset(0, 0), Vector2.zero, WHITE, FONT_HEAVY)
+	refs.tbHp.TextXAlignment = Enum.TextXAlignment.Left
+	local track: Frame = new("Frame", {
+		Size = UDim2.new(1, -32, 0, 5),
+		Position = UDim2.fromOffset(32, 4),
+		BackgroundColor3 = Color3.fromRGB(60, 64, 74),
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+	}, frame)
+	refs.tbHpFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = ORANGE, BorderSizePixel = 0 }, track)
+	local row: Frame = new("Frame", {
+		Name = "Cards",
+		Size = UDim2.new(1, 0, 0, CARD.Y),
+		Position = UDim2.fromOffset(0, 16),
+		BackgroundTransparency = 1,
+	}, frame)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 4),
+	}, row)
+	local function card(name: string, size: Vector2, order: number): (ImageButton, Shape)
+		local root: ImageButton = new("ImageButton", {
+			Name = name,
+			Image = "",
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(size.X, size.Y),
+		}, row)
+		return root, shape(root, "Fill", IMG.PanelFill, 1, PANEL_SLICE, UDim.new(0, 5))
+	end
+	local function pressed(input: InputObject): boolean
+		return input.UserInputState == Enum.UserInputState.Begin and input.UserInputType == Enum.UserInputType.Touch
+	end
+	for index, slot in Registry.SLOTS do
+		local root, fill = card(slot, CARD, index)
+		local name = text(root, "Name", "", UDim2.new(1, -8, 0, 11), UDim2.new(0.5, 0, 0, 4), Vector2.new(0.5, 0), MUTED, FONT_HEAVY)
+		name.ZIndex = 3
+		local value = text(root, "Ammo", "", UDim2.new(1, -8, 0, 18), UDim2.new(0.5, 0, 1, -4), Vector2.new(0.5, 1), WHITE, FONT_HEAVY)
+		value.ZIndex = 3
+		root.InputBegan:Connect(function(input)
+			if pressed(input) then
+				InputController.SlotRequested:Fire(slot)
+			end
+		end)
+		touchWeaponCards[slot] = { root = root, fill = fill, name = name, value = value, icon = nil }
+	end
+	new("Frame", { Name = "Gap", LayoutOrder = 10, Size = UDim2.fromOffset(6, CARD.Y), BackgroundTransparency = 1 }, row)
+	for index, id in Gadgets.Loadout do
+		local def = Gadgets.get(id)
+		local root, fill = card(id, GCARD, 10 + index)
+		local glyph = icon(root, id, 0.5, 0.4)
+		local name = text(root, "Name", if def then def.short else id, UDim2.new(1, -4, 0, 9), UDim2.new(0.5, 0, 1, -3), Vector2.new(0.5, 1), MUTED, FONT_HEAVY)
+		name.ZIndex = 3
+		local value = text(root, "Cooldown", "", UDim2.new(1, -6, 0, 18), UDim2.fromScale(0.5, 0.42), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
+		value.ZIndex = 6
+		root.InputBegan:Connect(function(input)
+			if pressed(input) then
+				selectedGadget = id -- the GADGET button uses the selected one
+			end
+		end)
+		touchGadgetCards[id] = { root = root, fill = fill, name = name, value = value, icon = glyph }
+	end
+end
+
 local function shortName(def: Registry.Def): string
 	local name = def.displayName
 	return string.upper(if def.fireMode == "Melee" then (string.match(name, "(%S+)$") or name) else name)
@@ -594,6 +674,44 @@ local function updatePanels()
 	refs.weaponName.Text = if def then shortName(def) else ""
 	refs.weaponName.Visible = not touchUI() -- on phones the orange slot chip already says which gun
 	refs.reloadFill.Size = UDim2.fromScale(reload or 0, 1)
+
+	if touchUI() then
+		refs.tbHp.Text = tostring(math.ceil(hp))
+		refs.tbHpFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
+		refs.tbHpFill.BackgroundColor3 = if hp <= maxHp * 0.25 then RED else ORANGE
+		for slot, c in touchWeaponCards do
+			local slotDef, slotAmmo, slotReload = WeaponController.slotInfo(slot :: Registry.Slot)
+			local isEquipped = slot == equipped
+			c.root.Visible = slotDef ~= nil
+			if slotDef then
+				-- Cards are narrow: first word for guns (AR-47), last for knives (TANTO).
+				local full = slotDef.displayName
+				c.name.Text = string.upper(if slotDef.fireMode == "Melee" then (string.match(full, "(%S+)$") or full) else (string.match(full, "^(%S+)") or full))
+				if slotDef.fireMode == "Melee" then
+					c.value.Text = "MELEE"
+					c.value.TextColor3 = WHITE
+				elseif slotReload then
+					c.value.Text = "RELOAD"
+					c.value.TextColor3 = ORANGE
+				else
+					c.value.Text = string.format("%d / %d", slotAmmo, slotDef.magazine)
+					c.value.TextColor3 = if slotAmmo <= math.floor(slotDef.magazine / 4) then Config.Colors.Warning else WHITE
+				end
+			end
+			tint(c.fill, if isEquipped then ORANGE_DIM else GRAPHITE, if isEquipped then 0.05 else 0.3)
+			c.name.TextColor3 = if isEquipped then ORANGE else MUTED
+		end
+		for id, c in touchGadgetCards do
+			local left = GadgetController.cooldownLeft(id)
+			local selected = id == selectedGadget
+			c.value.Text = if left > 0 then tostring(math.ceil(left)) else ""
+			tint(c.fill, if selected then ORANGE_DIM else GRAPHITE, if left > 0 then 0.5 else 0.3)
+			if c.icon then
+				fadeIcon(c.icon, if left > 0 then 0.75 else 0, if selected then ORANGE else WHITE)
+			end
+			c.name.TextColor3 = if selected then ORANGE else MUTED
+		end
+	end
 
 	local showKeys = not touchUI()
 	for slot, c in weaponChips do
@@ -636,35 +754,69 @@ local function buildJoystick(gui: ScreenGui)
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 	}, hit)
+	-- Looks like the Roblox thumbstick the owner preferred: a light translucent ring and a dark knob.
 	local baseSize = C.JoystickSize
 	local base: ImageLabel = new("ImageLabel", {
 		Name = "Base",
 		Size = UDim2.fromOffset(baseSize, baseSize),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = GRAPHITE,
-		BackgroundTransparency = if IMG.JoystickBase ~= "" then 1 else 0.5,
-		Image = IMG.JoystickBase,
-		ImageTransparency = 0.1,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = if IMG.CircleFill ~= "" then 1 else 0.7,
+		Image = IMG.CircleFill,
+		ImageColor3 = Color3.new(0, 0, 0),
+		ImageTransparency = 0.72,
 	}, hit)
-	if IMG.JoystickBase == "" then
+	if IMG.CircleFill == "" then
 		round(base)
-		new("UIStroke", { Color = BORDER, Transparency = 0.5, Thickness = 2 }, base)
+	end
+	if IMG.CircleBorder ~= "" then
+		new("ImageLabel", {
+			Name = "Ring",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = IMG.CircleBorder,
+			ImageColor3 = WHITE,
+			ImageTransparency = 0.45,
+		}, base)
+	else
+		new("UIStroke", { Color = WHITE, Transparency = 0.45, Thickness = 2 }, base)
 	end
 	local knob: ImageLabel = new("ImageLabel", {
 		Name = "Knob",
-		Size = UDim2.fromOffset(baseSize * 0.42, baseSize * 0.42),
+		Size = UDim2.fromOffset(baseSize * 0.46, baseSize * 0.46),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Color3.fromRGB(170, 174, 182),
-		BackgroundTransparency = if IMG.JoystickKnob ~= "" then 1 else 0.1,
-		Image = IMG.JoystickKnob,
+		BackgroundColor3 = Color3.fromRGB(35, 38, 46),
+		BackgroundTransparency = if IMG.CircleFill ~= "" then 1 else 0.2,
+		Image = IMG.CircleFill,
+		ImageColor3 = Color3.fromRGB(35, 38, 46),
+		ImageTransparency = 0.2,
 		ZIndex = 2,
 	}, hit)
-	if IMG.JoystickKnob == "" then
+	if IMG.CircleFill == "" then
 		round(knob)
 	end
+	if IMG.CircleBorder ~= "" then
+		new("ImageLabel", {
+			Name = "Ring",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = IMG.CircleBorder,
+			ImageColor3 = WHITE,
+			ImageTransparency = 0.55,
+			ZIndex = 3,
+		}, knob)
+	end
 	refs.knob = knob
+
+	-- SPRINT sits above the stick, as in the first layout.
+	local S = C.ButtonSize
+	local sprintHolder, sprintScale = holder(gui, "SprintHolder", Vector2.new(S, S), Vector2.new(0.5, 1))
+	refs.sprintHolder, refs.sprintScale = sprintHolder, sprintScale
+	refs.sprint = makeButton(sprintHolder, "Sprint", S, Vector2.new(S / 2, S / 2), { "sprint" }, "SPRINT", false, false, function()
+		InputController.toggleTouchSprint()
+	end)
 
 	local function track(input: InputObject)
 		local center = base.AbsolutePosition + base.AbsoluteSize / 2
@@ -699,31 +851,30 @@ local function buildCluster(gui: ScreenGui)
 	refs.cluster, refs.clusterScale = cluster, scale
 
 	-- FIRE: sinks its touch; that touch turns the camera through CameraController.addLook.
-	refs.fire = makeButton(cluster, "Fire", C.FireSize, Vector2.new(130, 165), { "fire" }, nil, true, true, function(input)
+	-- Arrangement the owner picked from the first layout: RELOAD and GADGET above FIRE, AIM to its
+	-- left, CROUCH and JUMP below; the whole cluster hugs the right edge.
+	refs.fire = makeButton(cluster, "Fire", C.FireSize, Vector2.new(150, 150), { "fire" }, nil, true, true, function(input)
 		fireTouches[input] = true
 		InputController.addTouchFire(input)
 	end)
-	refs.aim = makeButton(cluster, "Aim", S, Vector2.new(110, 82), { "aim" }, "AIM", false, false, function()
+	refs.aim = makeButton(cluster, "Aim", S, Vector2.new(62, 150), { "aim" }, "AIM", false, false, function()
 		InputController.toggleTouchAim()
 	end)
-	refs.reload = makeButton(cluster, "Reload", S, Vector2.new(196, 104), { "reload" }, "RELOAD", false, false, function()
+	refs.reload = makeButton(cluster, "Reload", S, Vector2.new(118, 62), { "reload" }, "RELOAD", false, false, function()
 		InputController.ReloadRequested:Fire()
 	end)
-	refs.gadget = makeButton(cluster, "Gadget", S, Vector2.new(205, 32), Gadgets.Loadout, nil, false, false, function()
+	refs.gadget = makeButton(cluster, "Gadget", S, Vector2.new(204, 36), Gadgets.Loadout, nil, false, false, function()
 		GadgetController.use(selectedGadget)
 	end)
-	refs.crouch = makeButton(cluster, "Crouch", S, Vector2.new(44, 150), { "crouch" }, "CROUCH", false, false, function()
+	refs.crouch = makeButton(cluster, "Crouch", S, Vector2.new(100, 238), { "crouch" }, "CROUCH", false, false, function()
 		InputController.setCrouch(not InputController.isCrouching())
 	end)
-	refs.jump = makeButton(cluster, "Jump", S, Vector2.new(66, 226), { "jump" }, "JUMP", false, false, function()
+	refs.jump = makeButton(cluster, "Jump", S, Vector2.new(200, 238), { "jump" }, "JUMP", false, false, function()
 		local h = humanoid()
 		if h and h.Health > 0 then
 			InputController.setCrouch(false)
 			h.Jump = true
 		end
-	end)
-	refs.sprint = makeButton(cluster, "Sprint", S, Vector2.new(208, 222), { "sprint" }, "SPRINT", false, false, function()
-		InputController.toggleTouchSprint()
 	end)
 
 	UserInputService.TouchMoved:Connect(function(input)
@@ -851,22 +1002,23 @@ end
 
 local function layout()
 	local u = scaleFor()
-	for _, key in { "hpScale", "ammoScale", "stripScale", "joyScale", "clusterScale", "droneScale", "droneHeaderScale" } do
+	for _, key in { "hpScale", "ammoScale", "stripScale", "joyScale", "clusterScale", "droneScale", "droneHeaderScale", "sprintScale" } do
 		if refs[key] then
 			refs[key].Scale = u
 		end
 	end
+	refs.touchBarScale.Scale = u * 0.92
 	if touchUI() then
-		local joyRight = 10 + JOY_HIT * u
-		refs.joy.Position = UDim2.new(0, 10, 1, -8)
-		refs.hp.Position = UDim2.new(0, joyRight + 6, 1, -12)
-		local clusterLeft = 8 + CLUSTER.X * u + 8
-		refs.ammo.Position = UDim2.new(1, -clusterLeft, 1, -12)
-		refs.strip.Position = UDim2.new(1, -clusterLeft, 1, -(12 + AMMO_SIZE.Y * u + 14))
-		refs.cluster.Position = UDim2.new(1, -8, 1, -6)
-		refs.droneCluster.Position = UDim2.new(1, -8, 1, -6)
+		-- Stick a little up from the bottom edge with SPRINT above it; the compact bar in the
+		-- middle; the cluster against the right edge.
+		local lift = JOY_LIFT * u
+		refs.joy.Position = UDim2.new(0, 12, 1, -lift)
+		refs.sprintHolder.Position = UDim2.new(0, 12 + JOY_HIT * u / 2, 1, -(lift + JOY_HIT * u + 2))
+		refs.touchBar.Position = UDim2.new(0.5, 0, 1, -6)
+		refs.cluster.Position = UDim2.new(1, -2, 1, -4)
+		refs.droneCluster.Position = UDim2.new(1, -2, 1, -4)
 		refs.droneHeader.AnchorPoint = Vector2.new(0, 1)
-		refs.droneHeader.Position = UDim2.new(0, 14, 1, -(8 + JOY_HIT * u + 8))
+		refs.droneHeader.Position = UDim2.new(0, 14, 1, -(lift + JOY_HIT * u + 10))
 	else
 		refs.hp.Position = UDim2.new(0, 24, 1, -24)
 		refs.ammo.Position = UDim2.new(1, -24, 1, -24)
@@ -890,9 +1042,11 @@ local function update()
 	local onFoot = mode == "Foot"
 	local touch = touchUI()
 	local alive = WeaponController.isAlive()
-	refs.hp.Visible = onFoot
-	refs.ammo.Visible = onFoot
-	refs.strip.Visible = onFoot
+	refs.hp.Visible = onFoot and not touch
+	refs.ammo.Visible = onFoot and not touch
+	refs.strip.Visible = onFoot and not touch
+	refs.touchBar.Visible = onFoot and touch
+	refs.sprintHolder.Visible = onFoot and touch
 	refs.droneLayer.Visible = not onFoot
 	refs.joy.Visible = touch
 	refs.cluster.Visible = touch and onFoot
@@ -981,6 +1135,7 @@ function ControlsController.start()
 	})
 	refs.gui = gui
 	buildPanels(gui)
+	buildTouchBar(gui)
 	buildJoystick(gui)
 	buildCluster(gui)
 	buildDrone(gui)
