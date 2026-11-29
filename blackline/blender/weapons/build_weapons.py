@@ -6,7 +6,7 @@
 Flags:
     --only <id>[,<id>]   build only these weapons (default: all in ORDER)
     --renders            also write the Cycles CPU QC renders (hero, side, top, both rig checks, socket map, ADS view)
-    --no-export          skip the GLB export and its re-import check (rig.json is still written)
+    --no-export          check (and with --renders, render) only: the GLB, rig.json, skins and .blend are left alone
     --draft              960 x 540 at 16 samples, for iteration only
     --shots a,b          with --renders: only these of hero,side,top,rig_hands,rig_moved,sockets,ads
 
@@ -22,8 +22,12 @@ a hand that floats or clips, a Support socket that is not on the surface the lef
 cuts the body, a sight line that anything crosses anywhere along the gun (or a Sight socket that is not where the
 ADS rule puts it for the gun's kind of sight, see wpn_lib.check_sight), or a GLB that does not re-import as written.
 Each spec names its sight with SIGHT_KIND = "iron" | "optic" | "scope"; the check confirms it from the geometry.
-A failed build leaves the previous <id>.glb and <id>.rig.json untouched (the .blend and any renders are still
-written, so the failure can be looked at).
+The files of one weapon are replaced together or not at all. Only a build that passes every check and exports
+replaces <id>.glb (exported under a candidate name and moved into place after its re-import check), <id>.rig.json,
+the skins and maps, and <id>.blend. A failed build, a crash, or a --no-export run puts the previous skins and maps
+back and leaves the rest untouched; what it built is saved as <id>.attempt.blend with its textures packed, and any
+renders asked for are still written, so the attempt can be looked at. The exit code is non-zero on a failed check,
+an unknown or missing weapon, or a crash.
 """
 
 import importlib
@@ -54,7 +58,29 @@ def rgb_list(c):
     return [int(v) for v in c]
 
 
+def keep_outputs(gid):
+    """The bytes of the skins and maps as they are before a build. The materials load them from disk, so a build has
+    to write the new ones first; these are put back if the build does not end in a checked export."""
+    out_dir = W.ASSETS / gid
+    return {p: p.read_bytes() for sub in ("skins", "textures") for p in sorted((out_dir / sub).glob("*.png"))}
+
+
+def restore_outputs(gid, kept):
+    out_dir = W.ASSETS / gid
+    for sub in ("skins", "textures"):
+        for p in (out_dir / sub).glob("*.png"):
+            if p not in kept:
+                p.unlink()
+    for p, data in kept.items():
+        if not p.exists() or p.read_bytes() != data:
+            p.write_bytes(data)
+    candidate = out_dir / f"{gid}.candidate.glb"
+    if candidate.exists():
+        candidate.unlink()
+
+
 def build_one(gid, do_export, do_renders):
+    """Returns (problems, replaced): `replaced` is True when this build's files took the place of the old ones."""
     spec = importlib.import_module(f"gun_{gid}")
     t0 = time.time()
     scene = W.reset_scene()
@@ -129,7 +155,7 @@ def build_one(gid, do_export, do_renders):
     rig_parts = {n: o for n, o in parts.items() if n != "Trigger"}
     proxies, forearms, sleeve_problems = W.build_proxy_hands(
         g, proxies_coll, rig_parts, getattr(spec, "FOREARM_R", (20.0, 45.0)), getattr(spec, "FOREARM_L", (35.0, 25.0)),
-        cup=getattr(spec, "SUPPORT_CUPS", False), support_part=getattr(spec, "SUPPORT_PART", None))
+        cup=getattr(spec, "SUPPORT_CUPS", False))
     bpy.context.view_layer.update()
     problems += sleeve_problems
     problems += W.check_hands(g, rig_parts, proxies, getattr(spec, "SUPPORT_PART", None),
@@ -209,14 +235,16 @@ def build_one(gid, do_export, do_renders):
     cams["ads"] = W.camera(rcoll, "CAM_ads", (sk.x, sk.y + ads_view["distance"], sk.z), (sk.x, sk.y - 10.0, sk.z),
                            lens=ads_lens)
     proxies_coll.hide_render = True
+    # saved as an attempt first; it takes <id>.blend's place only if this build ends in a checked export
     blend_path = out_dir / f"{gid}.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path), check_existing=False, compress=True)
+    attempt_path = out_dir / f"{gid}.attempt.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(attempt_path), check_existing=False, compress=True)
     try:
         bpy.ops.file.make_paths_relative()
         bpy.ops.wm.save_mainfile(check_existing=False, compress=True)
     except RuntimeError:
         pass
-    bak = blend_path.with_suffix(".blend1")
+    bak = attempt_path.with_suffix(".blend1")
     if bak.exists():
         bak.unlink()
 
@@ -297,30 +325,60 @@ def build_one(gid, do_export, do_renders):
         else:
             candidate.replace(glb)
         W.log(f"{gid}: exported {glb.name} ({size:.2f} MB), re-import check {'OK' if not errs else 'FAILED'}")
-    if problems:
-        W.log(f"{gid}: rig.json and GLB left as they were, because the build failed")
-    else:
+    replaced = do_export and not problems
+    if replaced:
         W.write_rig(out_dir / f"{gid}.rig.json", rig)
+        attempt_path.replace(blend_path)
+    else:
+        # keep the attempt self-contained: main() puts the previous skins and maps back on disk after this
+        try:
+            bpy.ops.file.pack_all()
+            bpy.ops.wm.save_mainfile(check_existing=False, compress=True)
+        except RuntimeError:
+            pass
+        bak = attempt_path.with_suffix(".blend1")
+        if bak.exists():
+            bak.unlink()
+        why = "the build failed" if problems else "--no-export"
+        W.log(f"{gid}: GLB, rig.json, skins and .blend left as they were ({why}); this attempt is in "
+              f"{attempt_path.name}")
     for p in problems:
         W.log(f"{gid}: PROBLEM {p}")
     W.log(f"{gid}: {'FAILED' if problems else 'ok'} in {time.time() - t0:.0f}s")
-    return problems
+    return problems, replaced
 
 
 def main():
     only = arg("--only")
-    ids = only.split(",") if only else [i for i in ORDER if (HERE / f"gun_{i}.py").exists()]
+    ids = only.split(",") if only else list(ORDER)
     do_export = "--no-export" not in ARGS
     do_renders = "--renders" in ARGS
-    failed = {}
     for gid in ids:
         if gid not in ORDER:
             raise SystemExit(f"unknown weapon id {gid!r}; known: {ORDER}")
-        problems = build_one(gid, do_export, do_renders)
+        if not (HERE / f"gun_{gid}.py").exists():
+            raise SystemExit(f"no spec file gun_{gid}.py for weapon {gid!r}")
+    failed = {}
+    for gid in ids:
+        kept = keep_outputs(gid)
+        try:
+            problems, replaced = build_one(gid, do_export, do_renders)
+        except BaseException:
+            restore_outputs(gid, kept)
+            raise
+        if not replaced:
+            restore_outputs(gid, kept)
         if problems:
             failed[gid] = problems
     if failed:
         raise SystemExit(f"contract checks failed for {sorted(failed)}")
 
 
-main()
+try:
+    main()
+except SystemExit:
+    raise
+except BaseException:        # a crash must not look like success, with or without --python-exit-code
+    import traceback
+    traceback.print_exc()
+    sys.exit(1)

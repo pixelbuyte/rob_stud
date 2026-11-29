@@ -6,8 +6,9 @@ Layout: orange wedge muzzle shroud, off-white upper shell over a black body, box
 triangular thumbhole grip (front leg is the pistol grip), and the mag behind the grip under the rear block.
 The bolt handle and ejection port are on the right side of the rear block (the sheet shows the left side only).
 The optic is a short open frame, as compact as the sheet's (0.28 long around a 0.21 x 0.18 window before WIDTH),
-with no lens or panel, so the ADS camera looks straight through it. Its lights are a rim on the frame's front face
-and a bar on each outer side: they face away from the aiming eye, which sees nothing glowing inside the window.
+with no lens or panel, so the ADS camera looks straight through it. Its lights are a three-sided rim on the frame's
+front face and a bar on each outer side. Nothing glows inside the window; from the aiming eye only a thin sliver of
+each side bar's rear edge shows beside the frame.
 """
 
 import math
@@ -46,7 +47,9 @@ NOTES = (
     "centred on it wraps the fore-end. The optic is a short open frame (no glass, lens plane or panel): Sight is "
     "the centre of its opening, 0.121 from each side wall and 0.09 from roof and floor, mid-way along the frame, "
     "and the ADS line along -Y passes through it without touching anything. Nothing glows inside the window: the "
-    "optic's lights are a rim on the frame's front face and a bar on each outer side. Bullpup layout: the Mag is BEHIND the grip (MagWell y +0.85) "
+    "optic's lights are a three-sided rim on the frame's front face and a bar on each outer side (from the "
+    "aiming eye only a thin sliver of each bar's rear edge shows beside the frame). Bullpup layout: the Mag is "
+    "BEHIND the grip (MagWell y +0.85) "
     "and rocks back when it drops (positive rotation about X). The Bolt handle and ejection port are on the right "
     "side (-X) of the rear block; the Bolt travels +0.25 on Y inside the port. All X dimensions carry a 1.15 "
     "width factor."

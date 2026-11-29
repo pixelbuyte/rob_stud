@@ -10,8 +10,8 @@ Last full build 2026-11-28 (rebuilt that day for the ADS rule): 1,932 tris, leng
 |---|---|---|---|---|
 | 1 | Reference analysed (proportions, parts, palette and markings written down) | lane | ☑ | Measured off the sheet's 3/4 final view at about 400 px per stud; numbers are in the docstring of `gun_r90_striker.py`. Bullpup layout: orange wedge shroud, off-white upper shell, black body, compact boxed optic on a rail, thumbhole grip, mag behind the grip. Markings: `BLACKLINE`, `B`, `R-90 ///`, charm with a `B`. |
 | 2 | Blockout (primitive proxy, correct length against R15) | lane | ☑ | 3.03 studs long (range 3.0–3.4), 0.52 wide (0.57 with the bolt handle), 1.75 tall including the optic. Checked against 0.9-stud proxy hands in `renders/r90_striker_rig_hands.png`. |
-| 3 | Geometry (refined silhouette, separated exterior panels) | lane | ☑ | 33 source pieces under `SRC_r90_striker` in the `.blend`; the shroud is a tapered frustum and the optic is a short four-wall frame. Parts are boolean-unioned per part, so there are no interior faces; the build fails on any open edge or zero-area face. |
-| 4 | Surface details (bevels, grooves, vents, markings) | lane | ☑ | Bevel modifier on every piece (0.006–0.055), applied before the union. Painted: panel grooves, edge highlights, cavity shading, shroud seam and screws, grip grooves, mag ribs, orange accent lines, all text. |
+| 3 | Geometry (refined silhouette, separated exterior panels) | lane | ☑ | 31 source pieces under `SRC_r90_striker` in the `.blend`; the shroud is a tapered frustum and the optic is a short four-wall frame. Parts are boolean-unioned per part, so there are no interior faces; the build fails on any open edge or zero-area face. |
+| 4 | Surface details (bevels, grooves, vents, markings) | lane | ☑ | Bevel modifier on every additive piece (0.006–0.055), applied before the union. Painted: panel grooves, edge highlights, cavity shading, shroud seam and screws, grip grooves, mag ribs, orange accent lines, all text. |
 | 5 | UV mapping (no overlaps except mirrored trims, even texel density) | lane | ☑ | Six orthographic charts per part in one 1024 atlas at 206 px per stud. Nothing is mirrored. **Exception:** 55 faces hidden along their chart axis (inside the optic frame, mag well, port and thumbhole) sit on flat colour swatches and overlap each other there. |
 | 6 | Materials (PBR maps, palette, skins) | lane | ☑ | One material `M_R90_Body` shared by Body, Mag, Bolt and Trigger; `Glow` is untextured. Skins: `skins/r90_striker_standard.png` and `skins/r90_striker_rare.png` (violet shroud, violet glow). |
 | 7 | Optimisation (under the triangle budget, parts merged, no hidden faces) | lane | ☑ | 1,932 of 4,000 tris: Body 1,614, Mag 100, Bolt 44, Trigger 44, Glow 130. Five parts, two materials. |
@@ -33,8 +33,9 @@ whole gun and the line has to be clear along the gun's full length.
   (0.121 from each side wall, 0.09 from roof and floor) and mid-way along the frame.
 - **The optic was rebuilt for this rule.** It was a hood 0.47 long around a 0.23 × 0.13 window with a glow strip on its
   floor, 0.053 under the line. It is now 0.28 long around a 0.24 × 0.18 window, which is closer to the sheet's
-  compact optic and gives a larger view, and nothing glows inside the window: the optic's lights are a rim on the
-  frame's front face and a bar on each outer side, all facing away from the aiming eye.
+  compact optic and gives a larger view, and nothing glows inside the window: the optic's lights are a three-sided rim
+  on the frame's front face and a bar on each outer side. From the aiming eye only a thin sliver of each side bar's
+  rear edge shows beside the frame.
 - Nothing, `Glow` included, crosses the line anywhere from a stud behind the butt to a stud past the muzzle, at rest
   or with the bolt back and the mag dropped. The closest surface is the frame itself, 0.09 from the line. Seen end-on
   the socket sits in an enclosed see-through hole 0.242 × 0.18 and is at its centre. The build measures all of this
@@ -49,19 +50,21 @@ whole gun and the line has to be clear along the gun's full length.
 
 ## Support (moved 2026-11-28)
 
-- `Support` is now the palm's contact point: on the underside of the fore-end, on the centre line, 0.02 inside the
-  surface (`[0, -0.96, 0.02]`). It was `[0, -0.93, -0.31]`, the centre of a 0.9 hand hanging 0.31 below the fore-end.
-  The game centres its 0.5 first-person hand block on the socket and pulls the third-person palm onto it, so with
-  the old value the hand hung under the gun. The contract's own example puts Support on the handguard too.
-- The build now fails if `Support` is more than 0.03 from the surface the left hand holds (`check_support`).
-- `rig_hands.png` was re-rendered. The 0.9 proxy hand centred on the socket swallows the fore-end's cross-section,
-  which is what a wrap looks like at that size. The left wrist is allowed to touch what its hand holds; the forearm
-  beyond it and every other part still have to be clear.
+- `Support` is now the palm's contact point: on the underside of the fore-end, on the centre line, 0.02 inside the surface
+  (`[0, -0.96, 0.02]`). It was `[0, -0.93, -0.31]`, the centre of a 0.9 hand hanging 0.31 below the fore-end. The game centres its 0.5 first-person hand block on
+  the socket and pulls the third-person palm onto it, so with the old value the hand hung under the gun. The
+  contract's own example puts Support on the handguard too. It is a surface point, not a hand centre: a rig that
+  wants the hand lower has to add its own offset.
+- The build now fails unless `Support` is on the centre line, within 0.03 above the underside of the part the left
+  hand holds, with at least 0.05 of that part above it, and 0.5 to 2.2 ahead of the Grip (`check_support`).
+- `rig_hands.png` was re-rendered. The 0.9 proxy hand centred on the socket swallows the fore-end's cross-section, which is what a wrap looks like at that size.
+  Neither hand cube cuts the Mag, Bolt or charm, and both sleeves clear the whole gun.
 
 ## Differences from the sheet
 
 - The optic is an open frame with no lens, so the ADS camera can look through it. The sheet draws a lit orange
-  window; here the optic's lights are on its front face and outer sides instead.
+  window; here the optic's lights are on its front face and outer sides instead. Its top is boxier than the sheet's
+  sloped one.
 - The `B` is the built-in font's italic B, not the sheet's custom logo shape.
 - The bolt handle and ejection port are on the right side of the rear block, which the sheet never shows.
 - The shroud is a four-sided taper with chamfered edges; the sheet's has more facets.

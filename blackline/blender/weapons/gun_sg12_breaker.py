@@ -9,8 +9,8 @@ The ejection port is on the right side (-X), where the left side carries the glo
 The charm hangs under the muzzle block: on the sheet it hangs from the trigger guard, which is inside the right
 hand of a blocky R15 character.
 The small hooded box on the top block (detail, final and first-person panels) is the sight. It is built as an open
-frame, with no lens or panel, so the ADS camera looks straight through it; its orange lights are on the outside of
-the frame, where the aiming eye cannot see them.
+frame, with no lens or panel, so the ADS camera looks straight through it; its orange lights are on the frame's outer
+sides, facing away from the aiming eye, which sees only a thin sliver of their rear edges beside the frame.
 """
 
 import math
@@ -45,8 +45,9 @@ SUPPORT_PART = "Pump"
 PALETTE_SECONDARY = "white"
 NOTES = (
     "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material "
-    "(M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at "
-    "rest and the Support socket is on it, so move the left hand with the Pump. Support is the palm's contact point "
+    "(M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides back along +Y from its pivot at "
+    "rest with 0.36 of room behind it (the game racks it 0.32 and kicks it 0.34), and the Support socket is on it, "
+    "so move the left hand with the Pump. Support is the palm's contact point "
     "on the underside of the Pump, on the centre line (0.02 inside the surface): a hand centred on it wraps the "
     "Pump. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no "
     "magazine to seat. The sight is the boxed frame on the top block, open front to back (no glass, lens plane or "
@@ -81,7 +82,8 @@ def build(g):
     g.prism("Body", "white", plate, "x", 0.18, 0.222, bevel=0.012, name="Badge_L")
     g.prism("Body", "white", plate, "x", -0.222, -0.18, bevel=0.012, name="Badge_R")
     # top rail, and the sheet's boxed sight on its block: an open frame (window 0.20 x 0.16 before WIDTH, centre
-    # z 0.915) that the ADS camera looks straight through. Nothing ahead of it rises above the window's floor.
+    # z 0.915) that the ADS camera looks straight through. Nothing ahead of it reaches the sight line; from the eye
+    # the top of the muzzle block (z 0.78) shows in the lowest part of the window, 0.135 under the line.
     g.box("Body", "frame", (-0.08, 0.08), (-1.13, -0.51), (0.70, 0.79), bevel=0.01, name="Rail")
     g.box("Body", "frame", (-0.13, 0.13), (-0.24, 0.10), (0.70, 0.81), bevel=0.015, name="SightBlock")
     g.prism("Body", "frame", [(-0.17, 0.79), (0.07, 0.79), (0.07, 1.01), (0.05, 1.03), (-0.15, 1.03),
@@ -107,11 +109,12 @@ def build(g):
     g.zone("charm", (-0.03, -1.93, -0.40), (0.03, -1.73, 0.02))
 
     # ---- moving parts -------------------------------------------------------------------------------------------------
-    g.prism("Pump", "frame", [(-1.37, 0.0), (-1.31, -0.07), (-0.93, -0.07), (-0.87, 0.0), (-0.87, 0.20),
+    # The Pump stops 0.36 short of the trigger guard: the game racks it 0.32 and kicks it 0.34 (ViewmodelController).
+    g.prism("Pump", "frame", [(-1.37, 0.0), (-1.31, -0.07), (-1.02, -0.07), (-0.96, 0.0), (-0.96, 0.20),
                               (-1.37, 0.20)], "x", -0.225, 0.225, bevel=0.02, name="PumpBlock")
-    g.box("Pump", "white", (0.215, 0.245), (-1.35, -0.89), (0.03, 0.35), bevel=0.012, name="PumpPlate_L")
-    g.box("Pump", "white", (-0.245, -0.215), (-1.35, -0.89), (0.03, 0.35), bevel=0.012, name="PumpPlate_R")
-    g.pivot("Pump", (0.0, -1.12, 0.07))
+    g.box("Pump", "white", (0.215, 0.245), (-1.35, -0.98), (0.03, 0.35), bevel=0.012, name="PumpPlate_L")
+    g.box("Pump", "white", (-0.245, -0.215), (-1.35, -0.98), (0.03, 0.35), bevel=0.012, name="PumpPlate_R")
+    g.pivot("Pump", (0.0, -1.165, 0.07))
     g.prism("Trigger", "steel", [(-0.42, 0.14), (-0.37, 0.14), (-0.39, 0.05), (-0.43, 0.04)], "x", -0.03, 0.03,
             bevel=0.008, name="TriggerBlade")
     g.pivot("Trigger", (0.0, -0.395, 0.14))
@@ -125,7 +128,7 @@ def build(g):
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, -1.12, -0.05))      # palm contact: underside of the Pump (z -0.07), 0.02 inside
+    g.socket("Support", (0.0, -1.165, -0.05))     # palm contact: underside of the Pump (z -0.07), 0.02 inside
     g.socket("Muzzle", (0.0, -2.07, 0.40))
     g.socket("Sight", (0.0, -0.05, 0.915))        # centre of the sight frame's opening, mid-way along the frame
     g.socket("MagWell", (0.0, -0.74, 0.21))
@@ -165,10 +168,10 @@ def paint(P):
         P.text("Body", dk, "B", (sx * -1.83, -0.30), 0.085, (236, 236, 232), shear=0.22, bold=0.03)
         # pump plates: three leaning vent slots and corner screws
         for i in range(3):
-            a = sx * -1.12 + (i - 1) * 0.085
+            a = sx * -1.165 + (i - 1) * 0.085
             P.poly("Pump", dk, [(a - 0.045, 0.13), (a - 0.010, 0.13), (a + 0.035, 0.27), (a + 0.0, 0.27)],
                    rgb=(18, 18, 20), height=-0.012, only=("white",))
-        for y, z in ((-1.31, 0.31), (-0.93, 0.31), (-0.93, 0.07), (-1.31, 0.07)):
+        for y, z in ((-1.31, 0.31), (-1.02, 0.31), (-1.02, 0.07), (-1.31, 0.07)):
             pts = [(sx * y + 0.012 * math.cos(i * math.pi / 3), z + 0.012 * math.sin(i * math.pi / 3))
                    for i in range(6)]
             P.poly("Pump", dk, pts, rgb=(70, 70, 68), height=-0.008, only=("white",))

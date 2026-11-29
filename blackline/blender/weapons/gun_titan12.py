@@ -113,7 +113,7 @@ def build(g):
 
     # ---- sockets --------------------------------------------------------------------------------------------------------
     g.socket("Grip", (0.0, 0.0, 0.0))
-    g.socket("Support", (0.0, 0.10, -0.485))      # palm contact: underside of the Mag's base plate (z -0.505)
+    g.socket("Support", (0.0, 0.125, -0.485))     # palm contact: middle of the Mag's base plate, 0.02 inside
     g.socket("Muzzle", (0.0, -1.11, 0.555))
     g.socket("Sight", (0.0, 0.21, 0.81))          # at the rear sight, 0.05 above its top edge, on the bore line
     g.socket("MagWell", (0.0, -0.0135, 0.10))

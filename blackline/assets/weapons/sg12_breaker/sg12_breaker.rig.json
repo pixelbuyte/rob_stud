@@ -38,7 +38,7 @@
     "Pump": {
       "pivot": [
         0.0,
-        -1.12,
+        -1.165,
         0.07
       ],
       "bboxMin": [
@@ -48,7 +48,7 @@
       ],
       "bboxMax": [
         0.2817,
-        -0.87,
+        -0.96,
         0.35
       ],
       "tris": 188,
@@ -105,7 +105,7 @@
     ],
     "Support": [
       0.0,
-      -1.12,
+      -1.165,
       -0.05
     ],
     "Muzzle": [
@@ -194,7 +194,8 @@
       "width": 0.23,
       "height": 0.16,
       "offX": 0.0007,
-      "offZ": 0.0
+      "offZ": 0.0,
+      "open": 1.0
     },
     "opening": {
       "left": 0.115,
@@ -207,5 +208,5 @@
       0.07
     ]
   },
-  "notes": "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material (M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides +0.25 on Y (back) from its pivot at rest and the Support socket is on it, so move the left hand with the Pump. Support is the palm's contact point on the underside of the Pump, on the centre line (0.02 inside the surface): a hand centred on it wraps the Pump. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. The sight is the boxed frame on the top block, open front to back (no glass, lens plane or panel): Sight is the centre of its opening, 0.115 from each side wall and 0.08 from roof and floor, mid-way along the frame, and the ADS line along -Y passes through it without touching anything. There is no front post. The frame's orange lights are on its outer sides. The ejection port is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 width factor."
+  "notes": "Parts are Body, Pump, Trigger and Glow: there is no Mag. Body, Pump and Trigger share one material (M_SG12_Body) and one 1024 atlas. Pump is the lower fore-end; it slides back along +Y from its pivot at rest with 0.36 of room behind it (the game racks it 0.32 and kicks it 0.34), and the Support socket is on it, so move the left hand with the Pump. Support is the palm's contact point on the underside of the Pump, on the centre line (0.02 inside the surface): a hand centred on it wraps the Pump. MagWell is the shell loading port under the barrel housing, in the gap the Pump slides into; there is no magazine to seat. The sight is the boxed frame on the top block, open front to back (no glass, lens plane or panel): Sight is the centre of its opening, 0.115 from each side wall and 0.08 from roof and floor, mid-way along the frame, and the ADS line along -Y passes through it without touching anything. There is no front post. The frame's orange lights are on its outer sides. The ejection port is on the right side (-X); the glowing '///' bars are on the left side only. All X dimensions carry a 1.15 width factor."
 }

@@ -517,7 +517,8 @@ function ViewmodelController.step(dt: number, ctx: Context)
 			if pump and offset then
 				target = (pump.CFrame * offset).Position
 			elseif b.sockets.Support then
-				target = b.sockets.Support.WorldPosition
+				-- Support is a point on the handguard's underside (contract), so the hand sits just below it.
+				target = b.sockets.Support.WorldPosition - b.handle.CFrame.UpVector * (Config.Viewmodel.HandSize * scale * 0.5)
 			end
 		end
 		local useLeft = target ~= nil and not melee and (sprintAlpha < 0.6 or leftOverride ~= nil)

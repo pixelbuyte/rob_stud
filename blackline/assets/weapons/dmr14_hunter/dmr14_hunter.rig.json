@@ -213,7 +213,8 @@
       "width": 0.208,
       "height": 0.158,
       "offX": -0.0003,
-      "offZ": -0.0
+      "offZ": -0.0,
+      "open": 1.0
     },
     "opening": {
       "left": 0.1035,

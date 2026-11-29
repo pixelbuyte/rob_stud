@@ -49,7 +49,7 @@ return {
 	},
 	sockets = {
 		Grip = { 0, 0, 0 },
-		Support = { 0, -1.55, -0.12 },
+		Support = { 0, -1.55, 0.205 },
 		Muzzle = { 0, -2.29, 0.35 },
 		Sight = { 0, -0.36, 0.895 },
 		MagWell = { 0, -0.74, 0.16 },

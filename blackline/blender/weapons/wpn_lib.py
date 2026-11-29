@@ -941,34 +941,24 @@ def _box_bvh(size, matrix):
     return BVHTree.FromPolygons(vs, polys, epsilon=0.0)
 
 
-def _sleeve_sections(matrix):
-    """A proxy sleeve split along its length: the wrist (the first 0.5, next to the hand) and the forearm beyond."""
-    return (_box_bvh((1.0, 0.5, 1.0), matrix @ Matrix.Translation((0.0, -1.05, 0.0))),
-            _box_bvh((1.0, 2.1, 1.0), matrix @ Matrix.Translation((0.0, 0.25, 0.0))))
-
-
 def _left_held(support_part, cup):
     """Parts the left hand holds: the Body, the moving support part if there is one, and for a sidearm the Mag."""
     return ["Body"] + ([support_part] if support_part else []) + (["Mag"] if cup else [])
 
 
-def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(35.0, 25.0), cup=False,
-                      support_part=None):
+def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(35.0, 25.0), cup=False):
     """Contract rig check 1: a 0.9 cube hand at Grip and Support, each with a 1 x 1 x 2.6 sleeve running back from
     it. A forearm cannot run straight back through the stock or the mag, so each sleeve takes the direction nearest
-    its preferred (yaw out, pitch down) that touches no part of the gun and no other proxy.
-    Support is on the surface the left hand holds, so that hand's cube is half inside the part and the wrist end
-    of its sleeve (1 x 1, wider than the hand) cannot avoid it: the left wrist may touch what the hand holds, but
-    the forearm beyond it may not, and neither may touch anything else.
+    its preferred (yaw out, pitch down) that touches no part of the gun and no other proxy. The search covers 0 to
+    80 degrees outward and 0 to 90 degrees down (straight down is allowed: on a compact gun it is the only way a
+    1 x 1 forearm clears the other hand). The pair of directions with the smallest total deviation wins.
     `cup=True` (sidearm hold): the left hand cups the right one from below, so each wrist starts against the
     other hand; a sleeve may then touch the other hand, but not the other sleeve.
+    The overlap tests see surfaces crossing, not containment: a part wholly inside a hand cube is not reported.
     Returns (objects, {side: (yaw, pitch)}, problems)."""
     skin = flat_material("PROXY_Skin", (242, 204, 140))
     cloth = flat_material("PROXY_Sleeve", (38, 40, 44))
-    named = {n: _bvh(o) for n, o in parts.items() if n not in ("Glow", "Trigger")}
-    trees = list(named.values())
-    held_l = _left_held(support_part, cup)
-    not_held_l = [t for n, t in named.items() if n not in held_l]
+    trees = [_bvh(o) for n, o in parts.items() if n not in ("Glow", "Trigger")]
     objs, chosen, problems = {}, {}, []
     for side, sock in (("R", "Grip"), ("L", "Support")):
         c = gun.sockets[sock]
@@ -988,12 +978,7 @@ def build_proxy_hands(gun, collection, parts, prefer_r=(20.0, 45.0), prefer_l=(3
             for pitch in range(0, 91, 5):
                 m, _ = _sleeve_matrix(c, yaw, pitch, sign)
                 t = _box_bvh((1.0, 2.6, 1.0), m)
-                if side == "L":
-                    wrist, forearm = _sleeve_sections(m)
-                    cuts_gun = (any(wrist.overlap(x) for x in not_held_l) or any(forearm.overlap(x) for x in trees))
-                else:
-                    cuts_gun = any(t.overlap(x) for x in trees)
-                if cuts_gun or (not cup and t.overlap(other)):
+                if any(t.overlap(x) for x in trees) or (not cup and t.overlap(other)):
                     continue
                 found.append((abs(yaw - pref[0]) + abs(pitch - pref[1]), yaw, pitch, m, t))
         found.sort(key=lambda e: e[:3])
@@ -1030,7 +1015,6 @@ def check_hands(gun, parts, proxies, support_part=None, cup=False):
     issues = []
     trees = {n: _bvh(o) for n, o in parts.items() if n != "Glow"}
     pt = {n: _bvh(o) for n, o in proxies.items()}
-    left_forearm = _sleeve_sections(proxies["Sleeve_L"].matrix_world)[1]
     for side in ("R", "L"):
         held = _left_held(support_part, cup) if side == "L" else ["Body"] + (["Mag"] if cup else [])
         if not any(pt[f"Hand_{side}"].overlap(trees[h]) for h in held if h in trees):
@@ -1038,9 +1022,7 @@ def check_hands(gun, parts, proxies, support_part=None, cup=False):
         for n, t in trees.items():
             if n not in held and pt[f"Hand_{side}"].overlap(t):
                 issues.append(f"Hand_{side} clips {n}")
-            # the left wrist may touch what the left hand holds (see build_proxy_hands); nothing else may be cut
-            sleeve = left_forearm if side == "L" and n in held else pt[f"Sleeve_{side}"]
-            if sleeve.overlap(t):
+            if pt[f"Sleeve_{side}"].overlap(t):
                 issues.append(f"Sleeve_{side} clips {n}")
     hands_touch = bool(pt["Hand_R"].overlap(pt["Hand_L"]))
     if hands_touch and not cup:
@@ -1077,7 +1059,19 @@ def moved_matrices(gun, parts, mag_sign=1.0):
     return out
 
 
+# How far the game slides each part back, in asset studs: the larger of the reload rack and the fire kick in
+# src/client/Controllers/ViewmodelController.luau as it stood on 2026-11-28. The contract's moved pose is 0.25;
+# each part has to clear the Body over whichever is larger.
+GAME_TRAVEL = {"Bolt": 0.26, "Slide": 0.22, "Pump": 0.34}
+
+
+def part_travel(name):
+    return max(0.25, GAME_TRAVEL.get(name, 0.0))
+
+
 def check_moved(gun, parts, moved):
+    """The Mag in the contract's moved pose, and each sliding part over its whole travel (the contract's 0.25 or
+    the game's own travel, whichever is larger), must not cut the Body."""
     issues = []
     body = _bvh(parts["Body"])
     for name, m in moved.items():
@@ -1086,12 +1080,14 @@ def check_moved(gun, parts, moved):
             if hit:
                 issues.append(f"Mag still cuts the Body when dropped 0.6 and rotated ({len(hit)} pairs)")
         elif name in ("Bolt", "Slide", "Pump"):
-            for frac in (0.0, 0.5, 1.0):
+            travel = part_travel(name)
+            for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
                 piv = gun.pivots[name]
-                mm = Matrix.Translation(piv + Vector((0, 0.25 * frac, 0)))
+                mm = Matrix.Translation(piv + Vector((0, travel * frac, 0)))
                 hit = _bvh(parts[name], mm).overlap(body)
                 if hit:
-                    issues.append(f"{name} cuts the Body at {frac * 0.25:.3f} of travel ({len(hit)} pairs)")
+                    issues.append(f"{name} cuts the Body {frac * travel:.3f} into its {travel} travel "
+                                  f"({len(hit)} pairs)")
                     break
     return issues
 
@@ -1101,8 +1097,9 @@ def check_moved(gun, parts, moved):
 # ----------------------------------------------------------------------------------------------------------------------
 # In ADS the game puts the camera on the line through the Sight socket along the gun's forward axis. The first-person
 # copy is drawn at Config.Viewmodel.Scale (0.45) with Sight `adsDistance` asset studs in front of the eye (1.2 to 1.7
-# for the five blasters; about 0.55 world studs), which puts the eye behind the whole gun. So the rule is checked
-# along the gun's full length: nothing may cross the line from a stud behind the butt to a stud past the muzzle.
+# for the five blasters, which is 0.54 to 0.77 world studs), and that puts the eye behind the whole gun. So the rule
+# is checked along the gun's full length: nothing may cross the line from a stud behind the butt to a stud past the
+# muzzle.
 IRON_RISE = 0.05           # iron sights: Sight is this far above the rear sight's top edge
 SIGHT_KINDS = ("iron", "optic", "scope")
 _SIGHT_MIN_CLEAR = {"iron": IRON_RISE - 0.005, "optic": 0.04, "scope": 0.04}
@@ -1146,7 +1143,7 @@ def _silhouette(objs, lo, hi, res=_SIL_RES, pad=0.03):
 def _see_through(occ, x0, z0, p, res=_SIL_RES):
     """What the end-on view shows at point p (x, z): 'solid' if something covers it, 'open' if the free space around
     it reaches the edge of the picture (open sky), else the enclosed see-through hole it sits in, as
-    dict(x=(min, max), z=(min, max))."""
+    dict(x=(min, max), z=(min, max), fill=share of the hole's bounding rectangle that is actually open)."""
     nz, nx = occ.shape
     i, j = int(round((p[0] - x0) / res)), int(round((p[1] - z0) / res))
     if not (0 <= i < nx and 0 <= j < nz):
@@ -1158,10 +1155,12 @@ def _see_through(occ, x0, z0, p, res=_SIL_RES):
     stack = [(j, i)]
     imin = imax = i
     jmin = jmax = j
+    count = 0
     while stack:
         a, b = stack.pop()
         if a == 0 or b == 0 or a == nz - 1 or b == nx - 1:
             return "open"
+        count += 1
         imin, imax, jmin, jmax = min(imin, b), max(imax, b), min(jmin, a), max(jmax, a)
         for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             c, d = a + da, b + db
@@ -1170,25 +1169,30 @@ def _see_through(occ, x0, z0, p, res=_SIL_RES):
                 stack.append((c, d))
     # the hole's edges lie half a cell outside the outermost free nodes
     return dict(x=(x0 + (imin - 0.5) * res, x0 + (imax + 0.5) * res),
-                z=(z0 + (jmin - 0.5) * res, z0 + (jmax + 0.5) * res))
+                z=(z0 + (jmin - 0.5) * res, z0 + (jmax + 0.5) * res),
+                fill=count / float((imax - imin + 1) * (jmax - jmin + 1)))
 
 
 def check_sight(gun, parts, kind, moved=None, gun_kind=None):
     """The ADS rule, measured on the final part meshes (nothing is read from the spec):
-      every kind  Sight is on the bore line (same x as Muzzle). Nothing, Glow included, crosses the line through
-                  Sight along Y anywhere along the gun, at rest or with the slide, bolt or pump back and the mag
-                  dropped (`moved` is the rig check's moved pose; those parts travel along Y, parallel to the line,
-                  so the end pose covers every position in between). Nothing comes closer to the line than the
-                  minimum clearance for the kind.
-      iron        Seen end-on, the socket has open sky above it (no frame around the line). The rear sight is a
-                  pair of ears either side of the bore line with a notch between them, and the socket is 0.05 above
-                  the ears' top edge.
+      every kind  Sight is on the bore line (same x as the Muzzle socket). Nothing, Glow included, crosses the line
+                  through Sight along Y anywhere along the gun, at rest or in the rig check's moved pose (`moved`:
+                  slide, bolt or pump back, mag dropped and turned, trigger pulled). Only the crossing test is
+                  repeated in the moved pose; the clearance and the end-on tests are taken at rest. Nothing comes
+                  closer to the line than the minimum clearance for the kind.
+      iron        Seen end-on, the socket has free space around it that reaches the edge of the picture (no closed
+                  frame around the line). The rear sight is a pair of ears of equal height, next to the bore line on
+                  either side at the socket's own station, with a notch between them; the socket is 0.05 above the
+                  ears' top edge; and ahead of it on the bore line a front sight rises level with the ears.
       optic       Seen end-on, the socket sits in an enclosed see-through hole (an open frame: no glass, lens plane
                   or panel) and is at the centre of that hole, Glow counted as an obstruction. The hole is as large
-                  as the frame's walls at the socket, so nothing narrows the window anywhere along its length.
-      scope       As optic, but the centre is taken on the tube walls without Glow ("on the tube's centre line").
-                  Only the marksman rifle may use it. The rule lets the tube stay closed because the game hides
-                  the model behind the scope overlay; this build keeps it open and holds it to that.
+                  as the frame's walls at the socket and at least 97% of its bounding rectangle is open, so nothing
+                  narrows or partly covers the window anywhere along its length. The socket is mid-way along the
+                  run of the frame that has all four walls.
+      scope       As optic, but the hole and its centre are taken on the tube walls without Glow ("on the tube's
+                  centre line") and the socket may be anywhere along the tube. Only the marksman rifle may use it.
+                  The rule lets the tube stay closed, because the game hides the model behind the scope overlay;
+                  this build keeps the tube open and holds it to that, so a closed tube needs this check changed.
     Returns (info, problems)."""
     info, problems = dict(kind=kind), []
     if kind not in SIGHT_KINDS:
@@ -1202,6 +1206,8 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
     boxes = [world_bbox(o) for o in parts.values()]
     lo = [min(b[0][i] for b in boxes) for i in range(3)]
     hi = [max(b[1][i] for b in boxes) for i in range(3)]
+    if "Muzzle" not in gun.sockets:
+        problems.append("there is no Muzzle socket to take the bore line from")
     bore_x = gun.sockets["Muzzle"].x if "Muzzle" in gun.sockets else 0.0
     if abs(s.x - bore_x) > 1e-6:
         problems.append(f"Sight x {s.x:+.4f} is off the bore line (Muzzle x {bore_x:+.4f})")
@@ -1252,26 +1258,26 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
                             ("it is inside solid geometry" if view == "solid" else
                              "there is a closed frame around the line, so this is an optic, not iron sights"))
         # the rear sight: ears either side of the bore line at the socket's station, a notch between them
-        tops = {"L": None, "C": None, "R": None}
+        pts = {"L": [], "C": [], "R": []}
 
-        def note(x, z):
-            key = "C" if abs(x - s.x) <= 0.02 else ("L" if x > s.x else "R")
-            if tops[key] is None or z > tops[key]:
-                tops[key] = z
+        def note(x, yy, z):
+            off = x - s.x
+            pts["C" if abs(off) <= 0.008 else ("L" if off > 0 else "R")].append((abs(off), yy, z))
         for i in range(-7, 8):
             for j in range(-50, 51):
                 o = Vector((s.x + j * 0.005, s.y + i * 0.01, hi[2] + 1.0))
                 for t in solid.values():
                     loc = t.ray_cast(o, Vector((0, 0, -1)), hi[2] - lo[2] + 2.0)[0]
                     if loc is not None:
-                        note(o.x, loc.z)
+                        note(o.x, o.y, loc.z)
         for n, obj in parts.items():
             if n == "Glow":
                 continue
             for v in obj.data.vertices:
                 w = obj.matrix_world @ v.co
                 if abs(w.y - s.y) <= 0.07 and abs(w.x - s.x) <= 0.25:
-                    note(w.x, w.z)
+                    note(w.x, w.y, w.z)
+        tops = {k: (max(p[2] for p in v) if v else None) for k, v in pts.items()}
         ears = [v for v in (tops["L"], tops["R"]) if v is not None]
         top = max(ears) if ears else None
         info["rearSightTop"] = None if top is None else round(top, 4)
@@ -1279,12 +1285,38 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
         if tops["L"] is None or tops["R"] is None or abs(tops["L"] - tops["R"]) > 0.003:
             problems.append(f"the rear sight is not a pair of ears either side of the bore line (tops left "
                             f"{tops['L']}, right {tops['R']})")
-        elif tops["C"] is not None and top - tops["C"] < 0.03:
-            problems.append(f"there is no notch on the bore line under the socket (ears {top:.3f}, between them "
-                            f"{tops['C']:.3f}): this is not a rear sight")
+        else:
+            if tops["C"] is not None and top - tops["C"] < 0.03:
+                problems.append(f"there is no notch on the bore line under the socket (ears {top:.3f}, between "
+                                f"them {tops['C']:.3f}): this is not a rear sight")
+            # each ear's top: how near the bore line it comes, and whether it stands at the socket's own station
+            inner = {}
+            for k in ("L", "R"):
+                level = [p for p in pts[k] if p[2] >= top - 0.003]
+                inner[k] = min(p[0] for p in level)
+                if not (min(p[1] for p in level) - 1e-6 <= s.y <= max(p[1] for p in level) + 1e-6):
+                    problems.append("the socket is not at the station of the rear sight's ears along Y")
+            info["notchWidth"] = round(inner["L"] + inner["R"], 3)
+            if max(inner.values()) > 0.15 or abs(inner["L"] - inner["R"]) > 0.01:
+                problems.append(f"the rear sight's ears are not next to the bore line on both sides (inner edges "
+                                f"{inner['L']:.3f} left, {inner['R']:.3f} right of it)")
         if top is not None and abs(s.z - (top + IRON_RISE)) > 0.003:
             problems.append(f"Sight z {s.z:.3f} is not {IRON_RISE} above the rear sight's top edge ({top:.3f})")
+        # a front sight: ahead of the rear sight, the highest thing on the bore line stands level with the ears
+        front = None
+        yy = s.y - 0.15
+        while yy >= lo[1]:
+            for t in solid.values():
+                loc = t.ray_cast(Vector((s.x, yy, hi[2] + 1.0)), Vector((0, 0, -1)), hi[2] - lo[2] + 2.0)[0]
+                if loc is not None and (front is None or loc.z > front[0]):
+                    front = (loc.z, yy)
+            yy -= 0.01
+        info["frontSightTop"] = None if front is None else round(front[0], 4)
+        if top is not None and (front is None or front[0] < top - 0.003):
+            problems.append("there is no front sight on the bore line level with the rear sight "
+                            f"(highest point ahead {None if front is None else round(front[0], 3)}, ears {top:.3f})")
     else:
+        wide = tall = None
         if view == "solid":
             problems.append("seen end-on the socket is behind solid geometry")
         elif view == "open":
@@ -1293,10 +1325,13 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
             cx, cz = (view["x"][0] + view["x"][1]) / 2, (view["z"][0] + view["z"][1]) / 2
             wide, tall = view["x"][1] - view["x"][0], view["z"][1] - view["z"][0]
             info["window"] = dict(width=round(wide, 3), height=round(tall, 3), offX=round(s.x - cx, 4),
-                                  offZ=round(s.z - cz, 4))
+                                  offZ=round(s.z - cz, 4), open=round(view["fill"], 3))
             if abs(s.x - cx) > 0.004 or abs(s.z - cz) > 0.004:
                 problems.append(f"Sight is not at the centre of the see-through opening: off by {s.x - cx:+.4f} in "
                                 f"X and {s.z - cz:+.4f} in Z")
+            if view["fill"] < 0.97:
+                problems.append(f"only {view['fill'] * 100:.0f}% of the window's {wide:.3f} x {tall:.3f} rectangle is "
+                                f"open: something covers part of it")
 
         # the frame's walls at the socket, and how far along Y all four of them run
         def walls(p):
@@ -1312,7 +1347,7 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
             missing = [n for n, v in zip(("left", "right", "up", "down"), w) if v is None]
             problems.append(f"Sight is not inside the optic's frame: no wall {', '.join(missing)}")
         else:
-            if isinstance(view, dict) and (abs(w[0] + w[1] - wide) > 0.012 or abs(w[2] + w[3] - tall) > 0.012):
+            if wide is not None and (abs(w[0] + w[1] - wide) > 0.012 or abs(w[2] + w[3] - tall) > 0.012):
                 problems.append(f"the see-through opening ({wide:.3f} x {tall:.3f}) is not the frame's opening at "
                                 f"the socket ({w[0] + w[1]:.3f} x {w[2] + w[3]:.3f}): something narrows the window "
                                 f"or the walls do not close around it")
@@ -1323,29 +1358,57 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
                     while abs(yy - s.y) < 3.0 and None not in walls(Vector((s.x, yy + sign * step, s.z))):
                         yy += sign * step
                 return yy
-            info["frameY"] = [round(edge(-1.0), 3), round(edge(1.0), 3)]
+            run = (edge(-1.0), edge(1.0))
+            info["frameY"] = [round(run[0], 3), round(run[1], 3)]
+            if kind == "optic" and abs(s.y - (run[0] + run[1]) / 2) > 0.01:
+                problems.append(f"Sight y {s.y:+.3f} is not mid-way along the frame (y {run[0]:+.3f} to {run[1]:+.3f})")
     return info, problems
 
 
 def check_support(gun, parts, support_part=None, cup=False):
     """The game centres the first-person hand block on Support and pulls the third-person palm onto it, so the
-    socket has to be on the surface the left hand holds (the handguard, the Pump, or for a sidearm the bottom of
-    the grip and mag), not at the centre of a hand hanging below it. Returns (gap, held part, problems)."""
+    socket is the palm's contact point under the part the left hand holds: the handguard, the Pump, or for a
+    sidearm the bottom of the grip and mag. Measured on the meshes:
+      - Support is on the centre line (same x as Grip);
+      - straight down from it, the held part's surface is within 0.03 and faces down (the underside), and above it
+        there is at least 0.05 of the part (the palm comes up under it, it is not on top of it or in a side wall);
+      - it is where an arm can hold it: ahead of the Grip by 0.5 to 2.2 on a long gun, within 0.8 of the Grip for
+        the sidearm's cupped hold.
+    Returns (gap, held part, problems)."""
     held = [support_part] if support_part else (["Mag", "Body"] if cup else ["Body"])
     s = Vector(gun.sockets["Support"])
-    best = (None, None)
-    for n in held:
-        if n in parts:
-            hit = _bvh(parts[n]).find_nearest(s, 2.0)
-            if hit[0] is not None and (best[0] is None or hit[3] < best[0]):
-                best = (hit[3], n)
-    if best[0] is None:
-        return None, None, [f"Support is nowhere near {' or '.join(held)}"]
+    g = Vector(gun.sockets["Grip"])
     problems = []
-    if best[0] > SUPPORT_MAX_GAP:
-        problems.append(f"Support is {best[0]:.3f} from the surface of {best[1]} (at most {SUPPORT_MAX_GAP}): a "
-                        f"hand centred on the socket would not be holding it")
-    return round(best[0], 4), best[1], problems
+    if abs(s.x - g.x) > 1e-6:
+        problems.append(f"Support x {s.x:+.4f} is off the centre line")
+    best = None
+    for n in held:
+        if n not in parts:
+            continue
+        t = _bvh(parts[n])
+        down = t.ray_cast(s, Vector((0, 0, -1)), 1.0)
+        up = t.ray_cast(s, Vector((0, 0, 1)), 3.0)
+        if down[0] is not None and (best is None or down[3] < best[0]):
+            best = (down[3], n, down[1].z, up[3])
+    if best is None:
+        return None, None, problems + [f"there is no surface of {' or '.join(held)} straight under Support"]
+    gap, name, normal_z, above = best
+    if gap > SUPPORT_MAX_GAP:
+        problems.append(f"Support is {gap:.3f} above the underside of {name} (at most {SUPPORT_MAX_GAP}): a hand "
+                        f"centred on the socket would not be holding it")
+    if normal_z > -0.7:
+        problems.append(f"the surface of {name} under Support does not face down (normal z {normal_z:+.2f}): "
+                        f"this is not its underside")
+    if above is None or above < 0.05:
+        problems.append(f"there is less than 0.05 of {name} above Support: the socket is not under the part")
+    ahead, dist = g.y - s.y, (s - g).length
+    if cup:
+        if dist > 0.8:
+            problems.append(f"Support is {dist:.2f} from the Grip: too far for the sidearm's cupped hold")
+    elif not (0.5 <= ahead <= 2.2 and dist <= 2.2):
+        problems.append(f"Support is {ahead:+.2f} ahead of the Grip ({dist:.2f} away): not where a left arm holds "
+                        f"a long gun")
+    return round(gap, 4), name, problems
 
 
 # ----------------------------------------------------------------------------------------------------------------------
