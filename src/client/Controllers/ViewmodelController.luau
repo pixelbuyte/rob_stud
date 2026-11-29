@@ -54,9 +54,9 @@ local sprintAlpha = 0
 local bobClock = 0
 local lastCamera: CFrame? = nil
 
-local recoilPos: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 260, d = 22 }
-local recoilRot: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 210, d = 18 }
-local sway: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 120, d = 14 }
+local recoilPos: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 260, d = 33 }
+local recoilRot: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 210, d = 29 }
+local sway: Spring = { pos = Vector3.zero, vel = Vector3.zero, k = 140, d = 24 }
 
 local equipLine: Timeline? = nil
 local reloadLine: Timeline? = nil
@@ -434,7 +434,7 @@ function ViewmodelController.step(dt: number, ctx: Context)
 		local delta = lastCamera:ToObjectSpace(camCF)
 		local rx, ry = delta:ToEulerAnglesYXZ()
 		local amount = Config.Viewmodel.SwayAmount * (1 - aimAlpha * 0.85)
-		sway.vel += Vector3.new(-rx, -ry, 0) * 260 * amount
+		sway.vel += Vector3.new(-rx, -ry, 0) * 130 * amount
 	end
 	lastCamera = camCF
 	stepSpring(sway, dt)
@@ -453,11 +453,10 @@ function ViewmodelController.step(dt: number, ctx: Context)
 
 	-- Walk bob and idle breathing.
 	local moving = if ctx.grounded then ctx.moveSpeed else 0
-	bobClock += dt * (4 + 6 * moving * (1 + sprintAlpha * 0.4))
+	bobClock += dt * (3 + 4.5 * moving * (1 + sprintAlpha * 0.35))
 	local bobAmount = Config.Viewmodel.BobAmount * moving * (1 - aimAlpha * 0.85) * scale
 	local breathe = math.sin(os.clock() * 1.6) * 0.012 * scale * (1 - aimAlpha * 0.7)
-	local bob = CFrame.new(math.cos(bobClock) * 0.05 * bobAmount, math.abs(math.sin(bobClock)) * 0.06 * bobAmount + breathe, 0)
-		* CFrame.Angles(0, 0, math.cos(bobClock) * 0.03 * bobAmount)
+	local bob = CFrame.new(math.cos(bobClock) * 0.03 * bobAmount, math.sin(bobClock * 2) * 0.025 * bobAmount + breathe, 0)
 
 	-- Sprint: weapon rolls across the chest.
 	local sprintPose = CFrame.new(-0.25 * scale, -0.3 * scale, 0.2 * scale) * CFrame.Angles(math.rad(-18), math.rad(38), math.rad(18))
@@ -489,7 +488,7 @@ function ViewmodelController.step(dt: number, ctx: Context)
 		actionPose = actionPose * swingPose(st)
 	end
 
-	local swayCF = CFrame.new(sway.pos.Y * 0.08 * scale, -sway.pos.X * 0.06 * scale, 0) * CFrame.Angles(sway.pos.X * 0.6, sway.pos.Y * 0.6, sway.pos.Y * 0.4)
+	local swayCF = CFrame.new(sway.pos.Y * 0.08 * scale, -sway.pos.X * 0.06 * scale, 0) * CFrame.Angles(sway.pos.X * 0.35, sway.pos.Y * 0.35, sway.pos.Y * 0.15)
 	local recoil = CFrame.new(recoilPos.pos) * CFrame.Angles(math.rad(recoilRot.pos.X), math.rad(recoilRot.pos.Y), math.rad(recoilRot.pos.Z))
 
 	local handleCF = camCF * pose * sprint * bob * equip * swayCF * actionPose * recoil

@@ -76,8 +76,8 @@ Config.Viewmodel = {
 	LeftForearm = Vector3.new(-0.55, -0.85, 0.3),
 	ForearmLength = 1.8, -- before Scale
 	SleeveColor = Color3.fromRGB(38, 40, 44),
-	SwayAmount = 0.9,
-	BobAmount = 1,
+	SwayAmount = 0.7,
+	BobAmount = 0.6,
 }
 Config.Movement = {
 	SprintMultiplier = 1.32,
