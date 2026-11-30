@@ -6,11 +6,24 @@
 --   "HQ":      the default Roblox third-person camera with the mouse free (lobby and menus).
 --   "Match":   locked first person, per-weapon aim-down-sights zoom and sensitivity, cosmetic recoil.
 --   "Drone":   DroneController drives the camera itself (setSuspended); this module stands aside.
--- Recoil is a per-frame pitch/yaw offset applied after the default camera, so it climbs during
--- sustained fire and recovers on its own. Shots go through the screen centre as rendered.
+-- Recoil (EQUIPMENT_SPEC.md section 8): a pitch/yaw kick offset. The default camera keeps whatever
+-- rotation it finds each frame, so only the change in the offset is applied each frame: a shot adds
+-- to it, recovery takes it back off, and the view returns to where it started. Sustained fire
+-- climbs up to the weapon's cap (setRecoilClimb) and holds there; recovery starts a moment
+-- (Config.CombatCore.RecoilRecoverDelay) after the last shot, at the weapon's rate plus
+-- RecoilRecoverProportional per degree still kicked. Player look input is measured each frame
+-- (the turn the default camera made since this step last ran, plus FIRE drags): pulling down
+-- against the climb uses up the kick, so recovery only takes back what the player has not already
+-- corrected and never drops the view below where they were aiming. Shots go through the screen
+-- centre as rendered.
+-- Look sensitivity: hip-fire mouse is Config.Blaster.HipMouseSensitivity and ADS is the weapon's
+-- (scaled) ADS sensitivity, both through UserInputService.MouseDeltaSensitivity, which stacks on the
+-- Roblox mouse setting. Touch free look (open-screen drags the default camera turns) is scaled
+-- after the fact by Config.Controls.TouchLookSensitivity; FIRE drags by FireLookSensitivity.
 -- Player settings (Setting_* attributes, mirrored by the server and previewed locally by
 -- SettingsScreen): Setting_fov is the base field of view, Setting_adsSensitivity multiplies the
--- weapon's ADS sensitivity, Setting_touchSensitivity multiplies camera drags that start on FIRE.
+-- ADS sensitivity (mouse and touch), Setting_touchSensitivity multiplies touch look (FIRE drags
+-- and free look), so a player can raise any of them again.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,9 +52,13 @@ local SENSITIVITY_MIN = 0.1
 local SENSITIVITY_MAX = 5
 
 local mode: Mode = "HQ"
-local kickPitch = 0 -- degrees currently applied
+local kickPitch = 0 -- degrees: the recoil offset the view should have now
 local kickYaw = 0
+local appliedPitch = 0 -- degrees of that offset already turned into the camera
+local appliedYaw = 0
+local lastKickAt = -math.huge
 local recoverRate = Config.Blaster.RecoilRecoverPerSecond
+local climbCap = 2 -- degrees; WeaponController sets it per weapon (Registry.recoilClimb)
 
 local aimActive = false
 local aimFov = Config.Blaster.AimFov
@@ -54,6 +71,14 @@ local pendingLook = Vector2.zero
 -- Same per-pixel rates as the PlayerModule touch camera, so FIRE-drag and open-screen drag match.
 local TOUCH_RATE = Vector2.new(0.00945 * math.pi, 0.003375 * math.pi)
 local MAX_PITCH = math.rad(80)
+-- The camera's yaw/pitch as this step left it last frame: the difference next frame is the
+-- player's own look input (mouse, touch, pad through the default camera).
+local trackValid = false
+local trackYaw = 0
+local trackPitch = 0
+-- A bigger jump between frames is a respawn or a camera cut, not look input.
+local MAX_INPUT_STEP = math.rad(30)
+local MAX_LOOK_SCALE = 3
 
 local openingPart: BasePart? = nil
 local openingLookupAt = -math.huge
@@ -79,22 +104,92 @@ local function touchMultiplier(): number
 	return settingNumber("touchSensitivity", 1, SENSITIVITY_MIN, SENSITIVITY_MAX)
 end
 
-local function resetKick()
+-- Forgets the recoil offset without turning the camera back (the camera is being replaced anyway).
+local function forgetKick()
 	kickPitch = 0
 	kickYaw = 0
+	appliedPitch = 0
+	appliedYaw = 0
+	trackValid = false
+end
+
+-- Hip-fire mouse in a match, the ADS sensitivity while aiming, 1 everywhere else (HQ, menus,
+-- the drone, which scales its own mouse look).
+local function applyMouseSensitivity()
+	local value = 1
+	if mode == "Match" and not suspended then
+		value = if aimActive then aimSensitivity * adsMultiplier() else Config.Blaster.HipMouseSensitivity
+	end
+	UserInputService.MouseDeltaSensitivity = value
+end
+
+local function yawPitchOf(cf: CFrame): (number, number)
+	local look = cf.LookVector
+	return math.atan2(-look.X, -look.Z), math.asin(math.clamp(look.Y, -1, 1))
+end
+
+-- Yaw about the world up axis and pitch about the camera's right axis, the way the default camera
+-- builds its rotation, so whatever turn this adds is kept by the default camera next frame.
+local function setYawPitch(cam: Camera, yaw: number, pitch: number)
+	cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+end
+
+local function wrapAngle(angle: number): number
+	return (angle + math.pi) % (2 * math.pi) - math.pi
+end
+
+-- Player look input (radians) against the kick: pulling the view back down (or sideways against
+-- the sway) uses that much of the offset up, so recovery never takes it back a second time.
+local function absorbInput(yawInput: number, pitchInput: number)
+	local down = -math.deg(pitchInput)
+	if down > 0 and kickPitch > 0 then
+		-- Both drop by the same amount: the part of the kick already turned is cancelled by the pull,
+		-- and a shot's kick that has not turned yet (fired since the last step) still turns, minus
+		-- what the pull used up. appliedPitch may go below zero for that; the step evens it out.
+		-- (Kick held at the look-up limit was dropped when it failed to turn, so none is left over.)
+		local used = math.min(down, kickPitch)
+		kickPitch -= used
+		appliedPitch -= used
+	end
+	local yawDegrees = math.deg(yawInput)
+	if kickYaw > 0 and yawDegrees < 0 then
+		local used = math.min(-yawDegrees, kickYaw)
+		kickYaw -= used
+		appliedYaw -= used
+	elseif kickYaw < 0 and yawDegrees > 0 then
+		local used = math.min(yawDegrees, -kickYaw)
+		kickYaw += used
+		appliedYaw += used
+	end
+end
+
+-- Touch free look runs through the default touch camera; it is scaled here after the fact.
+local function touchFreeLook(): boolean
+	return UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+end
+
+local function resetKick()
+	forgetKick()
 	pendingLook = Vector2.zero
 end
 
 function CameraController.kick(degrees: number, yawDegrees: number?)
-	if mode ~= "Match" then
+	if mode ~= "Match" or suspended then
 		return
 	end
-	kickPitch = math.min(kickPitch + degrees, 9)
-	kickYaw = math.clamp(kickYaw + (yawDegrees or 0), -3, 3)
+	local yawCap = climbCap * Config.CombatCore.RecoilYawCapFraction
+	kickPitch = math.clamp(kickPitch + degrees, 0, climbCap)
+	kickYaw = math.clamp(kickYaw + (yawDegrees or 0), -yawCap, yawCap)
+	lastKickAt = os.clock()
 end
 
 function CameraController.setRecover(degreesPerSecond: number)
-	recoverRate = degreesPerSecond
+	recoverRate = math.max(0.1, degreesPerSecond)
+end
+
+-- Most the view climbs during sustained fire, degrees.
+function CameraController.setRecoilClimb(degrees: number)
+	climbCap = math.max(0.5, degrees)
 end
 
 -- Called by the weapon controller whenever the aim state or the held weapon changes.
@@ -103,17 +198,15 @@ function CameraController.setAim(active: boolean, fov: number, sensitivity: numb
 	aimFov = fov
 	aimSensitivity = sensitivity
 	aimSeconds = math.max(0.05, seconds)
-	UserInputService.MouseDeltaSensitivity = if active and mode == "Match" then sensitivity * adsMultiplier() else 1
+	applyMouseSensitivity()
 end
 
 -- While the drone camera runs, the first-person FOV and recoil steps stand aside.
 function CameraController.setSuspended(on: boolean)
 	suspended = on
 	pendingLook = Vector2.zero
-	if on then
-		kickPitch = 0
-		kickYaw = 0
-	end
+	forgetKick() -- the drone camera replaces the view; nothing to turn back afterwards
+	applyMouseSensitivity()
 end
 
 -- A touch that sinks into the FIRE pad turns the camera through here.
@@ -166,6 +259,10 @@ local function applyMode()
 		player.CameraMaxZoomDistance = 0.5
 		player.CameraMode = Enum.CameraMode.LockFirstPerson
 		UserInputService.MouseIconEnabled = false
+		-- Re-applied after a respawn or leaving the drone: a kick left from the last life must not
+		-- turn the fresh view down as it recovers.
+		forgetKick()
+		applyMouseSensitivity()
 		restoreCustom(camera)
 	elseif mode == "HQ" then
 		-- Max before min: the range grows first, then the minimum pushes the zoom out of first person.
@@ -174,19 +271,23 @@ local function applyMode()
 		player.CameraMinZoomDistance = HQ_MIN_ZOOM
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
-		UserInputService.MouseDeltaSensitivity = 1
 		aimActive = false
 		resetKick()
+		applyMouseSensitivity()
 		restoreCustom(camera)
 	elseif mode == "Opening" then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
-		UserInputService.MouseDeltaSensitivity = 1
 		aimActive = false
 		resetKick()
+		applyMouseSensitivity()
 		openingClock = 0
 	end
 	-- "Drone": DroneController owns the camera until it calls setSuspended(false).
+	if mode == "Drone" then
+		trackValid = false
+		applyMouseSensitivity()
+	end
 end
 
 --- setMode("Opening" | "HQ" | "Match" | "Drone"). Re-applies when called with the current mode
@@ -246,6 +347,8 @@ function CameraController.start()
 	if camera then
 		camera.FieldOfView = baseFov()
 	end
+	-- The ADS slider (SettingsScreen) takes effect at once, even mid-aim.
+	player:GetAttributeChangedSignal("Setting_adsSensitivity"):Connect(applyMouseSensitivity)
 	player:GetPropertyChangedSignal("CameraMode"):Connect(function()
 		if mode == "Match" and player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
 			player.CameraMode = Enum.CameraMode.LockFirstPerson
@@ -257,13 +360,16 @@ function CameraController.start()
 			return
 		end
 		if mode == "Opening" then
+			trackValid = false
 			stepOpening(cam, dt)
 			return
 		end
 		if suspended or mode == "Drone" then
+			trackValid = false
 			return
 		end
 		if mode ~= "Match" then
+			trackValid = false
 			-- HQ and menus: the cursor stays visible whatever a closing panel did to it.
 			if not UserInputService.MouseIconEnabled then
 				UserInputService.MouseIconEnabled = true
@@ -271,27 +377,71 @@ function CameraController.start()
 			cam.FieldOfView += (baseFov() - cam.FieldOfView) * (1 - math.exp(-dt * 8))
 			return
 		end
+		local aimScale = if aimActive then aimSensitivity * adsMultiplier() else 1
+		-- 1) The player's own look input since last frame (mouse, pad and touch free look, all
+		--    turned by the default camera). Touch free look is scaled to our rate here.
+		local yaw, pitch = yawPitchOf(cam.CFrame)
+		if trackValid then
+			local inYaw = wrapAngle(yaw - trackYaw)
+			local inPitch = pitch - trackPitch
+			if math.abs(inYaw) < MAX_INPUT_STEP and math.abs(inPitch) < MAX_INPUT_STEP then
+				if (math.abs(inYaw) > 1e-6 or math.abs(inPitch) > 1e-6) and touchFreeLook() then
+					local k = math.clamp(Config.Controls.TouchLookSensitivity * touchMultiplier() * aimScale, 0, MAX_LOOK_SCALE)
+					yaw = trackYaw + inYaw * k
+					pitch = math.clamp(trackPitch + inPitch * k, -MAX_PITCH, MAX_PITCH)
+					inYaw = wrapAngle(yaw - trackYaw)
+					inPitch = pitch - trackPitch
+					setYawPitch(cam, yaw, pitch)
+				end
+				absorbInput(inYaw, inPitch)
+			end
+		end
+		-- 2) A drag that started on FIRE (ControlsController sinks it, so we turn the camera).
 		if pendingLook.Magnitude > 0 then
 			local settings = UserSettings():GetService("UserGameSettings")
-			local k = (if aimActive then aimSensitivity * adsMultiplier() else 1)
-				* settings.MouseSensitivity
-				* Config.Controls.FireLookSensitivity
-				* touchMultiplier()
-			local look = cam.CFrame.LookVector
-			local yaw = math.atan2(-look.X, -look.Z) - pendingLook.X * TOUCH_RATE.X * k
-			local pitch = math.clamp(math.asin(math.clamp(look.Y, -1, 1)) - pendingLook.Y * TOUCH_RATE.Y * k, -MAX_PITCH, MAX_PITCH)
-			cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+			local k = aimScale * settings.MouseSensitivity * Config.Controls.FireLookSensitivity * touchMultiplier()
+			local newYaw = yaw - pendingLook.X * TOUCH_RATE.X * k
+			local newPitch = math.clamp(pitch - pendingLook.Y * TOUCH_RATE.Y * k, -MAX_PITCH, MAX_PITCH)
+			setYawPitch(cam, newYaw, newPitch)
+			absorbInput(newYaw - yaw, newPitch - pitch)
+			yaw = newYaw
+			pitch = newPitch
 			pendingLook = Vector2.zero
 		end
 		local target = if aimActive then aimFov else baseFov()
 		local blend = 1 - math.exp(-dt * 4 / aimSeconds)
 		cam.FieldOfView += (target - cam.FieldOfView) * blend
-		if kickPitch > 0.001 or math.abs(kickYaw) > 0.001 then
-			cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(kickPitch), math.rad(kickYaw), 0)
-			kickPitch = math.max(0, kickPitch - recoverRate * dt)
-			local yawStep = recoverRate * 0.6 * dt
+		-- 3) Recoil: recover once the shots stop, then turn the camera by the change in offset only.
+		if os.clock() - lastKickAt >= Config.CombatCore.RecoilRecoverDelay then
+			local proportional = Config.CombatCore.RecoilRecoverProportional
+			kickPitch = math.max(0, kickPitch - (recoverRate + kickPitch * proportional) * dt)
+			local yawStep = (recoverRate * 0.6 + math.abs(kickYaw) * proportional) * dt
 			kickYaw = if kickYaw > 0 then math.max(0, kickYaw - yawStep) else math.min(0, kickYaw + yawStep)
 		end
+		local dPitch = kickPitch - appliedPitch
+		local dYaw = kickYaw - appliedYaw
+		if math.abs(dPitch) > 1e-4 or math.abs(dYaw) > 1e-4 then
+			-- Pitch clamped like the default camera, so the turn the default camera keeps is exactly
+			-- the change.
+			local newPitch = math.clamp(pitch + math.rad(dPitch), -MAX_PITCH, MAX_PITCH)
+			yaw += math.rad(dYaw)
+			setYawPitch(cam, yaw, newPitch)
+			if dPitch > 0 then
+				-- Count only the kick that really turned (none at the look-up limit) and drop the rest,
+				-- so recovery never takes back more than the kick added and nothing is left to turn
+				-- the view up later.
+				appliedPitch += math.deg(newPitch - pitch)
+				kickPitch = appliedPitch
+			else
+				-- Recovering: at the look-down limit the rest can't turn back; let it go.
+				appliedPitch = kickPitch
+			end
+			appliedYaw = kickYaw
+			pitch = newPitch
+		end
+		trackYaw = yaw
+		trackPitch = pitch
+		trackValid = true
 	end)
 end
 

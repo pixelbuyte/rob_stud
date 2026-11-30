@@ -63,27 +63,34 @@ function GadgetController.cooldownLeft(id: string): number
 	return 0
 end
 
-local function use(id: string)
+-- Asks the server to use a gadget (G / Q quick use, the touch GADGET button, and FIRE with
+-- quickbar slot 4 prepared, through WeaponController). Returns true when the request was sent.
+local function use(id: string): boolean
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local camera = workspace.CurrentCamera
 	if not (humanoid and humanoid.Health > 0 and camera) then
-		return
+		return false
 	end
 	-- HQ, menus and results: gadgets are for deployed players only (the server refuses the rest).
 	local flow = player:GetAttribute("FlowState")
 	if flow ~= nil and flow ~= "InMatch" then
-		return
+		return false
+	end
+	-- Piloting: the drone's own controls handle exit; nothing else is used from the drone view.
+	if InputController.mode() ~= "Foot" then
+		return false
 	end
 	if Gadgets.get(id) == nil or Gadgets.slotOf(player, id) == nil then
-		return -- not equipped (the server would refuse it anyway)
+		return false -- not equipped (the server would refuse it anyway)
 	end
 	local readyAt = player:GetAttribute(Gadgets.readyAttribute(id))
 	if typeof(readyAt) == "number" and serverNow() < readyAt then
 		Sfx.play("Empty")
-		return
+		return false
 	end
 	Net.event("GadgetUse"):FireServer(id, camera.CFrame.LookVector)
+	return true
 end
 
 GadgetController.use = use
@@ -760,7 +767,11 @@ local function updateMarks()
 end
 
 function GadgetController.start()
-	InputController.GadgetRequested:Connect(use)
+	InputController.GadgetRequested:Connect(function(id: any)
+		if typeof(id) == "string" then
+			use(id)
+		end
+	end)
 	Net.event("GadgetResult").OnClientEvent:Connect(function(_id: any, ok: any)
 		if ok ~= true then
 			Sfx.play("Empty") -- e.g. no wall in reach for the charge, no room for the decoy

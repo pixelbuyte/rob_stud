@@ -9,8 +9,12 @@
 -- as Equipped_Gadget1 / Equipped_Gadget2 (DataService, FLOW_SPEC.md); when those are missing,
 -- Gadgets.Loadout is the default. Keys belong to the slot, not the gadget: G / D-pad left use
 -- Gadget1, Q / D-pad right use Gadget2.
+--
+-- Quickbar slot 4 "prepares" Gadget1: the gadget is held in hand (Gadgets.buildHeld, first and
+-- third person) and FIRE uses it through GadgetUse; after a use the previous weapon comes back.
 
 local Config = require(script.Parent.Parent.Config)
+local RigBuilder = require(script.Parent.RigBuilder)
 
 export type Slot = "Gadget1" | "Gadget2"
 
@@ -222,6 +226,102 @@ function Gadgets.slotForKey(key: Enum.KeyCode): Slot?
 	end
 	return nil
 end
+
+-- Held gadget (slot 4 prepared) -----------------------------------------------------------------
+
+-- The longest side of a gadget in hand, studs at character scale (the drone is folded small).
+local HELD_SIZE = 1.1
+local PROXY_SIZE = Vector3.new(0.6, 0.45, 0.5)
+
+local function prepareHeldPart(part: BasePart)
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false -- never blocks or receives shots
+	part.CanTouch = false
+	part.Massless = true
+	part.CastShadow = false
+end
+
+export type Held = {
+	model: Model,
+	handle: BasePart, -- invisible root on the Grip
+	grip: Attachment?, -- hand target (the rig's Grip socket)
+	fit: number, -- ScaleTo factor that brings the longest side to HELD_SIZE (callers multiply it in)
+}
+
+-- Builds the in-hand model for a gadget: its RigBuilder rig when one can be built (imported mesh),
+-- else a small proxy box in the gadget's glow colour. Not parented; the caller places it.
+function Gadgets.buildHeld(id: string): Held
+	local def = defs[id]
+	local asset = if def then def.asset else id
+	local built: RigBuilder.Built? = nil
+	if RigBuilder.rigFor(asset) ~= nil then
+		local ok, result = pcall(RigBuilder.build, asset)
+		if ok then
+			built = result
+		end
+	end
+	if built then
+		local size = built.model:GetExtentsSize()
+		local longest = math.max(size.X, size.Y, size.Z)
+		return {
+			model = built.model,
+			handle = built.handle,
+			grip = built.sockets.Grip,
+			fit = if longest > HELD_SIZE then HELD_SIZE / longest else 1,
+		}
+	end
+	local model = Instance.new("Model")
+	model.Name = asset
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.Transparency = 1
+	handle.CFrame = CFrame.identity
+	prepareHeldPart(handle)
+	handle.Parent = model
+	model.PrimaryPart = handle
+	local size = if def and def.proxySize then def.proxySize else PROXY_SIZE
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Size = size
+	body.Color = Color3.fromRGB(43, 45, 49)
+	body.Material = Enum.Material.SmoothPlastic
+	body.CFrame = CFrame.new(0, size.Y * 0.1, -size.Z * 0.35)
+	prepareHeldPart(body)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = body
+	weld.Parent = body
+	body.Parent = model
+	local glow = Instance.new("Part")
+	glow.Name = "Glow"
+	glow.Size = Vector3.new(size.X * 0.7, 0.06, 0.06)
+	glow.Color = if def and def.glowColor then def.glowColor else Color3.fromRGB(63, 208, 224)
+	glow.Material = Enum.Material.Neon
+	glow.CFrame = body.CFrame * CFrame.new(0, size.Y * 0.2, -size.Z / 2 - 0.02)
+	prepareHeldPart(glow)
+	local glowWeld = Instance.new("WeldConstraint")
+	glowWeld.Part0 = handle
+	glowWeld.Part1 = glow
+	glowWeld.Parent = glow
+	glow.Parent = model
+	local grip = Instance.new("Attachment")
+	grip.Name = "Grip"
+	grip.Parent = handle
+	return { model = model, handle = handle, grip = grip, fit = 1 }
+end
+
+-- Third-person hold of a prepared gadget, relative to the UpperTorso (like a sidearm, a little
+-- lower): a pivot on the shoulder line, the aim pitch, then the gadget out in front.
+function Gadgets.worldHoldC0(pitch: number): CFrame
+	return CFrame.new(0, 0.5, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.new(0.2, -0.45, -1.25)
+end
+
+-- First-person pose of a prepared gadget: where the Grip sits relative to the camera, studs
+-- before Config.Viewmodel.Scale (the same space as Registry hipOffset).
+Gadgets.HeldHipOffset = Vector3.new(0.72, -0.82, -1.85)
+Gadgets.HeldEquipSeconds = 0.3
 
 -- Uploaded icon for a gadget ("" when it has no sprite yet; UIs draw their own fallback).
 function Gadgets.iconId(id: string): string

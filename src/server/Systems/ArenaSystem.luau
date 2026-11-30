@@ -12,6 +12,13 @@
 --   <Arena>.ArenaLighting   Configuration: Lighting property attributes (ClockTime, Brightness, ...)
 --                           plus effect children (Atmosphere, ColorCorrectionEffect, BloomEffect, Sky)
 --                           copied into Lighting when the arena goes live.
+--   <Arena>.SpectatorView   optional BasePart anywhere in the arena: its CFrame is the team-picker
+--                           camera (EQUIPMENT_SPEC.md section 7)
+--
+-- ArenaSystem.spectatorCFrame(arena): CFrame   the SpectatorView part, else a high three-quarter view
+--   computed from the arena's bounding box. Published for clients as the CFrame attribute
+--   "SpectatorCFrame" on ReplicatedStorage.CrosswireState whenever an arena goes live (main: add the
+--   key to State.Key when convenient; the attribute is written directly so State.luau stays as is).
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +50,14 @@ local LIGHT_PROPS = {
 	"FogColor",
 }
 local FX_CLASSES = { "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "Sky", "SunRaysEffect", "DepthOfFieldEffect", "BlurEffect" }
+
+local SPECTATOR_ATTR = "SpectatorCFrame"
+local SPECTATOR_PART = "SpectatorView"
+-- Computed view: distance from the centre as a share of the larger footprint side, clamped (studs).
+local SPECTATOR_DISTANCE_SHARE = 0.42
+local SPECTATOR_MIN_DISTANCE = 40
+local SPECTATOR_MAX_DISTANCE = 190
+local SPECTATOR_RISE = 0.55 -- height above the centre per stud of distance
 
 local storage: Folder
 local arenas: { Arena } = {}
@@ -115,6 +130,38 @@ local function publish(arena: Arena)
 	State.set("ScoreToWin", if arena.mode == "TDM" then Config.Match.TdmKillsToWin else Config.Match.ScoreToWin)
 end
 
+-- The team-picker camera over an arena: an authored SpectatorView part, else computed from the
+-- bounding box (looking at the centre from the -Z side, high enough to see over cover).
+function ArenaSystem.spectatorCFrame(arena: Arena): CFrame
+	local authored = arena.model:FindFirstChild(SPECTATOR_PART, true)
+	if authored and authored:IsA("BasePart") then
+		return authored.CFrame
+	end
+	local ok, boxCFrame, boxSize = pcall(function()
+		return arena.model:GetBoundingBox()
+	end)
+	local centre: Vector3 = if ok then (boxCFrame :: CFrame).Position else arena.model:GetPivot().Position
+	local size: Vector3 = if ok then boxSize :: Vector3 else Vector3.new(160, 40, 160)
+	-- Look at the play floor rather than the middle of tall dressing (sky boxes, towers).
+	local floorY = centre.Y - size.Y / 2
+	local target = Vector3.new(centre.X, floorY + math.min(size.Y / 2, 12), centre.Z)
+	local distance = math.clamp(math.max(size.X, size.Z) * SPECTATOR_DISTANCE_SHARE, SPECTATOR_MIN_DISTANCE, SPECTATOR_MAX_DISTANCE)
+	local eye = target + Vector3.new(0, distance * SPECTATOR_RISE, -distance)
+	return CFrame.lookAt(eye, target)
+end
+
+local function publishSpectator(arena: Arena)
+	local folder = ReplicatedStorage:FindFirstChild("CrosswireState")
+	if folder == nil then
+		State.set("ArenaId", arena.id) -- creates the folder
+		folder = ReplicatedStorage:FindFirstChild("CrosswireState")
+	end
+	if folder then
+		local ok, cf = pcall(ArenaSystem.spectatorCFrame, arena)
+		folder:SetAttribute(SPECTATOR_ATTR, if ok then cf else nil)
+	end
+end
+
 -- Moves `arena` into Workspace (and the current one out). Safe to call with the active arena.
 local function activate(arena: Arena)
 	local current = active
@@ -125,6 +172,7 @@ local function activate(arena: Arena)
 	active = arena
 	applyLighting(arena)
 	publish(arena)
+	publishSpectator(arena)
 end
 
 function ArenaSystem.init()

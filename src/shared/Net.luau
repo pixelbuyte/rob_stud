@@ -7,17 +7,19 @@
 --              claimedPart: BasePart?, claimedPos: Vector3?)
 --   WeaponMelee(direction: Vector3)
 --   WeaponReload()
---   WeaponEquip(slot: "Primary" | "Secondary" | "Melee")
+--   WeaponEquip(slot: "Primary" | "Secondary" | "Melee" | "Gadget")   [Gadget prepares Equipped_Gadget1]
 --   AimPitch(pitch: number)   [unreliable, ~10 Hz; drives other players' third-person aim]
 --   Player flow (docs/blackline/FLOW_SPEC.md): FlowEnterHQ(), FlowReturnHQ(), QueueJoin(), QueueLeave(),
 --     BriefingReady(), ShopBuy(itemIds), ShopEquip(itemId), DailyClaim(), SettingsSave(settings),
 --     ResultsRequest()
+--   Equipment flow (docs/blackline/EQUIPMENT_SPEC.md): MeleeAbility(), TeamPick("Red" | "Blue"),
+--     CrouchState(on: boolean), LeaderboardRequest(period, stat); server -> client PowerFx(...), LeaderboardData(...)
 --   VoteCast(arenaId: string)   [post-match map vote; one live vote per player, changeable]
 --   LoadoutSelect(slot: "Primary" | "Secondary" | "Melee", weaponId: string)
 --   GadgetUse(gadgetId: string, look: Vector3)   [using the drone again while it flies recalls it]
 --   DroneControl(position: Vector3, yaw: number, pitch: number)   [unreliable, ~20 Hz; the pilot's predicted pose]
 -- Server -> Client
---   WeaponState({ equipped, ack, equipIn, weapons = { [slot] = { id, ammo, reload } } })
+--   WeaponState({ equipped, ack, equipIn, armed, gadget, weapons = { [slot] = { id, ammo, reserve, reload } } })
 --   GadgetResult(gadgetId: string, ok: boolean)
 --   FlowNotice(kind: string, text: string)   Results(payload)   (player flow)
 --   HitConfirm(kind: Types.HitKind)
@@ -37,6 +39,12 @@ export type EventName =
 	| "WeaponState"
 	| "GadgetUse"
 	| "VoteCast"
+	| "MeleeAbility"
+	| "PowerFx"
+	| "TeamPick"
+	| "CrouchState"
+	| "LeaderboardRequest"
+	| "LeaderboardData"
 	| "FlowEnterHQ"
 	| "FlowReturnHQ"
 	| "QueueJoin"
@@ -65,6 +73,12 @@ local EVENTS: { EventName } = {
 	"WeaponState",
 	"GadgetUse",
 	"VoteCast",
+	"MeleeAbility",
+	"PowerFx",
+	"TeamPick",
+	"CrouchState",
+	"LeaderboardRequest",
+	"LeaderboardData",
 	"FlowEnterHQ",
 	"FlowReturnHQ",
 	"QueueJoin",

@@ -16,6 +16,13 @@
 --             now and then the shutter switch when enemies hold the platform
 --   move      PathfindingService routes, strafe-fighting inside EngageRange, unstick by
 --             jumping and re-pathing
+--
+-- Names (shared/BotNames): each bot gets a generated, player-like name (ShadowFox_482, NovaStrike,
+-- kilo_drift77) when it is added. It is unique in the server (never reused while the server runs,
+-- never a player's Name or DisplayName) and stays the same for the bot's whole life, respawns
+-- included. Model name "Bot <name>" (StatsSystem and the clients read that prefix); the overhead
+-- label (Humanoid.DisplayName) is just the name. The scoreboard and kill feed add the small grey
+-- "BOT" marker (Config.Session.BotTag).
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -28,6 +35,7 @@ local Config = require(Shared.Config)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Types = require(Shared.Types)
+local BotNames = require(Shared.BotNames)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 local ArenaSystem = require(script.Parent.ArenaSystem)
@@ -74,7 +82,6 @@ type Bot = {
 local BotSystem = {}
 
 local TICK = 0.1
-local NAMES = { "Nova", "Axel", "Bree", "Cobalt", "Dex", "Echo", "Gale", "Hex", "Iris", "Juno", "Kite", "Lumen", "Mako", "Onyx", "Pike", "Rook" }
 local ANIMATIONS: { [string]: string } = {
 	idle = "rbxassetid://507766666",
 	run = "rbxassetid://507767714",
@@ -102,6 +109,7 @@ local HOLDS: { Vector3 } = {
 
 local bots: { Bot } = {}
 local templates: { [string]: Model } = {}
+-- Every bot name handed out in this server, lower case (a removed bot's name is not reused).
 local usedNames: { [string]: boolean } = {}
 local fillSize = Config.Bots.FillToTeamSize
 local skillName = Config.Bots.DefaultSkill
@@ -115,15 +123,24 @@ local function mirrorFor(team: Types.TeamName, v: Vector3): Vector3
 	return if team == "Teal" then v else Vector3.new(-v.X, v.Y, v.Z)
 end
 
-local function pickName(): string
-	for _, name in NAMES do
-		if not usedNames[name] then
-			usedNames[name] = true
-			return name
+-- True when `name` was already handed out or belongs to a player in the server (case-insensitive).
+local function nameTaken(name: string): boolean
+	local lowered = string.lower(name)
+	if usedNames[lowered] then
+		return true
+	end
+	for _, player in Players:GetPlayers() do
+		if string.lower(player.Name) == lowered or string.lower(player.DisplayName) == lowered then
+			return true
 		end
 	end
-	local n = math.random(100, 999)
-	return "Unit" .. n
+	return false
+end
+
+local function pickName(): string
+	local name = BotNames.generate(nameTaken)
+	usedNames[string.lower(name)] = true
+	return name
 end
 
 ----------------------------------------------------------------------------------------
@@ -240,13 +257,13 @@ local function spawnBot(bot: Bot)
 		return
 	end
 	local model = template:Clone()
-	model.Name = "Bot " .. bot.name
+	model.Name = BotNames.modelName(bot.name)
 	model:SetAttribute("CrosswireTeam", bot.team)
 	model:SetAttribute("CrosswireBot", true)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	local head = model:FindFirstChild("Head") :: BasePart
-	humanoid.DisplayName = Config.Teams[bot.team].Symbol .. " " .. bot.name .. " (bot)"
+	humanoid.DisplayName = bot.name -- overhead: just the name (the BOT marker is in the scoreboard and kill feed)
 	humanoid.MaxHealth = Config.Blaster.MaxHealth
 	humanoid.Health = Config.Blaster.MaxHealth
 	humanoid.WalkSpeed = Config.Match.WalkSpeed
@@ -664,6 +681,26 @@ local function step(bot: Bot)
 	local info = CoreSystem.info()
 	local carrying = info.carrierModel ~= nil and info.carrierModel == bot.model
 
+	-- [MeleeAbilitySystem / StatusSystem] Bots respect the Slowed status like players do:
+	-- walk speed x SlowFactor while SlowedUntil (server time) is in the future.
+	do
+		local factor = 1
+		local model = bot.model
+		if model then
+			local slow = model:GetAttribute("SlowFactor")
+			local slowedUntil = model:GetAttribute("SlowedUntil")
+			if typeof(slow) == "number" and typeof(slowedUntil) == "number" and slowedUntil > workspace:GetServerTimeNow() then
+				factor = math.clamp(slow, 0.1, 1)
+			end
+		end
+		local base = if carrying then Config.Core.CarrierWalkSpeed else Config.Match.WalkSpeed
+		local want = base * factor
+		if math.abs(humanoid.WalkSpeed - want) > 0.05 then
+			humanoid.WalkSpeed = want
+		end
+	end
+	-- [/MeleeAbilitySystem]
+
 	local usedSwitch = (not carrying) and maybeUseSwitch(bot, now)
 
 	local engaging = false
@@ -766,8 +803,7 @@ local function removeBot(bot: Bot)
 	if index then
 		table.remove(bots, index)
 	end
-	usedNames[bot.name] = nil
-	despawn(bot)
+	despawn(bot) -- the name stays in usedNames: unique for the whole server
 end
 
 local function rebalance()

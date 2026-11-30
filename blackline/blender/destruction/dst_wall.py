@@ -1,4 +1,7 @@
-"""wall_concrete: an 8 x 11 x 1 cast-concrete wall section with four pre-fractured states.
+"""wall_concrete / wall_brick / wall_plaster: 8 x 11 x 1 wall sections with four pre-fractured states.
+
+One fracture pipeline, three VARIANTS (atlas, seed, durability bands, collision material, exposed reinforcement).
+wall_concrete keeps its original parameters and random-draw order, so it rebuilds byte-identical.
 
 State0_Intact     plain slab, formwork tie holes and seams in the texture.
 State1_Damaged    the slab minus bullet pocks and edge chips (exact boolean, baked here, never at runtime).
@@ -13,6 +16,7 @@ import math
 import random
 
 import bmesh
+import numpy as np
 from mathutils import Matrix, Vector
 
 import dst_lib as L
@@ -49,6 +53,125 @@ def make_atlas(pocks):
              studs=1.0)
     A.region("rubble", (0.7, 0.0, 1.0, 0.25), L.gen_core(base="#B3AEA4", aggregate="#86817A"), studs=1.5)
     return A
+
+
+def _uv_grid(w, h, planar, studs):
+    if planar:
+        lu, lv, hu, hv = planar
+        uu = np.linspace(lu, hu, w)[None, :].repeat(h, 0)
+        vv = np.linspace(hv, lv, h)[:, None].repeat(w, 1)
+    else:
+        su = studs / max(w, h)
+        uu = np.arange(w)[None, :].repeat(h, 0) * su
+        vv = (h - 1 - np.arange(h))[:, None].repeat(w, 1) * su
+    return uu, vv
+
+
+def _damage(alb, height, uu, vv, w, h, seed, cracks, spots, chip_rgb):
+    if cracks:
+        n = 1 << int(math.ceil(math.log2(max(w, h))))
+        cr = L.tg.cracks(n, seed + 9, count=30, width=1.2, coverage=0.55 - cracks * 0.25)[:h, :w]
+        alb *= (1.0 - 0.5 * cr)[..., None]
+        height -= 0.02 * cr
+    for (x, z, r) in (spots or []):
+        d = np.sqrt((uu - x) ** 2 + (vv - z) ** 2)
+        halo = np.clip(1.0 - d / (r * 2.6), 0, 1) ** 1.5
+        chip = np.clip(1.0 - d / (r * 1.4), 0, 1)
+        core = np.clip(1.0 - d / (r * 0.7), 0, 1)
+        alb[:] = alb * (1.0 - 0.35 * halo)[..., None]
+        alb[:] = alb * (1 - chip[..., None] * 0.8) + L.hexc(chip_rgb)[None, None, :] * chip[..., None] * 0.8
+        alb *= (1.0 - 0.55 * core)[..., None]
+        height -= 0.04 * chip
+
+
+def gen_brick(base="#8A4632", mortar="#A39B8E", bw=0.75, bh=0.25, planar=None, studs=3.0, cracks=0.0,
+              damage_spots=None, soot=0.25):
+    """Running-bond brick with per-brick tint. planar=(lu, lv, hu, hv) maps asset studs; else `studs` per swatch."""
+    def g(w, h, seed):
+        uu, vv = _uv_grid(w, h, planar, studs)
+        row = np.floor(vv / bh)
+        xo = uu + (row % 2) * bw * 0.5
+        col = np.floor(xo / bw)
+        du = np.abs((xo / bw) % 1.0 - 0.5) * bw
+        dv = np.abs((vv / bh) % 1.0 - 0.5) * bh
+        joint = np.clip(1.0 - np.minimum(bw / 2 - du, bh / 2 - dv) / 0.03, 0, 1)
+        hsh = np.modf(np.abs(np.sin(row * 12.9898 + col * 78.233) * 43758.5453))[0]
+        n1 = L.noise(w, h, seed, beta=1.6, fmin=8)
+        tint = (0.8 + 0.32 * hsh)[..., None] * (1 + 0.07 * n1[..., None])
+        alb = L.hexc(base)[None, None, :] * tint
+        alb = alb * (1 - joint[..., None]) + L.hexc(mortar)[None, None, :] * joint[..., None]
+        dirt = np.clip(L.noise(w, h, seed + 3, beta=3.0, fmin=1) * 0.5 + 0.2, 0, 1) * soot
+        alb *= (1.0 - 0.3 * dirt)[..., None]
+        height = -0.03 * joint + 0.004 * n1
+        _damage(alb, height, uu, vv, w, h, seed, cracks, damage_spots, "#C98463")
+        return dict(albedo=np.clip(alb, 0, 1), height=height, rough=np.full((h, w), 0.88, np.float32),
+                    metal=np.zeros((h, w), np.float32))
+    return g
+
+
+def gen_plaster(base="#CFCBC2", band="#6F7378", band_top=3.2, planar=None, studs=3.0, cracks=0.0,
+                damage_spots=None, stain=0.3):
+    """Painted plaster partition with a darker lower band (as in the test-room sheet)."""
+    def g(w, h, seed):
+        uu, vv = _uv_grid(w, h, planar, studs)
+        n1 = L.noise(w, h, seed, beta=2.4, fmin=2)
+        n2 = L.noise(w, h, seed + 1, beta=1.3, fmin=20, aniso=(1.0, 3.0))
+        alb = L.hexc(base)[None, None, :] * (1 + 0.035 * n1[..., None] + 0.015 * n2[..., None])
+        if planar:
+            low = (vv < band_top).astype(np.float32)
+            stripe = (np.abs(vv - band_top) < 0.06).astype(np.float32)
+            alb = alb * (1 - low[..., None]) + L.hexc(band)[None, None, :] * low[..., None] * (
+                1 + 0.04 * n1[..., None])
+            alb = alb * (1 - stripe[..., None] * 0.5)
+        dirt = np.clip(L.noise(w, h, seed + 3, beta=3.0, fmin=1) * 0.5 + 0.2, 0, 1) * stain
+        alb *= (1.0 - 0.2 * dirt)[..., None]
+        height = 0.002 * n1 + 0.001 * n2
+        _damage(alb, height, uu, vv, w, h, seed, cracks, damage_spots, "#EDE9E1")
+        return dict(albedo=np.clip(alb, 0, 1), height=height, rough=np.full((h, w), 0.75, np.float32),
+                    metal=np.zeros((h, w), np.float32))
+    return g
+
+
+def make_atlas_brick(pocks):
+    A = L.Atlas(ID, 1024, seed=SEED)
+    pl = (-W / 2, 0.0, W / 2, H)
+    A.region("face", (0.0, 0.5, 0.4, 1.0), gen_brick(planar=pl), mode="planar", planar=PLANAR)
+    A.region("face_dmg", (0.0, 0.0, 0.4, 0.5), gen_brick(planar=pl, cracks=0.7, damage_spots=pocks, soot=0.4),
+             mode="planar", planar=PLANAR)
+    A.region("core", (0.4, 0.5, 0.7, 1.0), L.gen_core(base="#A65A3C", aggregate="#B8AFA2"), studs=2.5)
+    A.region("block", (0.4, 0.0, 0.7, 0.5), gen_brick(base="#7A3E2C", studs=3.0, soot=0.5), studs=3.0)
+    A.region("edge", (0.7, 0.5, 1.0, 1.0), gen_brick(studs=3.0), studs=3.0)
+    A.region("rebar", (0.7, 0.25, 1.0, 0.5), L.gen_metal(base="#5A3B2A", rust=0.85, rough=0.7, metal=0.6),
+             studs=1.0)
+    A.region("rubble", (0.7, 0.0, 1.0, 0.25), L.gen_core(base="#9C5034", aggregate="#C08A6E"), studs=1.5)
+    return A
+
+
+def make_atlas_plaster(pocks):
+    A = L.Atlas(ID, 1024, seed=SEED)
+    pl = (-W / 2, 0.0, W / 2, H)
+    A.region("face", (0.0, 0.5, 0.4, 1.0), gen_plaster(planar=pl), mode="planar", planar=PLANAR)
+    A.region("face_dmg", (0.0, 0.0, 0.4, 0.5), gen_plaster(planar=pl, cracks=0.9, damage_spots=pocks, stain=0.5),
+             mode="planar", planar=PLANAR)
+    A.region("core", (0.4, 0.5, 0.7, 1.0), L.gen_core(base="#DAD6CD", aggregate="#BDB8AE"), studs=2.5)
+    A.region("block", (0.4, 0.0, 0.7, 0.5), L.gen_wood(base="#A9825A", dark="#7A5A3A", grain_dir="h", plank=40,
+                                                       raw=True), studs=3.0)
+    A.region("edge", (0.7, 0.5, 1.0, 1.0), gen_plaster(studs=3.0), studs=3.0)
+    A.region("rebar", (0.7, 0.25, 1.0, 0.5), L.gen_wood(base="#B58C5C", dark="#86653F", raw=True), studs=1.0)
+    A.region("rubble", (0.7, 0.0, 1.0, 0.25), L.gen_core(base="#E2DED6", aggregate="#C9C4BA"), studs=1.5)
+    return A
+
+
+VARIANTS = {
+    "concrete": dict(id="wall_concrete", display="Concrete Wall Section", seed=4117, matcat="concrete",
+                     atlas=lambda p: make_atlas(p), bands=(150, 250, 400), col="Concrete", stubs="rebar",
+                     stub_r=0.045, stub_sides=3),
+    "brick": dict(id="wall_brick", display="Brick Wall Section", seed=4229, matcat="brick",
+                  atlas=lambda p: make_atlas_brick(p), bands=(120, 220, 360), col="Brick", stubs=None),
+    "plaster": dict(id="wall_plaster", display="Plaster Partition", seed=4337, matcat="plaster",
+                    atlas=lambda p: make_atlas_plaster(p), bands=(60, 90, 150), col="Plaster", stubs="lath",
+                    stub_r=0.06, stub_sides=4),
+}
 
 
 def pock_list(rng):
@@ -280,12 +403,23 @@ def raster_boxes(planes_list, res=0.25):
     return boxes, solid
 
 
-def build(only_geometry=False):
+def build_wall_brick():
+    return build("brick")
+
+
+def build_wall_plaster():
+    return build("plaster")
+
+
+def build(variant="concrete"):
+    global ID, SEED
+    V = VARIANTS[variant]
+    ID, SEED = V["id"], V["seed"]
     rng = random.Random(SEED)
     pocks = pock_list(rng)
-    atlas = make_atlas(pocks)
+    atlas = V["atlas"](pocks)
     idx = atlas.index()
-    mod = L.Module(ID, "Concrete Wall Section", "wall", "concrete", atlas, "env_wall_destruction_states.png", SEED)
+    mod = L.Module(ID, V["display"], "wall", V["matcat"], atlas, "env_wall_destruction_states.png", SEED)
     mod.paint()
 
     # ---- fracture --------------------------------------------------------------------------------------------------
@@ -375,7 +509,7 @@ def build(only_geometry=False):
     stubs = 0
     bars = [("v", x) for x in (-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5)] + \
            [("h", z) for z in (1.0, 2.3, 3.6, 4.9, 6.2, 7.5, 8.8, 10.1)]
-    for kind, c in bars:
+    for kind, c in (bars if V["stubs"] else []):
         n = int((H if kind == "v" else W) / 0.1)
         prev = None
         for s in range(n + 1):
@@ -396,8 +530,8 @@ def build(only_geometry=False):
                 mid = root + d * length * 0.55
                 bend = (d * 0.6 + Vector((0, -rng.uniform(0.5, 0.9), 0)) + Vector((0, 0, -rng.uniform(0.0, 0.5))))
                 tip = mid + bend.normalized() * length * 0.45
-                g3.cyl(root, mid, 0.045, 3, "rebar")
-                g3.cyl(mid, tip, 0.045, 3, "rebar")
+                g3.cyl(root, mid, V["stub_r"], V["stub_sides"], "rebar")
+                g3.cyl(mid, tip, V["stub_r"], V["stub_sides"], "rebar")
                 stubs += 1
             prev = cur
     for k in range(9):
@@ -433,9 +567,9 @@ def build(only_geometry=False):
         breach_debris.append(name)
 
     # ---- collision ---------------------------------------------------------------------------------------------------
-    full = [L.box((0, 0, H / 2), (W, T, H), material="Concrete")]
+    full = [L.box((0, 0, H / 2), (W, T, H), material=V["col"])]
     rboxes, solid = raster_boxes(keep_planes)
-    breach_boxes = [L.box((cx, 0, cz), (sx, T, sz), material="Concrete") for cx, cz, sx, sz in rboxes]
+    breach_boxes = [L.box((cx, 0, cz), (sx, T, sz), material=V["col"]) for cx, cz, sx, sz in rboxes]
     for cx, cz, sx, sz in rboxes:
         x0, x1, z0, z1 = cx - sx / 2, cx + sx / 2, cz - sz / 2, cz + sz / 2
         if x0 < CLEAR[1] - 1e-6 and x1 > CLEAR[0] + 1e-6 and z0 < CLEAR[3] - 1e-6 and z1 > CLEAR[2] + 1e-6:
@@ -454,11 +588,12 @@ def build(only_geometry=False):
     while top < len(solid[col0]) and not solid[col0][top]:
         top += 1
     measured = dict(widthAt3=round((right - left + 1) * res, 2), heightAtCentre=round(top * res, 2))
-    L.log(f"{ID}: breach opening {measured}, {len(breach_boxes)} collision boxes, {stubs} rebar stubs")
+    L.log(f"{ID}: breach opening {measured}, {len(breach_boxes)} collision boxes, {stubs} {V["stubs"] or "no"} stubs")
 
-    mod.add_state("State0_Intact", "Intact", ["State0_Intact"], 150, full, effect="dust_small")
-    mod.add_state("State1_Damaged", "Damaged", ["State1_Damaged"], 250, full, effect="dust_small")
-    mod.add_state("State2_Fractured", "Fractured", ["State2_Fractured"], 400, full, debris=frac_debris,
+    b0, b1, b2 = V["bands"]
+    mod.add_state("State0_Intact", "Intact", ["State0_Intact"], b0, full, effect="dust_small")
+    mod.add_state("State1_Damaged", "Damaged", ["State1_Damaged"], b1, full, effect="dust_small")
+    mod.add_state("State2_Fractured", "Fractured", ["State2_Fractured"], b2, full, debris=frac_debris,
                   effect="dust")
     mod.add_state("State3_Breached", "Breached", ["State3_Breached"], 0, breach_boxes, traversable=True,
                   opening=dict(min=[CLEAR[0], CLEAR[2]], max=[CLEAR[1], CLEAR[3]], axis="xz", measured=measured),
@@ -472,6 +607,8 @@ def build(only_geometry=False):
         pocks=[list(p) for p in pocks],
         impact=L.r4(IMPACT),
     ))
+    if variant != "concrete":  # keep the concrete rig.json identical
+        mod.extra["exposed"] = V["stubs"] or "none"
     return mod
 
 

@@ -6,6 +6,7 @@
 --   * door swings: tweens the leaf visuals locally while the server's Open attribute changes; the server poses the
 --     final leaf when the swing ends.
 --   * lamp flicker (Flicker attribute) and alarm beacons (Active / Emergency attributes)
+--   * industrial hazards (HazardFx): explosions, barrel fires, gas-cylinder vent jets, valve debris
 --   * quality presets (Low / Medium / High / Ultra): only cosmetic budgets change; collision is identical everywhere
 --   * interaction key: ProximityPrompts created by the server are re-keyed locally (EnvClient.setInteractKey)
 --   * SurfaceImpact for bullet impacts: call EnvClient.impact(part, pos, normal) from the weapon effects code.
@@ -20,6 +21,7 @@ local EnvConfig = require(Env.EnvConfig)
 local EnvKit = require(Env.EnvKit)
 local EnvNet = require(Env.EnvNet)
 local SurfaceImpact = require(script.Parent.SurfaceImpact)
+local HazardFx = require(script.Parent.HazardFx)
 
 local T = EnvConfig.Tags
 local LATE_JOIN_GRACE = 1.5
@@ -356,6 +358,7 @@ function EnvClient.setQuality(name: string)
 	end
 	quality = q
 	SurfaceImpact.setQuality(q)
+	HazardFx.setEffectDistance(q.effectDistance * 1.5)
 	while #debris > q.debrisMax do
 		dropOldest()
 	end
@@ -398,6 +401,10 @@ function EnvClient.start()
 			end
 		elseif kind == "Spark" and typeof(payload.pos) == "Vector3" then
 			SurfaceImpact.sparks(payload.pos)
+		elseif kind == "Explosion" then
+			HazardFx.explosion(payload)
+		elseif kind == "Detach" then
+			HazardFx.detach(payload)
 		end
 	end)
 	EnvNet.impact().OnClientEvent:Connect(function(pos: Vector3, normal: Vector3, surface: string)
@@ -411,6 +418,7 @@ function EnvClient.start()
 		end
 		CollectionService:GetInstanceAddedSignal(tag):Connect(fn)
 	end
+	HazardFx.start(spawnChunk)
 	Workspace.DescendantAdded:Connect(rekey)
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt)

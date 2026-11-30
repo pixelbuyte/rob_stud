@@ -1,10 +1,22 @@
 --!strict
--- Third-person weapon pose for every armed character (players and bots).
--- The server builds the world weapon on a Motor6D ("BlacklineHold") off the UpperTorso, with
--- IKControls pulling both hands onto its Grip / Support sockets (WorldWeapon.luau). Here each
--- client tilts that hold to the character's aim: the camera pitch for the local player, the
--- replicated "AimPitch" attribute (smoothed) for everyone else. The local player's own world
--- weapon is hidden, because they see the first-person viewmodel instead.
+-- Third-person pose for every character (players and bots), on every client.
+--
+-- Held weapon: the server builds the world weapon on a Motor6D ("BlacklineHold") off the
+-- UpperTorso, with IKControls pulling the hands onto its Grip / Support sockets (WorldWeapon.luau).
+-- Here each client tilts that hold to the character's aim: the camera pitch for the local player,
+-- the replicated "AimPitch" attribute (smoothed) for everyone else. A prepared gadget (model
+-- attribute "GadgetId") uses Gadgets.worldHoldC0. The local player's own world weapon is hidden,
+-- because they see the first-person viewmodel instead.
+--
+-- Crouch (EQUIPMENT_SPEC.md section 8): every character with the "Crouching" attribute (the
+-- server's, set from CrouchState; for the local player the predicted state from WeaponController)
+-- goes down for everyone:
+--   * the local player's own Humanoid.HipHeight drops by Config.CombatCore.CrouchHipDrop, so the
+--     body really lowers (we own its physics, and its position replicates to everyone);
+--   * on every client the legs fold so the feet stay on the floor (hip forward, knee back, ankle
+--     level) and the waist leans forward; a crouched bot (server-owned) is also lowered at its Root
+--     joint. These are Motor6D.Transform offsets applied after the animator each frame
+--     (PreSimulation) and removed again when the character stands up.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -12,11 +24,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.CrosswireShared
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Gadgets = require(Shared.Weapons.Gadgets)
 local Registry = require(Shared.Weapons.Registry)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
+local WeaponController = require(script.Parent.WeaponController)
 
 local player = Players.LocalPlayer
 
@@ -25,6 +40,7 @@ local CharacterRigController = {}
 local TAG = "BlacklineArmed"
 local SEND_INTERVAL = 0.1
 local MAX_DISTANCE = 350
+local DEFAULT_LIMB = 1.2 -- studs hip -> knee and knee -> ankle when the rig attachments are missing
 
 local smoothed: { [Model]: number } = {}
 local lastSent = 0
@@ -63,7 +79,9 @@ local function step(dt: number)
 		end
 		local id = weapon:GetAttribute("WeaponId")
 		local def = if typeof(id) == "string" then Registry.get(id) else nil
-		if def == nil then
+		local gadgetId = weapon:GetAttribute("GadgetId")
+		local isGadget = def == nil and typeof(gadgetId) == "string"
+		if def == nil and not isGadget then
 			continue
 		end
 		local pitch: number
@@ -82,7 +100,11 @@ local function step(dt: number)
 			smoothed[character] = current
 			pitch = current
 		end
-		hold.C0 = RigBuilder.worldHoldC0(def, pitch)
+		if def then
+			hold.C0 = RigBuilder.worldHoldC0(def, pitch)
+		else
+			hold.C0 = Gadgets.worldHoldC0(pitch)
+		end
 	end
 
 	-- Tell the server where we look, so other clients can pose our weapon.
@@ -97,6 +119,185 @@ local function step(dt: number)
 	end
 end
 
+-- Crouch pose -------------------------------------------------------------------------------------
+
+type CrouchView = {
+	blend: number, -- 0 standing .. 1 crouched
+	humanoid: Humanoid?,
+	baseHip: number?, -- the local player's standing HipHeight
+	applied: { [Motor6D]: CFrame }, -- the offset this module last put on each joint
+	written: { [Motor6D]: CFrame }, -- the Transform it wrote (to tell whether the animator ran since)
+}
+
+local crouchViews: { [Model]: CrouchView } = {}
+
+local function near(a: CFrame, b: CFrame): boolean
+	return (a.Position - b.Position).Magnitude < 1e-4
+		and (a.LookVector - b.LookVector).Magnitude < 1e-4
+		and (a.UpVector - b.UpVector).Magnitude < 1e-4
+end
+
+-- Puts `offset` on top of whatever pose the joint has this frame (the animator's, or the
+-- untouched pose when no animation drives it, after taking our own previous offset back off).
+local function setOffset(view: CrouchView, motor: Motor6D, offset: CFrame)
+	local currentTransform = motor.Transform
+	local written = view.written[motor]
+	local previous = view.applied[motor]
+	local base = currentTransform
+	if written and previous and near(currentTransform, written) then
+		base = currentTransform * previous:Inverse()
+	end
+	local value = base * offset
+	motor.Transform = value
+	view.written[motor] = value
+	view.applied[motor] = offset
+end
+
+local function motorIn(character: Model, partName: string, motorName: string): Motor6D?
+	local part = character:FindFirstChild(partName)
+	local motor = if part then part:FindFirstChild(motorName) else nil
+	return if motor and motor:IsA("Motor6D") then motor else nil
+end
+
+-- Distance between two rig attachments in one part (a limb's length), or the default.
+local function limbLength(character: Model, partName: string, fromName: string, toName: string): number
+	local part = character:FindFirstChild(partName)
+	local from = if part then part:FindFirstChild(fromName) else nil
+	local to = if part then part:FindFirstChild(toName) else nil
+	if from and to and from:IsA("Attachment") and to:IsA("Attachment") then
+		local length = (from.Position - to.Position).Magnitude
+		if length > 0.2 then
+			return length
+		end
+	end
+	return DEFAULT_LIMB
+end
+
+local function poseCrouch(character: Model, view: CrouchView, isMine: boolean)
+	local drop = Config.CombatCore.CrouchHipDrop * view.blend
+	local humanoid = view.humanoid
+	if isMine and humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
+		-- Our own body: really lower it (and the first-person camera with it). R15 only: on R6 the
+		-- HipHeight is a relative offset, and lowering it would sink the legs into the floor.
+		local base = view.baseHip
+		if base == nil then
+			base = humanoid.HipHeight
+			view.baseHip = base
+		end
+		local target = (base :: number) - drop
+		if math.abs(humanoid.HipHeight - target) > 0.001 then
+			humanoid.HipHeight = target
+		end
+	elseif character:GetAttribute("CrosswireBot") then
+		-- A server-owned bot can't be lowered from here: drop it at the Root joint instead.
+		local root = motorIn(character, "LowerTorso", "Root")
+		if root then
+			setOffset(view, root, CFrame.new(0, -drop, 0))
+		end
+	end
+	for _, side in { "Right", "Left" } do
+		local thigh = limbLength(character, side .. "UpperLeg", side .. "HipRigAttachment", side .. "KneeRigAttachment")
+		local shin = limbLength(character, side .. "LowerLeg", side .. "KneeRigAttachment", side .. "AnkleRigAttachment")
+		-- Folding both segments by `a` from vertical lowers the hip by (thigh + shin)(1 - cos a).
+		local a = math.acos(math.clamp(1 - drop / (thigh + shin), -1, 1))
+		local hip = motorIn(character, side .. "UpperLeg", side .. "Hip")
+		local knee = motorIn(character, side .. "LowerLeg", side .. "Knee")
+		local ankle = motorIn(character, side .. "Foot", side .. "Ankle")
+		if hip then
+			setOffset(view, hip, CFrame.Angles(a, 0, 0)) -- knee comes forward
+		end
+		if knee then
+			setOffset(view, knee, CFrame.Angles(-2 * a, 0, 0)) -- shin back down to the floor
+		end
+		if ankle then
+			setOffset(view, ankle, CFrame.Angles(a, 0, 0)) -- foot flat
+		end
+	end
+	local waist = motorIn(character, "UpperTorso", "Waist")
+	if waist then
+		setOffset(view, waist, CFrame.Angles(-math.rad(Config.CombatCore.CrouchWaistLean) * view.blend, 0, 0))
+	end
+end
+
+-- Stands a character back up: our offsets come off the joints, the hip height goes back.
+local function releaseCrouch(character: Model, view: CrouchView)
+	for motor, offset in view.applied do
+		local written = view.written[motor]
+		if motor.Parent and written and near(motor.Transform, written) then
+			motor.Transform = motor.Transform * offset:Inverse()
+		end
+	end
+	local humanoid = view.humanoid
+	local base = view.baseHip
+	if humanoid and base and humanoid.Parent then
+		humanoid.HipHeight = base
+	end
+	crouchViews[character] = nil
+end
+
+local function crouchCandidates(): { Model }
+	local out: { Model } = {}
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		if character then
+			table.insert(out, character)
+		end
+	end
+	local bots = workspace:FindFirstChild("CrosswireBots")
+	if bots then
+		for _, bot in bots:GetChildren() do
+			if bot:IsA("Model") then
+				table.insert(out, bot)
+			end
+		end
+	end
+	return out
+end
+
+local function stepCrouch(dt: number)
+	local mine = player.Character
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	local rate = 1 - math.exp(-dt * Config.CombatCore.CrouchBlendRate)
+	local seen: { [Model]: boolean } = {}
+	for _, character in crouchCandidates() do
+		seen[character] = true
+		local isMine = character == mine
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local aliveNow = humanoid ~= nil and humanoid.Health > 0
+		local want = aliveNow
+			and (if isMine then WeaponController.isCrouching() else character:GetAttribute("Crouching") == true)
+		local view = crouchViews[character]
+		if view == nil then
+			if not want then
+				continue
+			end
+			view = { blend = 0, humanoid = humanoid, baseHip = nil, applied = {}, written = {} }
+			crouchViews[character] = view
+		end
+		local v = view :: CrouchView
+		if not isMine then
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and (root.Position - eye).Magnitude > MAX_DISTANCE and not want then
+				releaseCrouch(character, v)
+				continue
+			end
+		end
+		v.blend += ((if want then 1 else 0) - v.blend) * rate
+		if not want and v.blend < 0.01 then
+			releaseCrouch(character, v)
+			continue
+		end
+		poseCrouch(character, v, isMine)
+	end
+	-- Characters that left (respawned, removed): forget them.
+	for character, view in crouchViews do
+		if not seen[character] then
+			releaseCrouch(character, view)
+		end
+	end
+end
+
 function CharacterRigController.start()
 	CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(instance)
 		if instance:IsA("Model") then
@@ -104,6 +305,8 @@ function CharacterRigController.start()
 		end
 	end)
 	RunService:BindToRenderStep("BlacklineCharacterRig", Enum.RenderPriority.Character.Value + 1, step)
+	-- After the animator has written this frame's pose, before physics and the render.
+	RunService.PreSimulation:Connect(stepCrouch)
 end
 
 return CharacterRigController

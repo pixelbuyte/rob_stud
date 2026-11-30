@@ -181,7 +181,20 @@ end
 local function doorBroken(d: Door): boolean
 	local s = d.model:GetAttribute("State")
 	local st = type(s) == "number" and d.kit.states[s] or nil
-	return st ~= nil and st.traversable
+	if st ~= nil and st.traversable then
+		return true
+	end
+	-- a hinged panel on a breakable object (fuse box door) is gone once no leaf part shows in this state
+	local hasLeaf = false
+	for _, kp in d.kit.parts do
+		if kp.attach == "Leaf" and kp.role ~= "debris" then
+			hasLeaf = true
+			if type(s) == "number" and table.find(kp.showIn, s) then
+				return false
+			end
+		end
+	end
+	return hasLeaf
 end
 
 local function swing(d: Door, open: boolean, sign: number)

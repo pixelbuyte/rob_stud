@@ -1,0 +1,213 @@
+{
+  "id": "m45_enforcer",
+  "displayName": "M45 Enforcer",
+  "category": "weapons",
+  "kind": "sidearm",
+  "contract": 1,
+  "trisTotal": 1194,
+  "bboxMin": [
+    -0.2473,
+    -1.15,
+    -0.57
+  ],
+  "bboxMax": [
+    0.2473,
+    0.34,
+    0.76
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.2473,
+        -1.15,
+        -0.5
+      ],
+      "bboxMax": [
+        0.2473,
+        0.34,
+        0.66
+      ],
+      "tris": 742,
+      "material": "M_M45_Body"
+    },
+    "Slide": {
+      "pivot": [
+        0.0,
+        -0.31,
+        0.5775
+      ],
+      "bboxMin": [
+        -0.23,
+        -0.96,
+        0.465
+      ],
+      "bboxMax": [
+        0.23,
+        0.34,
+        0.76
+      ],
+      "tris": 228,
+      "material": "M_M45_Body"
+    },
+    "Mag": {
+      "pivot": [
+        0.0,
+        0.012,
+        -0.02
+      ],
+      "bboxMin": [
+        -0.1725,
+        -0.0724,
+        -0.57
+      ],
+      "bboxMax": [
+        0.1725,
+        0.3,
+        -0.02
+      ],
+      "tris": 100,
+      "material": "M_M45_Body"
+    },
+    "Trigger": {
+      "pivot": [
+        0.0,
+        -0.355,
+        0.09
+      ],
+      "bboxMin": [
+        -0.0345,
+        -0.3892,
+        0.0019
+      ],
+      "bboxMax": [
+        0.0345,
+        -0.3317,
+        0.1
+      ],
+      "tris": 44,
+      "material": "M_M45_Body"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.242,
+        -1.13,
+        0.22
+      ],
+      "bboxMax": [
+        0.242,
+        -0.528,
+        0.52
+      ],
+      "tris": 80,
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Support": [
+      0.0,
+      -0.114,
+      -0.15
+    ],
+    "Muzzle": [
+      0.0,
+      -1.15,
+      0.565
+    ],
+    "Sight": [
+      0.0,
+      0.25,
+      0.81
+    ],
+    "MagWell": [
+      0.0,
+      0.012,
+      -0.02
+    ],
+    "Eject": [
+      -0.23,
+      -0.24,
+      0.595
+    ],
+    "Charm": [
+      0.0,
+      -0.8,
+      0.09
+    ]
+  },
+  "palette": {
+    "primary": [
+      30,
+      31,
+      34
+    ],
+    "secondary": [
+      86,
+      90,
+      96
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/m45_enforcer_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "rare",
+      "file": "skins/m45_enforcer_rare.png",
+      "glowColor": [
+        255,
+        210,
+        90
+      ]
+    }
+  ],
+  "sight": {
+    "kind": "iron",
+    "line": {
+      "fromY": 1.34,
+      "toY": -2.15
+    },
+    "crossings": [],
+    "crossingsMoved": [],
+    "clearance": {
+      "distance": 0.05,
+      "part": "Slide",
+      "y": -0.84
+    },
+    "endOn": "open",
+    "rearSightTop": 0.76,
+    "notchFloor": 0.69,
+    "notchWidth": 0.13,
+    "frontSightTop": 0.76
+  },
+  "notes": "Parts are Body, Slide, Mag, Trigger and Glow. Body, Slide, Mag and Trigger share one material (M_M45_Body) and one 1024 atlas; Glow has its own. The compensator is part of the Body. The Slide is a hollow shell over a barrel that is part of the Body; it travels +0.25 on Y from its pivot at rest and carries the iron sights (rear ears and front post, both tops at z 0.76). Iron sights: Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by 0.05 and nothing crosses it; the sights move with the Slide when it cycles, the socket does not. Support is the left palm's contact point on the front strap of the grip, under the trigger guard, on the centre line and 0.02 inside the surface. The Mag sits in a slanted well through the grip; its pivot is its top centre; slide it out along Blender (0, 0.25, -0.97), which is Roblox (0, -0.97, 0.25), for about 0.55 before swinging it. The Mag seats low in the well (its top is at z -0.02, hidden inside the grip). The ejection port is on the right side (-X) of the Slide. All X dimensions carry a 1.15 width factor."
+}

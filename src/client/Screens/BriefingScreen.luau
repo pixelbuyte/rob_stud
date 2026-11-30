@@ -695,6 +695,28 @@ function BriefingScreen.isOpen(): boolean
 	return shown
 end
 
+-- Pieces the team picker (Screens/TeamSelectScreen, EQUIPMENT_SPEC.md section 7) reuses for its slim
+-- loadout strip; FlowController now routes the briefing to the picker.
+
+--- The equipped item id for a loadout slot ("Primary", "Gadget1", ...), with the starter fallback.
+function BriefingScreen.equipped(slot: string): string?
+	return equipped(slot)
+end
+
+--- (map name, "MODE  //  4V4", objective) for the session's arena.
+function BriefingScreen.arenaSummary(): (string, string, string)
+	local id = arenaId()
+	local info: MapInfo? = if id ~= "" then Config.Maps[id] else nil
+	local name = if info and info.DisplayName ~= "" then info.DisplayName elseif id ~= "" then string.upper(id) else "DEPLOYING"
+	local objective = if info and info.Objective ~= "" then info.Objective else "Win the fight for your team."
+	return name, modeLabel(modeOf(id)) .. "  //  " .. teamSizeLabel(), objective
+end
+
+--- LoadoutController, required lazily (nil when it is missing).
+function BriefingScreen.loadoutController(): any
+	return loadoutController()
+end
+
 -- Learn each offered map's mode while the vote is up (VoteSystem clears VoteOptions a few seconds
 -- after the result), so the briefing can name the mode. Spawned so requiring this never yields.
 task.spawn(function()

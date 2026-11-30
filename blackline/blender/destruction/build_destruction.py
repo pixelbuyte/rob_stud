@@ -17,14 +17,17 @@ sys.path.insert(0, str(HERE))
 
 import dst_lib as L  # noqa: E402
 
-MODULES = ["wall_concrete", "window_glass", "door_wood", "office_chair", "desk_office", "crate_wood",
-           "light_switch", "ceiling_lamp", "test_room_shell"]
+MODULES = ["wall_concrete", "wall_brick", "wall_plaster", "window_glass", "door_wood", "office_chair", "desk_office", "crate_wood",
+           "light_switch", "ceiling_lamp", "test_room_shell",
+           "barrel_explosive", "gas_cylinder", "fuse_box", "metal_shelving", "jersey_barrier"]
 
 
 def load(mid):
     import importlib
     name = {
         "wall_concrete": "dst_wall",
+        "wall_brick": "dst_wall",
+        "wall_plaster": "dst_wall",
         "window_glass": "dst_window",
         "door_wood": "dst_door",
         "office_chair": "dst_props",
@@ -33,6 +36,11 @@ def load(mid):
         "light_switch": "dst_electrical",
         "ceiling_lamp": "dst_electrical",
         "test_room_shell": "dst_room",
+        "barrel_explosive": "dst_industrial",
+        "gas_cylinder": "dst_industrial",
+        "fuse_box": "dst_industrial",
+        "metal_shelving": "dst_industrial",
+        "jersey_barrier": "dst_industrial",
     }[mid]
     m = importlib.import_module(name)
     return m
@@ -42,6 +50,15 @@ REF_NOTES = {
     "wall_concrete": "env_wall_destruction_states.png: 4 panels (intact / bullet marks + chips / structural cracks "
                      "with exposed block and rubble / ragged traversable breach with rebar). Cast concrete with "
                      "formwork seams and tie holes, grey #8E8D88, block core behind.",
+    "wall_brick": "env_wall_destruction_states.png progression applied to red running-bond brick (District 09 "
+                  "brick partitions); exposed inner wythe behind missing chunks, no rebar.",
+    "wall_plaster": "env_interaction_test_room.png wall finish: painted plaster with a darker lower band; "
+                    "gypsum core, wooden lath behind, splintered lath stubs at the breach.",
+    "barrel_explosive": "brief ENV 02/07 industrial hazards; env_interaction_test_room.png palette: red 55-gal style drum, rolling hoops, flammable diamond (original), rust at the base.",
+    "gas_cylinder": "map_district_warehouse.png industrial dressing: olive gas cylinder, yellow shoulder band, brass valve + handwheel (separate, shootable).",
+    "fuse_box": "env_interaction_test_room.png ELECTRICAL PANEL: grey wall cabinet, hinged door with warning triangle, breaker rows, sparks when damaged.",
+    "metal_shelving": "map_district_warehouse.png racking: blue perforated uprights, orange beams, galvanised decks, cardboard boxes.",
+    "jersey_barrier": "brief map cover (District 09, Blacksite): concrete jersey profile, hazard band, lifting loops; chip and break states.",
     "window_glass": "env_interaction_test_room.png (right): dark steel frame, large single pane, jagged remnants "
                     "after shattering, shards on the floor.",
     "door_wood": "env_interaction_test_room.png (left): dark stained panelled wooden door in a wooden frame with "
@@ -62,6 +79,15 @@ RENDER_COMPARE = {  # written after looking at the renders next to the sheet
     "wall_concrete": "Vs sheet: same 4-step progression (pocks, exposed block behind missing chunks, ragged breach "
                      "with rebar + rubble). Ours is stylised: bigger Voronoi chunks, an arch-shaped breach rather "
                      "than the sheet's round crater, thinner rebar, no wet sheen or dust haze.",
+    "wall_brick": "Vs sheet: same 4-step progression as the concrete sheet in brick; fracture chunks are Voronoi, "
+                  "not brick-aligned, so the broken edge is less stepped than real brickwork.",
+    "wall_plaster": "Vs sheet: plaster finish and grey band read like the test-room walls; lath stubs instead of "
+                    "rebar; thickness kept at 1 stud (same slots and collision as concrete).",
+    "barrel_explosive": "Vs brief: reads as an explosive drum at a glance (red + diamond); Ruptured is a torn flared shell, the blast itself is game-side VFX from rig.json explosion.",
+    "gas_cylinder": "Vs reference dressing: cylinder silhouette and colour coding match; the Valve detaches as its own object (render 03).",
+    "fuse_box": "Vs sheet: panel, door and breakers read; the sheet's panel is wider with exposed wiring only once damaged, matched by Destroyed.",
+    "metal_shelving": "Vs warehouse sheet: blue/orange racking and boxes match; shelving is lighter-duty than pallet racking by request.",
+    "jersey_barrier": "Vs brief: standard jersey profile and hazard band; Broken leaves two offset halves with rebar, still usable as cover.",
     "window_glass": "Vs sheet: dark frame + jagged remnants match; the sheet's frame is heavier and its shards larger. "
                     "Cracked is a texture swap (same pane geometry).",
     "door_wood": "Vs sheet: stained panelled door with lever and casing matches; the sheet's door is more weathered. "

@@ -1,15 +1,22 @@
 --!strict
--- BLACKLINE shop, daily supplies and settings, server side (docs/blackline/FLOW_SPEC.md).
--- Credits only: nothing is ever sold for Robux and no developer products exist.
+-- BLACKLINE Armory, daily supplies and settings, server side (docs/blackline/EQUIPMENT_SPEC.md
+-- sections 5 and 6, docs/blackline/FLOW_SPEC.md). Credits only: nothing is ever sold for Robux and
+-- no developer products exist.
 --
 -- Remotes (client -> server)
 --   ShopBuy(itemIds: {string})   a cart, all or nothing. Every id must be in
---     Progression.ShopCatalog, not free, not owned, listed once, at most Progression.MaxCartItems,
---     and the total must fit the player's Credits. Then Credits drop and the items become owned in
---     one profile update.
---   ShopEquip(itemId)            a tracer the player owns (or the free default) becomes `tracer`;
---     a gadget goes through LoadoutSystem.equipGadget (ownership and slot rules).
---   DailyClaim()                 grants Progression.DailySupplies.credits once per cooldown.
+--     Progression.ShopCatalog, for sale (Progression.isForSale: available in game, not free, not a
+--     daily-only reward), not owned, listed once, at most Progression.MaxCartItems, and the total
+--     must fit the player's Credits. Then Credits drop and the items become owned in one profile
+--     update. Buying works in any FlowState; it never equips anything.
+--   ShopEquip(itemId)            an owned item goes to its slot:
+--     weapons and melee through LoadoutSystem.select (Primary / Secondary / Melee): in HQ or the
+--       briefing it is the loadout at once; during live play it is used from the next spawn
+--       (WeaponSystem.setPreferred);
+--     gadgets through LoadoutSystem.equipGadget (Gadget1 / Gadget2);
+--     tracers and charms straight into the profile (equipped.tracer / equipped.charm).
+--   DailyClaim()                 claims today's daily supplies (Progression.dailyStatus /
+--     Progression.dailyReward): Credits, and on day 7 the Signal Tag charm too.
 --   SettingsSave(settings)       a map of known setting names (Progression.Settings) to values.
 --     Unknown keys and mistyped values are ignored, numbers are clamped and snapped.
 --
@@ -17,7 +24,7 @@
 --   ShopBought / ShopError, ShopEquipped / ShopEquipError, DailyClaimed / DailyError,
 --   SettingsSaved / SettingsError.
 -- ShopBought's text lists the bought display names; the new state arrives as the Credits / Owned /
--- Tracer / Equipped_* / DailyReadyAt / Setting_* player attributes (DataService mirror).
+-- Tracer / Charm / Equipped_* / Daily* / Setting_* player attributes (DataService mirror).
 --
 -- A Volatile profile (failed load, see DataService) refuses purchases and daily claims so nobody
 -- spends or earns Credits that would vanish when they leave.
@@ -28,6 +35,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
+local State = require(Shared.State)
 local DataService = require(script.Parent.DataService)
 local LoadoutSystem = require(script.Parent.LoadoutSystem)
 
@@ -67,6 +75,18 @@ end
 
 local function isId(value: any): boolean
 	return typeof(value) == "string" and #value > 0 and #value <= MAX_ID_LENGTH
+end
+
+local function commas(value: number): string
+	local text = tostring(math.floor(math.max(0, value)))
+	while true do
+		local replaced, n = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+		text = replaced
+		if n == 0 then
+			break
+		end
+	end
+	return text
 end
 
 -- ShopBuy ------------------------------------------------------------------------------------------
@@ -118,7 +138,7 @@ local function onBuy(player: Player, itemIds: any)
 		return
 	end
 	if DataService.isVolatile(player) then
-		notice(player, "ShopError", "The shop is unavailable because your progress didn't load.")
+		notice(player, "ShopError", "The Armory is unavailable because your progress didn't load.")
 		return
 	end
 
@@ -127,27 +147,37 @@ local function onBuy(player: Player, itemIds: any)
 	for _, id in cart :: { string } do
 		local item = Progression.shopItem(id)
 		if item == nil then
-			notice(player, "ShopError", "An item in your cart isn't for sale.")
+			notice(player, "ShopError", "An item in your cart isn't in the Armory.")
 			return
 		end
-		if item.free or Progression.owns(profile.owned, id) then
+		if Progression.owns(profile.owned, id) then
 			notice(player, "ShopError", item.displayName .. " is already yours.")
+			return
+		end
+		if not Progression.isForSale(id) then
+			notice(player, "ShopError", item.displayName .. " isn't for sale.")
 			return
 		end
 		total += item.price
 		table.insert(names, item.displayName)
 	end
 	if total > profile.credits then
-		notice(player, "ShopError", string.format("Not enough Credits: %d needed, %d available.", total, profile.credits))
+		notice(player, "ShopError", string.format("Not enough Credits: %s CR needed, %s CR available.", commas(total), commas(profile.credits)))
 		return
 	end
 
 	local bought = false
 	DataService.update(player, function(data)
 		-- Re-checked inside the update: nothing between the checks above and here yields, but
-		-- keeping the rule next to the write makes it impossible to spend into the negative.
+		-- keeping the rules next to the write makes it impossible to spend into the negative or
+		-- pay twice for one item.
 		if total > data.credits then
 			return
+		end
+		for _, id in cart :: { string } do
+			if data.owned[id] == true then
+				return
+			end
 		end
 		data.credits -= total
 		for _, id in cart :: { string } do
@@ -156,13 +186,19 @@ local function onBuy(player: Player, itemIds: any)
 		bought = true
 	end)
 	if bought then
-		notice(player, "ShopBought", table.concat(names, ", "))
+		notice(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "))
 	else
-		notice(player, "ShopError", "The purchase didn't go through.")
+		notice(player, "ShopError", "The purchase didn't go through. Nothing was charged.")
 	end
 end
 
 -- ShopEquip ----------------------------------------------------------------------------------------
+
+-- True while a deployed player is in live combat: a weapon pick then waits for the next spawn.
+local function liveCombat(player: Player): boolean
+	local flow = player:GetAttribute("FlowState")
+	return (flow == nil or flow == "InMatch") and State.isCombatLive()
+end
 
 local function onEquip(player: Player, itemId: any)
 	if not allow(player, "ShopEquip") then
@@ -173,7 +209,7 @@ local function onEquip(player: Player, itemId: any)
 	end
 	local id = itemId :: string
 	local item = Progression.shopItem(id)
-	if item == nil then
+	if item == nil or not Progression.isAvailable(id) then
 		notice(player, "ShopEquipError", "That item can't be equipped.")
 		return
 	end
@@ -183,25 +219,48 @@ local function onEquip(player: Player, itemId: any)
 		return
 	end
 	if not Progression.owns(profile.owned, id) then
-		notice(player, "ShopEquipError", "Buy " .. item.displayName .. " first.")
+		notice(player, "ShopEquipError", "Unlock " .. item.displayName .. " first.")
 		return
 	end
-	if item.kind == "Tracer" then
+	if item.kind == "Weapon" or item.kind == "Melee" then
+		local deferred = liveCombat(player)
+		local ok, reason = LoadoutSystem.select(player, item.slot, id)
+		if ok then
+			notice(player, "ShopEquipped", item.displayName .. (if deferred then " (from your next spawn)" else ""))
+		else
+			notice(player, "ShopEquipError", reason or "That weapon can't be equipped.")
+		end
+	elseif item.kind == "Gadget" then
+		local ok, reason = LoadoutSystem.equipGadget(player, id)
+		if ok then
+			notice(player, "ShopEquipped", item.displayName .. (if reason then " " .. reason else ""))
+		else
+			notice(player, "ShopEquipError", reason or "That gadget can't be equipped.")
+		end
+	elseif item.kind == "Tracer" then
 		DataService.update(player, function(data)
 			data.equipped.tracer = id
 		end)
 		notice(player, "ShopEquipped", item.displayName)
-	elseif item.kind == "Gadget" then
-		local ok, reason = LoadoutSystem.equipGadget(player, id)
-		if ok then
-			notice(player, "ShopEquipped", item.displayName)
-		else
-			notice(player, "ShopEquipError", reason or "That gadget can't be equipped.")
-		end
+	elseif item.kind == "Charm" then
+		DataService.update(player, function(data)
+			data.equipped.charm = id
+		end)
+		notice(player, "ShopEquipped", item.displayName)
 	end
 end
 
 -- DailyClaim ---------------------------------------------------------------------------------------
+
+local function formatWait(remaining: number): string
+	local hours = math.floor(remaining / 3600)
+	local minutes = math.ceil((remaining - hours * 3600) / 60)
+	if minutes >= 60 then
+		hours += 1
+		minutes -= 60
+	end
+	return string.format("%dh %02dm", hours, minutes)
+end
 
 local function onDaily(player: Player)
 	if not allow(player, "DailyClaim") then
@@ -217,24 +276,30 @@ local function onDaily(player: Player)
 		return
 	end
 	local now = workspace:GetServerTimeNow()
-	local readyAt = Progression.dailyReadyAt(profile.dailyClaimedAt)
+	local day, readyAt = Progression.dailyStatus(profile.dailyStreak, profile.dailyClaimedAt, now)
 	if now < readyAt then
-		local remaining = readyAt - now
-		local hours = math.floor(remaining / 3600)
-		local minutes = math.ceil((remaining - hours * 3600) / 60)
-		if minutes >= 60 then
-			hours += 1
-			minutes -= 60
-		end
-		notice(player, "DailyError", string.format("Daily supplies are ready in %dh %02dm.", hours, minutes))
+		notice(player, "DailyError", "Daily supplies are ready in " .. formatWait(readyAt - now) .. ".")
 		return
 	end
-	local amount = Progression.DailySupplies.credits
-	DataService.update(player, function(data)
-		data.credits += amount
+	local reward = Progression.dailyReward(day)
+	local bonus = if reward.item then Progression.shopItem(reward.item) else nil
+	local claimed = DataService.update(player, function(data)
+		data.credits += reward.credits
+		if bonus then
+			data.owned[bonus.id] = true
+		end
+		data.dailyStreak = day
 		data.dailyClaimedAt = math.floor(now)
 	end)
-	notice(player, "DailyClaimed", string.format("+%d Credits", amount))
+	if not claimed then
+		notice(player, "DailyError", "Your profile is still loading.")
+		return
+	end
+	local text = string.format("Day %d: +%s CR", day, commas(reward.credits))
+	if bonus then
+		text ..= " and the " .. bonus.displayName .. " " .. string.lower(bonus.role)
+	end
+	notice(player, "DailyClaimed", text)
 end
 
 -- SettingsSave -------------------------------------------------------------------------------------

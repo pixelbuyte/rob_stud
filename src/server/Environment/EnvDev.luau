@@ -20,6 +20,7 @@ local EnvConfig = require(Env.EnvConfig)
 local EnvKit = require(Env.EnvKit)
 local Environment = require(script.Parent.Environment)
 local DestructionService = require(script.Parent.DestructionService)
+local HazardService = require(script.Parent.HazardService)
 
 local EnvDev = {}
 
@@ -265,21 +266,29 @@ function EnvDev.mapTest(arenaId: string?, arenaModel: Model?, keep: boolean?): b
 	if model and model:IsDescendantOf(Workspace) then
 		local MapPlacer = require(script.Parent.MapPlacer)
 		local folder = Environment.placeForArena(id, model)
-		local walls, doors, windows = 0, 0, 0
+		local want = MapPlacer.expected(id)
+		local walls, rolling, windows, hinged = 0, 0, 0, 0
 		for _, d in (if folder then folder:GetDescendants() else {}) do
 			if d:IsA("Model") then
-				if d:GetAttribute("KitId") == "wall_concrete" and DestructionService.entryForPart(d.PrimaryPart :: BasePart) then
+				local kit = EnvKit.get((d:GetAttribute("KitId") :: string?) or "")
+				local registered = kit ~= nil and d.PrimaryPart ~= nil
+					and DestructionService.entryForPart(d.PrimaryPart :: BasePart) ~= nil
+				if kit and registered and kit.kind == "wall" then
 					walls += 1
-				elseif d:GetAttribute("KitId") == "window_glass" and DestructionService.entryForPart(d.PrimaryPart :: BasePart) then
+				elseif kit and registered and kit.id == "window_glass" then
 					windows += 1
+				elseif kit and registered and kit.kind == "door" and CollectionService:HasTag(d, EnvConfig.Tags.Door) then
+					hinged += 1
 				elseif CollectionService:HasTag(d, "EnvRollingDoor") then
-					doors += 1
+					rolling += 1
 				end
 			end
 		end
-		local placedOk = folder ~= nil and walls >= 4 and doors >= 2 and windows >= 1
-		print(("[EnvDev] %s  live placement: %d walls, %d loading doors, %d windows registered"):format(
-			if placedOk then "PASS" else "FAIL", walls, doors, windows))
+		local placedOk = folder ~= nil and walls == want.walls and rolling == want.rollingDoors
+			and windows == want.windows and hinged == want.hingedDoors
+		print(("[EnvDev] %s  live placement: walls %d/%d, windows %d/%d, hinged doors %d/%d, loading doors %d/%d registered")
+			:format(if placedOk then "PASS" else "FAIL", walls, want.walls, windows, want.windows, hinged, want.hingedDoors,
+				rolling, want.rollingDoors))
 		ok = ok and placedOk
 		if not keep then
 			MapPlacer.clear()
@@ -425,6 +434,99 @@ function EnvDev.selfTest(): (boolean, { { name: string, ok: boolean, detail: str
 		local taken = wallKit.maxDurability - (w4:GetAttribute("Durability") :: number)
 		local cap = EnvConfig.Damage.MaxHitsPerSecond * (EnvConfig.Damage.MaterialMultiplier[wallKit.materialCategory] or 1)
 		check("per-object hit rate limit holds", taken <= cap + 1e-6, ("%.1f damage from 500 instant hits"):format(taken))
+	end
+
+	-- industrial hazards (each far enough from the others that one blast reaches nothing else)
+	if EnvKit.get("barrel_explosive") then
+		local booms = 0
+		local conn = Environment.Exploded:Connect(function()
+			booms += 1
+		end)
+		local b1 = Environment.build("barrel_explosive", base * CFrame.new(80, 0, 0), { parent = area }) :: Model
+		local b2 = Environment.build("barrel_explosive", base * CFrame.new(83, 0, 0), { parent = area }) :: Model
+		task.wait()
+		HazardService.detonate(b1)
+		task.wait(0.7)
+		conn() -- Util/Signal's Connect returns the disconnect function
+		local trig = (EnvKit.get("barrel_explosive") :: any).explosion.triggerState
+		check("explosive barrel ruptures and explodes once", b1:GetAttribute("State") == trig and booms >= 1,
+			("state %s, %d explosions"):format(tostring(b1:GetAttribute("State")), booms))
+		check("a barrel close by goes off in a chain", b2:GetAttribute("State") == trig and booms == 2,
+			("second barrel state %s"):format(tostring(b2:GetAttribute("State"))))
+	else
+		check("barrel_explosive kit present", false, "run rig_to_luau.mjs")
+	end
+	if EnvKit.get("gas_cylinder") then
+		local g = Environment.build("gas_cylinder", base * CFrame.new(110, 0, 0), { parent = area }) :: Model
+		task.wait()
+		local valveBox: BasePart? = nil
+		for _, b in (g :: any).Collision:GetChildren() do
+			if b:IsA("BasePart") and b:GetAttribute("Attach") == "Valve" and b.CanQuery then
+				valveBox = b
+			end
+		end
+		local before = g:GetAttribute("Durability")
+		if valveBox then
+			Environment.applyDamage(valveBox, 20, valveBox.Position, Vector3.xAxis, nil)
+		end
+		check("shooting the gas valve detaches it and vents",
+			valveBox ~= nil and g:GetAttribute("Venting") == true and not (valveBox :: BasePart).CanQuery,
+			if valveBox then "" else "no queryable valve box")
+		check("the valve hit leaves the cylinder body undamaged", g:GetAttribute("Durability") == before)
+	else
+		check("gas_cylinder kit present", false, "run rig_to_luau.mjs")
+	end
+	if EnvKit.get("fuse_box") and EnvKit.get("ceiling_lamp") then
+		local lamp = Environment.build("ceiling_lamp", base * CFrame.new(140, 10, 0), { parent = area, group = "HazTest" }) :: Model
+		local fuse = Environment.build("fuse_box", base * CFrame.new(140, 0, 4), { parent = area, group = "HazTest" }) :: Model
+		task.wait()
+		local e = DestructionService.entryForPart(fuse.PrimaryPart :: BasePart)
+		local el = (EnvKit.get("fuse_box") :: any).electrical
+		if e then
+			DestructionService.setState(e, el.flickerState)
+		end
+		local flick = lamp:GetAttribute("Flicker") == true
+		if e then
+			DestructionService.setState(e, el.killState)
+		end
+		check("damaged fuse box flickers its circuit, destroyed one cuts it",
+			flick and lamp:GetAttribute("PanelDead") == true,
+			("flicker %s, dead %s"):format(tostring(flick), tostring(lamp:GetAttribute("PanelDead"))))
+		check("fuse box panel door is an interactive door", CollectionService:HasTag(fuse, EnvConfig.Tags.Door))
+	else
+		check("fuse_box kit present", false, "run rig_to_luau.mjs")
+	end
+	if EnvKit.get("metal_shelving") then
+		local s = Environment.build("metal_shelving", base * CFrame.new(170, 0, 0), { parent = area }) :: Model
+		task.wait()
+		local nProps = #((EnvKit.get("metal_shelving") :: any).props or {})
+		local e = DestructionService.entryForPart(s.PrimaryPart :: BasePart)
+		if e then
+			DestructionService.setState(e, #e.kit.states)
+		end
+		check("a collapsing shelf drops its boxes as physics props", HazardService.looseCount() >= nProps,
+			("%d loose of %d"):format(HazardService.looseCount(), nProps))
+	else
+		check("metal_shelving kit present", false, "run rig_to_luau.mjs")
+	end
+	if EnvKit.get("jersey_barrier") then
+		local j = Environment.build("jersey_barrier", base * CFrame.new(200, 0, 0), { parent = area }) :: Model
+		check("jersey barrier is tagged cover with its height", CollectionService:HasTag(j, EnvConfig.Tags.Cover)
+			and j:GetAttribute("CoverHeight") ~= nil)
+	end
+	if HazardService.count() > 0 then
+		Environment.reset()
+		local clean = HazardService.looseCount() == 0
+		for _, m in area:GetChildren() do
+			if m:IsA("Model") and CollectionService:HasTag(m, EnvConfig.Tags.Hazard) then
+				clean = clean and m:GetAttribute("State") == 1 and m:GetAttribute("Venting") ~= true
+					and m:GetAttribute("Burning") ~= true
+				for _, b in (m :: any).Collision:GetChildren() do
+					clean = clean and b:GetAttribute("Detached") == nil
+				end
+			end
+		end
+		check("reset re-arms barrels, re-attaches valves and clears loose boxes", clean)
 	end
 
 	-- invalid arguments are ignored

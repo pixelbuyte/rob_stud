@@ -1,0 +1,834 @@
+{
+ "id": "metal_shelving",
+ "displayName": "Metal Shelving",
+ "category": "destruction",
+ "kind": "furniture",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "metal",
+ "trisTotal": 924,
+ "trisPerState": {
+  "State0_Intact": 312,
+  "State1_Collapsed": 288
+ },
+ "bboxMin": [
+  -2.99,
+  -1.6941,
+  0.0
+ ],
+ "bboxMax": [
+  2.99,
+  1.26,
+  7.57
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.99,
+    -1.26,
+    0.0
+   ],
+   "bboxMax": [
+    2.99,
+    1.26,
+    7.0
+   ],
+   "tris": 312,
+   "material": "M_metal_shelving",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  },
+  "State1_Collapsed": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.99,
+    -1.26,
+    0.0
+   ],
+   "bboxMax": [
+    2.99,
+    1.26,
+    7.0
+   ],
+   "tris": 288,
+   "material": "M_metal_shelving",
+   "showIn": [
+    1
+   ],
+   "role": "state"
+  },
+  "Box_01": {
+   "pivot": [
+    -1.6,
+    0.0,
+    1.07
+   ],
+   "bboxMin": [
+    -2.3679,
+    -0.6817,
+    0.57
+   ],
+   "bboxMax": [
+    -0.8321,
+    0.6817,
+    1.57
+   ],
+   "tris": 44,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "prop"
+  },
+  "Box_02": {
+   "pivot": [
+    0.6,
+    -0.1,
+    1.12
+   ],
+   "bboxMin": [
+    -0.3787,
+    -0.9061,
+    0.57
+   ],
+   "bboxMax": [
+    1.5787,
+    0.7061,
+    1.67
+   ],
+   "tris": 44,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "prop"
+  },
+  "Box_03": {
+   "pivot": [
+    -1.2,
+    0.1,
+    3.12
+   ],
+   "bboxMin": [
+    -1.8535,
+    -0.4666,
+    2.67
+   ],
+   "bboxMax": [
+    -0.5465,
+    0.6666,
+    3.57
+   ],
+   "tris": 44,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "prop"
+  },
+  "Box_04": {
+   "pivot": [
+    1.4,
+    0.0,
+    3.27
+   ],
+   "bboxMin": [
+    0.6673,
+    -0.8282,
+    2.67
+   ],
+   "bboxMax": [
+    2.1327,
+    0.8282,
+    3.87
+   ],
+   "tris": 44,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "prop"
+  },
+  "Box_05": {
+   "pivot": [
+    -0.3,
+    0.0,
+    5.17
+   ],
+   "bboxMin": [
+    -1.1467,
+    -0.6649,
+    4.77
+   ],
+   "bboxMax": [
+    0.5467,
+    0.6649,
+    5.57
+   ],
+   "tris": 44,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "prop"
+  },
+  "Box_06": {
+   "pivot": [
+    1.8,
+    0.1,
+    7.22
+   ],
+   "bboxMin": [
+    1.2842,
+    -0.4158,
+    6.87
+   ],
+   "bboxMax": [
+    2.3158,
+    0.6158,
+    7.57
+   ],
+   "tris": 44,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "prop"
+  },
+  "Debris_01": {
+   "pivot": [
+    0.7574,
+    -0.0667,
+    6.1506
+   ],
+   "bboxMin": [
+    0.6516,
+    -0.5099,
+    5.9632
+   ],
+   "bboxMax": [
+    0.8632,
+    0.3765,
+    6.3381
+   ],
+   "tris": 12,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    2.0735,
+    -0.3009,
+    3.5941
+   ],
+   "bboxMin": [
+    1.5946,
+    -0.668,
+    3.3144
+   ],
+   "bboxMax": [
+    2.5524,
+    0.0662,
+    3.8737
+   ],
+   "tris": 12,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_03": {
+   "pivot": [
+    0.5401,
+    -0.2233,
+    4.9599
+   ],
+   "bboxMin": [
+    0.1208,
+    -0.3918,
+    4.7781
+   ],
+   "bboxMax": [
+    0.9595,
+    -0.0548,
+    5.1417
+   ],
+   "tris": 12,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_04": {
+   "pivot": [
+    1.9483,
+    0.5279,
+    4.765
+   ],
+   "bboxMin": [
+    1.4912,
+    0.2268,
+    4.5603
+   ],
+   "bboxMax": [
+    2.4054,
+    0.8289,
+    4.9697
+   ],
+   "tris": 12,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_05": {
+   "pivot": [
+    0.6641,
+    -0.972,
+    2.5227
+   ],
+   "bboxMin": [
+    0.3439,
+    -1.6941,
+    2.3064
+   ],
+   "bboxMax": [
+    0.9844,
+    -0.2499,
+    2.739
+   ],
+   "tris": 12,
+   "material": "M_metal_shelving",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   3.5
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact"
+   ],
+   "durability": 260,
+   "collision": [
+    {
+     "center": [
+      -2.9,
+      -1.1,
+      3.5
+     ],
+     "size": [
+      0.2,
+      0.2,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -2.9,
+      1.1,
+      3.5
+     ],
+     "size": [
+      0.2,
+      0.2,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.9,
+      -1.1,
+      3.5
+     ],
+     "size": [
+      0.2,
+      0.2,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.9,
+      1.1,
+      3.5
+     ],
+     "size": [
+      0.2,
+      0.2,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.51
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      2.61
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      4.71
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      6.81
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "metal_hit"
+  },
+  {
+   "name": "State1_Collapsed",
+   "index": 1,
+   "label": "Collapsed",
+   "parts": [
+    "State1_Collapsed"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      -2.9,
+      -1.1,
+      3.5
+     ],
+     "size": [
+      0.2,
+      0.2,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -2.9,
+      1.1,
+      3.5
+     ],
+     "size": [
+      0.2,
+      0.2,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.9,
+      -1.1,
+      0.8
+     ],
+     "size": [
+      0.2,
+      0.2,
+      1.6
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.9,
+      1.1,
+      0.8
+     ],
+     "size": [
+      0.2,
+      0.2,
+      1.6
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.51
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -0.0716,
+      0.0,
+      1.3466
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      14.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -0.1711,
+      0.0,
+      2.8267
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -0.2672,
+      0.0,
+      4.4927
+     ],
+     "size": [
+      6.0,
+      2.4,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      26.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_01",
+    "Debris_02",
+    "Debris_03",
+    "Debris_04",
+    "Debris_05"
+   ],
+   "effect": "metal_collapse"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    0.7574,
+    -0.0667,
+    6.1506
+   ],
+   "size": [
+    0.2116,
+    0.8864,
+    0.3749
+   ],
+   "tris": 12,
+   "mass": 0.042
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    2.0735,
+    -0.3009,
+    3.5941
+   ],
+   "size": [
+    0.9578,
+    0.7342,
+    0.5593
+   ],
+   "tris": 12,
+   "mass": 0.236
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    0.5401,
+    -0.2233,
+    4.9599
+   ],
+   "size": [
+    0.8387,
+    0.337,
+    0.3637
+   ],
+   "tris": 12,
+   "mass": 0.062
+  },
+  {
+   "name": "Debris_04",
+   "offset": [
+    1.9483,
+    0.5279,
+    4.765
+   ],
+   "size": [
+    0.9141,
+    0.6021,
+    0.4094
+   ],
+   "tris": 12,
+   "mass": 0.135
+  },
+  {
+   "name": "Debris_05",
+   "offset": [
+    0.6641,
+    -0.972,
+    2.5227
+   ],
+   "size": [
+    0.6405,
+    1.4442,
+    0.4327
+   ],
+   "tris": 12,
+   "mass": 0.24
+  }
+ ],
+ "staticCollision": [],
+ "maxDurability": 260,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 8404,
+ "sourceHash": "b167af411f564b12",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  6.0,
+  2.4,
+  7.0
+ ],
+ "props": {
+  "Box_01": {
+   "center": [
+    -1.6,
+    0.0,
+    1.07
+   ],
+   "size": [
+    1.4,
+    1.2,
+    1.0
+   ],
+   "yaw": 7.44,
+   "mass": 0.252,
+   "shelfLevel": 0
+  },
+  "Box_02": {
+   "center": [
+    0.6,
+    -0.1,
+    1.12
+   ],
+   "size": [
+    1.8,
+    1.4,
+    1.1
+   ],
+   "yaw": 7.39,
+   "mass": 0.416,
+   "shelfLevel": 0
+  },
+  "Box_03": {
+   "center": [
+    -1.2,
+    0.1,
+    3.12
+   ],
+   "size": [
+    1.2,
+    1.0,
+    0.9
+   ],
+   "yaw": -7.1,
+   "mass": 0.162,
+   "shelfLevel": 1
+  },
+  "Box_04": {
+   "center": [
+    1.4,
+    0.0,
+    3.27
+   ],
+   "size": [
+    1.4,
+    1.6,
+    1.2
+   ],
+   "yaw": -2.48,
+   "mass": 0.403,
+   "shelfLevel": 1
+  },
+  "Box_05": {
+   "center": [
+    -0.3,
+    0.0,
+    5.17
+   ],
+   "size": [
+    1.6,
+    1.2,
+    0.8
+   ],
+   "yaw": -5.01,
+   "mass": 0.23,
+   "shelfLevel": 2
+  },
+  "Box_06": {
+   "center": [
+    1.8,
+    0.1,
+    7.22
+   ],
+   "size": [
+    1.0,
+    1.0,
+    0.7
+   ],
+   "yaw": -1.96,
+   "mass": 0.105,
+   "shelfLevel": 3
+  }
+ },
+ "propsNote": "Box_NN are loose props (role prop, always visible): anchored on their shelf until the shelf collapses or they are hit, then physics props (PhysicsPropService)"
+}

@@ -1,0 +1,113 @@
+{
+ "kit": "shadow_dash",
+ "power": "shadow_dash",
+ "displayName": "Shadow Dash",
+ "weapon": "shadow_tanto / crimson_fang",
+ "studsPerMeter": 3.57,
+ "axes": "Blender Z up, forward -Y; Roblox = (-x, z, y)",
+ "origin": "floor impact point; every piece's GLB origin is its own pivot (see each piece)",
+ "collection": "shadow_dash",
+ "colours": {
+  "violet": [
+   123,
+   44,
+   255
+  ]
+ },
+ "pieces": {
+  "SlashRibbon": {
+   "file": "SlashRibbon.glb",
+   "pivot": "start tip of the slash (the right-hand end, where the blade begins its swing)",
+   "size": [
+    4.2501,
+    1.6358,
+    0.13
+   ],
+   "bboxMin": [
+    0.0,
+    -1.6306,
+    -0.065
+   ],
+   "bboxMax": [
+    4.2501,
+    0.0052,
+    0.065
+   ],
+   "sizeMeters": [
+    1.1905,
+    0.4582,
+    0.0364
+   ],
+   "meshes": [
+    {
+     "name": "SlashRibbon",
+     "tris": 164,
+     "material": "M_dash_Violet",
+     "robloxMaterial": "Neon",
+     "color": [
+      123,
+      44,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.2
+    }
+   ],
+   "scale": "use as modelled (radius 2.2 studs) or scale uniformly",
+   "notes": "horizontal crescent, sweeps right to left across the front (-Y) around arcCenter; put arcCenter on the player at blade height at the end of the dash",
+   "arcCenter": [
+    2.125,
+    0.5694,
+    0.0
+   ],
+   "arcRadius": 2.2,
+   "sweepDegrees": 150.0,
+   "blendLayoutOffsetX": 0.0
+  },
+  "TrailStrip": {
+   "file": "TrailStrip.glb",
+   "pivot": "start of the dash (thin end)",
+   "size": [
+    0.52,
+    1.0,
+    0.52
+   ],
+   "bboxMin": [
+    -0.26,
+    -1.0,
+    -0.26
+   ],
+   "bboxMax": [
+    0.26,
+    0.0,
+    0.26
+   ],
+   "sizeMeters": [
+    0.1457,
+    0.2801,
+    0.1457
+   ],
+   "meshes": [
+    {
+     "name": "TrailStrip",
+     "tris": 104,
+     "material": "M_dash_Trail",
+     "robloxMaterial": "Neon",
+     "color": [
+      123,
+      44,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.45
+    }
+   ],
+   "scale": "modelled 1 stud long: scale its length (Roblox Z) to the dash distance in studs (6 m = 21.4), width and height 2-4x",
+   "notes": "runs from the origin to y = -1 (the dasher's end, wide and three-pronged); a horizontal and a vertical blade crossed",
+   "length": 1.0,
+   "blendLayoutOffsetX": 5.3101
+  }
+ },
+ "contactSheet": "shadow_dash_contact.png",
+ "usage": "every piece is cosmetic: CanCollide, CanQuery and CanTouch off, cleaned up after the effect"
+}

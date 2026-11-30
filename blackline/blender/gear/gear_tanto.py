@@ -86,7 +86,15 @@ def build():
             glow.poly_solid(bar, "YZ", 0.0012, "glow", center=xh)
     parts["Glow"] = glow
 
-    sockets = {"Grip": (0.0, 0.0, 0.0), "Tip": TIP, "Back": (0.0, 0.060, 0.070)}
+    # Shadow Dash trail: a Trail runs between these, across the blade at mid-length, as on crimson_fang
+    y = (BLADE_ROOT + TIP[1]) / 2
+
+    def at(p0, p1):  # z of the outline segment p0 -> p1 at station y
+        t = (y - p0[0]) / (p1[0] - p0[0])
+        return p0[1] + (p1[1] - p0[1]) * t
+    sockets = {"Grip": (0.0, 0.0, 0.0), "Tip": TIP, "Back": (0.0, 0.060, 0.070),
+               "TrailTop": (0.0, y, round(at(FLAT[0], FLAT[1]), 4)),      # on the spine
+               "TrailBottom": (0.0, y, round(at(B[0], B[1]), 4))}         # on the cutting edge
     return parts, sockets
 
 
@@ -159,6 +167,7 @@ SPEC = {
     "hand_sockets": ["Grip"],
     "hero_dir": (1.0, 0.25, 0.50),
     "hero_up": (0.0, -0.45, 1.0),
+    "rig_extra": {"shadowDash": {"ability": "Shadow Dash", "trail": ["TrailTop", "TrailBottom"], "glowPart": "Glow"}},
     "notes": "Melee: Body + Glow. Glow = /// marks, triangle and grind-line strips on both faces (Neon in Roblox, "
              "colour per skin). Animated skin uses a violet base colour as drawn on the sheet (contract says "
              "Standard texture + animated); the code should pulse the glow.",

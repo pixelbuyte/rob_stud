@@ -26,7 +26,9 @@
 --
 -- Every use is checked: rate, types, a gadget the player has equipped (Equipped_Gadget1/2, or the
 -- default Gadgets.Loadout), alive, FlowState InMatch (Studio tests without a FlowState pass), live
--- play (Studio may test outside it) and the per-gadget cooldown.
+-- play (Studio may test outside it) and the per-gadget cooldown. The same check serves G / Q quick
+-- use and FIRE with quickbar slot 4 prepared; after a successful use WeaponSystem.gadgetUsed hands
+-- the previous weapon back.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -1056,6 +1058,8 @@ local function onUse(player: Player, id: any, look: any)
 		if id ~= "ghost_module" then
 			breakGhost(player) -- using equipment ends the cloak
 		end
+		-- Used from the prepared slot 4: the previous weapon comes back.
+		WeaponSystem.gadgetUsed(player, id)
 	end
 	Net.event("GadgetResult"):FireClient(player, id, ok)
 end

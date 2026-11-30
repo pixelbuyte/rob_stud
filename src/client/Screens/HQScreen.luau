@@ -5,11 +5,16 @@
 --   * top right: Credits and Level chips (Credits / Level / XP attributes from DataService);
 --   * right column: the DEPLOY panel (mode label, queue status, FIND MATCH) and LOADOUT, OPERATORS,
 --     SETTINGS;
---   * left column: SHOP and DAILY SUPPLIES side buttons (DailyReadyAt drives the caption).
+--   * left column: SHOP and DAILY SUPPLIES side buttons (DailyReadyAt drives the caption) and
+--     LEADERBOARDS (Screens/LeaderboardsScreen, required on use).
+-- While a session is running and can still be joined (its team pick, or a live match with room),
+-- FIND MATCH joins it straight away (SessionSystem puts the player in the team picker); the status
+-- line says so.
 -- FIND MATCH fires QueueJoin; while the player's FlowState is "Queued" the panel shows
 -- "SEARCHING mm:ss" (from QueuedAt), "x/y PLAYERS" (QueueCount / QueueNeeded) and CANCEL
 -- (QueueLeave). Both buttons wait for the server's answer (FlowState) and re-enable after a few
--- seconds if none arrives.
+-- seconds if none arrives. While a short queue waits for its solo start (State QueueSoloAt), the
+-- mode line under DEPLOY reads "STARTING WITH BOTS IN 6s" (orange).
 -- Openers shared with FlowController: HQScreen.openShop(tab), HQScreen.openLoadout(returnTo) and
 -- HQScreen.focusDeploy() (the command table's Deploy prompt).
 
@@ -44,7 +49,7 @@ local ROW_GAP = 6
 local BUTTON_HEIGHT = 44
 local RIGHT_HOLDER = Vector2.new(CHIP.X * 2 + CHIP_GAP, CHIP.Y + COLUMN_GAP + DEPLOY_HEIGHT + COLUMN_GAP + BUTTON_HEIGHT * 2 + ROW_GAP)
 local LEFT_WIDTH = 156
-local LEFT_HOLDER = Vector2.new(LEFT_WIDTH, 30 + 8 + 48 + 8 + 56)
+local LEFT_HOLDER = Vector2.new(LEFT_WIDTH, 30 + 8 + 48 + 8 + 56 + 8 + BUTTON_HEIGHT)
 local DISPLAY_ORDER = 8
 -- Behaviour.
 local MODE_LABEL = "TEAM DEATHMATCH / CORE - MAP VOTE"
@@ -58,6 +63,7 @@ type Refs = {
 	level: TextLabel,
 	xp: TextLabel,
 	deploy: Frame,
+	mode: TextLabel,
 	status: TextLabel,
 	searching: Kit.Timer,
 	findMatch: Kit.Button,
@@ -138,6 +144,16 @@ function HQScreen.openShop(tab: string)
 	end
 end
 
+--- Opens the leaderboards through LeaderboardsScreen.open().
+function HQScreen.openLeaderboards()
+	local screen = lazyModule(script.Parent, "LeaderboardsScreen")
+	if screen and typeof(screen.open) == "function" then
+		screen.open()
+	else
+		Kit.toast("LEADERBOARDS ARE NOT AVAILABLE YET", { tone = "muted" })
+	end
+end
+
 --- Opens the loadout editor through LoadoutController.open(returnTo).
 function HQScreen.openLoadout(returnTo: string?)
 	local loadout = lazyModule(script.Parent.Parent:FindFirstChild("Controllers"), "LoadoutController")
@@ -190,6 +206,29 @@ local function refreshDaily()
 	r.dailyCaption.TextColor3 = Colors.Muted
 end
 
+-- A running session that FIND MATCH would join right now (team pick, or a live match with room).
+local function joinable(): boolean
+	local phase = State.get("SessionPhase")
+	local roomy = stateNumber("TeamCountTeal", 0) + stateNumber("TeamCountAmber", 0) < Config.Match.MaxPlayers
+	if phase == "Briefing" then
+		return roomy
+	elseif phase == "Match" then
+		local matchPhase = State.get("Phase")
+		return roomy and (matchPhase == "PreMatch" or matchPhase == "Active" or matchPhase == "SuddenDeath")
+	end
+	return false
+end
+
+-- Solo start (SessionSystem; Config.Session): whole seconds until a short queue starts with bots,
+-- or nil when none is pending. QueueSoloAt is a server time; 0 means none.
+local function soloSecondsLeft(): number?
+	local value = (State.get :: any)("QueueSoloAt")
+	if typeof(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then
+		return nil
+	end
+	return math.max(0, math.ceil(value - workspace:GetServerTimeNow()))
+end
+
 local function refreshQueue()
 	local r = refs
 	if r == nil then
@@ -211,15 +250,28 @@ local function refreshQueue()
 		r.queuedRow.Visible = true
 		r.players.Text = playersText
 		r.busy.Text = if busy then "MATCH IN PROGRESS" else "WAITING FOR PLAYERS"
+		-- The mode line turns into the solo-start countdown.
+		local soloLeft = if busy then nil else soloSecondsLeft()
+		if soloLeft then
+			r.mode.Text = if soloLeft > 0 then string.format("STARTING WITH BOTS IN %ds", soloLeft) else "STARTING WITH BOTS..."
+			r.mode.TextColor3 = Colors.Orange
+		else
+			r.mode.Text = MODE_LABEL
+			r.mode.TextColor3 = Colors.Muted
+		end
 		local leaving = pending(leaveSentAt)
 		r.cancel:setEnabled(not leaving)
 		r.cancel:setLabel(if leaving then "..." else "CANCEL")
 	else
 		leaveSentAt = nil
+		r.mode.Text = MODE_LABEL
+		r.mode.TextColor3 = Colors.Muted
 		r.searching:setDeadline(nil)
 		r.searching.label.Visible = false
 		r.status.Visible = true
-		r.status.Text = if busy then "MATCH IN PROGRESS - JOIN THE NEXT ONE" else playersText .. " IN QUEUE"
+		r.status.Text = if busy and joinable() then "MATCH LIVE - FIND MATCH TO JOIN"
+			elseif busy then "MATCH IN PROGRESS - JOIN THE NEXT ONE"
+			else playersText .. " IN QUEUE"
 		r.queuedRow.Visible = false
 		r.findMatch.root.Visible = true
 		local joining = pending(joinSentAt)
@@ -309,7 +361,7 @@ local function chip(parent: Instance, name: string, order: number, withIcon: boo
 	return value, caption
 end
 
-local function buildDeploy(parent: Instance): (Frame, TextLabel, Kit.Timer, Kit.Button, Frame, TextLabel, TextLabel, Kit.Button)
+local function buildDeploy(parent: Instance): (Frame, TextLabel, TextLabel, Kit.Timer, Kit.Button, Frame, TextLabel, TextLabel, Kit.Button)
 	local deploy = Kit.panel(parent, UDim2.fromOffset(COLUMN_WIDTH, DEPLOY_HEIGHT), UDim2.new(), nil, {
 		name = "Deploy",
 		layoutOrder = 2,
@@ -321,7 +373,8 @@ local function buildDeploy(parent: Instance): (Frame, TextLabel, Kit.Timer, Kit.
 		textSize = 17,
 		alignX = Enum.TextXAlignment.Left,
 	})
-	Kit.text(deploy, MODE_LABEL, UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 32), nil, {
+	-- Also the solo-start countdown line while Queued ("STARTING WITH BOTS IN 6s"; refreshQueue).
+	local mode = Kit.text(deploy, MODE_LABEL, UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 32), nil, {
 		name = "Mode",
 		font = Fonts.Bold,
 		textSize = 11,
@@ -387,7 +440,7 @@ local function buildDeploy(parent: Instance): (Frame, TextLabel, Kit.Timer, Kit.
 		textSize = 15,
 	})
 	cancel.Activated:Connect(cancelQueue)
-	return deploy, status, searching, find, queuedRow, players, busy, cancel
+	return deploy, mode, status, searching, find, queuedRow, players, busy, cancel
 end
 
 local function build(): Refs
@@ -418,7 +471,7 @@ local function build(): Refs
 	creditsCaption.Text = "CREDITS"
 	local level, xp = chip(topBar, "Level", 2, false)
 
-	local deploy, status, searching, find, queuedRow, players, busy, cancel = buildDeploy(right)
+	local deploy, mode, status, searching, find, queuedRow, players, busy, cancel = buildDeploy(right)
 
 	local menu: Frame = Kit.new("Frame", {
 		Name = "Menu",
@@ -454,7 +507,7 @@ local function build(): Refs
 	local left: Frame = Kit.new("Frame", {
 		Name = "Left",
 		Size = UDim2.fromOffset(LEFT_HOLDER.X, LEFT_HOLDER.Y),
-		Position = UDim2.new(0, EDGE, 0.5, -10),
+		Position = UDim2.new(0, EDGE, 0.5, -34), -- clear of the touch thumbstick (bottom left)
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundTransparency = 1,
 	}, gui)
@@ -485,6 +538,14 @@ local function build(): Refs
 	daily.Activated:Connect(function()
 		HQScreen.openShop("Daily")
 	end)
+	local boards = Kit.button(left, "LEADERBOARDS", {
+		name = "Leaderboards",
+		icon = "up",
+		size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
+		textSize = 13,
+		layoutOrder = 4,
+	})
+	boards.Activated:Connect(HQScreen.openLeaderboards)
 	-- Lift the label and put the status caption under it.
 	local content = daily.root:FindFirstChild("Content")
 	if content and content:IsA("GuiObject") then
@@ -512,7 +573,7 @@ local function build(): Refs
 			refreshAll()
 		end
 	end)
-	for _, key in { "QueueCount", "QueueNeeded", "SessionPhase" } :: { State.Key } do
+	for _, key in { "QueueCount", "QueueNeeded", "SessionPhase", "Phase", "TeamCountTeal", "TeamCountAmber" } :: { State.Key } do
 		State.changed(key, function()
 			if open then
 				refreshQueue()
@@ -526,6 +587,7 @@ local function build(): Refs
 		level = level,
 		xp = xp,
 		deploy = deploy,
+		mode = mode,
 		status = status,
 		searching = searching,
 		findMatch = find,
@@ -562,8 +624,8 @@ function HQScreen.show()
 			if accumulated >= TICK_SECONDS then
 				accumulated = 0
 				refreshDaily()
-				-- Re-enables FIND MATCH / CANCEL if the server never answered.
-				if joinSentAt or leaveSentAt then
+				-- Re-enables FIND MATCH / CANCEL if the server never answered; ticks the solo countdown.
+				if joinSentAt or leaveSentAt or player:GetAttribute("FlowState") == "Queued" then
 					refreshQueue()
 				end
 			end

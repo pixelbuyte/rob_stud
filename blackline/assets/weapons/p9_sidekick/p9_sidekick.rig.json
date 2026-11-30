@@ -1,0 +1,213 @@
+{
+  "id": "p9_sidekick",
+  "displayName": "P-9 Sidekick",
+  "category": "weapons",
+  "kind": "sidearm",
+  "contract": 1,
+  "trisTotal": 924,
+  "bboxMin": [
+    -0.2017,
+    -0.96,
+    -0.44
+  ],
+  "bboxMax": [
+    0.2017,
+    0.28,
+    0.7
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.2013,
+        -0.95,
+        -0.38
+      ],
+      "bboxMax": [
+        0.2013,
+        0.28,
+        0.6
+      ],
+      "tris": 496,
+      "material": "M_P9_Body"
+    },
+    "Slide": {
+      "pivot": [
+        0.0,
+        -0.34,
+        0.55
+      ],
+      "bboxMin": [
+        -0.1898,
+        -0.96,
+        0.46
+      ],
+      "bboxMax": [
+        0.1898,
+        0.28,
+        0.7
+      ],
+      "tris": 204,
+      "material": "M_P9_Body"
+    },
+    "Mag": {
+      "pivot": [
+        0.0,
+        -0.013,
+        0.1
+      ],
+      "bboxMin": [
+        -0.1322,
+        -0.0856,
+        -0.44
+      ],
+      "bboxMax": [
+        0.1322,
+        0.22,
+        0.1
+      ],
+      "tris": 100,
+      "material": "M_P9_Body"
+    },
+    "Trigger": {
+      "pivot": [
+        0.0,
+        -0.29,
+        0.1
+      ],
+      "bboxMin": [
+        -0.0288,
+        -0.3191,
+        0.0225
+      ],
+      "bboxMax": [
+        0.0288,
+        -0.2719,
+        0.11
+      ],
+      "tris": 44,
+      "material": "M_P9_Body"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.2017,
+        -0.874,
+        0.13
+      ],
+      "bboxMax": [
+        0.2017,
+        0.24,
+        0.34
+      ],
+      "tris": 80,
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Support": [
+      0.0,
+      -0.1,
+      -0.12
+    ],
+    "Muzzle": [
+      0.0,
+      -0.96,
+      0.535
+    ],
+    "Sight": [
+      0.0,
+      0.18,
+      0.75
+    ],
+    "MagWell": [
+      0.0,
+      -0.013,
+      0.1
+    ],
+    "Eject": [
+      -0.1898,
+      -0.2,
+      0.565
+    ],
+    "Charm": [
+      0.0,
+      -0.67,
+      0.14
+    ]
+  },
+  "palette": {
+    "primary": [
+      30,
+      31,
+      34
+    ],
+    "secondary": [
+      226,
+      226,
+      222
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/p9_sidekick_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "rare",
+      "file": "skins/p9_sidekick_rare.png",
+      "glowColor": [
+        90,
+        200,
+        255
+      ]
+    }
+  ],
+  "sight": {
+    "kind": "iron",
+    "line": {
+      "fromY": 1.28,
+      "toY": -1.96
+    },
+    "crossings": [],
+    "crossingsMoved": [],
+    "clearance": {
+      "distance": 0.05,
+      "part": "Slide",
+      "y": -0.86
+    },
+    "endOn": "open",
+    "rearSightTop": 0.7,
+    "notchFloor": 0.64,
+    "notchWidth": 0.108,
+    "frontSightTop": 0.7
+  },
+  "notes": "Parts are Body, Slide, Mag, Trigger and Glow. Body, Slide, Mag and Trigger share one material (M_P9_Body) and one 1024 atlas; Glow has its own. The Slide is a hollow shell over a barrel that is part of the Body; it travels +0.25 on Y from its pivot at rest and carries the iron sights (rear ears and front post, both tops at z 0.70). Iron sights: Sight is on the bore line (x = 0) at the rear sight, 0.05 above its top edge, so the ADS line along -Y clears the front post by 0.05 and nothing crosses it; the sights move with the Slide when it cycles, the socket does not. Support is the left palm's contact point on the front strap of the grip, under the trigger guard, on the centre line and 0.02 inside the surface. The Mag sits in a slanted well through the grip; its pivot is its top centre; slide it out along Blender (0, 0.27, -0.96), which is Roblox (0, -0.96, 0.27), for about 0.5 before swinging it. The ejection port is on the right side (-X) of the Slide. All X dimensions carry a 1.15 width factor."
+}

@@ -165,6 +165,12 @@ function PhysicsPropService.unregister(model: Model)
 	props[model] = nil
 end
 
+-- Wake a registered prop (HazardService: shelf boxes released by a collapse). Returns false when it may not wake.
+function PhysicsPropService.wake(model: Model): boolean
+	local p = props[model]
+	return p ~= nil and wake(p)
+end
+
 function PhysicsPropService.isProp(model: Model): boolean
 	return props[model] ~= nil
 end

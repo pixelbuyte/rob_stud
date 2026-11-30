@@ -79,10 +79,17 @@ Kit.Layout = {
 	PressScale = 0.95,
 	Debounce = 0.2, -- seconds between accepted activations of one button
 	OutlineWidth = 3, -- selection outline thickness
-	DesktopBaseShortSide = 900, -- desktop scale = clamp(shortSide / this, DesktopMin, DesktopMax)
-	DesktopMin = 0.9,
-	DesktopMax = 1.2,
+	-- Desktop scale = clamp(shortSide / DesktopBaseShortSide, DesktopMin, DesktopMax): 1 in an
+	-- 1100x600 Studio viewport, 1.8 on a 1080p screen (base text 12 px reads at about 22 px there,
+	-- roughly two thirds of its size on a phone relative to the screen).
+	DesktopBaseShortSide = 600,
+	DesktopMin = 1,
+	DesktopMax = 1.8,
 	FitMargin = 12, -- canvases keep this many pixels clear of the screen edge
+	-- Big panels (vote, results) built with a Kit.canvas `fill` span this share of the screen width:
+	PanelFill = 0.76, -- desktop
+	PanelFillCompact = 0.92, -- phones (touch layout, or a screen whose short side is under CompactShortSide)
+	CompactShortSide = 500,
 	TimerHz = 10,
 	MapCardSize = Vector2.new(184, 204),
 	EquipSlotSize = Vector2.new(220, 56),
@@ -245,7 +252,12 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Screen scale
 
-type ScaleEntry = { multiplier: number, fit: Vector2? }
+--- Kit.scale / Kit.canvas `fill`: size the holder to a share of its parent's width instead of the
+--- base screen scale (still shrunk to fit). `compactWidth` applies on phones (touch layout, or a
+--- parent whose short side is under Kit.Layout.CompactShortSide); it defaults to `width`.
+export type ScaleFill = { width: number, compactWidth: number? }
+
+type ScaleEntry = { multiplier: number, fit: Vector2?, fill: ScaleFill? }
 
 local touchCapable = UserInputService.TouchEnabled
 local lastTouch = touchCapable and not UserInputService.KeyboardEnabled
@@ -284,6 +296,12 @@ local function applyScale(ui: UIScale, entry: ScaleEntry)
 		if host and host:IsA("GuiBase2d") then
 			local avail = (host :: GuiBase2d).AbsoluteSize
 			if avail.X > 10 and avail.Y > 10 then
+				local fill = entry.fill
+				if fill then
+					local compact = Kit.isTouch() or math.min(avail.X, avail.Y) < UI.CompactShortSide
+					local share = if compact then fill.compactWidth or fill.width else fill.width
+					s = avail.X * share / fit.X
+				end
 				s = math.min(s, (avail.X - UI.FitMargin * 2) / fit.X, (avail.Y - UI.FitMargin * 2) / fit.Y)
 			end
 		end
@@ -344,12 +362,13 @@ function Kit.getScale(): number
 	return currentScale
 end
 
---- Kit.scale(gui, multiplier?, fitSize?): adds (or reuses) a UIScale named "KitScale" on `gui` and
---- keeps it live. Touch: clamp(shortSide / 390, 0.78, 1.3) (Config.Controls); desktop: about 1
---- (clamp(shortSide / 900, 0.9, 1.2)). With `fitSize` (the holder's base size) the scale also shrinks
---- so the holder fits inside its parent with Kit.Layout.FitMargin to spare.
+--- Kit.scale(gui, multiplier?, fitSize?, fill?): adds (or reuses) a UIScale named "KitScale" on `gui`
+--- and keeps it live. Touch: clamp(shortSide / 390, 0.78, 1.3) (Config.Controls); desktop:
+--- clamp(shortSide / 600, 1, 1.8) (Kit.Layout.Desktop*). With `fitSize` (the holder's base size) the scale also shrinks
+--- so the holder fits inside its parent with Kit.Layout.FitMargin to spare. With `fitSize` and `fill`
+--- the holder is sized to that share of its parent's width instead (multiplier ignored), then fitted.
 --- Give `gui` a fixed offset Size: scale-sized children of a scaled holder grow with it.
-function Kit.scale(gui: Instance, multiplier: number?, fitSize: Vector2?): UIScale
+function Kit.scale(gui: Instance, multiplier: number?, fitSize: Vector2?, fill: ScaleFill?): UIScale
 	ensureWatcher()
 	local existing = gui:FindFirstChild("KitScale")
 	local ui: UIScale
@@ -358,17 +377,28 @@ function Kit.scale(gui: Instance, multiplier: number?, fitSize: Vector2?): UISca
 	else
 		ui = new("UIScale", { Name = "KitScale" }, gui)
 	end
+	local cleanFill: ScaleFill? = nil
+	if fill and isFinite(fill.width) and fill.width > 0 then
+		local compactWidth = fill.compactWidth
+		cleanFill = {
+			width = math.min(fill.width, 1),
+			compactWidth = if compactWidth and isFinite(compactWidth) and compactWidth > 0 then math.min(compactWidth, 1) else nil,
+		}
+	end
+	local hadEntry = scaled[ui] ~= nil
 	local entry: ScaleEntry = {
 		multiplier = if multiplier and isFinite(multiplier) and multiplier > 0 then multiplier else 1,
 		fit = fitSize,
+		fill = cleanFill,
 	}
 	scaled[ui] = entry
-	if fitSize then
+	if fitSize and not hadEntry then
 		local host = gui.Parent
 		if host and host:IsA("GuiBase2d") then
 			(host :: GuiBase2d):GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-				if ui.Parent then
-					applyScale(ui, entry)
+				local current = scaled[ui]
+				if current and ui.Parent then
+					applyScale(ui, current)
 				end
 			end)
 		end
@@ -383,6 +413,7 @@ export type CanvasOptions = {
 	anchor: Vector2?,
 	multiplier: number?,
 	zIndex: number?,
+	fill: ScaleFill?, -- span this share of the parent's width (see Kit.scale)
 }
 
 --- Kit.canvas(parent, baseSize, opts?): a transparent fixed-size holder (centred by default) with a
@@ -398,7 +429,7 @@ function Kit.canvas(parent: Instance, baseSize: Vector2, opts: CanvasOptions?): 
 		BorderSizePixel = 0,
 		ZIndex = o.zIndex or 1,
 	}, parent)
-	return frame, Kit.scale(frame, o.multiplier, baseSize)
+	return frame, Kit.scale(frame, o.multiplier, baseSize, o.fill)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1594,6 +1625,7 @@ export type ModalOptions = {
 	dismissOnDim: boolean?, -- tapping the backdrop closes (default = closable)
 	exclusive: boolean?, -- opening closes every other Kit modal (default true)
 	displayOrder: number?,
+	fill: ScaleFill?, -- size the panel to this share of the screen width (see Kit.scale), still fitted
 }
 
 export type Modal = {
@@ -1658,7 +1690,7 @@ function Kit.modal(name: string, opts: ModalOptions?): Modal
 		ZIndex = 1,
 	}, gui)
 	chrome(panel)
-	Kit.scale(panel, 1, size)
+	Kit.scale(panel, 1, size, o.fill)
 	Kit.slash(panel, { size = UDim2.fromOffset(22, 22), position = UDim2.fromOffset(12, 26), anchor = Vector2.new(0, 0.5) })
 	local titleLabel = Kit.text(panel, o.title or "", UDim2.new(1, -100, 0, 28), UDim2.fromOffset(40, 26), Vector2.new(0, 0.5), {
 		name = "Title",

@@ -1,11 +1,16 @@
 --!strict
--- BLACKLINE progression data (docs/blackline/FLOW_SPEC.md): the XP curve, the match reward
--- formula, the Credits shop catalog, daily supplies and the player settings schema. Shared so the
--- client can draw level bars, prices and slider ranges with the same numbers the server enforces.
--- The server re-checks everything (RewardSystem, ShopSystem, DataService); editing a client copy
--- changes nothing. Credits only: nothing here is ever sold for Robux.
+-- BLACKLINE progression data (docs/blackline/FLOW_SPEC.md, docs/blackline/EQUIPMENT_SPEC.md sections 5
+-- and 6): the XP curve, the match reward formula, the match earnings table, the Armory catalog
+-- (prices, roles, descriptions, usage steps, stat bars), the seven-day daily supplies and the player
+-- settings schema. Shared so the client can draw level bars, prices and slider ranges with the same
+-- numbers the server enforces. The server re-checks everything (RewardSystem, ShopSystem,
+-- LoadoutSystem, DataService); editing a client copy changes nothing. Credits only: nothing here
+-- is ever sold for Robux.
 
 local Config = require(script.Parent.Config)
+local Registry = require(script.Parent.Weapons.Registry)
+local Gadgets = require(script.Parent.Weapons.Gadgets)
+local Powers = require(script.Parent.Weapons.Powers)
 
 local Progression = {}
 
@@ -72,6 +77,18 @@ Progression.Reward = {
 	MaxObjectiveSeconds = 1800,
 }
 
+-- Match earnings in Credits (EQUIPMENT_SPEC.md section 6), paid once per player per match by
+-- RewardSystem: Elimination and Assist per kill / assist, Capture per capture, Completion for
+-- finishing, Victory for a win (Draw instead on a draw). Kills also pay live (+20 CR pop-up).
+Progression.Payouts = {
+	Elimination = 20,
+	Assist = 8,
+	Capture = 30,
+	Completion = 50,
+	Victory = 60,
+	Draw = 30,
+}
+
 export type RewardInput = {
 	kills: number,
 	captures: number,
@@ -103,147 +120,267 @@ function Progression.reward(input: RewardInput): (number, number)
 	return xp, xp // r.CreditsDivisor
 end
 
--- Shop catalog -----------------------------------------------------------------------------------
--- Prices are Credits. `free` items are owned by everyone from the start and cannot be bought.
--- `icon` is a key into Config.Controls.Images.Icons (Kit.icon shows initials while it's empty).
--- Weapons are not sold: every built weapon is available from the start (owner's request).
+-- Armory catalog -------------------------------------------------------------------------------
+-- One id per item (EQUIPMENT_SPEC.md section 1): the Registry / Gadgets def id, the saved loadout
+-- value, the mesh and the icon all use it. Prices are Credits (section 5). `free` items are owned
+-- by everyone from the start and can't be bought. `forSale = false` items come from elsewhere (the
+-- day-7 daily charm). An item whose Registry / Gadgets def doesn't exist yet is hidden
+-- (Progression.isAvailable), so the catalog can list weapons another session is still building.
+--
+-- `kind` is what the item is in game: "Weapon" (Primary / Secondary), "Melee", "Gadget", "Tracer"
+-- or "Charm" (WeaponController reads kind == "Tracer" for tracer colours). `category` groups it:
+-- "weapon" | "melee" | "gadget" | "cosmetic". `slot` is the loadout slot it equips into:
+-- "Primary" | "Secondary" | "Melee" | "Gadget" (Gadget1 or Gadget2) | "Tracer" | "Charm".
+-- `steps` (gadgets and powered melee) say in plain words what the item is for and how to use it.
 
-export type ShopKind = "Tracer" | "Gadget"
+export type ShopKind = "Weapon" | "Melee" | "Gadget" | "Tracer" | "Charm"
+export type ShopCategory = "weapon" | "melee" | "gadget" | "cosmetic"
+
+export type PowerInfo = {
+	id: string, -- Powers.luau id
+	name: string,
+	color: Color3, -- power button / demo colour (Pulse amber, Slam cyan, Dash violet, Erupt orange)
+	shape: string, -- "circle" | "dash" | "line" (the demo draws it)
+	meters: number, -- radius (circle), dash length or line length, in metres
+}
 
 export type ShopItem = {
 	id: string,
 	kind: ShopKind,
+	category: ShopCategory,
+	slot: string,
 	displayName: string,
-	description: string,
+	role: string, -- short role label ("Shotgun", "Recon")
+	description: string, -- one line
 	price: number,
 	free: boolean,
-	icon: string,
+	forSale: boolean,
+	icon: string, -- key into Config.Controls.Images.Icons (Kit.icon shows initials while it's empty)
 	rarity: string, -- Standard | Common | Rare | Epic | Legendary (label only)
+	steps: { string }?, -- usage steps (gadgets, powered melee)
+	power: PowerInfo?,
 	color: Color3?, -- tracers: the colour EffectsController draws your own shots with
 }
 
-local catalog: { [string]: ShopItem } = {
-	tracer_default = {
-		id = "tracer_default",
-		kind = "Tracer",
-		displayName = "Standard Tracer",
-		description = "The issue tracer. Warm white rounds.",
-		price = 0,
-		free = true,
-		icon = "bullet",
-		rarity = "Standard",
-		color = Color3.fromRGB(255, 236, 200),
-	},
-	tracer_cyan = {
-		id = "tracer_cyan",
-		kind = "Tracer",
-		displayName = "Cyan Tracer",
-		description = "Cold cyan rounds that read clearly against warm maps.",
-		price = 300,
-		free = false,
-		icon = "bullet",
-		rarity = "Common",
-		color = Color3.fromRGB(63, 208, 224),
-	},
-	tracer_crimson = {
-		id = "tracer_crimson",
-		kind = "Tracer",
-		displayName = "Crimson Tracer",
-		description = "Deep red rounds. Cosmetic only.",
-		price = 300,
-		free = false,
-		icon = "bullet",
-		rarity = "Common",
-		color = Color3.fromRGB(226, 44, 52),
-	},
-	tracer_violet = {
-		id = "tracer_violet",
-		kind = "Tracer",
-		displayName = "Violet Tracer",
-		description = "Electric violet rounds. Cosmetic only.",
-		price = 450,
-		free = false,
-		icon = "bullet",
-		rarity = "Rare",
-		color = Color3.fromRGB(160, 86, 255),
-	},
-	tracer_gold = {
-		id = "tracer_gold",
-		kind = "Tracer",
-		displayName = "Gold Tracer",
-		description = "Molten gold rounds for operators who want to be seen.",
-		price = 900,
-		free = false,
-		icon = "bullet",
-		rarity = "Epic",
-		color = Color3.fromRGB(255, 196, 40),
-	},
-	recon_drone = {
-		id = "recon_drone",
-		kind = "Gadget",
-		displayName = "Recon Drone",
-		description = "A pilotable drone that marks enemies it sees for your team.",
-		price = 0,
-		free = true,
-		icon = "drone",
-		rarity = "Standard",
-	},
-	breach_charge = {
-		id = "breach_charge",
-		kind = "Gadget",
-		displayName = "Breaching Charge",
-		description = "Mounts on a wall and blows a path through breakable cover.",
-		price = 0,
-		free = true,
-		icon = "charge",
-		rarity = "Standard",
-	},
-	decoy_projector = {
-		id = "decoy_projector",
-		kind = "Gadget",
-		displayName = "Decoy Projector",
-		description = "Projects a holographic duplicate of you that draws enemy attention and fire.",
-		price = 1200,
-		free = false,
-		icon = "decoy",
-		rarity = "Rare",
-	},
-	ghost_module = {
-		id = "ghost_module",
-		kind = "Gadget",
-		displayName = "Ghost Module",
-		description = "Partial camouflage for a few seconds. Firing, taking damage or using equipment ends it.",
-		price = 1500,
-		free = false,
-		icon = "ghost",
-		rarity = "Epic",
-	},
+-- The Armory's view of a melee power, read from Powers.luau (the numbers the server hits with), so
+-- the colour, the demo and the usage steps can never disagree with the game.
+local function powerInfo(def: Powers.PowerDef): PowerInfo
+	return {
+		id = def.id,
+		name = def.displayName,
+		color = def.color,
+		shape = string.lower(def.shape),
+		meters = def.radius or def.length or 0,
+	}
+end
+
+local POWERS: { [string]: PowerInfo } = {}
+for id, def in Powers.all() do
+	POWERS[id] = powerInfo(def)
+end
+Progression.Powers = POWERS
+
+local function num(value: number): string
+	if value == math.floor(value) then
+		return string.format("%d", value)
+	end
+	return string.format("%.1f", value)
+end
+
+-- Three plain usage steps for a powered melee, written from its Powers def. `noun` is what the
+-- player holds ("blade", "baton", "axe").
+local function powerSteps(noun: string, def: Powers.PowerDef): { string }
+	local first = "Hold the " .. noun .. " (slot 3) and press POWER."
+	local second: string
+	local third: string
+	if def.shape == "Dash" then
+		second = "You dash up to " .. num(def.length or 0) .. " m ahead; solid cover stops you."
+		third = num(def.damage) .. " damage to enemies along the path."
+	elseif def.shape == "Line" then
+		second = num(def.pulses or 1) .. " eruptions run " .. num(def.length or 0) .. " m ahead along a " .. num(def.width or 0) .. " m lane."
+		third = num(def.damage) .. " damage per pulse; each pulse hits a target once."
+	else
+		second = "Strike the floor: a ring hits every enemy within " .. num(def.radius or 0) .. " m."
+		third = num(def.damage) .. " damage to exposed enemies"
+		local slow = def.slowFactor
+		if slow and slow < 1 then
+			third ..= " and a " .. num(math.floor((1 - slow) * 100 + 0.5)) .. "% slow for " .. num(def.slowSeconds or 0) .. " s"
+		end
+		third ..= "."
+	end
+	return { first, second, third .. " Cooldown " .. num(def.cooldown) .. " s." }
+end
+
+local NOUN_BY_ROLE: { [string]: string } = { Baton = "baton", Axe = "axe" }
+
+type Entry = {
+	kind: ShopKind,
+	slot: string,
+	name: string,
+	role: string,
+	description: string,
+	price: number,
+	rarity: string,
+	icon: string,
+	steps: { string }?,
+	power: string?,
+	forSale: boolean?,
+	color: Color3?,
 }
+
+local CATEGORY: { [string]: ShopCategory } = {
+	Weapon = "weapon",
+	Melee = "melee",
+	Gadget = "gadget",
+	Tracer = "cosmetic",
+	Charm = "cosmetic",
+}
+
+local entries: { [string]: Entry } = {
+	-- Primary
+	ar47_vandal = { kind = "Weapon", slot = "Primary", name = "AR-47 Vandal", role = "Assault Rifle", rarity = "Standard", icon = "rifle", price = 0, description = "Steady full-auto rifle that wins fights at every range." },
+	r90_striker = { kind = "Weapon", slot = "Primary", name = "R-90 Striker", role = "SMG", rarity = "Common", icon = "rifle", price = 600, description = "Fastest fire and movement in the lineup; falls off early." },
+	vx9_specter = { kind = "Weapon", slot = "Primary", name = "VX-9 Specter", role = "SMG", rarity = "Rare", icon = "rifle", price = 600, description = "A compact, high-mobility SMG built for fast, aggressive pushes." },
+	sg12_breaker = { kind = "Weapon", slot = "Primary", name = "SG-12 Breaker", role = "Shotgun", rarity = "Rare", icon = "rifle", price = 1200, description = "One close blast ends a fight; useless past about 35 studs." },
+	dmr14_hunter = { kind = "Weapon", slot = "Primary", name = "DMR-14 Hunter", role = "Marksman", rarity = "Rare", icon = "scope", price = 1200, description = "Two body hits, or one body and one head. Slow and punishing." },
+	sr7_longshot = { kind = "Weapon", slot = "Primary", name = "SR-7 Longshot", role = "Sniper", rarity = "Epic", icon = "scope", price = 1500, description = "Bolt-action sniper that holds a long lane on its own." },
+	-- Secondary
+	titan12 = { kind = "Weapon", slot = "Secondary", name = "Titan-12", role = "Pistol", rarity = "Standard", icon = "pistol", price = 0, description = "Fast-handling sidearm. Four body hits." },
+	p9_sidekick = { kind = "Weapon", slot = "Secondary", name = "P-9 Sidekick", role = "Pistol", rarity = "Common", icon = "pistol", price = 400, description = "Light, quick pistol for finishing a fight after a reload." },
+	m45_enforcer = { kind = "Weapon", slot = "Secondary", name = "M45 Enforcer", role = "Heavy Pistol", rarity = "Rare", icon = "pistol", price = 700, description = "Heavy-hitting pistol with a slower, harder kick." },
+	-- Melee
+	shadow_tanto = { kind = "Melee", slot = "Melee", name = "Shadow Tanto", role = "Knife", rarity = "Standard", icon = "knife", price = 0, power = "shadow_dash", description = "Standard-issue blade with the Shadow Dash power." },
+	tactical_baton = { kind = "Melee", slot = "Melee", name = "Tactical Baton", role = "Baton", rarity = "Common", icon = "knife", price = 450, power = "kinetic_pulse", description = "Extending baton that slams out a Kinetic Pulse." },
+	phantom_karambit = { kind = "Melee", slot = "Melee", name = "Phantom Karambit", role = "Knife", rarity = "Rare", icon = "knife", price = 500, description = "Curved karambit. Quick swings, close reach." },
+	raven_blade = { kind = "Melee", slot = "Melee", name = "Raven Blade", role = "Knife", rarity = "Rare", icon = "knife", price = 500, description = "Black-feather combat knife. Quick swings, close reach." },
+	obsidian_blade = { kind = "Melee", slot = "Melee", name = "Obsidian Blade", role = "Blade", rarity = "Epic", icon = "knife", price = 650, power = "magma_eruption", description = "Volcanic blade that splits the floor with Magma Eruption." },
+	crimson_fang = { kind = "Melee", slot = "Melee", name = "Crimson Fang", role = "Blade", rarity = "Epic", icon = "knife", price = 650, power = "shadow_dash", description = "Serrated blade with the Shadow Dash power." },
+	frost_axe = { kind = "Melee", slot = "Melee", name = "Frost Axe", role = "Axe", rarity = "Legendary", icon = "knife", price = 900, power = "glacial_slam", description = "Ice axe whose Glacial Slam damages and slows everyone around the impact." },
+	-- Gadgets
+	recon_drone = { kind = "Gadget", slot = "Gadget", name = "Recon Drone", role = "Recon", rarity = "Standard", icon = "drone", price = 0, description = "Scout the next room from a live camera feed.", steps = {
+		"Equip it in slot 4 and press FIRE to launch.",
+		"Fly with the stick; enemies it sees are marked for your team.",
+		"Press EXIT or let the battery run out to return.",
+	} },
+	breach_charge = { kind = "Gadget", slot = "Gadget", name = "Breaching Charge", role = "Breach", rarity = "Standard", icon = "charge", price = 0, description = "Clamps onto a wall and blows a path through breakable cover.", steps = {
+		"Equip it in slot 4 and aim at a wall or door.",
+		"Press FIRE to clamp the charge on.",
+		"It arms and blows a hole through breakable cover.",
+	} },
+	decoy_projector = { kind = "Gadget", slot = "Gadget", name = "Decoy Projector", role = "Deception", rarity = "Rare", icon = "decoy", price = 1200, description = "Projects a hologram of you that draws enemy attention and fire.", steps = {
+		"Equip it in slot 4 and aim where the decoy should stand.",
+		"Press FIRE: a hologram of you forms there.",
+		"Enemies that shoot it give away their position.",
+	} },
+	ghost_module = { kind = "Gadget", slot = "Gadget", name = "Ghost Module", role = "Stealth", rarity = "Epic", icon = "ghost", price = 1500, description = "Partial camouflage for a few seconds.", steps = {
+		"Equip it in slot 4 and press FIRE.",
+		"You fade almost invisible to enemies for about 4 s.",
+		"Firing, taking damage or using equipment ends it.",
+	} },
+	-- Cosmetics
+	tracer_default = { kind = "Tracer", slot = "Tracer", name = "Standard Tracer", role = "Tracer", rarity = "Standard", icon = "bullet", price = 0, description = "The issue tracer. Warm white rounds.", color = Color3.fromRGB(255, 236, 200) },
+	tracer_cyan = { kind = "Tracer", slot = "Tracer", name = "Cyan Tracer", role = "Tracer", rarity = "Common", icon = "bullet", price = 300, description = "Cold cyan rounds that read clearly against warm maps.", color = Color3.fromRGB(63, 208, 224) },
+	tracer_crimson = { kind = "Tracer", slot = "Tracer", name = "Crimson Tracer", role = "Tracer", rarity = "Common", icon = "bullet", price = 300, description = "Deep red rounds. Cosmetic only.", color = Color3.fromRGB(226, 44, 52) },
+	tracer_violet = { kind = "Tracer", slot = "Tracer", name = "Violet Tracer", role = "Tracer", rarity = "Rare", icon = "bullet", price = 450, description = "Electric violet rounds. Cosmetic only.", color = Color3.fromRGB(160, 86, 255) },
+	tracer_gold = { kind = "Tracer", slot = "Tracer", name = "Gold Tracer", role = "Tracer", rarity = "Epic", icon = "bullet", price = 900, description = "Molten gold rounds for operators who want to be seen.", color = Color3.fromRGB(255, 196, 40) },
+	charm_signal_tag = { kind = "Charm", slot = "Charm", name = "Signal Tag", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Day-7 daily supplies reward. Cosmetic only." },
+}
+
+-- Free items: owned by everyone from the start (EQUIPMENT_SPEC.md section 5).
+local FREE: { [string]: boolean } = {
+	ar47_vandal = true,
+	titan12 = true,
+	shadow_tanto = true,
+	recon_drone = true,
+	breach_charge = true,
+	tracer_default = true,
+}
+
+local catalog: { [string]: ShopItem } = {}
+for id, e in entries do
+	local free = FREE[id] == true
+	-- A melee's power: the Registry def's `power` (Powers.forWeapon), else the entry's.
+	local powerDef: Powers.PowerDef? = nil
+	if e.kind == "Melee" then
+		powerDef = Powers.forWeapon(id) or Powers.get(e.power)
+	end
+	local steps = e.steps
+	if steps == nil and powerDef then
+		steps = powerSteps(NOUN_BY_ROLE[e.role] or "blade", powerDef)
+	end
+	catalog[id] = {
+		id = id,
+		kind = e.kind,
+		category = CATEGORY[e.kind],
+		slot = e.slot,
+		displayName = e.name,
+		role = e.role,
+		description = e.description,
+		price = if free then 0 else e.price,
+		free = free,
+		forSale = not free and e.forSale ~= false,
+		icon = e.icon,
+		rarity = e.rarity,
+		steps = steps,
+		power = if powerDef then POWERS[powerDef.id] else nil,
+		color = e.color,
+	}
+end
 
 Progression.ShopCatalog = catalog
 
--- Display order for the shop grid.
+-- Display order inside each Armory tab (free first, then by price).
 Progression.ShopOrder = {
-	"decoy_projector",
-	"ghost_module",
-	"tracer_gold",
-	"tracer_violet",
-	"tracer_cyan",
-	"tracer_crimson",
-	"recon_drone",
-	"breach_charge",
-	"tracer_default",
+	"ar47_vandal", "r90_striker", "vx9_specter", "sg12_breaker", "dmr14_hunter", "sr7_longshot",
+	"titan12", "p9_sidekick", "m45_enforcer",
+	"shadow_tanto", "tactical_baton", "phantom_karambit", "raven_blade", "obsidian_blade", "crimson_fang", "frost_axe",
+	"recon_drone", "breach_charge", "decoy_projector", "ghost_module",
+	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag",
 } :: { string }
+
+-- Armory tabs: tab id -> the item slots it lists.
+Progression.ShopTabs = {
+	Primary = { "Primary" },
+	Secondary = { "Secondary" },
+	Melee = { "Melee" },
+	Gadgets = { "Gadget" },
+	Cosmetics = { "Tracer", "Charm" },
+} :: { [string]: { string } }
 
 Progression.MaxCartItems = 10
 
 function Progression.shopItem(id: string): ShopItem?
+	if typeof(id) ~= "string" then
+		return nil
+	end
 	return catalog[id]
 end
 
 function Progression.isFree(id: string): boolean
-	local item = catalog[id]
+	local item = Progression.shopItem(id)
 	return item ~= nil and item.free
+end
+
+-- True when the game has the item: weapons and melee need a Registry def in that slot, gadgets a
+-- Gadgets def; cosmetics are always available. Unavailable items are hidden and can't be bought.
+function Progression.isAvailable(id: string): boolean
+	local item = Progression.shopItem(id)
+	if item == nil then
+		return false
+	end
+	if item.kind == "Weapon" or item.kind == "Melee" then
+		local def = Registry.get(id)
+		return def ~= nil and def.slot == item.slot
+	elseif item.kind == "Gadget" then
+		return Gadgets.get(id) ~= nil
+	end
+	return true
+end
+
+-- True when the item can be bought: available, for sale, not free.
+function Progression.isForSale(id: string): boolean
+	local item = Progression.shopItem(id)
+	return item ~= nil and item.forSale and not item.free and Progression.isAvailable(id)
 end
 
 -- True when the item is free or in the owned set.
@@ -254,18 +391,158 @@ function Progression.owns(owned: { [string]: boolean }?, id: string): boolean
 	return owned ~= nil and owned[id] == true
 end
 
--- Daily supplies -------------------------------------------------------------------------------
-Progression.DailySupplies = {
-	credits = Config.Shop.DailyCredits,
-	cooldownSeconds = Config.Shop.DailyCooldownHours * 3600,
+-- Available items for a loadout slot ("Primary" | "Secondary" | "Melee" | "Gadget" | "Tracer" |
+-- "Charm"), in display order.
+function Progression.itemsForSlot(slot: string): { ShopItem }
+	local out: { ShopItem } = {}
+	for _, id in Progression.ShopOrder do
+		local item = catalog[id]
+		if item and item.slot == slot and Progression.isAvailable(id) then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+-- Available items for an Armory tab (Progression.ShopTabs), in display order.
+function Progression.itemsForTab(tab: string): { ShopItem }
+	local slots = Progression.ShopTabs[tab]
+	local out: { ShopItem } = {}
+	if slots == nil then
+		return out
+	end
+	for _, id in Progression.ShopOrder do
+		local item = catalog[id]
+		if item and table.find(slots, item.slot) ~= nil and Progression.isAvailable(id) then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+-- Stat bars ---------------------------------------------------------------------------------------
+-- Four 0..1 bars for the Armory (damage, fire rate, accuracy, mobility), derived from the Registry
+-- def so they can never disagree with the numbers the server uses. Melee shows swing speed and
+-- reach instead of fire rate and accuracy. Gadgets and cosmetics have no bars (nil).
+Progression.StatScale = {
+	Damage = 60, -- damage per shot (all pellets) that fills the bar
+	FireRate = 900, -- rpm that fills the bar
+	SwingRate = 150, -- swings per minute that fill the bar
+	Reach = 10, -- melee studs that fill the bar
+	SpreadAds = 5, -- degrees of ADS spread that empty that part of the accuracy bar
+	SpreadHip = 8,
+	Range = 700, -- studs that fill the range part of the accuracy bar
+	MoveLow = 0.85, -- moveSpeed at an empty mobility bar
+	MoveSpan = 0.3, -- moveSpeed above MoveLow that fills it
 }
+
+export type StatBar = { label: string, value: number }
+
+local function bar(value: number): number
+	if value ~= value then
+		return 0
+	end
+	return math.clamp(value, 0.04, 1)
+end
+
+function Progression.statBars(id: string): { StatBar }?
+	local item = Progression.shopItem(id)
+	if item == nil or (item.kind ~= "Weapon" and item.kind ~= "Melee") then
+		return nil
+	end
+	local def = Registry.get(id)
+	if def == nil then
+		return nil
+	end
+	local k = Progression.StatScale
+	local mobility = bar((def.moveSpeed - k.MoveLow) / k.MoveSpan)
+	local melee = def.melee
+	if def.fireMode == "Melee" and melee then
+		local swings = if melee.swingSeconds > 0 then 60 / melee.swingSeconds else 0
+		return {
+			{ label = "DAMAGE", value = bar(def.damage / k.Damage) },
+			{ label = "SWING SPEED", value = bar(swings / k.SwingRate) },
+			{ label = "REACH", value = bar(melee.range / k.Reach) },
+			{ label = "MOBILITY", value = mobility },
+		}
+	end
+	local perShot = def.damage * math.max(def.pellets, 1)
+	local accuracy = 0.5 * (1 - math.min(def.spreadAds / k.SpreadAds, 1))
+		+ 0.2 * (1 - math.min(def.spreadHip / k.SpreadHip, 1))
+		+ 0.3 * math.min(def.range / k.Range, 1)
+	return {
+		{ label = "DAMAGE", value = bar(perShot / k.Damage) },
+		{ label = "FIRE RATE", value = bar(def.rpm / k.FireRate) },
+		{ label = "ACCURACY", value = bar(accuracy) },
+		{ label = "MOBILITY", value = mobility },
+	}
+end
+
+-- Daily supplies -------------------------------------------------------------------------------
+-- A seven-day streak (EQUIPMENT_SPEC.md section 6): 50 / 75 / 100 / 125 / 150 / 200 CR, and on day 7
+-- the Signal Tag charm plus 250 CR. A claim opens CooldownSeconds after the last one; a streak whose
+-- last claim is GraceSeconds old (a day missed) restarts at day 1. After day 7 the next claim is
+-- day 1 again. The profile keeps dailyStreak (claims in the current streak, 0..7) and
+-- dailyClaimedAt (server time); DataService mirrors DailyDay / DailyReadyAt / DailyResetAt.
+
+export type DailyReward = { credits: number, item: string? }
+
+Progression.Daily = {
+	Rewards = {
+		{ credits = 50 },
+		{ credits = 75 },
+		{ credits = 100 },
+		{ credits = 125 },
+		{ credits = 150 },
+		{ credits = 200 },
+		{ credits = 250, item = "charm_signal_tag" },
+	} :: { DailyReward },
+	CooldownSeconds = Config.Shop.DailyCooldownHours * 3600,
+	GraceSeconds = 48 * 3600,
+}
+
+-- Kept for older callers: the first day's Credits and the claim cooldown.
+Progression.DailySupplies = {
+	credits = Progression.Daily.Rewards[1].credits,
+	cooldownSeconds = Progression.Daily.CooldownSeconds,
+}
+
+local function finite(value: any): number
+	if typeof(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
+		return 0
+	end
+	return value
+end
+
+-- (day, readyAt, resetAt) for a profile at server time `now`:
+--   day      1..7, the day the next claim pays;
+--   readyAt  server time the next claim opens (0 = now);
+--   resetAt  server time the streak restarts at day 1 if nothing is claimed (0 = no streak).
+function Progression.dailyStatus(streak: number, claimedAt: number, now: number): (number, number, number)
+	local s = math.floor(finite(streak))
+	local at = finite(claimedAt)
+	local daily = Progression.Daily
+	local days = #daily.Rewards
+	if s <= 0 or at <= 0 or finite(now) >= at + daily.GraceSeconds then
+		return 1, 0, 0
+	end
+	return (s % days) + 1, at + daily.CooldownSeconds, at + daily.GraceSeconds
+end
+
+-- The reward for a streak day (1..7).
+function Progression.dailyReward(day: number): DailyReward
+	local rewards = Progression.Daily.Rewards
+	local index = math.clamp(math.floor(finite(day)), 1, #rewards)
+	return rewards[index]
+end
 
 -- Server time (workspace:GetServerTimeNow, Unix seconds) when the next claim opens; 0 = now.
 function Progression.dailyReadyAt(claimedAt: number): number
-	if typeof(claimedAt) ~= "number" or claimedAt ~= claimedAt or claimedAt <= 0 then
+	local at = finite(claimedAt)
+	if at <= 0 then
 		return 0
 	end
-	return claimedAt + Progression.DailySupplies.cooldownSeconds
+	return at + Progression.Daily.CooldownSeconds
 end
 
 -- Profile defaults -----------------------------------------------------------------------------
@@ -280,7 +557,18 @@ Progression.DefaultEquipped = {
 	Gadget1 = "recon_drone",
 	Gadget2 = "breach_charge",
 	tracer = "tracer_default",
+	charm = "",
 } :: { [string]: string }
+
+-- Every free item id (DataService grants them to every profile).
+function Progression.freeItems(): { string }
+	local out: { string } = {}
+	for id in FREE do
+		table.insert(out, id)
+	end
+	table.sort(out)
+	return out
+end
 
 -- Settings schema: SettingsSave accepts only these keys, clamps numbers to [min, max] and
 -- snaps them to `step`. The settings screen can build its sliders and toggles from it.

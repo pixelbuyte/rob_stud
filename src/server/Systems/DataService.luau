@@ -25,8 +25,17 @@
 --
 -- Attributes mirrored on the Player (clients read these, never the DataStore):
 --   Credits, XP, Level, Equipped_<Primary|Secondary|Melee|Gadget1|Gadget2>, Tracer,
---   Owned (comma list, sorted, free items included), DailyReadyAt (server time; 0 = ready now),
---   Setting_<name>, ProfileLoaded (true once loaded), ProfileVolatile (true when nothing will save).
+--   Charm, Owned (comma list, sorted, free items included), Setting_<name>, ProfileLoaded (true
+--   once loaded), ProfileVolatile (true when nothing will save), and the daily supplies streak
+--   (Progression.dailyStatus): DailyDay (1..7, the day the next claim pays), DailyReadyAt (server
+--   time the next claim opens; 0 = ready now), DailyResetAt (server time the streak restarts at
+--   day 1 if nothing is claimed; 0 = no streak), DailyStreak (claims in the current streak).
+--   The daily attributes are computed when the profile changes; a client past DailyResetAt shows
+--   day 1 itself, and the claim re-checks on the server.
+--
+-- Version 2 (Armory): every profile owns the free items (Progression.freeItems). A version 1
+-- profile also keeps the weapons it had equipped, since every built weapon was free in version 1.
+-- New fields: dailyStreak, equipped.charm.
 --
 -- Profile note: `rewarded` maps sessionKey -> the server time it was awarded (FLOW_SPEC shows
 -- `true`); the time lets RewardSystem keep only the newest entries. Check it with `~= nil`.
@@ -52,6 +61,7 @@ export type Profile = {
 	equipped: { [string]: string },
 	settings: { [string]: number | boolean },
 	dailyClaimedAt: number,
+	dailyStreak: number,
 	rewarded: { [string]: number },
 	stats: Stats,
 }
@@ -62,7 +72,7 @@ DataService.Changed = Signal.new() -- (player: Player, profile: Profile)
 -- Infrastructure constants (not gameplay tuning).
 local STORE_NAME = "BlacklineProfile_v1"
 local KEY_PREFIX = "u_"
-local PROFILE_VERSION = 1
+local PROFILE_VERSION = 2
 local LOAD_ATTEMPTS = 4
 local SAVE_ATTEMPTS = 3
 local RETRY_BASE_SECONDS = 1 -- 1, 2, 4 ... between attempts
@@ -137,16 +147,25 @@ local function defaultSettings(): { [string]: number | boolean }
 	return settings
 end
 
+local function freeOwned(): { [string]: boolean }
+	local owned: { [string]: boolean } = {}
+	for _, id in Progression.freeItems() do
+		owned[id] = true
+	end
+	return owned
+end
+
 local function defaultProfile(): Profile
 	return {
 		version = PROFILE_VERSION,
 		xp = 0,
 		level = 1,
 		credits = Progression.StartingCredits,
-		owned = { tracer_default = true },
+		owned = freeOwned(),
 		equipped = table.clone(Progression.DefaultEquipped),
 		settings = defaultSettings(),
 		dailyClaimedAt = 0,
+		dailyStreak = 0,
 		rewarded = {},
 		stats = { kills = 0, deaths = 0, captures = 0, matches = 0, wins = 0 },
 	}
@@ -164,6 +183,8 @@ local function reconcile(raw: any): Profile
 	profile.level = Progression.levelFromXp(profile.xp)
 	profile.credits = wholeNumber(raw.credits, Progression.StartingCredits, 0, 1e9)
 	profile.dailyClaimedAt = wholeNumber(raw.dailyClaimedAt, 0, 0, 1e10)
+	profile.dailyStreak = wholeNumber(raw.dailyStreak, 0, 0, #Progression.Daily.Rewards)
+	local storedVersion = wholeNumber(raw.version, 1, 0, 1e6)
 
 	if typeof(raw.owned) == "table" then
 		local n = 0
@@ -183,12 +204,27 @@ local function reconcile(raw: any): Profile
 			local id = raw.equipped[slot]
 			profile.equipped[slot] = if typeof(id) == "string" and #id > 0 and #id <= 64 then id else default
 		end
-		-- The tracer is checked here (LoadoutSystem only checks weapons and gadgets).
-		local tracer = profile.equipped.tracer
-		local tracerItem = Progression.shopItem(tracer)
-		if tracerItem == nil or tracerItem.kind ~= "Tracer" or not Progression.owns(profile.owned, tracer) then
-			profile.equipped.tracer = Progression.DefaultEquipped.tracer
+		-- Version 1 had every built weapon free: keep the ones this profile had equipped.
+		if storedVersion < 2 then
+			for _, slot in { "Primary", "Secondary", "Melee" } do
+				local id = raw.equipped[slot]
+				local item = if typeof(id) == "string" then Progression.shopItem(id) else nil
+				if item and (item.kind == "Weapon" or item.kind == "Melee") then
+					profile.owned[item.id] = true
+				end
+			end
 		end
+	end
+	-- Cosmetics are checked here (LoadoutSystem only checks weapons and gadgets).
+	local tracer = profile.equipped.tracer
+	local tracerItem = Progression.shopItem(tracer)
+	if tracerItem == nil or tracerItem.kind ~= "Tracer" or not Progression.owns(profile.owned, tracer) then
+		profile.equipped.tracer = Progression.DefaultEquipped.tracer
+	end
+	local charm = profile.equipped.charm or ""
+	local charmItem = if charm ~= "" then Progression.shopItem(charm) else nil
+	if charm ~= "" and (charmItem == nil or charmItem.kind ~= "Charm" or not Progression.owns(profile.owned, charm)) then
+		profile.equipped.charm = ""
 	end
 
 	if typeof(raw.settings) == "table" then
@@ -238,6 +274,7 @@ local function snapshot(profile: Profile): { [string]: any }
 		equipped = table.clone(profile.equipped),
 		settings = table.clone(profile.settings),
 		dailyClaimedAt = profile.dailyClaimedAt,
+		dailyStreak = profile.dailyStreak,
 		rewarded = table.clone(profile.rewarded),
 		stats = table.clone(profile.stats),
 	}
@@ -272,8 +309,13 @@ local function mirror(player: Player, profile: Profile)
 		player:SetAttribute("Equipped_" .. slot, profile.equipped[slot])
 	end
 	player:SetAttribute("Tracer", profile.equipped.tracer)
+	player:SetAttribute("Charm", profile.equipped.charm or "")
 	player:SetAttribute("Owned", ownedList(profile))
-	player:SetAttribute("DailyReadyAt", Progression.dailyReadyAt(profile.dailyClaimedAt))
+	local day, readyAt, resetAt = Progression.dailyStatus(profile.dailyStreak, profile.dailyClaimedAt, workspace:GetServerTimeNow())
+	player:SetAttribute("DailyDay", day)
+	player:SetAttribute("DailyReadyAt", readyAt)
+	player:SetAttribute("DailyResetAt", resetAt)
+	player:SetAttribute("DailyStreak", if resetAt > 0 then profile.dailyStreak else 0)
 	for name, value in profile.settings do
 		player:SetAttribute("Setting_" .. name, value)
 	end

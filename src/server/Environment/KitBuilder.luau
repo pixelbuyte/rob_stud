@@ -175,6 +175,7 @@ local function buildBox(b: EnvKit.Box, name: string, stateIndex: number, folder:
 	p:SetAttribute("StateIndex", stateIndex) -- 0 = static (always on)
 	p:SetAttribute("Collide", b.collide ~= false)
 	p:SetAttribute("Query", b.query ~= false)
+	p:SetAttribute("Attach", b.attach) -- HazardService detaches a valve's boxes by this
 	p.Parent = folder
 	return p
 end
@@ -223,6 +224,14 @@ function KitBuilder.build(kitId: string, cf: CFrame, opts: BuildOptions?): Model
 	for bi, b in kit.staticCollision do
 		buildBox(b, ("Static_%d"):format(bi), 0, col, kit, cf, hingeCF)
 	end
+	-- loose shelf props: one always-on box each, so they block and take hits while they sit on the shelf; HazardService
+	-- turns a box into a physics prop (and marks this one Detached) when it is hit or the shelf collapses
+	for _, pr in kit.props or {} do
+		local b: EnvKit.Box = { cf = CFrame.new(pr.centre) * CFrame.Angles(0, math.rad(pr.yaw), 0), size = pr.size, attach = "Root" }
+		local p = buildBox(b, "Prop_" .. pr.name, 0, col, kit, cf, hingeCF)
+		p:SetAttribute("PropName", pr.name)
+		p.Material = Enum.Material.Cardboard
+	end
 
 	for name, pos in kit.sockets do
 		local a = Instance.new("Attachment")
@@ -234,6 +243,9 @@ function KitBuilder.build(kitId: string, cf: CFrame, opts: BuildOptions?): Model
 	model:SetAttribute("KitId", kitId)
 	model:SetAttribute("EnvId", o.envId or HttpService:GenerateGUID(false))
 	model:SetAttribute("Material", kit.materialCategory)
+	if kit.exposed then
+		model:SetAttribute("Exposed", kit.exposed)
+	end
 	model:SetAttribute("MaxDurability", kit.maxDurability)
 	model:SetAttribute("Durability", kit.maxDurability)
 	model:SetAttribute("State", kit.resetState)
@@ -269,6 +281,13 @@ function KitBuilder.build(kitId: string, cf: CFrame, opts: BuildOptions?): Model
 	end
 	if kit.light or kit.kind == "lamp" then
 		CollectionService:AddTag(model, T.Lamp)
+	end
+	if kit.explosion or kit.valve or kit.electrical or kit.props then
+		CollectionService:AddTag(model, T.Hazard)
+	end
+	if kit.cover then
+		model:SetAttribute("CoverHeight", kit.cover.height)
+		CollectionService:AddTag(model, T.Cover)
 	end
 	if kit.parts.Drawer then
 		CollectionService:AddTag(model, T.Drawer)

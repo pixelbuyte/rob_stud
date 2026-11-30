@@ -1,0 +1,225 @@
+{
+ "id": "supply_crate",
+ "displayName": "Daily Supplies Crate",
+ "category": "hq",
+ "kind": "supply_crate",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 780,
+ "trisPerState": {
+  "State0_Default": 780
+ },
+ "bboxMin": [
+  -1.6,
+  -1.08,
+  -0.01
+ ],
+ "bboxMax": [
+  1.6,
+  1.09,
+  2.015
+ ],
+ "parts": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.6,
+    -1.08,
+    -0.01
+   ],
+   "bboxMax": [
+    1.6,
+    1.04,
+    1.59
+   ],
+   "tris": 596,
+   "material": "M_supply_crate",
+   "showIn": [],
+   "role": "static"
+  },
+  "Lid": {
+   "pivot": [
+    0.0,
+    1.0,
+    1.58
+   ],
+   "bboxMin": [
+    -1.52,
+    -1.06,
+    1.52
+   ],
+   "bboxMax": [
+    1.52,
+    1.09,
+    2.015
+   ],
+   "tris": 136,
+   "material": "M_supply_crate",
+   "showIn": [
+    0
+   ],
+   "role": "moving"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.355,
+    -0.855,
+    1.48
+   ],
+   "bboxMax": [
+    1.355,
+    0.855,
+    1.52
+   ],
+   "tris": 48,
+   "material": "M_supply_crate_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  }
+ },
+ "sockets": {
+  "PromptDaily": [
+   0.0,
+   -4.0,
+   2.5
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "Loot": [
+   0.0,
+   0.0,
+   0.6
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Body",
+    "Lid",
+    "Glow"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.79
+     ],
+     "size": [
+      3.0,
+      2.0,
+      1.58
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.79
+     ],
+     "size": [
+      3.04,
+      2.04,
+      0.42
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Lid",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Default",
+ "seed": 12303,
+ "sourceHash": "0dc54c0f3da44f6b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ]
+ },
+ "size": [
+  3.0,
+  2.0,
+  2.0
+ ],
+ "lid": {
+  "part": "Lid",
+  "pivot": [
+   0.0,
+   1.0,
+   1.58
+  ],
+  "axis": [
+   -1,
+   0,
+   0
+  ],
+  "openAngle": 105,
+  "openSeconds": 0.6,
+  "closeSeconds": 0.4,
+  "note": "rotate Lid about its pivot: positive angle about -X lifts the front edge"
+ },
+ "prompts": {
+  "PromptDaily": {
+   "label": "DAILY SUPPLIES",
+   "action": "Daily"
+  }
+ }
+}

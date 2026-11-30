@@ -1,0 +1,376 @@
+{
+ "id": "gas_cylinder",
+ "displayName": "Gas Cylinder",
+ "category": "destruction",
+ "kind": "hazard",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "metal",
+ "trisTotal": 1116,
+ "trisPerState": {
+  "State0_Intact": 540,
+  "State1_Dented": 540
+ },
+ "bboxMin": [
+  -0.3802,
+  -0.39,
+  0.0
+ ],
+ "bboxMax": [
+  0.3802,
+  0.39,
+  4.5
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -0.3802,
+    -0.39,
+    0.0
+   ],
+   "bboxMax": [
+    0.3802,
+    0.39,
+    4.0
+   ],
+   "tris": 384,
+   "material": "M_gas_cylinder",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  },
+  "State1_Dented": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -0.3802,
+    -0.39,
+    0.0
+   ],
+   "bboxMax": [
+    0.3802,
+    0.39,
+    4.0
+   ],
+   "tris": 384,
+   "material": "M_gas_cylinder",
+   "showIn": [
+    1
+   ],
+   "role": "state"
+  },
+  "Valve": {
+   "pivot": [
+    0.0,
+    0.0,
+    4.0
+   ],
+   "bboxMin": [
+    -0.1679,
+    -0.1679,
+    4.0
+   ],
+   "bboxMax": [
+    0.3,
+    0.1679,
+    4.5
+   ],
+   "tris": 156,
+   "material": "M_gas_cylinder",
+   "showIn": [
+    0,
+    1
+   ],
+   "role": "detachable",
+   "attach": "Valve"
+  },
+  "Debris_01": {
+   "pivot": [
+    0.0364,
+    -0.0,
+    4.3041
+   ],
+   "bboxMin": [
+    -0.1679,
+    -0.1679,
+    4.0
+   ],
+   "bboxMax": [
+    0.3,
+    0.1679,
+    4.5
+   ],
+   "tris": 156,
+   "material": "M_gas_cylinder",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    0.0623,
+    -0.1,
+    4.1485
+   ],
+   "bboxMin": [
+    -0.1089,
+    -0.11,
+    4.0611
+   ],
+   "bboxMax": [
+    0.2108,
+    -0.09,
+    4.2329
+   ],
+   "tris": 36,
+   "material": "M_gas_cylinder",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   2.0
+  ],
+  "ValveBase": [
+   0.0,
+   0.0,
+   4.0
+  ],
+  "Vent": [
+   0.32,
+   0.0,
+   4.27
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact",
+    "Valve"
+   ],
+   "durability": 60,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.6768,
+      0.6768,
+      4.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.6768,
+      0.6768,
+      4.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      45.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.05,
+      0.0,
+      4.27
+     ],
+     "size": [
+      0.45,
+      0.3,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Valve",
+     "collide": false,
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "metal_hit"
+  },
+  {
+   "name": "State1_Dented",
+   "index": 1,
+   "label": "Dented",
+   "parts": [
+    "State1_Dented",
+    "Valve"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.6768,
+      0.6768,
+      4.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      2.0
+     ],
+     "size": [
+      0.6768,
+      0.6768,
+      4.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      45.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.05,
+      0.0,
+      4.27
+     ],
+     "size": [
+      0.45,
+      0.3,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Valve",
+     "collide": false,
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "metal_hit"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    0.0364,
+    -0.0,
+    4.3041
+   ],
+   "size": [
+    0.4679,
+    0.3358,
+    0.5
+   ],
+   "tris": 156,
+   "mass": 0.047
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    0.0623,
+    -0.1,
+    4.1485
+   ],
+   "size": [
+    0.3196,
+    0.02,
+    0.1719
+   ],
+   "tris": 36,
+   "mass": 0.001
+  }
+ ],
+ "staticCollision": [],
+ "maxDurability": 60,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 8202,
+ "sourceHash": "74067539e45fe16a",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  0.72,
+  0.72,
+  4.5
+ ],
+ "valve": {
+  "part": "Valve",
+  "pivot": [
+   0.0,
+   0.0,
+   4.0
+  ],
+  "durability": 15,
+  "onBreak": "detach",
+  "debris": [
+   "Debris_01",
+   "Debris_02"
+  ],
+  "vent": {
+   "socket": "Vent",
+   "direction": [
+    1,
+    0,
+    0
+   ],
+   "seconds": 8,
+   "jetLength": 3.0,
+   "sound": "hiss"
+  },
+  "note": "shooting the valve box (attach Valve, query-only) detaches it: hide Valve, spawn Debris_01/02, start the vent jet + hiss at Vent; the cylinder body keeps its own durability"
+ }
+}

@@ -51,6 +51,13 @@ export type Key =
 	| "ResultsEndsAt"
 	| "QueueCount"
 	| "QueueNeeded"
+	| "QueueSoloAt" -- server time a short queue starts with bots (0 = none pending)
+	-- team picker (EQUIPMENT_SPEC.md section 7)
+	| "TeamPickOpen"
+	| "TeamCountTeal"
+	| "TeamCountAmber"
+	| "TeamCapacity"
+	| "SpectatorCFrame" -- CFrame: the picker camera over the live arena (ArenaSystem.spectatorCFrame)
 
 local FOLDER_NAME = "CrosswireState"
 

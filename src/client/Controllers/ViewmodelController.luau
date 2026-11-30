@@ -9,6 +9,11 @@
 --     or the falling magazine during a reload).
 --   Pose: hip <-> ADS blend (ADS puts the Sight socket dead on the screen centre), then
 --     sprint, walk bob, mouse sway, recoil springs, equip, reload, inspect and melee timelines.
+--     Hip poses (Registry hipOffset) keep the weapon low and right, so the crosshair, the target
+--     and the objective marker stay clear.
+--   Prepared gadget (quickbar slot 4, setGadget): the gadget's rig (Gadgets.buildHeld) in the right
+--     hand, posed like a melee item (no ADS, no left hand); a use plays the swing timeline.
+--   A def whose mesh isn't imported yet builds its proxyAsset rig (Registry.rigAsset).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +21,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
+local Gadgets = require(Shared.Weapons.Gadgets)
 local Registry = require(Shared.Weapons.Registry)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
 local TeamUtil = require(Shared.Util.TeamUtil)
@@ -204,14 +210,13 @@ local function clearWeapon()
 	supportOnPump = nil
 end
 
-function ViewmodelController.setWeapon(newDef: Def)
-	clearWeapon()
+local function hasRig(asset: string): boolean
+	return RigBuilder.rigFor(asset) ~= nil
+end
+
+-- Puts a built model in hand with the pose numbers of `newDef`.
+local function mount(newDef: Def, b: RigBuilder.Built)
 	def = newDef
-	local rootModel = root
-	if rootModel == nil then
-		return
-	end
-	local b = RigBuilder.build(newDef.asset)
 	b.model.Name = "Weapon"
 	b.model:ScaleTo(scale * (newDef.displayScale or 1))
 	b.handle.Anchored = true
@@ -220,19 +225,94 @@ function ViewmodelController.setWeapon(newDef: Def)
 			part.CastShadow = false
 		end
 	end
-	b.model.Parent = rootModel
+	local rootModel = root
+	if rootModel then
+		b.model.Parent = rootModel
+	end
 	built = b
 	local pump = b.parts.Pump
 	local support = b.sockets.Support
 	if pump and support then
 		supportOnPump = pump.CFrame:ToObjectSpace(support.WorldCFrame)
 	end
-	equipLine = { start = now(), duration = math.max(0.15, newDef.equipSeconds) }
+	-- The draw lasts as long as the server's equip delay (Config.CombatCore.EquipDelay), so a gun never fires mid-draw.
+	local delay = Config.CombatCore.EquipDelay[newDef.category] or Config.CombatCore.EquipDelayDefault
+	equipLine = { start = now(), duration = math.max(0.15, math.min(newDef.equipSeconds, delay)) }
 	reloadLine = nil
 	inspectLine = nil
 	swingLine = nil
 	actionLine = nil
 	recolorArms()
+end
+
+function ViewmodelController.setWeapon(newDef: Def)
+	clearWeapon()
+	def = newDef
+	if root == nil then
+		return
+	end
+	local ok, result = pcall(RigBuilder.build, Registry.rigAsset(newDef, hasRig))
+	if not ok then
+		warn("[Blackline] viewmodel rig failed for " .. newDef.id .. ": " .. tostring(result))
+		return
+	end
+	mount(newDef, result)
+end
+
+-- Pose numbers for a gadget in hand: a one-handed item like a knife (no ADS, no left hand).
+local function gadgetPose(id: string, fit: number): Def
+	local gadget = Gadgets.get(id)
+	return {
+		id = id,
+		displayName = if gadget then gadget.displayName else id,
+		category = "Gadget",
+		slot = "Melee",
+		fireMode = "Melee",
+		asset = if gadget then gadget.asset else id,
+		damage = 0,
+		headMultiplier = 1,
+		falloffStart = 0,
+		falloffEnd = 1,
+		falloffMin = 1,
+		rpm = 0,
+		magazine = 0,
+		reloadSeconds = 0,
+		pellets = 0,
+		spreadHip = 0,
+		spreadAds = 0,
+		spreadMove = 0,
+		range = 0,
+		recoil = { pitch = 0, yaw = 0, kickBack = 0, recover = 10, adsFactor = 1 },
+		adsFov = 70,
+		adsSeconds = 0.2,
+		adsSensitivity = 1,
+		moveSpeed = 1,
+		equipSeconds = Gadgets.HeldEquipSeconds,
+		displayScale = fit,
+		hipOffset = Gadgets.HeldHipOffset,
+		adsDistance = 1.2,
+		sound = "Equip",
+	}
+end
+
+-- Quickbar slot 4 prepared: the gadget in the right hand.
+function ViewmodelController.setGadget(id: string)
+	clearWeapon()
+	local held = Gadgets.buildHeld(id)
+	local b: RigBuilder.Built = {
+		model = held.model,
+		handle = held.handle,
+		parts = {},
+		motors = {},
+		sockets = if held.grip then { Grip = held.grip } else {},
+		rig = { parts = {}, sockets = {} } :: any,
+		usingMesh = false,
+	}
+	mount(gadgetPose(id, held.fit), b)
+	if root == nil then
+		held.model:Destroy()
+		built = nil
+	end
 end
 
 function ViewmodelController.setVisible(on: boolean)
@@ -275,6 +355,11 @@ function ViewmodelController.fired(isAiming: boolean)
 	if d.fireMode == "Pump" then
 		actionLine = { start = now() + 0.1, duration = 0.42 }
 		task.delay(0.12, Sfx.play, "Pump")
+	elseif d.fireMode == "Semi" and d.rpm > 0 and d.rpm <= 60 then
+		-- Bolt action: the bolt works back and forward over most of the cycle.
+		local cycle = 60 / d.rpm
+		actionLine = { start = now() + 0.15, duration = math.min(0.7, cycle * 0.6) }
+		task.delay(0.2, Sfx.play, "Equip")
 	else
 		actionLine = { start = now(), duration = if d.category == "Sidearm" then 0.09 else 0.075 }
 	end
@@ -442,7 +527,8 @@ function ViewmodelController.step(dt: number, ctx: Context)
 	stepSpring(recoilRot, dt)
 
 	-- Hip and ADS. ADS lines the Sight socket up with the screen centre.
-	local hip = CFrame.new(d.hipOffset * scale) * CFrame.Angles(0, math.rad(if melee then 0 else Config.Viewmodel.HipYawDegrees), 0)
+	local nudge: Vector3 = if melee then Config.Viewmodel.MeleeNudge else Config.Viewmodel.HipNudge
+	local hip = CFrame.new(d.hipOffset * scale + nudge) * CFrame.Angles(0, math.rad(if melee then 0 else Config.Viewmodel.HipYawDegrees), 0)
 	local pose = hip
 	local sight = b.sockets.Sight
 	if sight and not melee then

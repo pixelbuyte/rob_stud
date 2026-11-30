@@ -337,7 +337,11 @@ local function build(): Refs
 		Active = true,
 		ZIndex = 0,
 	}, gui)
-	local canvas = Kit.canvas(gui, CANVAS, { name = "Canvas" })
+	-- Large panel (EQUIPMENT_SPEC.md section 8): most of the screen on desktop, about 92% of a phone.
+	local canvas = Kit.canvas(gui, CANVAS, {
+		name = "Canvas",
+		fill = { width = Config.SessionFlow.PanelFillDesktop, compactWidth = Config.SessionFlow.PanelFillPhone },
+	})
 	local window = Kit.panel(canvas, UDim2.fromScale(1, 1), UDim2.new(), nil, { name = "Window" })
 
 	Kit.slash(window, { size = UDim2.fromOffset(24, 24), position = UDim2.fromOffset(EDGE, 22), anchor = Vector2.new(0, 0.5) })

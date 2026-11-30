@@ -1,0 +1,321 @@
+{
+ "id": "supply_kiosk",
+ "displayName": "Supply Kiosk",
+ "category": "hq",
+ "kind": "supply_kiosk",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 342,
+ "trisPerState": {
+  "State0_Default": 342
+ },
+ "bboxMin": [
+  -1.5,
+  -1.0,
+  0.0
+ ],
+ "bboxMax": [
+  1.5,
+  1.0,
+  6.4681
+ ],
+ "parts": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.5,
+    -1.0,
+    0.0
+   ],
+   "bboxMax": [
+    1.5,
+    1.0,
+    6.4681
+   ],
+   "tris": 268,
+   "material": "M_supply_kiosk",
+   "showIn": [],
+   "role": "static"
+  },
+  "Trim": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.3,
+    -0.9049,
+    0.5
+   ],
+   "bboxMax": [
+    1.3,
+    -0.0269,
+    5.8214
+   ],
+   "tris": 48,
+   "material": "M_supply_kiosk",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.3,
+    -1.0,
+    0.4
+   ],
+   "bboxMax": [
+    1.3,
+    -0.3651,
+    5.473
+   ],
+   "tris": 24,
+   "material": "M_supply_kiosk_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  },
+  "Screen_Shop": {
+   "pivot": [
+    0.0,
+    -0.62,
+    4.55
+   ],
+   "bboxMin": [
+    -0.95,
+    -0.8141,
+    3.8256
+   ],
+   "bboxMax": [
+    0.95,
+    -0.4259,
+    5.2744
+   ],
+   "tris": 2,
+   "material": "M_supply_kiosk_Screen",
+   "showIn": [
+    0
+   ],
+   "role": "screen",
+   "textured": false
+  }
+ },
+ "sockets": {
+  "PromptShop": [
+   0.0,
+   -4.0,
+   4.3
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   3.25
+  ],
+  "CameraShop": [
+   0.0,
+   -3.711,
+   5.3782
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Body",
+    "Trim",
+    "Glow",
+    "Screen_Shop"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.2
+     ],
+     "size": [
+      3.0,
+      2.0,
+      0.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.15,
+      2.0
+     ],
+     "size": [
+      2.3,
+      1.4,
+      3.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -0.4558,
+      4.506
+     ],
+     "size": [
+      2.4,
+      0.35,
+      2.0
+     ],
+     "rotation": [
+      -15.0,
+      -0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.1,
+      6.12
+     ],
+     "size": [
+      2.6,
+      0.3,
+      0.7
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "collide": false,
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Default",
+ "seed": 12202,
+ "sourceHash": "8ed254421c4b3033",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ]
+ },
+ "size": [
+  3.0,
+  2.0,
+  6.5
+ ],
+ "screens": {
+  "Screen_Shop": {
+   "center": [
+    0.0,
+    -0.62,
+    4.55
+   ],
+   "size": [
+    1.9,
+    1.5
+   ],
+   "normal": [
+    0.0,
+    -0.9659,
+    0.2588
+   ],
+   "up": [
+    0.0,
+    0.2588,
+    0.9659
+   ],
+   "right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    -15.0,
+    0.0,
+    0.0
+   ],
+   "rotationOrder": "XYZ",
+   "surfaceGuiFace": "Front",
+   "uv": "u 0..1 left to right, v 0..1 bottom to top, seen from the front"
+  }
+ },
+ "camera": {
+  "socket": "CameraShop",
+  "position": [
+   0.0,
+   -3.711,
+   5.3782
+  ],
+  "lookAt": [
+   0.0,
+   -0.62,
+   4.55
+  ],
+  "fov": 50
+ },
+ "prompts": {
+  "PromptShop": {
+   "screen": "Screen_Shop",
+   "label": "SHOP",
+   "action": "Shop"
+  }
+ }
+}

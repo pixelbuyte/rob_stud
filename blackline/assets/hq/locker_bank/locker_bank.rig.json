@@ -1,0 +1,396 @@
+{
+ "id": "locker_bank",
+ "displayName": "Locker Bank",
+ "category": "hq",
+ "kind": "locker_bank",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 896,
+ "trisPerState": {
+  "State0_Default": 896
+ },
+ "bboxMin": [
+  -3.0,
+  -1.19,
+  0.0
+ ],
+ "bboxMax": [
+  3.0,
+  1.0,
+  7.0
+ ],
+ "parts": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -3.0,
+    -1.0,
+    0.0
+   ],
+   "bboxMax": [
+    3.0,
+    1.0,
+    7.0
+   ],
+   "tris": 308,
+   "material": "M_locker_bank",
+   "showIn": [],
+   "role": "static"
+  },
+  "Trim": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -3.0,
+    -1.045,
+    0.48
+   ],
+   "bboxMax": [
+    3.0,
+    -0.995,
+    6.71
+   ],
+   "tris": 24,
+   "material": "M_locker_bank",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.8,
+    0.58,
+    6.53
+   ],
+   "bboxMax": [
+    2.8,
+    0.62,
+    6.57
+   ],
+   "tris": 36,
+   "material": "M_locker_bank_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  },
+  "Door_1": {
+   "pivot": [
+    -2.93,
+    -1.04,
+    0.55
+   ],
+   "bboxMin": [
+    -2.9886,
+    -1.19,
+    0.55
+   ],
+   "bboxMax": [
+    -1.07,
+    -1.0,
+    6.65
+   ],
+   "tris": 176,
+   "material": "M_locker_bank",
+   "showIn": [
+    0
+   ],
+   "role": "moving",
+   "attach": "Door_1"
+  },
+  "Door_2": {
+   "pivot": [
+    -0.93,
+    -1.04,
+    0.55
+   ],
+   "bboxMin": [
+    -0.9886,
+    -1.19,
+    0.55
+   ],
+   "bboxMax": [
+    0.93,
+    -1.0,
+    6.65
+   ],
+   "tris": 176,
+   "material": "M_locker_bank",
+   "showIn": [
+    0
+   ],
+   "role": "moving",
+   "attach": "Door_2"
+  },
+  "Door_3": {
+   "pivot": [
+    1.07,
+    -1.04,
+    0.55
+   ],
+   "bboxMin": [
+    1.0114,
+    -1.19,
+    0.55
+   ],
+   "bboxMax": [
+    2.93,
+    -1.0,
+    6.65
+   ],
+   "tris": 176,
+   "material": "M_locker_bank",
+   "showIn": [
+    0
+   ],
+   "role": "moving",
+   "attach": "Door_3"
+  }
+ },
+ "sockets": {
+  "PromptLocker1": [
+   -2.0,
+   -4.0,
+   4.3
+  ],
+  "PromptLocker2": [
+   0.0,
+   -4.0,
+   4.3
+  ],
+  "PromptLocker3": [
+   2.0,
+   -4.0,
+   4.3
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   3.5
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Body",
+    "Trim",
+    "Glow",
+    "Door_1",
+    "Door_2",
+    "Door_3"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.06,
+      3.5
+     ],
+     "size": [
+      6.0,
+      1.88,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -2.0,
+      -1.04,
+      3.6
+     ],
+     "size": [
+      1.86,
+      0.1,
+      6.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Door_1",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -1.04,
+      3.6
+     ],
+     "size": [
+      1.86,
+      0.1,
+      6.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Door_2",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      2.0,
+      -1.04,
+      3.6
+     ],
+     "size": [
+      1.86,
+      0.1,
+      6.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Door_3",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Default",
+ "seed": 12404,
+ "sourceHash": "0dc54c0f3da44f6b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ]
+ },
+ "size": [
+  6.0,
+  2.0,
+  7.0
+ ],
+ "doors": {
+  "Door_1": {
+   "pivot": [
+    -2.93,
+    -1.04,
+    0.55
+   ],
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "openAngle": 110,
+   "openSeconds": 0.5,
+   "closeSeconds": 0.4,
+   "hingeTop": [
+    -2.93,
+    -1.04,
+    6.05
+   ],
+   "hingeBottom": [
+    -2.93,
+    -1.04,
+    1.15
+   ]
+  },
+  "Door_2": {
+   "pivot": [
+    -0.93,
+    -1.04,
+    0.55
+   ],
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "openAngle": 110,
+   "openSeconds": 0.5,
+   "closeSeconds": 0.4,
+   "hingeTop": [
+    -0.93,
+    -1.04,
+    6.05
+   ],
+   "hingeBottom": [
+    -0.93,
+    -1.04,
+    1.15
+   ]
+  },
+  "Door_3": {
+   "pivot": [
+    1.07,
+    -1.04,
+    0.55
+   ],
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "openAngle": 110,
+   "openSeconds": 0.5,
+   "closeSeconds": 0.4,
+   "hingeTop": [
+    1.07,
+    -1.04,
+    6.05
+   ],
+   "hingeBottom": [
+    1.07,
+    -1.04,
+    1.15
+   ]
+  }
+ },
+ "note": "doors hinge on their left edge seen from the front; positive angle about -Z swings them outwards"
+}

@@ -16,11 +16,15 @@ The sync tool ignores this file and `rig_to_luau.mjs` (it only syncs `.luau`).
 | | `ElectricalService` | Switch groups, broken and flickering lamps, emergency light when a group goes dark |
 | | `PhysicsPropService` | Awake-prop budget, velocity clamps, sleep or anchor, server network ownership |
 | | `EnvironmentResetService` | Full in-place restore at match end |
+| | `HazardService` | Industrial kit blocks: barrel explosions (+ chain, fire, `Environment.Exploded`), gas valve vents, fuse-box circuits, shelf boxes that become physics props |
 | | `RollingDoorService` | Roll-up loading doors built from parts: prompts on both sides, occupancy-safe closing |
 | | `MapPlacer` | Per-arena placements from `Maps/<ArenaId>.luau` (`Environment.placeForArena`), validation |
 | | `EnvDev` | Studio harness: `buildTestRoom()`, `selfTest()`, `mapTest()`, `damage()`, `breachAll()`, `reset()` |
 | `src/shared/Environment/Maps` | `Blacksite` | 6 warehouse partitions, 2 loading doors, a glazed security office with 2 windows (layout space) |
+| | `District09` | 4 brick partitions (hero-alley chicane, parking lot), 3 brick doorways with wooden doors across building gaps |
+| | `Frostline` | Glazed lab office in A_Research (plaster partition + 1 window), plaster baffle in Central Ops |
 | `src/client/Environment` | `EnvClient` | Debris, shards, sparks, door swings, lamp flicker, alarm beacons, quality presets, prompt keys |
+| | `HazardFx` | Explosion VFX, barrel fires, gas vent jets, valve debris (from EnvFx and the Burning / Venting attributes) |
 | | `SurfaceImpact` | Pooled impact puffs, chips, sparks, marks (ring buffer) and sounds for each material |
 
 ## Rules the code keeps

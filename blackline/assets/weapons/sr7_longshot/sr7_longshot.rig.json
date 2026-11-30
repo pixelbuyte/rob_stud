@@ -1,0 +1,231 @@
+{
+  "id": "sr7_longshot",
+  "displayName": "SR-7 Longshot",
+  "category": "weapons",
+  "kind": "sniper",
+  "contract": 1,
+  "trisTotal": 1902,
+  "bboxMin": [
+    -0.3795,
+    -3.3,
+    -0.46
+  ],
+  "bboxMax": [
+    0.207,
+    1.22,
+    1.33
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.207,
+        -3.3,
+        -0.46
+      ],
+      "bboxMax": [
+        0.207,
+        1.22,
+        1.33
+      ],
+      "tris": 1536,
+      "material": "M_SR7_Body"
+    },
+    "Mag": {
+      "pivot": [
+        0.0,
+        -0.67,
+        0.16
+      ],
+      "bboxMin": [
+        -0.115,
+        -0.79,
+        -0.26
+      ],
+      "bboxMax": [
+        0.115,
+        -0.55,
+        0.16
+      ],
+      "tris": 100,
+      "material": "M_SR7_Body"
+    },
+    "Bolt": {
+      "pivot": [
+        0.0,
+        0.15,
+        0.585
+      ],
+      "bboxMin": [
+        -0.3795,
+        -0.35,
+        0.515
+      ],
+      "bboxMax": [
+        0.0805,
+        0.25,
+        0.655
+      ],
+      "tris": 132,
+      "material": "M_SR7_Body"
+    },
+    "Trigger": {
+      "pivot": [
+        0.0,
+        -0.315,
+        0.1
+      ],
+      "bboxMin": [
+        -0.0345,
+        -0.3491,
+        0.0119
+      ],
+      "bboxMax": [
+        0.0345,
+        -0.2919,
+        0.1
+      ],
+      "tris": 44,
+      "material": "M_SR7_Body"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.196,
+        -1.263,
+        0.3
+      ],
+      "bboxMax": [
+        0.196,
+        0.98,
+        1.047
+      ],
+      "tris": 90,
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Support": [
+      0.0,
+      -1.3,
+      0.18
+    ],
+    "Muzzle": [
+      0.0,
+      -3.3,
+      0.46
+    ],
+    "Sight": [
+      0.0,
+      0.42,
+      1.12
+    ],
+    "MagWell": [
+      0.0,
+      -0.67,
+      0.16
+    ],
+    "Eject": [
+      -0.1955,
+      -0.05,
+      0.6
+    ],
+    "Charm": [
+      0.0,
+      -1.96,
+      0.3
+    ],
+    "Back": [
+      0.0,
+      -0.9,
+      0.5
+    ]
+  },
+  "palette": {
+    "primary": [
+      30,
+      31,
+      34
+    ],
+    "secondary": [
+      196,
+      166,
+      118
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/sr7_longshot_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    },
+    {
+      "tier": "rare",
+      "file": "skins/sr7_longshot_rare.png",
+      "glowColor": [
+        90,
+        200,
+        255
+      ]
+    }
+  ],
+  "sight": {
+    "kind": "scope",
+    "line": {
+      "fromY": 2.22,
+      "toY": -4.3
+    },
+    "crossings": [],
+    "crossingsMoved": [],
+    "clearance": {
+      "distance": 0.073,
+      "part": "Glow",
+      "y": 0.25
+    },
+    "endOn": "hole",
+    "window": {
+      "width": 0.242,
+      "height": 0.17,
+      "offX": -0.0005,
+      "offZ": 0.0,
+      "open": 1.0
+    },
+    "opening": {
+      "left": 0.1207,
+      "right": 0.1207,
+      "up": 0.085,
+      "down": 0.085
+    },
+    "frameY": [
+      -1.15,
+      0.52
+    ]
+  },
+  "notes": "Body, Mag, Bolt and Trigger share one material (M_SR7_Body) and one 1024 atlas; Glow has its own. Bolt action: the Bolt's pivot is on its own axis at the handle's station. To cycle it, turn it +60 degrees about Blender +Y through the pivot (the handle on the right, -X, side comes up; in Roblox axes that is +60 degrees about +Z), then slide it back along Blender +Y (Roblox +Z) by up to 0.26; reverse to close. The build checks it clears the Body through the whole lift and travel. Support is the palm's contact point on the underside of the forend, on the centre line and 0.02 inside the surface. Sight is on the scope tube's centre line, inside the eyepiece; the tube is open end to end, so nothing crosses the ADS line. Glow includes a strip on the tube floor, 0.073 under the line. The Mag is a short box ahead of the trigger guard and rocks forward when it drops (negative rotation about X). The bipod is folded under the barrel and is part of the Body (it does not deploy). All X dimensions carry a 1.15 width factor."
+}

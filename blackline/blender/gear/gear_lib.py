@@ -728,7 +728,7 @@ class Asset:
         if spec.get("rig_extra"):
             rig.update(spec["rig_extra"])
         path = self.out / f"{self.id}.rig.json"
-        path.write_text(json.dumps(rig, indent=2))
+        path.write_text(json.dumps(rig, indent=2), newline="\n")   # LF, like the committed files
         log(f"rig.json: {total} tris, parts {list(parts)}")
         self.rig = rig
         return rig
@@ -882,7 +882,14 @@ def cam_look(scene, coll, name, loc, target, up=(0, 0, 1), lens=50, ortho=None):
 def do_render(scene, cam, path):
     scene.camera = cam
     scene.render.filepath = str(path)
-    bpy.ops.render.render(write_still=True)
+    try:
+        bpy.ops.render.render(write_still=True)
+    except RuntimeError as e:  # the machine is shared: OIDN can run out of memory. Retry once without denoising.
+        log(f"render {Path(path).name} failed ({e}); retrying without the denoiser")
+        was = scene.cycles.use_denoising
+        scene.cycles.use_denoising = False
+        bpy.ops.render.render(write_still=True)
+        scene.cycles.use_denoising = was
     log(f"render {Path(path).name}")
 
 

@@ -6,7 +6,10 @@
 --   Opening / unset    Opening    OpeningScreen               "Opening" (scriptable at OpeningCamera)
 --   HQ, Queued         HQ         HQScreen                    "HQ" (default third person, mouse free)
 --   Voting             Voting     Controllers.VoteController * "HQ"
---   Briefing           Briefing   Screens.BriefingScreen *    "HQ"
+--   Briefing           Briefing   Screens.TeamSelectScreen *  spectator view over the live arena
+--                                 (the team picker with the slim loadout strip; it drives the camera
+--                                 and blur itself and FlowController always calls its cleanup()
+--                                 when the view is anything else). BriefingScreen is the fallback.
 --   InMatch            Match      combat UI only              "Match" (locked first person) / "Drone"
 --   Results            Results    Screens.ResultsScreen *     "HQ"
 --   (* other agents' screens, loaded only if present; each returns { show, hide, isOpen? })
@@ -18,9 +21,11 @@
 -- BlacklineControls, BlacklineGadgetFx) are enabled only in the match view. The Roblox touch
 -- thumbstick is on in HQ (the player walks with the default controls), off on the full-screen
 -- menus, and left to ControlsController in the match.
--- FlowNotice("OpenMenu", "Deploy" | "Loadout") from the HQ command table opens the matchmaking
--- panel or the loadout; every other FlowNotice shows as a toast (kinds ending in "Error" in red,
--- SettingsSaved stays quiet because the settings screen shows it).
+-- FlowNotice("OpenMenu", action) from the HQ prompts opens a menu: "Deploy" the matchmaking panel,
+-- "Loadout" / "Locker" the loadout, "Armory" the shop's Armory (ShopScreen.open("Armory")), "Shop"
+-- the shop, "Daily" daily supplies, "Leaderboards" the leaderboards. Every other FlowNotice shows as
+-- a toast (kinds ending in "Error" in red, "Reward" such as "+20 CR" in green, SettingsSaved stays
+-- quiet because the settings screen shows it).
 -- It also starts HQPromptHelper (the command-table prompt facing check) and applies
 -- Setting_masterVolume to every sound through the BlacklineMaster SoundGroup.
 
@@ -68,7 +73,10 @@ local SESSION_SCREENS: { [string]: { ScreenSource } } = {
 		{ folder = ScreensFolder, module = "VoteScreen" },
 		{ folder = script.Parent, module = "VoteController" },
 	},
-	Briefing = { { folder = ScreensFolder, module = "BriefingScreen" } },
+	Briefing = {
+		{ folder = ScreensFolder, module = "TeamSelectScreen" },
+		{ folder = ScreensFolder, module = "BriefingScreen" },
+	},
 	Results = { { folder = ScreensFolder, module = "ResultsScreen" } },
 }
 local SESSION_VIEWS = { "Voting", "Briefing", "Results" }
@@ -151,6 +159,34 @@ local function sessionScreen(view: string): Screen?
 	warn(string.format("[Flow] %s is not a usable screen: %s", name, if ok then "no show/hide" else tostring(result)))
 	sessionScreens[view] = false
 	return nil
+end
+
+-- The team picker owns a spectator camera and a blur; whatever happens, they go away when the view
+-- is no longer the briefing (round reset, leaving, deploy, death).
+local function cleanupPicker()
+	local module = ScreensFolder:FindFirstChild("TeamSelectScreen")
+	if module == nil or not module:IsA("ModuleScript") then
+		return
+	end
+	local ok, picker = pcall(require, module)
+	if ok and typeof(picker) == "table" and typeof(picker.cleanup) == "function" then
+		safeCall(picker.cleanup, "TeamSelectScreen.cleanup")
+	end
+end
+
+-- Leaderboards screen (Screens/LeaderboardsScreen), loaded on first use.
+local function openLeaderboards()
+	local module = ScreensFolder:FindFirstChild("LeaderboardsScreen")
+	if module == nil or not module:IsA("ModuleScript") then
+		Kit.toast("LEADERBOARDS ARE NOT AVAILABLE YET", { tone = "muted" })
+		return
+	end
+	local ok, screen = pcall(require, module)
+	if ok and typeof(screen) == "table" and typeof(screen.open) == "function" then
+		safeCall(screen.open, "LeaderboardsScreen.open")
+	else
+		warn("[Flow] LeaderboardsScreen did not load: " .. tostring(screen))
+	end
 end
 
 local function hideScreen(screen: Screen, label: string)
@@ -239,6 +275,9 @@ local function apply(view: View, force: boolean?)
 	setCombatUi(view == "Match")
 	applyTouchControls()
 	CameraController.setMode(cameraModeFor(view))
+	if view ~= "Briefing" then
+		cleanupPicker()
+	end
 
 	-- Own screens first (they never yield).
 	if view ~= "Opening" then
@@ -300,8 +339,16 @@ local function onNotice(kind: any, text: any)
 		end
 		if text == "Deploy" then
 			HQScreen.focusDeploy()
-		elseif text == "Loadout" then
+		elseif text == "Loadout" or text == "Locker" then
 			HQScreen.openLoadout("HQ")
+		elseif text == "Armory" then
+			HQScreen.openShop("Armory")
+		elseif text == "Shop" then
+			HQScreen.openShop("Shop")
+		elseif text == "Daily" then
+			HQScreen.openShop("Daily")
+		elseif text == "Leaderboards" then
+			openLeaderboards()
 		end
 		return
 	end
@@ -399,6 +446,9 @@ function FlowController.start()
 			local view = current
 			if view then
 				CameraController.setMode(cameraModeFor(view))
+				if view ~= "Briefing" then
+					cleanupPicker()
+				end
 			end
 			applyTouchControls()
 		end)

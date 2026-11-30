@@ -24,3 +24,4 @@ blackline/**/out/
 # Python caches
 __pycache__/
 *.pyc
+blackline/import_staging/

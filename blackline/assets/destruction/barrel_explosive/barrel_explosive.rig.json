@@ -1,0 +1,521 @@
+{
+ "id": "barrel_explosive",
+ "displayName": "Explosive Barrel",
+ "category": "destruction",
+ "kind": "hazard",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "metal",
+ "trisTotal": 1464,
+ "trisPerState": {
+  "State0_Intact": 520,
+  "State1_Dented": 520,
+  "State2_Ruptured": 266
+ },
+ "bboxMin": [
+  -1.2731,
+  -1.7566,
+  0.0
+ ],
+ "bboxMax": [
+  1.3097,
+  1.7555,
+  2.85
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -0.9208,
+    -0.935,
+    0.0
+   ],
+   "bboxMax": [
+    0.9208,
+    0.935,
+    2.85
+   ],
+   "tris": 520,
+   "material": "M_barrel_explosive",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  },
+  "State1_Dented": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -0.9208,
+    -0.9065,
+    0.0
+   ],
+   "bboxMax": [
+    0.9208,
+    0.935,
+    2.85
+   ],
+   "tris": 520,
+   "material": "M_barrel_explosive",
+   "showIn": [
+    1
+   ],
+   "role": "state"
+  },
+  "State2_Ruptured": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.2731,
+    -1.7566,
+    0.0
+   ],
+   "bboxMax": [
+    1.3097,
+    1.7555,
+    1.5347
+   ],
+   "tris": 266,
+   "material": "M_barrel_explosive",
+   "showIn": [
+    2
+   ],
+   "role": "state"
+  },
+  "Debris_01": {
+   "pivot": [
+    -0.0,
+    0.0,
+    2.79
+   ],
+   "bboxMin": [
+    -0.8469,
+    -0.86,
+    2.76
+   ],
+   "bboxMax": [
+    0.8469,
+    0.86,
+    2.82
+   ],
+   "tris": 68,
+   "material": "M_barrel_explosive",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    0.8942,
+    -0.1335,
+    1.5086
+   ],
+   "bboxMin": [
+    0.8156,
+    -0.3826,
+    1.2098
+   ],
+   "bboxMax": [
+    0.9454,
+    0.1604,
+    1.776
+   ],
+   "tris": 18,
+   "material": "M_barrel_explosive",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_03": {
+   "pivot": [
+    -0.6252,
+    -0.6513,
+    2.0858
+   ],
+   "bboxMin": [
+    -0.8401,
+    -0.8441,
+    1.8201
+   ],
+   "bboxMax": [
+    -0.3869,
+    -0.4337,
+    2.3902
+   ],
+   "tris": 18,
+   "material": "M_barrel_explosive",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_04": {
+   "pivot": [
+    -0.1042,
+    0.8893,
+    1.5209
+   ],
+   "bboxMin": [
+    -0.396,
+    0.8128,
+    1.2602
+   ],
+   "bboxMax": [
+    0.2153,
+    0.9435,
+    1.8005
+   ],
+   "tris": 18,
+   "material": "M_barrel_explosive",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_05": {
+   "pivot": [
+    -0.7135,
+    0.5469,
+    1.8178
+   ],
+   "bboxMin": [
+    -0.8944,
+    0.279,
+    1.5424
+   ],
+   "bboxMax": [
+    -0.4997,
+    0.7869,
+    2.1376
+   ],
+   "tris": 18,
+   "material": "M_barrel_explosive",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_06": {
+   "pivot": [
+    -0.6907,
+    0.574,
+    1.9206
+   ],
+   "bboxMin": [
+    -0.8832,
+    0.35,
+    1.6024
+   ],
+   "bboxMax": [
+    -0.4798,
+    0.8017,
+    2.1829
+   ],
+   "tris": 18,
+   "material": "M_barrel_explosive",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   1.4
+  ],
+  "Explosion": [
+   0.0,
+   0.0,
+   1.2
+  ],
+  "Fire": [
+   0.0,
+   0.0,
+   1.1
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact"
+   ],
+   "durability": 40,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.4
+     ],
+     "size": [
+      1.692,
+      1.692,
+      2.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.4
+     ],
+     "size": [
+      1.692,
+      1.692,
+      2.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      45.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "metal_hit"
+  },
+  {
+   "name": "State1_Dented",
+   "index": 1,
+   "label": "Dented",
+   "parts": [
+    "State1_Dented"
+   ],
+   "durability": 40,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.4
+     ],
+     "size": [
+      1.692,
+      1.692,
+      2.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.4
+     ],
+     "size": [
+      1.692,
+      1.692,
+      2.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      45.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "metal_hit"
+  },
+  {
+   "name": "State2_Ruptured",
+   "index": 2,
+   "label": "Ruptured",
+   "parts": [
+    "State2_Ruptured"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.6
+     ],
+     "size": [
+      1.88,
+      1.88,
+      1.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.6
+     ],
+     "size": [
+      1.88,
+      1.88,
+      1.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      45.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_01",
+    "Debris_02",
+    "Debris_03",
+    "Debris_04",
+    "Debris_05",
+    "Debris_06"
+   ],
+   "effect": "explosion"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    -0.0,
+    0.0,
+    2.79
+   ],
+   "size": [
+    1.6939,
+    1.72,
+    0.06
+   ],
+   "tris": 68,
+   "mass": 0.105
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    0.8942,
+    -0.1335,
+    1.5086
+   ],
+   "size": [
+    0.1298,
+    0.543,
+    0.5662
+   ],
+   "tris": 18,
+   "mass": 0.024
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    -0.6252,
+    -0.6513,
+    2.0858
+   ],
+   "size": [
+    0.4533,
+    0.4104,
+    0.5701
+   ],
+   "tris": 18,
+   "mass": 0.064
+  },
+  {
+   "name": "Debris_04",
+   "offset": [
+    -0.1042,
+    0.8893,
+    1.5209
+   ],
+   "size": [
+    0.6113,
+    0.1307,
+    0.5403
+   ],
+   "tris": 18,
+   "mass": 0.026
+  },
+  {
+   "name": "Debris_05",
+   "offset": [
+    -0.7135,
+    0.5469,
+    1.8178
+   ],
+   "size": [
+    0.3947,
+    0.5079,
+    0.5952
+   ],
+   "tris": 18,
+   "mass": 0.072
+  },
+  {
+   "name": "Debris_06",
+   "offset": [
+    -0.6907,
+    0.574,
+    1.9206
+   ],
+   "size": [
+    0.4033,
+    0.4516,
+    0.5805
+   ],
+   "tris": 18,
+   "mass": 0.063
+  }
+ ],
+ "staticCollision": [],
+ "maxDurability": 80,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 8101,
+ "sourceHash": "b167af411f564b12",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  1.8,
+  1.8,
+  2.8
+ ],
+ "explosion": {
+  "radius": 14,
+  "damage": 70,
+  "falloff": "linear",
+  "socket": "Explosion",
+  "triggerState": "State2_Ruptured",
+  "chainReaction": true,
+  "fireSeconds": 6,
+  "note": "game-side VFX + radial damage when the barrel reaches Ruptured"
+ }
+}

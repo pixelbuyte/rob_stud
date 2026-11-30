@@ -8,6 +8,9 @@
 --   Flicker  damaged past EnvConfig.Electrical.FlickerBelow: clients flicker it locally (cosmetic only)
 -- When every lamp of a group is dark (switched off or broken), the group's EnvAlarm models glow as emergency lights
 -- (attribute Emergency = true), so a room never goes fully black (brief ENV 08: keep accessible visibility).
+-- Fuse boxes (kit.electrical, driven by HazardService) feed lamps on their circuit: the panel's Circuit attribute (or
+-- Group) matched against each lamp's Circuit / Group, or, when the panel has neither, every lamp within its radius.
+-- A damaged panel makes its lamps flicker (PanelFlicker); a destroyed one cuts them (PanelDead) until reset.
 
 local CollectionService = game:GetService("CollectionService")
 
@@ -25,6 +28,7 @@ local ElectricalService = {}
 
 type Lamp = { model: Model, light: Light, glow: { BasePart }, group: string }
 local lamps: { [Model]: Lamp } = {}
+local panelLevel: { [Model]: { [Model]: number } } = {} -- lamp -> { panel -> 0 ok / 1 flicker / 2 dead }
 
 local function groupOf(m: Instance): string
 	local g = m:GetAttribute("Group")
@@ -51,7 +55,7 @@ end
 
 local function refresh(l: Lamp)
 	local m = l.model
-	local on = m:GetAttribute("Powered") ~= false and m:GetAttribute("Broken") ~= true
+	local on = m:GetAttribute("Powered") ~= false and m:GetAttribute("Broken") ~= true and m:GetAttribute("PanelDead") ~= true
 	l.light.Enabled = on
 	for _, g in l.glow do
 		g.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
@@ -115,13 +119,73 @@ local function register(m: Model)
 		local d = m:GetAttribute("Durability") :: number?
 		local mx = m:GetAttribute("MaxDurability") :: number?
 		if d and mx and mx > 0 then
-			m:SetAttribute("Flicker", d / mx < E.FlickerBelow and m:GetAttribute("Broken") ~= true)
+			m:SetAttribute("Flicker", (d / mx < E.FlickerBelow or m:GetAttribute("PanelFlicker") == true)
+				and m:GetAttribute("Broken") ~= true)
 		end
 	end)
 	m.Destroying:Connect(function()
 		lamps[m] = nil
+		panelLevel[m] = nil
 	end)
 	refresh(l)
+end
+
+local function circuitOf(m: Instance, attr: string): string?
+	local c = m:GetAttribute(attr)
+	if type(c) == "string" and c ~= "" then
+		return c
+	end
+	local g = m:GetAttribute("Group")
+	return if type(g) == "string" and g ~= "" then g else nil
+end
+
+-- Lamps fed by a fuse box: same circuit, or within its radius when the panel has no circuit.
+function ElectricalService.lampsOnPanel(panel: Model): { Model }
+	local kit = EnvKit.get(panel:GetAttribute("KitId") :: any)
+	local el = kit and kit.electrical
+	local out = {}
+	if not el then
+		return out
+	end
+	local circuit = circuitOf(panel, el.circuitAttribute)
+	local centre = panel:GetPivot() * el.position
+	for m, l in lamps do
+		if circuit then
+			if circuitOf(m, el.circuitAttribute) == circuit then
+				table.insert(out, m)
+			end
+		elseif l.light.Parent and ((l.light.Parent :: Attachment).WorldPosition - centre).Magnitude <= el.radius then
+			table.insert(out, m)
+		end
+	end
+	return out
+end
+
+local function applyPanels(m: Model)
+	local worst = 0
+	for _, lvl in panelLevel[m] or {} do
+		worst = math.max(worst, lvl)
+	end
+	m:SetAttribute("PanelDead", worst >= 2)
+	m:SetAttribute("PanelFlicker", worst == 1)
+	m:SetAttribute("Flicker", worst == 1 and m:GetAttribute("Broken") ~= true)
+	local l = lamps[m]
+	if l then
+		refresh(l)
+	end
+end
+
+-- level: 0 = healthy, 1 = damaged (lamps flicker), 2 = destroyed (lamps dark). Called by HazardService.
+function ElectricalService.setPanel(panel: Model, level: number)
+	for _, m in ElectricalService.lampsOnPanel(panel) do
+		local t = panelLevel[m]
+		if not t then
+			t = {}
+			panelLevel[m] = t
+		end
+		t[panel] = if level > 0 then level else nil
+		applyPanels(m)
+	end
 end
 
 function ElectricalService.setGroupPower(group: string, on: boolean)
@@ -139,7 +203,10 @@ function ElectricalService.resetAll()
 		local def = s:GetAttribute("DefaultOn")
 		groups[groupOf(s)] = if def == nil then true else def == true
 	end
+	table.clear(panelLevel)
 	for _, l in lamps do
+		l.model:SetAttribute("PanelDead", false)
+		l.model:SetAttribute("PanelFlicker", false)
 		local p = groups[l.group]
 		l.model:SetAttribute("Powered", if p == nil then true else p)
 		l.model:SetAttribute("Broken", false)

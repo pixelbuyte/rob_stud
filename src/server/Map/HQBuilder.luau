@@ -34,6 +34,21 @@
 --   Center   Header, Title, Clock, Detail, Footer
 --   Deploy   Title, Status, Personal (Personal is left to each client: "SEARCHING 0:12")
 --   Loadout  Title, Equipped (left to each client: the local player's equipped primary)
+--
+-- Lighting (EQUIPMENT_SPEC.md section 8: the HQ was too dark). Local lights only, never Lighting:
+-- the ceiling lamps run brighter, and an "HQLighting" folder adds a ceiling wash (SurfaceLight),
+-- wall washes and a key light over the command table. A baked HQ gets the folder on ensure().
+--
+-- HQ props (folder "HQProps"), placed when their imported models exist in
+-- ReplicatedStorage.BlacklineAssets.HQ (a missing model is skipped, no stand-in):
+--   armory_rack   north wall, left    prompt HQAction "Armory" (opens the Armory)
+--   locker_bank   north wall, right   prompt HQAction "Locker" (opens the loadout)
+--   supply_kiosk  west wall           prompt HQAction "Shop"   (opens the shop; screen reads SHOP)
+--   supply_crate  east wall           prompt HQAction "Daily"  (daily supplies; HQBuilder.openCrateLid)
+-- Each is placed from its rig.json (blackline/assets/hq/<id>/<id>.rig.json; Blender (x, y, z) ->
+-- Roblox (-x, z, y)): pivot at the bounding box's bottom-centre (corrected on import like the
+-- command table), invisible collision boxes from the rig, one ProximityPrompt at the rig's prompt
+-- socket. Refs.allPrompts lists every HQ prompt (command table and props) for SessionSystem.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -52,7 +67,8 @@ export type Refs = {
 	spawns: { BasePart },
 	openingCamera: BasePart,
 	tableCamera: BasePart?,
-	prompts: { [string]: ProximityPrompt }, -- by action: "Deploy", "Loadout"
+	prompts: { [string]: ProximityPrompt }, -- command table prompts by action: "Deploy", "Loadout"
+	allPrompts: { ProximityPrompt }, -- every HQ prompt with an HQAction (table and props)
 	labels: { [string]: { [string]: TextLabel } }, -- screen -> label name -> label
 }
 
@@ -608,8 +624,8 @@ local function buildRoom(hq: Model)
 			local light = Instance.new("SpotLight")
 			light.Face = Enum.NormalId.Bottom
 			light.Angle = 110
-			light.Range = 40
-			light.Brightness = 2.2
+			light.Range = 52
+			light.Brightness = 3.2
 			light.Color = COLORS.LampLight
 			light.Shadows = x == 0
 			light.Parent = glow
@@ -702,6 +718,445 @@ local function buildSpawns(hq: Model)
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Lighting (local lights only)
+----------------------------------------------------------------------------------------------------
+
+local LIGHT = {
+	Warm = Color3.fromRGB(255, 226, 196),
+	LampBrightness = 3.2,
+	LampRange = 52,
+	WashBrightness = 1.4,
+	WashRange = 30,
+	WallBrightness = 1.2,
+	WallRange = 26,
+	KeyBrightness = 2.4,
+	KeyRange = 30,
+}
+
+local function lightAnchor(parent: Instance, name: string, cf: CFrame, size: Vector3?): Part
+	return block(parent, name, size or Vector3.new(0.2, 0.2, 0.2), cf, LIGHT.Warm, Enum.Material.SmoothPlastic, {
+		collide = false,
+		query = false,
+		transparency = 1,
+		shadow = false,
+	})
+end
+
+local function brightenLamps(hq: Model)
+	local lamps = hq:FindFirstChild("Lamps")
+	if lamps == nil then
+		return
+	end
+	for _, d in lamps:GetDescendants() do
+		if d:IsA("SpotLight") then
+			d.Brightness = math.max(d.Brightness, LIGHT.LampBrightness)
+			d.Range = math.max(d.Range, LIGHT.LampRange)
+		end
+	end
+end
+
+local function buildLighting(hq: Model)
+	if hq:FindFirstChild("HQLighting") then
+		return
+	end
+	local c = HQBuilder.CENTER
+	local w, d, h = ROOM.width, ROOM.depth, ROOM.height
+	local lights = folder(hq, "HQLighting")
+	-- Soft fill over the whole floor from just under the ceiling.
+	local wash = lightAnchor(lights, "CeilingWash", CFrame.new(c + Vector3.new(0, h - 2.6, 0)), Vector3.new(w - 6, 0.2, d - 6))
+	local surface = Instance.new("SurfaceLight")
+	surface.Face = Enum.NormalId.Bottom
+	surface.Angle = 90
+	surface.Range = LIGHT.WashRange
+	surface.Brightness = LIGHT.WashBrightness
+	surface.Color = LIGHT.Warm
+	surface.Shadows = false
+	surface.Parent = wash
+	-- Wall washes so the walls, lockers and props read from the spawn pads.
+	for _, x in { -30, -10, 10, 30 } do
+		for _, z in { -d / 2 + 6, d / 2 - 6 } do
+			local point = Instance.new("PointLight")
+			point.Range = LIGHT.WallRange
+			point.Brightness = LIGHT.WallBrightness
+			point.Color = LIGHT.Warm
+			point.Shadows = false
+			point.Parent = lightAnchor(lights, "WallWash", CFrame.new(c + Vector3.new(x, 7, z)))
+		end
+	end
+	for _, z in { -20, 0, 20 } do
+		for _, x in { -w / 2 + 6, w / 2 - 6 } do
+			local point = Instance.new("PointLight")
+			point.Range = LIGHT.WallRange
+			point.Brightness = LIGHT.WallBrightness
+			point.Color = LIGHT.Warm
+			point.Shadows = false
+			point.Parent = lightAnchor(lights, "WallWash", CFrame.new(c + Vector3.new(x, 7, z)))
+		end
+	end
+	-- Key light on the command table.
+	local tableAt = c + TABLE_OFFSET
+	local key = Instance.new("SpotLight")
+	key.Face = Enum.NormalId.Front
+	key.Angle = 70
+	key.Range = LIGHT.KeyRange
+	key.Brightness = LIGHT.KeyBrightness
+	key.Color = LIGHT.Warm
+	key.Shadows = false
+	key.Parent = lightAnchor(lights, "TableKey", CFrame.lookAt(tableAt + Vector3.new(0, 16, -10), tableAt + Vector3.new(0, 2, 0)))
+end
+
+----------------------------------------------------------------------------------------------------
+-- HQ props (imported models only)
+----------------------------------------------------------------------------------------------------
+
+type PropBox = { c: Vector3, s: Vector3, r: Vector3? }
+type PropSpec = {
+	id: string,
+	action: string,
+	actionText: string,
+	objectText: string,
+	boundsMin: Vector3, -- Blender space
+	boundsMax: Vector3,
+	prompt: Vector3, -- Blender space socket
+	boxes: { PropBox },
+	glow: Vector3?, -- Blender space point for a cyan PointLight
+	screen: ScreenSpec?,
+	at: Vector3, -- offset from HQBuilder.CENTER (pivot = bottom-centre on the floor)
+	facing: Vector3, -- world direction the prop's front looks
+}
+
+-- From blackline/assets/hq/<id>/<id>.rig.json (sockets, bounds, "states"[1].collision).
+local PROPS: { PropSpec } = {
+	{
+		id = "armory_rack",
+		action = "Armory",
+		actionText = "Armory",
+		objectText = "Armory Rack",
+		boundsMin = Vector3.new(-4.0, -0.8, 0.0),
+		boundsMax = Vector3.new(4.0, 0.75, 7.0),
+		prompt = Vector3.new(0.0, -3.75, 4.3),
+		boxes = {
+			{ c = Vector3.new(0.0, 0.65, 3.5), s = Vector3.new(8.0, 0.2, 7.0) },
+			{ c = Vector3.new(0.0, 0.0, 0.6), s = Vector3.new(8.0, 1.5, 1.2) },
+			{ c = Vector3.new(0.0, -0.05, 6.7), s = Vector3.new(8.0, 1.4, 0.6) },
+			{ c = Vector3.new(-3.88, 0.0, 3.5), s = Vector3.new(0.24, 1.5, 7.0) },
+			{ c = Vector3.new(3.88, 0.0, 3.5), s = Vector3.new(0.24, 1.5, 7.0) },
+		},
+		glow = Vector3.new(0.0, -0.5, 6.3),
+		at = Vector3.new(-30, 0, ROOM.depth / 2 - 0.75 - 0.15),
+		facing = Vector3.new(0, 0, -1),
+	},
+	{
+		id = "locker_bank",
+		action = "Locker",
+		actionText = "Loadout",
+		objectText = "Locker Bank",
+		boundsMin = Vector3.new(-3.0, -1.19, 0.0),
+		boundsMax = Vector3.new(3.0, 1.0, 7.0),
+		prompt = Vector3.new(0.0, -4.0, 4.3),
+		boxes = {
+			{ c = Vector3.new(0.0, 0.06, 3.5), s = Vector3.new(6.0, 1.88, 7.0) },
+			{ c = Vector3.new(-2.0, -1.04, 3.6), s = Vector3.new(1.86, 0.1, 6.1) },
+			{ c = Vector3.new(0.0, -1.04, 3.6), s = Vector3.new(1.86, 0.1, 6.1) },
+			{ c = Vector3.new(2.0, -1.04, 3.6), s = Vector3.new(1.86, 0.1, 6.1) },
+		},
+		glow = Vector3.new(0.0, 0.6, 6.55),
+		at = Vector3.new(30, 0, ROOM.depth / 2 - 1.0 - 0.15),
+		facing = Vector3.new(0, 0, -1),
+	},
+	{
+		id = "supply_kiosk",
+		action = "Shop",
+		actionText = "Shop",
+		objectText = "Supply Kiosk",
+		boundsMin = Vector3.new(-1.5, -1.0, 0.0),
+		boundsMax = Vector3.new(1.5, 1.0, 6.4681),
+		prompt = Vector3.new(0.0, -4.0, 4.3),
+		boxes = {
+			{ c = Vector3.new(0.0, 0.0, 0.2), s = Vector3.new(3.0, 2.0, 0.4) },
+			{ c = Vector3.new(0.0, 0.15, 2.0), s = Vector3.new(2.3, 1.4, 3.2) },
+			{ c = Vector3.new(0.0, -0.4558, 4.506), s = Vector3.new(2.4, 0.35, 2.0), r = Vector3.new(-15, 0, 0) },
+		},
+		glow = Vector3.new(0.0, -0.7, 3.0),
+		screen = {
+			center = Vector3.new(0.0, -0.62, 4.55),
+			size = Vector2.new(1.9, 1.5),
+			normal = Vector3.new(0.0, -0.9659, 0.2588),
+			up = Vector3.new(0.0, 0.2588, 0.9659),
+			right = Vector3.new(1.0, 0.0, 0.0),
+		},
+		at = Vector3.new(-ROOM.width / 2 + 1.0 + 0.15, 0, -24),
+		facing = Vector3.new(1, 0, 0),
+	},
+	{
+		id = "supply_crate",
+		action = "Daily",
+		actionText = "Daily Supplies",
+		objectText = "Supply Crate",
+		boundsMin = Vector3.new(-1.6, -1.08, -0.01),
+		boundsMax = Vector3.new(1.6, 1.09, 2.015),
+		prompt = Vector3.new(0.0, -4.0, 2.5),
+		boxes = {
+			{ c = Vector3.new(0.0, 0.0, 0.79), s = Vector3.new(3.0, 2.0, 1.58) },
+			{ c = Vector3.new(0.0, 0.0, 1.79), s = Vector3.new(3.04, 2.04, 0.42) },
+		},
+		glow = Vector3.new(0.0, 0.0, 1.7),
+		at = Vector3.new(ROOM.width / 2 - 1.09 - 0.15, 0, -24),
+		facing = Vector3.new(-1, 0, 0),
+	},
+}
+-- supply_crate lid (rig "lid" block): hinge pivot, axis, angle and timings.
+local CRATE_LID = {
+	pivot = Vector3.new(0.0, 1.0, 1.58),
+	axis = Vector3.new(-1, 0, 0),
+	openAngle = 105,
+	openSeconds = 0.6,
+	closeSeconds = 0.4,
+}
+
+local function hqAsset(id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("BlacklineAssets")
+	local hq = if assets then assets:FindFirstChild("HQ") else nil
+	local source = if hq then hq:FindFirstChild(id) else nil
+	if source and source:IsA("Model") then
+		return source
+	end
+	return nil
+end
+
+-- Clones an imported model so its bottom-centre (from the rig bounds) sits on `pivot`.
+local function placeAsset(source: Model, name: string, parent: Instance, pivot: CFrame, boundsMin: Vector3, boundsMax: Vector3): Model
+	local model = source:Clone()
+	model.Name = name
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false -- the rig's collision boxes stand in
+			d.CanTouch = false
+			d.CanQuery = false
+		end
+	end
+	local measured = measuredBottomCentre(model)
+	if measured then
+		local a, b = conv(boundsMin), conv(boundsMax)
+		local lo, hi = a:Min(b), a:Max(b)
+		local expected = Vector3.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
+		local drift = measured - expected
+		if drift.Magnitude > PIVOT_TOLERANCE then
+			local corrected = model:GetPivot() * CFrame.new(drift)
+			local primary = model.PrimaryPart
+			if primary then
+				primary.PivotOffset = primary.CFrame:ToObjectSpace(corrected)
+			else
+				model.WorldPivot = corrected
+			end
+		end
+	end
+	model.Parent = parent
+	model:PivotTo(pivot)
+	return model
+end
+
+local function propBoxLocal(box: PropBox): (CFrame, Vector3)
+	return boxLocal({ name = "Box", c = box.c, s = box.s, r = box.r or Vector3.zero, collide = true })
+end
+
+local function buildPropScreen(holder: Model, pivot: CFrame, spec: ScreenSpec)
+	local carrier = block(holder, "Screen_Shop", Vector3.new(spec.size.X, spec.size.Y, CARRIER_THICKNESS), pivot * screenLocal(spec), COLORS.Screen, Enum.Material.SmoothPlastic, {
+		collide = false,
+		query = false,
+		transparency = 1,
+		shadow = false,
+	})
+	local _, root = surfaceGui(carrier, "Display", SCREEN_PIXELS_PER_STUD)
+	accentBar(root, COLORS.Orange, UDim2.fromScale(0, 0), UDim2.new(1, 0, 0, 5))
+	icon(root, "bullet", UDim2.fromScale(0.08, 0.14), UDim2.fromScale(0.26, 0.34))
+	label(root, "Title", "SHOP", UDim2.fromScale(0.38, 0.12), UDim2.fromScale(0.58, 0.38), { font = Enum.Font.GothamBlack })
+	label(root, "Status", "CREDITS ONLY", UDim2.fromScale(0.08, 0.6), UDim2.fromScale(0.86, 0.22), {
+		font = Enum.Font.GothamBold,
+		color = COLORS.Cyan,
+	})
+end
+
+local function buildProp(propsFolder: Instance, spec: PropSpec)
+	if propsFolder:FindFirstChild(spec.id) then
+		return -- already placed
+	end
+	local source = hqAsset(spec.id)
+	if source == nil then
+		return -- not imported yet: skipped, no stand-in
+	end
+	local c = HQBuilder.CENTER
+	local at = c + spec.at
+	local pivot = CFrame.lookAt(at, at + spec.facing)
+	local holder = Instance.new("Model")
+	holder.Name = spec.id
+	holder:SetAttribute("HQProp", spec.action)
+	local ok, err = pcall(placeAsset, source, "Mesh", holder, pivot, spec.boundsMin, spec.boundsMax)
+	if not ok then
+		warn("[Blackline HQ] could not place " .. spec.id .. ": " .. tostring(err))
+		holder:Destroy()
+		return
+	end
+	local collision = folder(holder, "Collision")
+	for _, box in spec.boxes do
+		local cf, size = propBoxLocal(box)
+		block(collision, "Box", size, pivot * cf, COLORS.Graphite, Enum.Material.Metal, {
+			collide = true,
+			query = true,
+			transparency = 1,
+			shadow = false,
+		})
+	end
+	local glowAt = spec.glow
+	if glowAt then
+		local light = Instance.new("PointLight")
+		light.Color = COLORS.Cyan
+		light.Range = 10
+		light.Brightness = 1.2
+		light.Shadows = false
+		light.Parent = block(holder, "Glow", Vector3.new(0.2, 0.2, 0.2), pivot * CFrame.new(conv(glowAt)), COLORS.Cyan, Enum.Material.SmoothPlastic, {
+			collide = false,
+			query = false,
+			transparency = 1,
+			shadow = false,
+		})
+	end
+	local screen = spec.screen
+	if screen then
+		buildPropScreen(holder, pivot, screen)
+	end
+	local anchor = block(holder, "PromptAnchor", Vector3.new(0.2, 0.2, 0.2), pivot, COLORS.Orange, Enum.Material.SmoothPlastic, {
+		collide = false,
+		query = false,
+		transparency = 1,
+		shadow = false,
+	})
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "Prompt" .. spec.action
+	attachment.Parent = anchor
+	attachment.WorldPosition = (pivot * CFrame.new(conv(spec.prompt))).Position
+	local p = Instance.new("ProximityPrompt")
+	p.Name = spec.action .. "Prompt"
+	p.ActionText = spec.actionText
+	p.ObjectText = spec.objectText
+	p.MaxActivationDistance = PROMPT_DISTANCE
+	p.RequiresLineOfSight = false
+	p.HoldDuration = 0
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX
+	p.Style = Enum.ProximityPromptStyle.Default
+	p:SetAttribute(HQBuilder.ACTION_ATTRIBUTE, spec.action)
+	p.Parent = attachment
+	holder.WorldPivot = pivot
+	holder.Parent = propsFolder
+end
+
+local function buildProps(hq: Model)
+	local existing = hq:FindFirstChild("HQProps")
+	local propsFolder: Instance = if existing then existing else folder(hq, "HQProps")
+	for _, spec in PROPS do
+		buildProp(propsFolder, spec)
+	end
+end
+
+-- Lighting and props, added to a fresh or a baked HQ (idempotent).
+local function ensureExtras(hq: Model)
+	brightenLamps(hq)
+	local okLights, lightErr = pcall(buildLighting, hq)
+	if not okLights then
+		warn("[Blackline HQ] lighting: " .. tostring(lightErr))
+	end
+	local okProps, propErr = pcall(buildProps, hq)
+	if not okProps then
+		warn("[Blackline HQ] props: " .. tostring(propErr))
+	end
+end
+
+-- Crate lid animation state (server-side, so everyone in HQ sees it).
+local lidToken = 0
+local lidOpenUntil = 0
+local lidAnimating = false
+
+local function lidParts(): ({ BasePart }, CFrame?, { [BasePart]: CFrame })
+	local hq = workspace:FindFirstChild(HQBuilder.NAME)
+	local props = if hq then hq:FindFirstChild("HQProps") else nil
+	local crate = if props then props:FindFirstChild("supply_crate") else nil
+	local mesh = if crate then crate:FindFirstChild("Mesh") else nil
+	local lid = if mesh then mesh:FindFirstChild("Lid", true) else nil
+	local parts: { BasePart } = {}
+	local closed: { [BasePart]: CFrame } = {}
+	if lid == nil or crate == nil or not crate:IsA("Model") then
+		return parts, nil, closed
+	end
+	if lid:IsA("BasePart") then
+		table.insert(parts, lid)
+	end
+	for _, d in lid:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+		end
+	end
+	for _, part in parts do
+		local stored = part:GetAttribute("ClosedCFrame")
+		closed[part] = if typeof(stored) == "CFrame" then stored else part.CFrame
+		if typeof(stored) ~= "CFrame" then
+			part:SetAttribute("ClosedCFrame", part.CFrame)
+		end
+	end
+	local hinge = (crate :: Model):GetPivot() * CFrame.new(conv(CRATE_LID.pivot))
+	return parts, hinge, closed
+end
+
+local function setLid(parts: { BasePart }, hinge: CFrame, closed: { [BasePart]: CFrame }, alpha: number)
+	local turn = CFrame.fromAxisAngle(conv(CRATE_LID.axis), math.rad(CRATE_LID.openAngle) * alpha)
+	local rel = hinge * turn * hinge:Inverse()
+	for _, part in parts do
+		local base = closed[part]
+		if base and part.Parent then
+			part.CFrame = rel * base
+		end
+	end
+end
+
+-- Daily supplies prompt: the crate lid lifts, holds and closes. Repeat triggers extend the hold.
+function HQBuilder.openCrateLid()
+	lidOpenUntil = os.clock() + Config.SessionFlow.CrateLidHoldSeconds
+	if lidAnimating then
+		return
+	end
+	local parts, hinge, closed = lidParts()
+	if hinge == nil or #parts == 0 then
+		return
+	end
+	local h: CFrame = hinge
+	lidAnimating = true
+	lidToken += 1
+	local token = lidToken
+	task.spawn(function()
+		local function sweep(from: number, to: number, seconds: number)
+			local started = os.clock()
+			while token == lidToken do
+				local t = math.clamp((os.clock() - started) / math.max(seconds, 0.01), 0, 1)
+				local eased = 1 - (1 - t) * (1 - t)
+				setLid(parts, h, closed, from + (to - from) * eased)
+				if t >= 1 then
+					break
+				end
+				task.wait()
+			end
+		end
+		sweep(0, 1, CRATE_LID.openSeconds)
+		while token == lidToken and os.clock() < lidOpenUntil do
+			task.wait(0.1)
+		end
+		sweep(1, 0, CRATE_LID.closeSeconds)
+		setLid(parts, h, closed, 0)
+		lidAnimating = false
+	end)
+end
+
+----------------------------------------------------------------------------------------------------
 -- Refs
 ----------------------------------------------------------------------------------------------------
 
@@ -727,11 +1182,16 @@ local function collect(hq: Model): Refs?
 	local opening = openingFound :: BasePart
 	local tableCamera = hq:FindFirstChild("TableCamera")
 	local prompts: { [string]: ProximityPrompt } = {}
+	local allPrompts: { ProximityPrompt } = {}
+	local tableModel = hq:FindFirstChild("CommandTable")
 	for _, d in hq:GetDescendants() do
 		if d:IsA("ProximityPrompt") then
 			local action = d:GetAttribute(HQBuilder.ACTION_ATTRIBUTE)
 			if typeof(action) == "string" then
-				prompts[action] = d
+				table.insert(allPrompts, d)
+				if tableModel and d:IsDescendantOf(tableModel) then
+					prompts[action] = d
+				end
 			end
 		end
 	end
@@ -757,6 +1217,7 @@ local function collect(hq: Model): Refs?
 		openingCamera = opening,
 		tableCamera = if tableCamera and tableCamera:IsA("BasePart") then tableCamera else nil,
 		prompts = prompts,
+		allPrompts = allPrompts,
 		labels = labels,
 	}
 end
@@ -796,6 +1257,7 @@ function HQBuilder.build(parent: Instance, opts: { replace: boolean? }?): Model
 	buildSpawns(hq)
 	marker(hq, "OpeningCamera", CFrame.lookAt(HQBuilder.CENTER + OPENING_FROM, HQBuilder.CENTER + OPENING_AT))
 	buildTable(hq)
+	ensureExtras(hq)
 	hq.WorldPivot = CFrame.new(HQBuilder.CENTER)
 	pcall(function()
 		-- Every client always has the whole HQ (opening camera, prompts) even with streaming on.
@@ -827,6 +1289,9 @@ function HQBuilder.ensure(): Refs
 		buildTable(hq)
 		refs = collect(hq)
 	end
+	-- A baked HQ gets the brighter lighting and any newly imported props.
+	ensureExtras(hq)
+	refs = collect(hq)
 	assert(refs, "[Blackline HQ] could not build the HQ")
 	cached = refs
 	return refs

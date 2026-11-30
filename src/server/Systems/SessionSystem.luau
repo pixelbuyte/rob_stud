@@ -1,40 +1,65 @@
 --!strict
--- BLACKLINE player flow, server side (docs/blackline/FLOW_SPEC.md, "Session model").
---   OPENING -> HQ -> (FIND MATCH) QUEUE -> MAP VOTE -> BRIEFING -> LIVE MATCH -> RESULTS -> HQ / QUEUE
+-- BLACKLINE player flow, server side (docs/blackline/FLOW_SPEC.md, "Session model", and
+-- EQUIPMENT_SPEC.md sections 6 and 7).
+--   OPENING -> HQ -> (FIND MATCH) QUEUE -> MAP VOTE -> TEAM PICK (briefing) -> LIVE MATCH -> RESULTS
 -- One HQ and at most one running session per server. This module owns every player's FlowState,
--- the queue, the session lifecycle and the results; VoteSystem, MatchSystem, StatsSystem and
--- RewardSystem do the work of each step.
+-- the queue, the session lifecycle and the results; VoteSystem, TeamSystem, MatchSystem,
+-- StatsSystem and RewardSystem do the work of each step.
 --
 -- Player attributes (server-set; clients read them)
 --   FlowState      "Opening" | "HQ" | "Queued" | "Voting" | "Briefing" | "InMatch" | "Results"
 --   QueuedAt       server time the player queued (only while Queued)
 --   BriefingReady  true once the player pressed READY in the briefing (cosmetic, shown to others)
+--   PickEndsAt     server time a player joining a running match must pick a team by (then the
+--                  smaller team is picked for them); nil during the briefing (SessionEndsAt counts)
 --
 -- Session state (attributes on ReplicatedStorage.CrosswireState)
 --   SessionPhase "Idle" | "Voting" | "Briefing" | "Match" | "Results"
 --   SessionId    increments per session        SessionArena   chosen arena id ("" when idle)
 --   SessionEndsAt server time the vote / briefing / results countdown ends (0 during the match)
 --   QueueCount   players Queued                 QueueNeeded    MatchSystem.minPlayers()
+--   QueueSoloAt  server time a short queue starts with bots (0 = no solo start pending; see below)
 --   ResultsEndsAt the results countdown end (same as SessionEndsAt while SessionPhase = Results)
+--   Team picker: TeamPickOpen, TeamCountTeal, TeamCountAmber, TeamCapacity (TeamSystem)
+--
+-- Briefing = team selection (EQUIPMENT_SPEC.md section 7): as soon as the vote is decided the arena
+-- goes live (MatchSystem.prepare) and every session player is in the team picker (FlowState
+-- "Briefing"; clients show the picker over the live map). TeamPick is validated by TeamSystem.
+-- When the countdown ends everyone still undecided joins the smaller team, the picks become teams,
+-- and the match deploys. Bots fill the teams afterwards (BotSystem tops each team up to its fill).
+-- Joining a running match: FIND MATCH (QueueJoin) while the session is in its briefing, or its
+-- match is still joinable (MatchSystem.joinable), with fewer than Config.Match.MaxPlayers players,
+-- puts the player straight into the session with FlowState "Briefing" and the picker. In the match
+-- phase their pick deploys them at once at their team spawn (stats and live rewards included);
+-- without a pick within Config.SessionFlow.JoinPickSeconds they join the smaller team. A joiner still
+-- picking when the match ends goes back to HQ (no results). Otherwise QueueJoin queues as before.
+--
+-- Solo start (Config.Session): a queue of Config.Match.MinPlayers starts a session at once. A
+-- shorter queue starts anyway, with bots filling both teams (MatchSystem's bot fill), once
+-- SoloStartSeconds have passed since the first queued player queued (or since the server went idle,
+-- whichever is later), and at once when every human in the server is already queued (a server with
+-- one player). Humans who queue later join the running match (canJoinRunning) or the next session.
 --
 -- Remotes (validated: rate limit first, then the player's FlowState; the remotes take no arguments)
 --   FlowEnterHQ    Opening -> HQ (respawned on an HQ pad)
---   QueueJoin      HQ or Results (PLAY AGAIN) -> Queued
+--   QueueJoin      HQ or Results (PLAY AGAIN) -> Queued, or into the running session (see above)
 --   QueueLeave     Queued -> HQ
 --   FlowReturnHQ   Results or Queued -> HQ; from Voting / Briefing / InMatch it leaves the session
---                  (removed from the vote, teams, stats and rewards) and respawns in HQ
+--                  (removed from the vote, picker, teams, stats and rewards) and respawns in HQ
 --   BriefingReady  Briefing: sets BriefingReady
 --   ResultsRequest resends the player's last Results payload (after a reconnect or reopen)
---   FlowNotice(kind, text) to clients: "OpenMenu" ("Deploy" | "Loadout", from the command table
---   prompts), "Info" (toasts) and "Error".
+--   FlowNotice(kind, text) to clients: "OpenMenu" (HQ prompts: "Deploy" | "Loadout" from the command
+--   table; "Armory" | "Shop" | "Daily" | "Locker" from the HQ props), "Info" (toasts), "Error".
 --
 -- Results payload (Net "Results"; the same table is resent on ResultsRequest):
 --   { sessionKey, sessionId, arena, arenaName, mode, outcome = "Victory" | "Defeat" | "Draw",
 --     winner, score = { Teal, Amber }, team, endsAt,
 --     players = { { name, team, kills, deaths, assists, captures, objectiveSeconds, isBot, userId? } },
---     you = { kills, deaths, assists, captures, objectiveSeconds, xp, credits, levelBefore, levelAfter } }
+--     you = { kills, deaths, assists, captures, objectiveSeconds, xp, credits, levelBefore, levelAfter },
+--     earnings = { lines = { { label, count, credits, text } }, total, walletAfter } }
 --
--- Dev hooks (DevCommands): devQueue, devSkip, devSetTimeLeft, devForceArena, describe.
+-- Dev hooks (DevCommands): devQueue, devJoin, devTeam, devSkip, devSetTimeLeft, devForceArena,
+-- devReaward, describe.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +69,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Util.Signal)
 local State = require(Shared.State)
+local Types = require(Shared.Types)
 local HQBuilder = require(script.Parent.Parent.Map.HQBuilder)
 local ArenaSystem = require(script.Parent.ArenaSystem)
 local MatchSystem = require(script.Parent.MatchSystem)
@@ -68,7 +94,17 @@ local SessionSystem = {}
 SessionSystem.FlowChanged = Signal.new() -- (player: Player, newState: FlowState, oldState: string?)
 
 local FLOW_ATTR = "FlowState"
+local PICK_ENDS_ATTR = "PickEndsAt"
 local IN_SESSION: { [string]: boolean } = { Voting = true, Briefing = true, InMatch = true }
+-- HQ ProximityPrompt actions relayed as FlowNotice("OpenMenu", action).
+local PROMPT_ACTIONS: { [string]: boolean } = {
+	Deploy = true,
+	Loadout = true,
+	Armory = true,
+	Shop = true,
+	Daily = true,
+	Locker = true,
+}
 
 -- Anti-spam, not tuning: a person pressing buttons never gets near this.
 local RATE_WINDOW = 1 -- seconds
@@ -81,6 +117,9 @@ local LOOP_SECONDS = 0.25
 -- winner banner before the results screen takes over.
 local FlowConfig: any = Config.Flow
 local RESULTS_DELAY: number = if typeof(FlowConfig.ResultsDelaySeconds) == "number" then FlowConfig.ResultsDelaySeconds else 3
+local JOIN_PICK_SECONDS: number = Config.SessionFlow.JoinPickSeconds
+local SOLO_START: boolean = Config.Session.SoloStart == true
+local SOLO_START_SECONDS: number = math.max(0, Config.Session.SoloStartSeconds)
 
 -- ResultsEndsAt is in State.Key now; the widened setter is kept so this file does not depend on it.
 local setStateLoose: (string, any) -> () = State.set :: any
@@ -88,6 +127,7 @@ local setStateLoose: (string, any) -> () = State.set :: any
 local queue: { Player } = {}
 local session: Session? = nil
 local sessionCount = 0
+local idleSince = 0 -- server time the last session finished (the solo countdown starts no earlier)
 local results: { [Player]: any } = {}
 local windows: { [Player]: { count: number, startedAt: number } } = {}
 local lastResultsRequest: { [Player]: number } = {}
@@ -124,9 +164,38 @@ local function notice(player: Player, kind: string, text: string)
 	end
 end
 
+-- Solo start: the server time a queue shorter than MatchSystem.minPlayers() starts with bots (a
+-- time already past means now), or nil when it does not apply (a session is running, the queue is
+-- empty or already long enough, solo start or bots are off).
+local function soloStartAt(): number?
+	if not SOLO_START or session ~= nil or #queue == 0 or #queue >= MatchSystem.minPlayers() then
+		return nil
+	end
+	if not Config.Bots.Enabled or MatchSystem.botFill() <= 0 then
+		return nil
+	end
+	local earliest = math.huge
+	for _, player in queue do
+		local at = player:GetAttribute("QueuedAt")
+		if typeof(at) == "number" and at == at and at < earliest then
+			earliest = at
+		end
+	end
+	if earliest == math.huge then
+		earliest = State.now()
+	end
+	local from = math.max(earliest, idleSince)
+	-- Nobody else can queue: every human in the server is in the queue already.
+	if #Players:GetPlayers() <= #queue then
+		return from
+	end
+	return from + SOLO_START_SECONDS
+end
+
 local function publishQueue()
 	State.set("QueueCount", #queue)
 	State.set("QueueNeeded", MatchSystem.minPlayers())
+	setStateLoose("QueueSoloAt", soloStartAt() or 0)
 end
 
 local function setFlow(player: Player, state: FlowState)
@@ -140,6 +209,7 @@ local function setFlow(player: Player, state: FlowState)
 	end
 	if state ~= "Briefing" then
 		player:SetAttribute("BriefingReady", nil)
+		player:SetAttribute(PICK_ENDS_ATTR, nil)
 	end
 	-- Leaving the arena empties the hands at once (the respawn in HQ would do it a moment later).
 	-- Also covers a first life that spawned before FlowState existed (Studio counts nil as armed).
@@ -228,9 +298,39 @@ local function arenaMode(arenaId: string): string
 	return ArenaSystem.mode()
 end
 
+local function numberOr(value: any, fallback: number): number
+	if typeof(value) == "number" and value == value then
+		return value
+	end
+	return fallback
+end
+
 ----------------------------------------------------------------------------------------------------
--- Leaving
+-- Leaving and joining
 ----------------------------------------------------------------------------------------------------
+
+-- With streaming on, the client only has what is near its character (in HQ, far from the arena).
+-- The team picker looks at the arena from its spectator view, so ask for that area to stream in.
+local STREAM_AHEAD = 60 -- studs along the spectator view; the arena floor is about this far away
+local function streamArena(player: Player)
+	if not workspace.StreamingEnabled then
+		return
+	end
+	task.spawn(function()
+		local ok, view = pcall(ArenaSystem.spectatorCFrame, ArenaSystem.active())
+		if not ok or typeof(view) ~= "CFrame" then
+			return
+		end
+		for _, at in { view.Position + view.LookVector * STREAM_AHEAD, view.Position } do
+			if player.Parent ~= Players then
+				return
+			end
+			pcall(function()
+				player:RequestStreamAroundAsync(at)
+			end)
+		end
+	end)
+end
 
 -- Takes a player out of the running session (left the server or walked out): no vote, team,
 -- stats or rewards from here on. The session itself carries on while anyone is left.
@@ -245,11 +345,64 @@ local function leaveSession(player: Player)
 	end
 	table.remove(s.players, index)
 	VoteSystem.removeVoter(player)
+	TeamSystem.removePicker(player)
 	if s.phase ~= "Results" then
 		StatsSystem.remove(player)
 	end
 	if player.Parent == Players then
 		player:SetAttribute("BriefingReady", nil)
+		player:SetAttribute(PICK_ENDS_ATTR, nil)
+	end
+end
+
+-- True when a player pressing FIND MATCH goes straight into the running session.
+local function canJoinRunning(s: Session): boolean
+	if #present(s) >= Config.Match.MaxPlayers then
+		return false
+	end
+	return s.phase == "Briefing" or (s.phase == "Match" and MatchSystem.joinable())
+end
+
+-- Puts an HQ player into the running session's team picker.
+local function joinRunning(s: Session, player: Player)
+	removeFromQueue(player)
+	if table.find(s.players, player) == nil then
+		table.insert(s.players, player)
+	end
+	results[player] = nil
+	setFlow(player, "Briefing")
+	TeamSystem.addPicker(player)
+	streamArena(player)
+	if s.phase == "Match" then
+		player:SetAttribute(PICK_ENDS_ATTR, State.now() + JOIN_PICK_SECONDS)
+		notice(player, "Info", "JOINING THE MATCH IN PROGRESS")
+	else
+		notice(player, "Info", "MATCH FOUND")
+	end
+end
+
+-- A joiner's pick during the match: deploy now at the team spawn.
+local function deployJoiner(s: Session, player: Player)
+	if session ~= s or s.phase ~= "Match" or not MatchSystem.joinable() then
+		return
+	end
+	if player.Parent ~= Players or not inSession(player) or flowOf(player) ~= "Briefing" then
+		return
+	end
+	TeamSystem.applyPicks({ player })
+	setFlow(player, "InMatch")
+	StatsSystem.add(player)
+	MatchSystem.addPlayer(player)
+end
+
+-- Joiners still picking when the match is over go back to HQ (they were never deployed).
+local function dropPickers(s: Session)
+	for _, player in present(s) do
+		if flowOf(player) == "Briefing" then
+			leaveSession(player)
+			setFlow(player, "HQ")
+			notice(player, "Info", "THE MATCH ENDED BEFORE YOU DEPLOYED")
+		end
 	end
 end
 
@@ -275,6 +428,11 @@ local function onQueueJoin(player: Player)
 	end
 	local state = flowOf(player)
 	if state == "Queued" then
+		-- Already searching: a session that became joinable takes them now.
+		local s = session
+		if s and canJoinRunning(s) then
+			joinRunning(s, player)
+		end
 		return
 	end
 	if state ~= "HQ" and state ~= "Results" then
@@ -283,6 +441,11 @@ local function onQueueJoin(player: Player)
 	end
 	if state == "Results" then
 		leaveSession(player) -- PLAY AGAIN: done with this session's results
+	end
+	local s = session
+	if state == "HQ" and s and canJoinRunning(s) then
+		joinRunning(s, player)
+		return
 	end
 	setFlow(player, "Queued")
 	player:SetAttribute("QueuedAt", State.now())
@@ -349,7 +512,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 		return
 	end
 	local action = prompt:GetAttribute(HQBuilder.ACTION_ATTRIBUTE)
-	if action ~= "Deploy" and action ~= "Loadout" then
+	if typeof(action) ~= "string" or not PROMPT_ACTIONS[action] then
 		return
 	end
 	local state = flowOf(player)
@@ -367,6 +530,9 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 	if (root.Position - (at :: Vector3)).Magnitude > prompt.MaxActivationDistance + PROMPT_SLACK then
 		return
 	end
+	if action == "Daily" then
+		HQBuilder.openCrateLid() -- cosmetic; everyone in HQ sees the lid lift
+	end
 	notice(player, "OpenMenu", action)
 end
 
@@ -382,13 +548,6 @@ local function outcomeFor(team: string, winner: string): string
 		return "Draw"
 	end
 	return if team == winner then "Victory" else "Defeat"
-end
-
-local function numberOr(value: any, fallback: number): number
-	if typeof(value) == "number" and value == value then
-		return value
-	end
-	return fallback
 end
 
 local function pickArena(s: Session): string
@@ -430,6 +589,7 @@ local function showResults(s: Session, winner: string)
 				team = row.team,
 				kills = row.kills,
 				deaths = row.deaths,
+				assists = row.assists,
 				captures = row.captures,
 				objectiveSeconds = row.objectiveSeconds,
 				completed = true,
@@ -465,6 +625,9 @@ local function showResults(s: Session, winner: string)
 		local team = if row then row.team else ""
 		local award = awards[player]
 		local level = numberOr(player:GetAttribute("Level"), 1)
+		local earnings: any = if award and typeof(award.earnings) == "table"
+			then award.earnings
+			else { lines = {}, total = 0, walletAfter = numberOr(player:GetAttribute("Credits"), 0) }
 		local payload = {
 			sessionKey = s.key,
 			sessionId = s.id,
@@ -488,6 +651,7 @@ local function showResults(s: Session, winner: string)
 				levelBefore = if award then numberOr(award.levelBefore, level) else level,
 				levelAfter = if award then numberOr(award.levelAfter, level) else level,
 			},
+			earnings = earnings,
 		}
 		results[player] = payload
 		-- The payload goes out first, so the results screen has its numbers when FlowState opens it.
@@ -525,6 +689,8 @@ local function finishSession(s: Session)
 			setFlow(player, "HQ")
 		end
 	end
+	TeamSystem.resetPicker()
+	RewardSystem.setSession(nil)
 	MatchSystem.idle()
 	if session == s then
 		session = nil
@@ -535,9 +701,11 @@ local function finishSession(s: Session)
 	State.set("SessionArena", "")
 	State.set("SessionEndsAt", 0)
 	setStateLoose("ResultsEndsAt", 0)
+	idleSince = State.now()
+	publishQueue()
 end
 
-local function runSession()
+local function runSession(solo: boolean)
 	local picked: { Player } = {}
 	while #queue > 0 and #picked < Config.Match.MaxPlayers do
 		local player = table.remove(queue, 1) :: Player
@@ -559,13 +727,15 @@ local function runSession()
 		arena = "",
 	}
 	session = s
+	publishQueue() -- a session is running: no solo countdown for anyone left in the queue
 	skipPhase = false
 	timeOverride = nil
 	State.set("SessionId", s.id)
 	State.set("SessionArena", "")
+	RewardSystem.setSession(s.key)
 	for _, player in picked do
 		results[player] = nil
-		notice(player, "Info", "MATCH FOUND")
+		notice(player, "Info", if solo then "MATCH FOUND - BOTS FILL THE TEAMS" else "MATCH FOUND")
 	end
 
 	-- 1. Map vote (skipped with a single eligible arena or a dev-forced one).
@@ -575,30 +745,44 @@ local function runSession()
 		return
 	end
 
-	-- 2. Briefing: the winner is revealed; loadout check; READY is cosmetic.
+	-- 2. Team selection over the live map (the briefing): the arena goes live now, the picker opens,
+	--    the loadout stays editable; READY is cosmetic.
 	s.arena = arena
 	State.set("SessionArena", arena)
+	MatchSystem.prepare(arena)
 	local briefingEnds = State.now() + Config.Flow.BriefingSeconds
 	setPhase(s, "Briefing", briefingEnds)
+	TeamSystem.openPicker(present(s))
 	for _, player in present(s) do
 		setFlow(player, "Briefing")
+		streamArena(player)
 	end
 	waitUntil(briefingEnds, function()
 		return #present(s) == 0
 	end)
-	local roster = present(s)
+	local roster: { Player } = {}
+	for _, player in present(s) do
+		if flowOf(player) == "Briefing" then
+			table.insert(roster, player)
+		end
+	end
 	if #roster == 0 then
 		finishSession(s)
 		return
 	end
 
-	-- 3. Live match. FlowState first: the respawn reads it to pick arena spawns and weapons.
+	-- 3. Live match. Undecided players join the smaller team; picks become teams. FlowState next:
+	--    the respawn reads it to pick arena spawns and weapons.
+	TeamSystem.closePicker()
+	TeamSystem.applyPicks(roster)
 	setPhase(s, "Match", 0)
 	for _, player in roster do
 		setFlow(player, "InMatch")
 	end
 	StatsSystem.begin(roster)
 	local winner = MatchSystem.runSession(arena, roster)
+	dropPickers(s)
+	TeamSystem.resetPicker()
 	if #present(s) == 0 then
 		StatsSystem.freeze()
 		finishSession(s)
@@ -606,11 +790,51 @@ local function runSession()
 	end
 	-- A short beat with the winner banner on the arena (combat is no longer live).
 	task.wait(RESULTS_DELAY)
+	dropPickers(s)
 	StatsSystem.freeze()
 
 	-- 4. Results, then back to idle.
 	showResults(s, winner)
 	finishSession(s)
+end
+
+-- Queued players move into the running session as soon as it can take them (they queued during the
+-- vote, or before a slot opened). This runs on the screens loop: runSession holds the main loop for
+-- the whole session, so a check there would never run while a session is live.
+local function admitQueued()
+	local s = session
+	if s == nil or #queue == 0 or not canJoinRunning(s) then
+		return
+	end
+	for _, player in table.clone(queue) do
+		if session ~= s or not canJoinRunning(s) then
+			return
+		end
+		if player.Parent == Players and flowOf(player) == "Queued" then
+			joinRunning(s, player)
+		end
+	end
+end
+
+-- Joiners who have not picked by their deadline join the smaller team (the pick deploys them).
+local function checkJoiners()
+	local s = session
+	if s == nil or s.phase ~= "Match" then
+		return
+	end
+	local now = State.now()
+	for _, player in present(s) do
+		if flowOf(player) == "Briefing" then
+			local endsAt = player:GetAttribute(PICK_ENDS_ATTR)
+			if typeof(endsAt) == "number" and now >= endsAt then
+				if TeamSystem.pickOf(player) == nil then
+					TeamSystem.autoPick(player) -- fires Picked -> deployJoiner
+				else
+					deployJoiner(s, player) -- picked earlier, but the deploy did not happen
+				end
+			end
+		end
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -634,6 +858,7 @@ local function updateScreens()
 	local colors = HQBuilder.Colors
 	local teal = numberOr(State.get("ScoreTeal"), 0)
 	local amber = numberOr(State.get("ScoreAmber"), 0)
+	local blue, red = Config.Teams.Teal.DisplayName, Config.Teams.Amber.DisplayName
 
 	local title, detail, footer, clockText = "STANDBY", "NO ACTIVE OPERATION", string.format("QUEUE %d/%d", count, needed), "--:--"
 	local titleColor = colors.Text
@@ -653,31 +878,31 @@ local function updateScreens()
 		footer = string.format("%d/%d VOTED", voted, if s then #present(s) else 0)
 		clockText = clock(State.get("SessionEndsAt"))
 	elseif phase == "Briefing" then
-		title = "BRIEFING"
+		title = "TEAM SELECT"
 		detail = "DEPLOYING TO " .. arenaLabel
-		local ready, total = 0, 0
-		if s then
-			for _, player in present(s) do
-				total += 1
-				if player:GetAttribute("BriefingReady") == true then
-					ready += 1
-				end
-			end
-		end
-		footer = string.format("%d/%d READY", ready, total)
+		footer = string.format(
+			"%s %d/%d  -  %d/%d %s",
+			blue,
+			numberOr(State.get("TeamCountTeal"), 0),
+			TeamSystem.capacity(),
+			numberOr(State.get("TeamCountAmber"), 0),
+			TeamSystem.capacity(),
+			red
+		)
 		clockText = clock(State.get("SessionEndsAt"))
 	elseif phase == "Match" then
 		local matchPhase = State.get("Phase")
 		title = if matchPhase == "SuddenDeath" then "SUDDEN DEATH" elseif matchPhase == "PreMatch" then "DEPLOYING" else "MATCH LIVE"
 		titleColor = if matchPhase == "SuddenDeath" then colors.Orange else colors.Text
 		detail = arenaLabel .. "  ·  " .. (if State.get("Mode") == "Core" then "CORE" else "TEAM DEATHMATCH")
-		footer = string.format("TEAL %d  -  %d AMBER", teal, amber)
+		footer = string.format("%s %d  -  %d %s", blue, teal, amber, red)
 		clockText = clock(State.get("PhaseEndsAt"))
 	elseif phase == "Results" then
 		title = "RESULTS"
 		local winner = State.get("Winner")
-		detail = if winner == "Teal" or winner == "Amber" then string.upper(winner) .. " WINS  ·  " .. arenaLabel else "DRAW  ·  " .. arenaLabel
-		footer = string.format("TEAL %d  -  %d AMBER", teal, amber)
+		local winnerName = if winner == "Teal" then blue elseif winner == "Amber" then red else nil
+		detail = if winnerName then winnerName .. " WINS  ·  " .. arenaLabel else "DRAW  ·  " .. arenaLabel
+		footer = string.format("%s %d  -  %d %s", blue, teal, amber, red)
 		clockText = clock(State.get("SessionEndsAt"))
 	end
 	HQBuilder.setText("Center", "Title", title, titleColor)
@@ -686,9 +911,17 @@ local function updateScreens()
 	HQBuilder.setText("Center", "Clock", clockText)
 
 	-- FLOW_SPEC: QueueCount/QueueNeeded, "SEARCHING…" or "MATCH IN PROGRESS".
-	local deployStatus = if phase == "Idle" or phase == nil
-		then string.format(if count > 0 then "SEARCHING %d/%d" else "QUEUE %d/%d", count, needed)
-		else "MATCH IN PROGRESS"
+	local deployStatus: string
+	local soloAt = soloStartAt()
+	if (phase == "Idle" or phase == nil) and count > 0 and soloAt then
+		deployStatus = string.format("SEARCHING %d/%d  BOTS IN %dS", count, needed, math.max(0, math.ceil(soloAt - State.now())))
+	elseif phase == "Idle" or phase == nil then
+		deployStatus = string.format(if count > 0 then "SEARCHING %d/%d" else "QUEUE %d/%d", count, needed)
+	elseif s and canJoinRunning(s) then
+		deployStatus = "MATCH LIVE - JOIN NOW"
+	else
+		deployStatus = "MATCH IN PROGRESS"
+	end
 	HQBuilder.setText("Deploy", "Status", deployStatus)
 end
 
@@ -713,7 +946,7 @@ end
 
 function SessionSystem.init()
 	local refs = HQBuilder.ensure()
-	for _, prompt in refs.prompts do
+	for _, prompt in refs.allPrompts do
 		prompt.Triggered:Connect(function(player: Player)
 			onPromptTriggered(prompt, player)
 		end)
@@ -731,6 +964,13 @@ function SessionSystem.init()
 	Net.event("QueueLeave").OnServerEvent:Connect(onQueueLeave)
 	Net.event("BriefingReady").OnServerEvent:Connect(onBriefingReady)
 	Net.event("ResultsRequest").OnServerEvent:Connect(onResultsRequest)
+	-- A pick during the match deploys a joiner at once (briefing picks wait for the countdown).
+	TeamSystem.Picked:Connect(function(player: any, _team: any)
+		local s = session
+		if s and s.phase == "Match" and typeof(player) == "Instance" and player:IsA("Player") then
+			deployJoiner(s, player)
+		end
+	end)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	-- Players already in (Studio play solo can beat the server script).
@@ -746,13 +986,27 @@ function SessionSystem.start()
 			if not ok then
 				warn("[Crosswire] HQ screens:", err)
 			end
+			local okAdmit, admitErr = pcall(admitQueued)
+			if not okAdmit then
+				warn("[Crosswire] queue into session:", admitErr)
+			end
+			local okJoin, joinErr = pcall(checkJoiners)
+			if not okJoin then
+				warn("[Crosswire] joiners:", joinErr)
+			end
+			-- Counts follow teams that change outside the picker (leavers, deaths do not matter).
+			pcall(TeamSystem.publishPicker)
 			task.wait(LOOP_SECONDS)
 		end
 	end)
 	while true do
 		publishQueue()
-		if session == nil and #queue >= MatchSystem.minPlayers() then
-			local ok, err = pcall(runSession)
+		-- (Queued players joining a running session: admitQueued, on the screens loop.)
+		-- A full queue starts at once; a shorter one when its solo start time comes (with bots).
+		local full = #queue >= MatchSystem.minPlayers()
+		local soloAt = if session == nil and not full then soloStartAt() else nil
+		if session == nil and #queue > 0 and (full or (soloAt ~= nil and State.now() >= soloAt)) then
+			local ok, err = pcall(runSession, not full)
 			if not ok then
 				warn("[Crosswire] session failed:", err)
 				local s = session
@@ -801,6 +1055,47 @@ function SessionSystem.devQueue(player: Player): string
 	end
 	publishQueue()
 	return if session then "queued (a session is running; it starts after this one)" else "queued"
+end
+
+-- Studio (/cwjoin): join the running session's team picker now, as FIND MATCH would.
+function SessionSystem.devJoin(player: Player): string
+	local s = session
+	if s == nil then
+		return "no session running (/cwsolo starts one)"
+	end
+	local state = flowOf(player)
+	if state ~= nil and IN_SESSION[state] then
+		return "already in the session"
+	end
+	if not canJoinRunning(s) then
+		return "the session is not joinable right now (" .. s.phase .. ")"
+	end
+	if state == "Results" then
+		leaveSession(player)
+	end
+	if state == nil or state == "Opening" then
+		setFlow(player, "HQ")
+		TeamSystem.sendToHQ(player)
+	end
+	joinRunning(s, player)
+	return "joined the " .. s.phase .. " phase; pick a team"
+end
+
+-- Studio (/cwteam red|blue): pick for a player in the picker (balance ignored), or switch a
+-- deployed player's team.
+function SessionSystem.devTeam(player: Player, choice: string): string
+	local lowered = string.lower(choice)
+	local team: Types.TeamName? = nil
+	for _, name in Config.TeamOrder do
+		local info = Config.Teams[name]
+		if info and (string.lower(info.PickName) == lowered or string.lower(info.DisplayName) == lowered or string.lower(name) == lowered) then
+			team = if name == "Amber" then "Amber" elseif name == "Teal" then "Teal" else nil
+		end
+	end
+	if team == nil then
+		return "Usage: /cwteam red|blue"
+	end
+	return TeamSystem.devPick(player, team)
 end
 
 -- Studio: end the current session phase now (the vote closes, the match ends, the countdown stops).
@@ -884,9 +1179,11 @@ end
 
 function SessionSystem.describe(): string
 	local s = session
+	local soloAt = soloStartAt()
+	local soloIn = if soloAt then string.format("%.1f", math.max(0, soloAt - State.now())) else "-"
 	local parts: { string } = {
 		string.format(
-			"phase=%s id=%s arena=%s endsAt=%.1f now=%.1f queue=%d/%d bots=%d",
+			"phase=%s id=%s arena=%s endsAt=%.1f now=%.1f queue=%d/%d soloIn=%s bots=%d picker=%s teal=%s amber=%s cap=%s",
 			tostring(State.get("SessionPhase")),
 			tostring(State.get("SessionId")),
 			tostring(State.get("SessionArena")),
@@ -894,7 +1191,12 @@ function SessionSystem.describe(): string
 			State.now(),
 			#queue,
 			MatchSystem.minPlayers(),
-			MatchSystem.botFill()
+			soloIn,
+			MatchSystem.botFill(),
+			tostring(State.get("TeamPickOpen")),
+			tostring(State.get("TeamCountTeal")),
+			tostring(State.get("TeamCountAmber")),
+			tostring(State.get("TeamCapacity"))
 		),
 	}
 	if s then
@@ -906,7 +1208,14 @@ function SessionSystem.describe(): string
 	end
 	for _, player in Players:GetPlayers() do
 		local team = player.Team
-		table.insert(parts, string.format("%s:%s%s", player.Name, tostring(flowOf(player)), if team then "(" .. team.Name .. ")" else ""))
+		local pick = TeamSystem.pickOf(player)
+		table.insert(parts, string.format(
+			"%s:%s%s%s",
+			player.Name,
+			tostring(flowOf(player)),
+			if team then "(" .. team.Name .. ")" else "",
+			if pick then "[picked " .. pick .. "]" else ""
+		))
 	end
 	return table.concat(parts, " ")
 end

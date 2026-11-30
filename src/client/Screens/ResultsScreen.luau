@@ -1,15 +1,21 @@
 --!strict
--- BLACKLINE results screen (docs/blackline/FLOW_SPEC.md, "Results").
--- Built from the server's Net "Results" payload:
+-- BLACKLINE results screen (docs/blackline/FLOW_SPEC.md "Results", EQUIPMENT_SPEC.md section 6,
+-- target ui_match_earnings.png). Built from the server's Net "Results" payload:
 --   { sessionKey, arena, mode, outcome = "Victory" | "Defeat" | "Draw", score = { Teal, Amber },
---     team, players = { { name, team, kills, deaths, captures, objectiveSeconds, isBot } },
---     you = { kills, deaths, captures, objectiveSeconds, xp, credits, levelBefore, levelAfter } }
--- Shows the outcome, map, final score and a per-team player table; your captures, objective time,
--- XP and Credits earned, and an animated level bar. PLAY AGAIN fires QueueJoin, RETURN TO HQ fires
--- FlowReturnHQ; the countdown to the automatic return uses SessionEndsAt.
--- The payload is cached whenever it arrives (even before the screen opens). Opening with no
--- payload for the current session fires ResultsRequest; reopening shows the same numbers, and the
--- client never awards anything (RewardSystem does, once per session).
+--     team, players = { { name, team, kills, deaths, assists, captures, objectiveSeconds, isBot, userId? } },
+--     you = { kills, deaths, assists, captures, objectiveSeconds, xp, credits, levelBefore, levelAfter },
+--     earnings = { lines = { { label, count, credits, text } }, total, walletAfter } }
+-- Layout (one large panel: Config.SessionFlow.PanelFillDesktop of the screen width on desktop,
+-- PanelFillPhone on a phone):
+--   * header: VICTORY / DEFEAT / DRAW, map // mode, the final score (BLUE - RED) and the wallet;
+--   * left: the player table, per team (K / D / A / CAP / OBJ), your row marked;
+--   * right: MATCH EARNINGS, one line per earning ("6 eliminations  +120"), the TOTAL bar
+--     ("+276 CR"), then XP earned and an animated level bar;
+--   * bottom: VIEW ARMORY (ShopScreen.open("Armory"), required lazily), RETURN TO HQ (FlowReturnHQ)
+--     and PLAY AGAIN (QueueJoin, primary), plus the countdown to the automatic return.
+-- The payload is cached whenever it arrives (even before the screen opens). Opening with no payload
+-- for the current session fires ResultsRequest; reopening shows the same numbers, and the client
+-- never awards anything (RewardSystem does, once per session).
 -- FlowController routes it: ResultsScreen.show(), .hide(), .isOpen().
 
 local Players = game:GetService("Players")
@@ -34,46 +40,53 @@ local FONTS = Kit.Fonts
 
 local ResultsScreen = {}
 
--- Base layout (pixels before Kit scaling; the canvas fits a 667x375 phone).
+-- Base layout (pixels before Kit scaling; the canvas is scaled to fill the screen width share).
 local CANVAS = Vector2.new(640, 340)
 local EDGE = 14
-local HEADER_H = 66
-local TABLE_W = 372
-local SIDE_X = EDGE + TABLE_W + 14
+local HEADER_H = 62
+local BODY_TOP = HEADER_H + 8
+local BUTTON_H = 48
+local BODY_H = CANVAS.Y - BODY_TOP - BUTTON_H - 22
+local TABLE_W = 300
+local SIDE_X = EDGE + TABLE_W + 12
 local SIDE_W = CANVAS.X - SIDE_X - EDGE
 local ROW_H = 20
-local BUTTON_H = 52 -- about 44 px on a 375-px phone once the top-bar inset is taken out
+local LINE_H = 22
+local TOTAL_H = 34
 local DISPLAY_ORDER = 20
 local MOUSE_STEP = "BlacklineResultsMouse"
 local REQUEST_RETRY = 3 -- seconds between ResultsRequest retries while waiting
 local REQUEST_TRIES = 3
 local ACTION_LOCK = 2 -- seconds the buttons stay locked after a choice (the server moves us on)
 local BAR_SECONDS = 0.7
--- Table columns: name, then K / D / CAP / OBJ right-aligned.
-local STAT_COLS = { "K", "D", "CAP", "OBJ" }
-local STAT_W = 44
+-- Table columns: name, then K / D / A / CAP / OBJ right-aligned.
+local STAT_COLS = { "K", "D", "A", "CAP", "OBJ" }
+local STAT_W = 32
 
-type Row = { name: string, team: string, kills: number, deaths: number, captures: number, objectiveSeconds: number, isBot: boolean, userId: number? }
-type You = { kills: number, deaths: number, captures: number, objectiveSeconds: number, xp: number, credits: number, levelBefore: number, levelAfter: number, progressBefore: number?, progressAfter: number? }
-type Payload = { sessionKey: string, arena: string, mode: string, outcome: string, scoreTeal: number, scoreAmber: number, team: string, players: { Row }, you: You }
+type Row = { name: string, team: string, kills: number, deaths: number, assists: number, captures: number, objectiveSeconds: number, isBot: boolean, userId: number? }
+type You = { kills: number, deaths: number, assists: number, captures: number, objectiveSeconds: number, xp: number, credits: number, levelBefore: number, levelAfter: number, progressBefore: number?, progressAfter: number? }
+type Line = { label: string, count: number, credits: number, text: string }
+type Earnings = { lines: { Line }, total: number, walletAfter: number? }
+type Payload = { sessionKey: string, arena: string, mode: string, outcome: string, scoreTeal: number, scoreAmber: number, team: string, players: { Row }, you: You, earnings: Earnings }
 
 type Refs = {
 	gui: ScreenGui,
 	window: Frame,
+	slash: TextLabel,
 	outcome: TextLabel,
-	outcomeBar: Frame,
 	subtitle: TextLabel,
 	score: TextLabel,
+	wallet: TextLabel,
 	playerTable: ScrollingFrame,
 	loading: TextLabel,
-	captures: TextLabel,
-	objective: TextLabel,
+	lines: Frame,
+	totalValue: TextLabel,
 	xp: TextLabel,
-	credits: TextLabel,
 	levelLabel: TextLabel,
 	levelNote: TextLabel,
 	barFill: Frame,
 	timer: Timer,
+	armory: Button,
 	playAgain: Button,
 	returnHQ: Button,
 	unlock: TextButton,
@@ -108,6 +121,34 @@ local function str(value: any, default: string): string
 	return default
 end
 
+local function parseEarnings(raw: any): Earnings
+	local lines: { Line } = {}
+	local total = 0
+	local wallet: number? = nil
+	if typeof(raw) == "table" then
+		if typeof(raw.lines) == "table" then
+			for _, entry in raw.lines do
+				if typeof(entry) == "table" then
+					local label = str(entry.label, "")
+					local count = math.max(0, math.floor(num(entry.count, 0)))
+					local text = str(entry.text, "")
+					table.insert(lines, {
+						label = label,
+						count = count,
+						credits = math.max(0, math.floor(num(entry.credits, 0))),
+						text = if text ~= "" then text else label,
+					})
+				end
+			end
+		end
+		total = math.max(0, math.floor(num(raw.total, 0)))
+		if typeof(raw.walletAfter) == "number" then
+			wallet = math.max(0, math.floor(num(raw.walletAfter, 0)))
+		end
+	end
+	return { lines = lines, total = total, walletAfter = wallet }
+end
+
 local function parse(raw: any): Payload?
 	if typeof(raw) ~= "table" then
 		return nil
@@ -121,10 +162,10 @@ local function parse(raw: any): Payload?
 					team = str(entry.team, ""),
 					kills = num(entry.kills, 0),
 					deaths = num(entry.deaths, 0),
+					assists = num(entry.assists, 0),
 					captures = num(entry.captures, 0),
 					objectiveSeconds = num(entry.objectiveSeconds, 0),
 					isBot = entry.isBot == true,
-					-- Optional (not in FLOW_SPEC): matches your row exactly when the server sends it.
 					userId = if typeof(entry.userId) == "number" then entry.userId else nil,
 				})
 			end
@@ -147,6 +188,7 @@ local function parse(raw: any): Payload?
 		you = {
 			kills = num(you.kills, 0),
 			deaths = num(you.deaths, 0),
+			assists = num(you.assists, 0),
 			captures = num(you.captures, 0),
 			objectiveSeconds = num(you.objectiveSeconds, 0),
 			xp = math.max(0, num(you.xp, 0)),
@@ -156,12 +198,22 @@ local function parse(raw: any): Payload?
 			progressBefore = if typeof(progressBefore) == "number" then math.clamp(num(progressBefore, 0), 0, 1) else nil,
 			progressAfter = if typeof(progressAfter) == "number" then math.clamp(num(progressAfter, 0), 0, 1) else nil,
 		},
+		earnings = parseEarnings(raw.earnings),
 	}
 end
 
 local function currentSession(): any
 	local id = State.get("SessionId")
 	return if id ~= nil then id else "none"
+end
+
+local function commas(value: number): string
+	local digits = tostring(math.floor(math.max(0, value)))
+	local grouped = string.reverse((string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")))
+	if string.sub(grouped, 1, 1) == "," then
+		grouped = string.sub(grouped, 2)
+	end
+	return grouped
 end
 
 -- Level progress --------------------------------------------------------------------------------
@@ -222,6 +274,11 @@ local function teamColor(team: string): Color3
 	return COLORS.Text
 end
 
+local function teamName(team: string): string
+	local info = Config.Teams[team]
+	return if info then info.DisplayName else string.upper(team)
+end
+
 local function modeLabel(mode: string): string
 	if mode == "Core" then
 		return "CORE CAPTURE"
@@ -235,7 +292,7 @@ local function cell(parent: Instance, text: string, x: number, width: number, al
 	return Kit.text(parent, text, UDim2.new(0, width, 1, 0), UDim2.new(0, x, 0, 0), nil, {
 		name = name,
 		font = font,
-		textSize = 13,
+		textSize = 12,
 		color = color,
 		alignX = alignX,
 		truncate = true,
@@ -253,9 +310,9 @@ local function addHeaderRow(parent: Instance, order: number)
 		BackgroundTransparency = 1,
 		LayoutOrder = order,
 	}, parent)
-	cell(row, "PLAYER", 10, 160, Enum.TextXAlignment.Left, COLORS.Muted, FONTS.Heavy, "Name").TextSize = 11
+	cell(row, "PLAYER", 10, 140, Enum.TextXAlignment.Left, COLORS.Muted, FONTS.Heavy, "Name").TextSize = 10
 	for index, label in STAT_COLS do
-		cell(row, label, statX(index), STAT_W, Enum.TextXAlignment.Right, COLORS.Muted, FONTS.Heavy, label).TextSize = 11
+		cell(row, label, statX(index), STAT_W, Enum.TextXAlignment.Right, COLORS.Muted, FONTS.Heavy, label).TextSize = 10
 	end
 end
 
@@ -266,9 +323,9 @@ local function addTeamRow(parent: Instance, team: string, mine: boolean, score: 
 		BackgroundTransparency = 1,
 		LayoutOrder = order,
 	}, parent)
-	local label = string.upper(team) .. (if mine then "  //  YOUR TEAM" else "")
-	cell(row, label, 10, 220, Enum.TextXAlignment.Left, teamColor(team), FONTS.Heavy, "Team")
-	cell(row, tostring(math.floor(score)), TABLE_W - 8 - 80, 80, Enum.TextXAlignment.Right, teamColor(team), FONTS.Heavy, "Score")
+	local label = teamName(team) .. (if mine then "  //  YOUR TEAM" else "")
+	cell(row, label, 10, 200, Enum.TextXAlignment.Left, teamColor(team), FONTS.Heavy, "Team")
+	cell(row, tostring(math.floor(score)), TABLE_W - 8 - 60, 60, Enum.TextXAlignment.Right, teamColor(team), FONTS.Heavy, "Score")
 	Kit.new("Frame", {
 		Name = "Rule",
 		Size = UDim2.new(1, -10, 0, 1),
@@ -302,6 +359,7 @@ local function addPlayerRow(parent: Instance, entry: Row, isMe: boolean, teammat
 	local values = {
 		tostring(math.floor(entry.kills)),
 		tostring(math.floor(entry.deaths)),
+		tostring(math.floor(entry.assists)),
 		tostring(math.floor(entry.captures)),
 		Kit.formatClock(entry.objectiveSeconds),
 	}
@@ -364,7 +422,6 @@ local function fillTable(r: Refs, payload: Payload)
 			order += 1
 			addTeamRow(r.playerTable, team, team == myTeam, score, order)
 			for _, entry in list do
-				-- The payload names players by display name; mark only the first match as you.
 				local isMe: boolean
 				if byUserId then
 					isMe = entry.userId == player.UserId
@@ -379,6 +436,67 @@ local function fillTable(r: Refs, payload: Payload)
 			end
 		end
 	end
+end
+
+local function capitalize(text: string): string
+	return string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2)
+end
+
+local function fillEarnings(r: Refs, earnings: Earnings)
+	for _, child in r.lines:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for index, line in earnings.lines do
+		local row: Frame = Kit.new("Frame", {
+			Name = "Line_" .. line.label,
+			Size = UDim2.new(1, 0, 0, LINE_H),
+			BackgroundTransparency = 1,
+			LayoutOrder = index,
+		}, r.lines)
+		Kit.text(row, capitalize(line.text), UDim2.new(1, -70, 1, 0), UDim2.fromOffset(4, 0), nil, {
+			name = "Label",
+			font = FONTS.Bold,
+			textSize = 14,
+			alignX = Enum.TextXAlignment.Left,
+			truncate = true,
+		})
+		Kit.text(row, "+" .. commas(line.credits), UDim2.new(0, 66, 1, 0), UDim2.new(1, -4, 0, 0), Vector2.new(1, 0), {
+			name = "Credits",
+			font = FONTS.Heavy,
+			textSize = 15,
+			color = COLORS.Orange,
+			alignX = Enum.TextXAlignment.Right,
+		})
+		Kit.new("Frame", {
+			Name = "Rule",
+			Size = UDim2.new(1, 0, 0, 1),
+			Position = UDim2.fromScale(0, 1),
+			AnchorPoint = Vector2.new(0, 1),
+			BackgroundColor3 = COLORS.Track,
+			BorderSizePixel = 0,
+		}, row)
+	end
+	if #earnings.lines == 0 then
+		Kit.text(r.lines, "NO EARNINGS THIS MATCH", UDim2.new(1, 0, 0, LINE_H), UDim2.new(), nil, {
+			name = "Empty",
+			font = FONTS.Heavy,
+			textSize = 12,
+			color = COLORS.Muted,
+			alignX = Enum.TextXAlignment.Left,
+		})
+	end
+	r.totalValue.Text = string.format("+%s CR", commas(earnings.total))
+end
+
+local function setWallet(r: Refs, value: number?)
+	local amount = value
+	if amount == nil then
+		local attr = player:GetAttribute("Credits")
+		amount = if typeof(attr) == "number" then attr else nil
+	end
+	r.wallet.Text = if amount then commas(amount) .. " CR" else "-- CR"
 end
 
 local function animateBar(r: Refs, you: You)
@@ -419,43 +537,42 @@ local function render(r: Refs, payload: Payload?, replayBar: boolean)
 	if payload == nil then
 		r.outcome.Text = "MATCH COMPLETE"
 		r.outcome.TextColor3 = COLORS.Text
-		r.outcomeBar.BackgroundColor3 = COLORS.Track
+		r.slash.TextColor3 = COLORS.Muted
 		r.subtitle.Text = ""
 		r.score.Text = ""
-		r.captures.Text = "-"
-		r.objective.Text = "-"
+		fillEarnings(r, { lines = {}, total = 0, walletAfter = nil })
+		setWallet(r, nil)
 		r.xp.Text = "-"
-		r.credits.Text = "-"
 		r.levelLabel.Text = ""
 		r.levelNote.Text = ""
 		r.barFill.Size = UDim2.fromScale(0, 1)
 		return
 	end
 	local outcome = string.upper(payload.outcome)
-	local tone = if payload.outcome == "Victory" then COLORS.Good elseif payload.outcome == "Defeat" then COLORS.Bad else COLORS.Text
+	local tone = if payload.outcome == "Victory" then COLORS.Cyan elseif payload.outcome == "Defeat" then COLORS.Bad else COLORS.Muted
 	r.outcome.Text = outcome
-	r.outcome.TextColor3 = tone
-	r.outcomeBar.BackgroundColor3 = tone
+	r.outcome.TextColor3 = COLORS.Text
+	r.slash.TextColor3 = tone
 	local info: MapInfo? = if payload.arena ~= "" then Config.Maps[payload.arena] else nil
 	local mapName = if info and info.DisplayName ~= "" then info.DisplayName else string.upper(payload.arena)
 	local mode = modeLabel(payload.mode)
 	r.subtitle.Text = if mode ~= "" then mapName .. "  //  " .. mode else mapName
 	r.score.Text = string.format(
-		'<font color="#%s">TEAL %d</font>  <font color="#%s">-</font>  <font color="#%s">%d AMBER</font>',
+		'<font color="#%s">%s %d</font>  <font color="#%s">-</font>  <font color="#%s">%d %s</font>',
 		COLORS.Teal:ToHex(),
+		teamName("Teal"),
 		math.floor(payload.scoreTeal),
 		COLORS.Muted:ToHex(),
 		COLORS.Amber:ToHex(),
-		math.floor(payload.scoreAmber)
+		math.floor(payload.scoreAmber),
+		teamName("Amber")
 	)
 	fillTable(r, payload)
-	local you = payload.you
-	r.captures.Text = tostring(math.floor(you.captures))
-	r.objective.Text = Kit.formatClock(you.objectiveSeconds)
-	r.xp.Text = "+" .. math.floor(you.xp)
-	r.credits.Text = "+" .. math.floor(you.credits)
+	fillEarnings(r, payload.earnings)
+	setWallet(r, payload.earnings.walletAfter)
+	r.xp.Text = "+" .. commas(payload.you.xp) .. " XP"
 	if replayBar then
-		animateBar(r, you)
+		animateBar(r, payload.you)
 	end
 end
 
@@ -517,35 +634,28 @@ local function choose(remote: "QueueJoin" | "FlowReturnHQ")
 	end)
 end
 
+-- The Armory lives in ShopScreen (another builder's screen), required on use.
+local function openArmory()
+	local module = script.Parent:FindFirstChild("ShopScreen")
+	if module and module:IsA("ModuleScript") then
+		local ok, shop = pcall(require, module)
+		if ok and typeof(shop) == "table" and typeof(shop.open) == "function" then
+			local okOpen, err = pcall(shop.open, "Armory")
+			if not okOpen then
+				warn("[Blackline] ResultsScreen could not open the Armory: " .. tostring(err))
+			end
+			return
+		end
+	end
+	Kit.toast("THE ARMORY IS NOT AVAILABLE YET", { tone = "muted" })
+end
+
 local function freeMouse()
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	UserInputService.MouseIconEnabled = true
 end
 
 -- Build -----------------------------------------------------------------------------------------
-
-local function statTile(parent: Instance, caption: string, x: number, y: number, width: number, name: string): TextLabel
-	local tile = Kit.panel(parent, UDim2.fromOffset(width, 48), UDim2.fromOffset(x, y), nil, {
-		name = name,
-		style = "fill",
-		color = COLORS.GraphiteRaised,
-		sliceScale = 0.5,
-	})
-	Kit.text(tile, caption, UDim2.new(1, -16, 0, 12), UDim2.fromOffset(8, 7), nil, {
-		name = "Caption",
-		font = FONTS.Heavy,
-		textSize = 10,
-		color = COLORS.Muted,
-		alignX = Enum.TextXAlignment.Left,
-	})
-	return Kit.text(tile, "-", UDim2.new(1, -16, 0, 24), UDim2.fromOffset(8, 20), nil, {
-		name = "Value",
-		font = FONTS.Heavy,
-		textSize = 21,
-		alignX = Enum.TextXAlignment.Left,
-		truncate = true,
-	})
-end
 
 local function build(): Refs
 	local gui = Kit.screen("BlacklineResults", DISPLAY_ORDER)
@@ -561,39 +671,93 @@ local function build(): Refs
 		Active = true,
 		ZIndex = 0,
 	}, gui)
-	local canvas = Kit.canvas(gui, CANVAS, { name = "Canvas" })
+	local canvas = Kit.canvas(gui, CANVAS, {
+		name = "Canvas",
+		fill = { width = Config.SessionFlow.PanelFillDesktop, compactWidth = Config.SessionFlow.PanelFillPhone },
+	})
 	local window = Kit.panel(canvas, UDim2.fromScale(1, 1), UDim2.new(), nil, { name = "Window" })
 
-	-- Header: outcome, map // mode, final score
-	local outcomeBar: Frame = Kit.new("Frame", {
-		Name = "OutcomeBar",
-		Size = UDim2.fromOffset(4, 40),
-		Position = UDim2.fromOffset(EDGE, 12),
-		BackgroundColor3 = COLORS.Track,
-		BorderSizePixel = 0,
-		ZIndex = 1,
-	}, window)
-	local outcome = Kit.text(window, "MATCH COMPLETE", UDim2.fromOffset(300, 34), UDim2.fromOffset(EDGE + 14, 10), nil, {
-		name = "Outcome",
+	-- Header: // OUTCOME, map // mode, score, wallet
+	local slash = Kit.text(window, "//", UDim2.fromOffset(34, 34), UDim2.fromOffset(EDGE, 8), nil, {
+		name = "Slash",
 		font = FONTS.Heavy,
 		textSize = 32,
+		color = COLORS.Cyan,
+		alignX = Enum.TextXAlignment.Left,
+	})
+	Kit.text(window, "MATCH EARNINGS", UDim2.fromOffset(200, 12), UDim2.fromOffset(EDGE + 40, 6), nil, {
+		name = "Caption",
+		font = FONTS.Heavy,
+		textSize = 10,
+		color = COLORS.Muted,
+		alignX = Enum.TextXAlignment.Left,
+	})
+	local outcome = Kit.text(window, "MATCH COMPLETE", UDim2.fromOffset(250, 32), UDim2.fromOffset(EDGE + 40, 16), nil, {
+		name = "Outcome",
+		font = FONTS.Heavy,
+		textSize = 30,
 		alignX = Enum.TextXAlignment.Left,
 		truncate = true,
 	})
-	local subtitle = Kit.text(window, "", UDim2.fromOffset(330, 14), UDim2.fromOffset(EDGE + 14, 44), nil, {
+	local subtitle = Kit.text(window, "", UDim2.fromOffset(230, 13), UDim2.fromOffset(EDGE + 40, 46), nil, {
 		name = "Map",
 		font = FONTS.Heavy,
-		textSize = 12,
+		textSize = 11,
 		color = COLORS.Muted,
 		alignX = Enum.TextXAlignment.Left,
 		truncate = true,
 	})
-	local score = Kit.text(window, "", UDim2.fromOffset(250, 30), UDim2.new(1, -EDGE, 0, 30), Vector2.new(1, 0.5), {
+	local score = Kit.text(window, "", UDim2.fromOffset(190, 24), UDim2.new(1, -EDGE - 150, 0, 40), Vector2.new(1, 0.5), {
 		name = "Score",
 		font = FONTS.Heavy,
-		textSize = 24,
+		textSize = 18,
 		alignX = Enum.TextXAlignment.Right,
 		rich = true,
+	})
+	-- Wallet chip (top right): credit chip sprite, or a diamond before the sprite is uploaded.
+	local walletChip = Kit.panel(window, UDim2.fromOffset(140, 36), UDim2.new(1, -EDGE, 0, 12), Vector2.new(1, 0), {
+		name = "Wallet",
+		style = "fill",
+		color = COLORS.GraphiteRaised,
+		sliceScale = 0.6,
+	})
+	local chipImage = Kit.Images.CreditChip
+	if chipImage ~= "" then
+		Kit.new("ImageLabel", {
+			Name = "Chip",
+			Size = UDim2.fromOffset(20, 20),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundTransparency = 1,
+			Image = chipImage,
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = 1,
+		}, walletChip)
+	else
+		Kit.new("Frame", {
+			Name = "Chip",
+			Size = UDim2.fromOffset(11, 11),
+			Position = UDim2.new(0, 18, 0.5, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = 45,
+			BackgroundColor3 = COLORS.Orange,
+			BorderSizePixel = 0,
+			ZIndex = 1,
+		}, walletChip)
+	end
+	Kit.text(walletChip, "WALLET", UDim2.fromOffset(50, 12), UDim2.new(0, 34, 0.5, 0), Vector2.new(0, 0.5), {
+		name = "Caption",
+		font = FONTS.Heavy,
+		textSize = 10,
+		color = COLORS.Muted,
+		alignX = Enum.TextXAlignment.Left,
+	})
+	local wallet = Kit.text(walletChip, "-- CR", UDim2.fromOffset(64, 22), UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5), {
+		name = "Value",
+		font = FONTS.Heavy,
+		textSize = 16,
+		color = COLORS.Orange,
+		alignX = Enum.TextXAlignment.Right,
 	})
 	Kit.new("Frame", {
 		Name = "Divider",
@@ -605,12 +769,10 @@ local function build(): Refs
 	}, window)
 
 	-- Player table (left)
-	local tableTop = HEADER_H + 8
-	local tableH = CANVAS.Y - tableTop - BUTTON_H - 22
 	local scroller: ScrollingFrame = Kit.new("ScrollingFrame", {
 		Name = "Players",
-		Size = UDim2.fromOffset(TABLE_W, tableH),
-		Position = UDim2.fromOffset(EDGE, tableTop),
+		Size = UDim2.fromOffset(TABLE_W, BODY_H),
+		Position = UDim2.fromOffset(EDGE, BODY_TOP),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
@@ -622,50 +784,91 @@ local function build(): Refs
 		ZIndex = 1,
 	}, window)
 	Kit.list(scroller, Enum.FillDirection.Vertical, 2)
-	local loading = Kit.text(window, "LOADING RESULTS", UDim2.fromOffset(TABLE_W, 20), UDim2.fromOffset(EDGE + TABLE_W / 2, tableTop + tableH / 2), Vector2.new(0.5, 0.5), {
+	local loading = Kit.text(window, "LOADING RESULTS", UDim2.fromOffset(TABLE_W, 20), UDim2.fromOffset(EDGE + TABLE_W / 2, BODY_TOP + BODY_H / 2), Vector2.new(0.5, 0.5), {
 		name = "Loading",
 		font = FONTS.Heavy,
 		textSize = 14,
 		color = COLORS.Muted,
 	})
 
-	-- Your contribution (right)
-	Kit.slash(window, { size = UDim2.fromOffset(16, 16), position = UDim2.fromOffset(SIDE_X, tableTop + 8), anchor = Vector2.new(0, 0.5) })
-	Kit.text(window, "YOUR MATCH", UDim2.fromOffset(SIDE_W - 22, 14), UDim2.fromOffset(SIDE_X + 22, tableTop + 8), Vector2.new(0, 0.5), {
-		name = "YouCaption",
+	-- Match earnings (right)
+	local earningsPanel = Kit.panel(window, UDim2.fromOffset(SIDE_W, BODY_H), UDim2.fromOffset(SIDE_X, BODY_TOP), nil, {
+		name = "Earnings",
+		style = "fill",
+		color = COLORS.Graphite,
+		transparency = 0.1,
+		sliceScale = 0.6,
+	})
+	local linesTop = 8
+	local linesH = BODY_H - linesTop - TOTAL_H - 44
+	local lines: Frame = Kit.new("Frame", {
+		Name = "Lines",
+		Size = UDim2.new(1, -20, 0, linesH),
+		Position = UDim2.fromOffset(10, linesTop),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 1,
+	}, earningsPanel)
+	Kit.list(lines, Enum.FillDirection.Vertical, 0)
+	local totalTop = linesTop + linesH + 4
+	local totalBar = Kit.panel(earningsPanel, UDim2.new(1, -20, 0, TOTAL_H), UDim2.fromOffset(10, totalTop), nil, {
+		name = "Total",
+		style = "fill",
+		color = COLORS.GraphiteRaised,
+		sliceScale = 0.6,
+		outline = COLORS.Orange,
+	})
+	Kit.text(totalBar, "TOTAL", UDim2.new(0.45, -12, 1, 0), UDim2.fromOffset(12, 0), nil, {
+		name = "Caption",
+		font = FONTS.Heavy,
+		textSize = 18,
+		alignX = Enum.TextXAlignment.Left,
+	})
+	local totalFill = Kit.panel(totalBar, UDim2.new(0.55, 0, 1, 0), UDim2.fromScale(1, 0), Vector2.new(1, 0), {
+		name = "Value",
+		style = "fill",
+		color = COLORS.Orange,
+		sliceScale = 0.6,
+	})
+	local totalValue = Kit.text(totalFill, "+0 CR", UDim2.new(1, -16, 1, 0), UDim2.new(1, -8, 0, 0), Vector2.new(1, 0), {
+		name = "Amount",
+		font = FONTS.Heavy,
+		textSize = 20,
+		color = COLORS.Graphite,
+		alignX = Enum.TextXAlignment.Right,
+	})
+	-- XP and level (under the total)
+	local xpTop = totalTop + TOTAL_H + 6
+	local xp = Kit.text(earningsPanel, "-", UDim2.fromOffset(90, 14), UDim2.fromOffset(10, xpTop), nil, {
+		name = "XP",
+		font = FONTS.Heavy,
+		textSize = 12,
+		color = COLORS.Text,
+		alignX = Enum.TextXAlignment.Left,
+	})
+	local levelLabel = Kit.text(earningsPanel, "", UDim2.fromOffset(80, 14), UDim2.fromOffset(100, xpTop), nil, {
+		name = "Level",
 		font = FONTS.Heavy,
 		textSize = 12,
 		color = COLORS.Muted,
 		alignX = Enum.TextXAlignment.Left,
 	})
-	local half = (SIDE_W - 8) / 2
-	local captures = statTile(window, "CAPTURES", SIDE_X, tableTop + 20, half, "Captures")
-	local objective = statTile(window, "OBJECTIVE TIME", SIDE_X + half + 8, tableTop + 20, half, "ObjectiveTime")
-	local xp = statTile(window, "XP EARNED", SIDE_X, tableTop + 74, half, "XP")
-	local credits = statTile(window, "CREDITS EARNED", SIDE_X + half + 8, tableTop + 74, half, "Credits")
-	local levelTop = tableTop + 132
-	local levelLabel = Kit.text(window, "", UDim2.fromOffset(half, 16), UDim2.fromOffset(SIDE_X, levelTop), nil, {
-		name = "Level",
-		font = FONTS.Heavy,
-		textSize = 14,
-		alignX = Enum.TextXAlignment.Left,
-	})
-	local levelNote = Kit.text(window, "", UDim2.fromOffset(half, 16), UDim2.fromOffset(SIDE_X + SIDE_W, levelTop), Vector2.new(1, 0), {
+	local levelNote = Kit.text(earningsPanel, "", UDim2.fromOffset(80, 14), UDim2.new(1, -10, 0, xpTop), Vector2.new(1, 0), {
 		name = "LevelNote",
 		font = FONTS.Heavy,
-		textSize = 13,
+		textSize = 12,
 		color = COLORS.Good,
 		alignX = Enum.TextXAlignment.Right,
 	})
 	local track: Frame = Kit.new("Frame", {
 		Name = "LevelTrack",
-		Size = UDim2.fromOffset(SIDE_W, 8),
-		Position = UDim2.fromOffset(SIDE_X, levelTop + 22),
+		Size = UDim2.new(1, -20, 0, 6),
+		Position = UDim2.fromOffset(10, xpTop + 20),
 		BackgroundColor3 = COLORS.Track,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 1,
-	}, window)
+	}, earningsPanel)
 	local barFill: Frame = Kit.new("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
@@ -674,28 +877,37 @@ local function build(): Refs
 		ZIndex = 1,
 	}, track)
 
-	-- Actions (bottom)
-	local timer = Kit.timer(window, UDim2.fromOffset(216, 16), UDim2.new(0, EDGE, 1, -12 - BUTTON_H / 2), Vector2.new(0, 0.5), {
+	-- Actions (bottom): VIEW ARMORY left; RETURN TO HQ and PLAY AGAIN right; countdown between.
+	local armory = Kit.button(window, "VIEW ARMORY", {
+		name = "ViewArmory",
+		icon = "rifle",
+		size = UDim2.fromOffset(168, BUTTON_H),
+		position = UDim2.new(0, EDGE, 1, -12),
+		anchor = Vector2.new(0, 1),
+		textSize = 15,
+	})
+	local timer = Kit.timer(window, UDim2.fromOffset(110, 14), UDim2.new(0, EDGE + 176, 1, -12 - BUTTON_H / 2), Vector2.new(0, 0.5), {
 		name = "ReturnCountdown",
-		textSize = 12,
+		textSize = 11,
 		color = COLORS.Muted,
 		alignX = Enum.TextXAlignment.Left,
-		prefix = "BACK TO HQ IN ",
+		prefix = "HQ IN ",
 	})
 	local playAgain = Kit.button(window, "PLAY AGAIN", {
 		name = "PlayAgain",
 		variant = "primary",
-		size = UDim2.fromOffset(196, BUTTON_H),
+		size = UDim2.fromOffset(164, BUTTON_H),
 		position = UDim2.new(1, -EDGE, 1, -12),
 		anchor = Vector2.new(1, 1),
 	})
 	local returnHQ = Kit.button(window, "RETURN TO HQ", {
 		name = "ReturnHQ",
-		size = UDim2.fromOffset(176, BUTTON_H),
-		position = UDim2.new(1, -(EDGE + 196 + 10), 1, -12),
+		size = UDim2.fromOffset(150, BUTTON_H),
+		position = UDim2.new(1, -(EDGE + 164 + 8), 1, -12),
 		anchor = Vector2.new(1, 1),
-		textSize = 15,
+		textSize = 14,
 	})
+	armory.Activated:Connect(openArmory)
 	playAgain.Activated:Connect(function()
 		choose("QueueJoin")
 	end)
@@ -715,20 +927,21 @@ local function build(): Refs
 	local created: Refs = {
 		gui = gui,
 		window = window,
+		slash = slash,
 		outcome = outcome,
-		outcomeBar = outcomeBar,
 		subtitle = subtitle,
 		score = score,
+		wallet = wallet,
 		playerTable = scroller,
 		loading = loading,
-		captures = captures,
-		objective = objective,
+		lines = lines,
+		totalValue = totalValue,
 		xp = xp,
-		credits = credits,
 		levelLabel = levelLabel,
 		levelNote = levelNote,
 		barFill = barFill,
 		timer = timer,
+		armory = armory,
 		playAgain = playAgain,
 		returnHQ = returnHQ,
 		unlock = unlock,

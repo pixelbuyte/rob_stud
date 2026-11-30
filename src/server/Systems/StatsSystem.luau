@@ -21,6 +21,12 @@
 --   StatsSystem.remove(player)     a leaver drops out of the stats (and so out of the results)
 --   StatsSystem.snapshot(): Snapshot
 --   StatsSystem.tracking(): boolean
+--   StatsSystem.add(player)        a player who joins the running match (team picker) gets a row
+--   Signal StatsSystem.KillCounted(player: Player, victimCharacter: Model)   fires once per
+--                                  elimination counted for a Player (RewardSystem pays live credits)
+--
+-- Assists (EQUIPMENT_SPEC.md section 6): damage dealt within Config.SessionFlow.AssistWindowSeconds
+-- (6 s) before a kill by someone else.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +38,7 @@ local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local CoreSystem = require(script.Parent.CoreSystem)
 local MapSystem = require(script.Parent.MapSystem)
+local Signal = require(Shared.Util.Signal)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 
@@ -69,6 +76,7 @@ type Record = {
 }
 
 local StatsSystem = {}
+StatsSystem.KillCounted = Signal.new() -- (player: Player, victimCharacter: Model)
 
 local ATTRIBUTES = {
 	kills = "M_Kills",
@@ -80,9 +88,7 @@ local ATTRIBUTES = {
 }
 local ATTRIBUTE_LIST = { "M_Kills", "M_Deaths", "M_Assists", "M_Captures", "M_ObjectiveSeconds", "M_Damage" }
 
--- Optional Config.Flow.AssistWindowSeconds (main owns Config).
-local FlowConfig: any = Config.Flow
-local ASSIST_WINDOW: number = if typeof(FlowConfig.AssistWindowSeconds) == "number" then FlowConfig.AssistWindowSeconds else 10
+local ASSIST_WINDOW: number = Config.SessionFlow.AssistWindowSeconds
 
 local tracking = false
 local records: { [string]: Record } = {}
@@ -234,6 +240,10 @@ local function onEliminated(_shooterTeam: any, _shooterName: any, _victimTeam: a
 	if killer and killer ~= victimRecord then
 		killer.kills += 1
 		publish(killer)
+		local killerPlayer = killer.player
+		if killerPlayer and typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
+			StatsSystem.KillCounted:Fire(killerPlayer, victimCharacter)
+		end
 	end
 	if typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
 		local victimModel: Model = victimCharacter
@@ -275,17 +285,24 @@ local function onScored(_team: any, scorerName: any, player: any)
 	end
 end
 
-local function watchBot(model: Instance)
-	if not model:IsA("Model") then
-		return
-	end
-	local bot = model :: Model
+-- Puts the record's numbers on a bot body (or clears them when not tracking).
+local function syncBot(bot: Model)
 	local record = botRecord(bot)
 	if record then
 		publish(record)
 	else
 		clearAttributes(bot)
 	end
+end
+
+-- A new bot body: sync it and count its death. Connected once per body (ChildAdded), so begin()
+-- only syncs bodies that already exist; a second Died connection would count each death twice.
+local function watchBot(model: Instance)
+	if not model:IsA("Model") then
+		return
+	end
+	local bot = model :: Model
+	syncBot(bot)
 	local humanoid = bot:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.Died:Connect(function()
@@ -333,8 +350,26 @@ function StatsSystem.begin(players: { Player })
 		end
 	end
 	for _, bot in MapSystem.bots:GetChildren() do
-		watchBot(bot)
+		if bot:IsA("Model") then
+			syncBot(bot)
+		end
 	end
+end
+
+-- A player who joins the running match through the team picker (no-op when not tracking or
+-- already tracked).
+function StatsSystem.add(player: Player)
+	if not tracking or player.Parent ~= Players then
+		return
+	end
+	local key = playerKey(player)
+	if records[key] then
+		return
+	end
+	local record = newRecord(key, player.DisplayName, false, player, nil)
+	record.team = TeamUtil.teamOf(player) or ""
+	records[key] = record
+	publish(record)
 end
 
 -- Teams are refreshed one last time (SessionSystem calls this before it clears them).

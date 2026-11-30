@@ -7,6 +7,7 @@
 --         /cwbots [n|off]  /cwbotskill <easy|normal|hard>
 --         /cwgun <ar47_vandal|r90_striker|sg12_breaker|dmr14_hunter|titan12|shadow_tanto|phantom_karambit>
 --         /cwenv <room|test|breach|reset|charge>  (destruction test room at (0, 0, 400); test = headless self-test)
+--         /cwboom [studs]  explosive barrel in front of you, set off by you (HazardDamageSystem)
 -- Player flow (SessionSystem):
 --   /cwsolo   queue size 1, queues you and starts a session with bots right away
 --   /cwduo    queue size 2 (two Studio clients)
@@ -14,6 +15,18 @@
 --   /cwtime   seconds left in the current phase (match, briefing or results)
 --   /cwflow   prints the session phase, the queue and every player's FlowState
 --   /cwreward runs the last session's reward again; it must not change anyone's Credits or XP
+--   /cwteam <red|blue>  picks that team in the team picker (balance ignored), or switches a deployed
+--                       player's team (respawns at the new team spawn)
+--   /cwjoin   joins the running session now (team picker over the live match), like FIND MATCH
+--   /cwlb     prints the leaderboard store state (week, memory mode, entries)
+-- Equipment flow (docs/blackline/EQUIPMENT_TESTPLAN.md):
+--   /cwkit [melee id]  owns + equips the test loadout sg12_breaker / p9_sidekick / shadow_tanto /
+--                      ghost_module (or another melee, e.g. frost_axe, tactical_baton)
+--   /cwcr [n]          adds n Credits (default 5000) to your profile
+--   /cwring [glacial_slam|kinetic_pulse]  enemy dummies just inside, on and just outside the power's
+--                      ring from your current impact point, plus one inside the ring behind a wall
+--   /cwrecharge        clears every melee power cooldown and windup
+--   /cwcap <n|off>     team picker capacity per team (1 lets two clients race for the last spot)
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -39,6 +52,12 @@ local MatchSystem = require(script.Parent.MatchSystem)
 local SessionSystem = require(script.Parent.SessionSystem)
 local SwitchSystem = require(script.Parent.SwitchSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
+local DataService = require(script.Parent.DataService)
+local LoadoutSystem = require(script.Parent.LoadoutSystem)
+local MeleeAbilitySystem = require(script.Parent.MeleeAbilitySystem)
+local TeamSystem = require(script.Parent.TeamSystem)
+local Registry = require(Shared.Weapons.Registry)
+local Powers = require(Shared.Weapons.Powers)
 
 local DevCommands = {}
 
@@ -54,6 +73,8 @@ local TELEPORTS: { [string]: Vector3 } = {
 	amberexit = Vector3.new(68, 19.5, 11),
 }
 
+local LeaderboardService = require(script.Parent.LeaderboardService)
+
 local function rootOf(player: Player?): BasePart?
 	local character = if player then player.Character else nil
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -61,6 +82,141 @@ local function rootOf(player: Player?): BasePart?
 		return root
 	end
 	return nil
+end
+
+-- An enemy test dummy (R15, full health) standing at `position` (root height), in MapSystem.dummies.
+local function makeDummy(enemy: string, name: string, position: Vector3): Model
+	local description = Instance.new("HumanoidDescription")
+	local dummy = Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	dummy.Name = name
+	dummy:SetAttribute("CrosswireTeam", enemy)
+	local humanoid = dummy:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.MaxHealth = Config.Blaster.MaxHealth
+		humanoid.Health = Config.Blaster.MaxHealth
+		humanoid.DisplayName = name
+		humanoid.Died:Connect(function()
+			task.delay(4, function()
+				dummy:Destroy()
+			end)
+		end)
+	end
+	dummy:PivotTo(CFrame.new(position))
+	dummy.Parent = MapSystem.dummies
+	return dummy
+end
+
+-- The floor under a point (map geometry only), or nil.
+local function floorBelow(point: Vector3): Vector3?
+	local hit = workspace:Raycast(point + Vector3.new(0, 4, 0), Vector3.new(0, -24, 0), MapSystem.geometryParams())
+	return if hit then hit.Position else nil
+end
+
+-- /cwring [powerId]: test targets for a circle power (EQUIPMENT_SPEC.md section 9, step 3), placed
+-- from the floor impact point the power would use right now (Powers.impactAhead in front of you).
+-- A target counts when the ring reaches its body (Powers.BodyRadiusStuds), so "on" stands with its
+-- body edge exactly on the ring the player sees. "Walled" stands well inside the ring behind a
+-- solid wall (it must not be hit).
+local function spawnRing(player: Player?, args: { string }): string
+	local power = Powers.get(args[2] or "glacial_slam")
+	if power == nil or power.shape ~= "Circle" then
+		return "Usage: /cwring glacial_slam|kinetic_pulse"
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return "No character"
+	end
+	local team = TeamUtil.teamOf(player)
+	local enemy = if team then TeamUtil.other(team) else "Amber"
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.05 then flat.Unit else Vector3.new(0, 0, -1)
+	local impact = floorBelow(root.Position + flat * Powers.studs(power.impactAhead))
+	if impact == nil then
+		return "No floor in front of you"
+	end
+	for _, child in MapSystem.dummies:GetChildren() do
+		if string.sub(child.Name, 1, 4) == "Ring" then
+			child:Destroy()
+		end
+	end
+	local oldWall = workspace:FindFirstChild("CrosswireDevWall")
+	if oldWall then
+		oldWall:Destroy()
+	end
+	local radius = Powers.studs(power.radius or 0)
+	local edge = radius + Powers.BodyRadiusStuds -- root distance at which the body touches the ring
+	local margin = Powers.studs(0.5)
+	local function at(angleDegrees: number, distance: number): Vector3
+		local dir = CFrame.Angles(0, math.rad(angleDegrees), 0):VectorToWorldSpace(flat)
+		local spot = impact + dir * distance
+		local floor = floorBelow(spot) or spot
+		return floor + Vector3.new(0, 3, 0) -- R15 dummy root height above its feet
+	end
+	makeDummy(enemy, "RingInside", at(-45, edge - margin))
+	-- "On": the body overlaps the ring line by a quarter stud, so physics settling can't move it out.
+	local onDistance = edge - 0.25
+	makeDummy(enemy, "RingOn", at(0, onDistance))
+	makeDummy(enemy, "RingOutside", at(45, edge + margin))
+	-- Behind cover: a solid wall between the impact point and a target well inside the ring.
+	local wallDir = CFrame.Angles(0, math.rad(100), 0):VectorToWorldSpace(flat)
+	local wall = Instance.new("Part")
+	wall.Name = "CrosswireDevWall"
+	wall.Anchored = true
+	wall.CanCollide = true
+	wall.Size = Vector3.new(6, 10, 1)
+	wall.Color = Color3.fromRGB(90, 90, 96)
+	wall.CFrame = CFrame.lookAt(impact + wallDir * (radius * 0.45) + Vector3.new(0, 5, 0), impact + Vector3.new(0, 5, 0))
+	wall.Parent = workspace
+	game:GetService("Debris"):AddItem(wall, 180)
+	makeDummy(enemy, "RingWalled", at(100, radius * 0.7))
+	return string.format(
+		"%s ring %.1f studs (%.1f m) at %s: RingInside/RingOn/RingOutside at %.1f/%.1f/%.1f studs, RingWalled behind CrosswireDevWall. Stand still and use the power.",
+		power.id,
+		radius,
+		power.radius or 0,
+		tostring(impact),
+		edge - margin,
+		onDistance,
+		edge + margin
+	)
+end
+
+-- Studio test kit: owns these items and equips them through the normal loadout rules.
+local TEST_KIT: { { slot: string, id: string } } = {
+	{ slot = "Primary", id = "sg12_breaker" },
+	{ slot = "Secondary", id = "p9_sidekick" },
+	{ slot = "Melee", id = "shadow_tanto" },
+	{ slot = "Gadget1", id = "ghost_module" },
+}
+
+-- /cwkit [melee id]: owns and equips the EQUIPMENT_SPEC test loadout (optionally another melee,
+-- e.g. frost_axe or tactical_baton for their powers). In live combat weapons apply from the next
+-- spawn (/cwkill).
+local function giveKit(player: Player?, args: { string }): string
+	if player == nil or not DataService.isLoaded(player) then
+		return "Profile not loaded"
+	end
+	local kit = table.clone(TEST_KIT)
+	local melee = args[2]
+	if melee and melee ~= "" then
+		local def = Registry.get(string.lower(melee))
+		if def == nil or def.slot ~= "Melee" then
+			return "Unknown melee " .. melee
+		end
+		kit[3] = { slot = "Melee", id = def.id }
+	end
+	DataService.update(player, function(profile)
+		for _, entry in kit do
+			profile.owned[entry.id] = true
+		end
+	end)
+	local out: { string } = {}
+	for _, entry in kit do
+		local ok, note = LoadoutSystem.select(player, entry.slot, entry.id)
+		table.insert(out, string.format("%s=%s%s", entry.slot, entry.id, if ok then (if note then " " .. note else "") else " FAILED " .. tostring(note)))
+	end
+	return table.concat(out, ", ")
 end
 
 local function spawnDummy(player: Player?): string
@@ -121,6 +277,23 @@ local handlers: { [string]: Handler } = {
 	reward = function()
 		return SessionSystem.devReaward()
 	end,
+	team = function(player, args)
+		local target = player or Players:GetPlayers()[1]
+		if target == nil then
+			return "No player"
+		end
+		return SessionSystem.devTeam(target, args[2] or "")
+	end,
+	join = function(player)
+		local target = player or Players:GetPlayers()[1]
+		if target == nil then
+			return "No player"
+		end
+		return SessionSystem.devJoin(target)
+	end,
+	lb = function()
+		return LeaderboardService.describe()
+	end,
 	score = function(player, args)
 		local which = string.lower(args[2] or "")
 		local team: Types.TeamName = if which == "amber" then "Amber" else "Teal"
@@ -149,6 +322,35 @@ local handlers: { [string]: Handler } = {
 	end,
 	dummy = function(player)
 		return spawnDummy(player)
+	end,
+	ring = function(player, args)
+		return spawnRing(player, args)
+	end,
+	kit = function(player, args)
+		return giveKit(player or Players:GetPlayers()[1], args)
+	end,
+	cr = function(player, args)
+		local target = player or Players:GetPlayers()[1]
+		local amount = math.floor(tonumber(args[2] or "") or 5000)
+		if target == nil or amount <= 0 or amount > 100000 then
+			return "Usage: /cwcr <1..100000>"
+		end
+		if not DataService.update(target, function(profile)
+			profile.credits += amount
+		end) then
+			return "Profile not loaded"
+		end
+		return string.format("+%d CR (Studio; saved to this account if Studio has DataStore API access)", amount)
+	end,
+	recharge = function()
+		MeleeAbilitySystem.reset()
+		return "Melee power cooldowns cleared"
+	end,
+	cap = function(_, args)
+		local arg = string.lower(args[2] or "")
+		local size = tonumber(arg)
+		TeamSystem.devSetCapacity(if arg == "off" or arg == "" then nil else size)
+		return "Team capacity = " .. TeamSystem.capacity()
 	end,
 	kill = function(player)
 		local character = if player then player.Character else nil
@@ -208,6 +410,30 @@ local handlers: { [string]: Handler } = {
 		end
 		return "Usage: /cwenv room|test|breach|reset"
 	end,
+	-- [HazardDamageSystem] /cwboom [studs]: builds a barrel_explosive kit in front of you through the
+	-- Environment API and ruptures it with you as the attacker (enemies and /cwdummy dummies in the
+	-- blast take falloff damage; you take Config.Hazards.SelfDamageScale during live play).
+	boom = function(player, args)
+		local Environment = require(script.Parent.Parent.Environment.Environment)
+		local root = rootOf(player)
+		if root == nil then
+			return "No character"
+		end
+		local distance = math.clamp(tonumber(args[2] or "") or Config.Hazards.DevBoomDistance, 2, 40)
+		local ahead = (root.CFrame * CFrame.new(0, 0, -distance)).Position
+		local floor = floorBelow(ahead) or (ahead - Vector3.new(0, 3, 0))
+		local built = Environment.build("barrel_explosive", CFrame.new(floor), { parent = workspace, name = "DevBoomBarrel" })
+		local hitPart = if built then built.PrimaryPart else nil
+		if built == nil or hitPart == nil then
+			return "barrel_explosive kit missing (run rig_to_luau.mjs)"
+		end
+		local barrel: Model = built
+		local accepted = Environment.applyDamage(hitPart, Config.Hazards.DevBoomDamage, hitPart.Position, Vector3.yAxis, player)
+		task.delay(Config.Hazards.DevBoomCleanup, function()
+			barrel:Destroy()
+		end)
+		return string.format("Barrel %.0f studs ahead, hit %s, state %s", distance, tostring(accepted), tostring(barrel:GetAttribute("State")))
+	end,
 	gun = function(player, args)
 		local id = string.lower(args[2] or "")
 		local target = player or Players:GetPlayers()[1]
@@ -225,6 +451,21 @@ local handlers: { [string]: Handler } = {
 	end,
 	maps = function()
 		return ArenaSystem.describe()
+	end,
+	-- /cwenv selftest | map <ArenaId> | reset: the Environment lane's EnvDev harness, run inside the game so it
+	-- shares the started Environment (the command bar gets its own, unstarted module copy). Results print to Output.
+	env = function(_, args)
+		local EnvDev = require(script.Parent.Parent.Environment.EnvDev) :: any
+		local sub = string.lower(args[2] or "selftest")
+		if sub == "map" then
+			local arenaId = args[3] or "Blacksite"
+			local arena = workspace:FindFirstChild(arenaId) or workspace:FindFirstChild("CrosswireArena")
+			return "mapTest " .. arenaId .. " -> " .. tostring(EnvDev.mapTest(arenaId, if arena and arena:IsA("Model") then arena else nil))
+		elseif sub == "reset" then
+			EnvDev.reset()
+			return "Environment reset"
+		end
+		return "selfTest -> " .. tostring(EnvDev.selfTest())
 	end,
 	state = function()
 		local keys = {

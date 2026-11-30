@@ -1,42 +1,57 @@
 --!strict
--- BLACKLINE match rewards (docs/blackline/FLOW_SPEC.md, "Stats, scoreboard and rewards").
+-- BLACKLINE match rewards (docs/blackline/FLOW_SPEC.md "Stats, scoreboard and rewards", and
+-- EQUIPMENT_SPEC.md section 6 "Match earnings").
+--
+-- Credits are match earnings, paid from Progression.Payouts (falls back to the spec's numbers):
+--   Elimination 20 each, Assist 8 each, Capture 30 each, Completion 50, Victory 60 (Draw 30).
+-- Eliminations pay live: every elimination StatsSystem counts for a player during the session pays
+-- the Elimination amount at once (idempotent per victim body) with a FlowNotice("Reward", "+20 CR")
+-- toast. At match end award() pays the remaining lines, once per player per session key, so the
+-- results total = live kill credits + what award() adds. XP still follows Progression.reward.
 --
 --   RewardSystem.sessionKey(sessionId: number): string
---     A key that is unique across servers ("<JobId>:<sessionId>"; Studio uses a per-run id), so a
---     SessionId of 1 on one server never blocks rewards for SessionId 1 on another.
---   RewardSystem.award(sessionKey: string | number, results: Results): { [Player]: Award }
---     Grants XP and Credits once per player per session key and adds the match to the lifetime
---     stats. A number is passed through sessionKey() first. The profile's `rewarded` set is the
---     guard (the newest 50 keys are kept). Calling it again with the same key grants
---     nothing and returns the same numbers (cached for this server), so a reopened results screen
---     always matches. Bots and players whose profile hasn't loaded are skipped.
+--     A key that is unique across servers ("<JobId>:<sessionId>"; Studio uses a per-run id).
+--   RewardSystem.setSession(sessionKey: string?)
+--     SessionSystem: the session whose kills pay live (nil between sessions).
+--   RewardSystem.award(sessionKey: string | number, results: Results?): { [Player]: Award }
+--     Grants XP and the remaining Credits once per player per session key, adds the match to the
+--     lifetime stats and the leaderboards. The profile's `rewarded` set is the guard (the newest 50
+--     keys are kept). Calling it again with the same key grants nothing and returns the same numbers
+--     (cached for this server), so a reopened results screen always matches. Bots and players whose
+--     profile hasn't loaded are skipped.
 --   RewardSystem.get(sessionKey, player): Award?   the cached award for the results payload
 --
+-- Award = { xp, credits (the match total, live kills included), levelBefore, levelAfter,
+--           earnings = { lines = { { label, count, credits, text } }, total, walletAfter } }
+--   label  "Eliminations" | "Assists" | "Captures" | "Completion" | "Victory" | "Draw"
+--   text   ready to show: "6 eliminations", "1 capture", "Completion", "Victory"
+--
 -- Results (built by SessionSystem from StatsSystem's frozen M_* attributes):
---   { winner = "Teal" | "Amber" | "Draw", players = { { player, team?, kills?, deaths?, captures?,
---     objectiveSeconds?, completed? } } }
--- A nil stat falls back to the player's M_Kills / M_Deaths / M_Captures / M_ObjectiveSeconds
--- attribute, and a nil team to the player's current Team. `completed = false` drops the
--- completion bonus (default true).
--- FLOW_SPEC writes the call as `award(sessionKey)`: when `results` is nil, the winner comes from
--- State "Winner" and the players are everyone whose FlowState is InMatch or Results (their
--- frozen M_* attributes give the stats). Passing `results` is still preferred.
+--   { winner = "Teal" | "Amber" | "Draw", players = { { player, team?, kills?, deaths?, assists?,
+--     captures?, objectiveSeconds?, completed? } } }
+-- A nil stat falls back to the player's M_* attribute, and a nil team to the player's current Team.
+-- `completed = false` drops the completion line (default true). With `results` nil the winner comes
+-- from State "Winner" and the players are everyone whose FlowState is InMatch or Results.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.CrosswireShared
+local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local DataService = require(script.Parent.DataService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
+local StatsSystem = require(script.Parent.StatsSystem)
 
 export type ResultEntry = {
 	player: Player,
 	team: string?,
 	kills: number?,
 	deaths: number?,
+	assists: number?,
 	captures: number?,
 	objectiveSeconds: number?,
 	completed: boolean?,
@@ -47,17 +62,73 @@ export type Results = {
 	players: { ResultEntry },
 }
 
-export type Award = { xp: number, credits: number, levelBefore: number, levelAfter: number }
+export type Line = { label: string, count: number, credits: number, text: string }
+export type Earnings = { lines: { Line }, total: number, walletAfter: number }
+export type Award = { xp: number, credits: number, levelBefore: number, levelAfter: number, earnings: Earnings }
+
+type Payouts = { Elimination: number, Assist: number, Capture: number, Completion: number, Victory: number, Draw: number }
 
 local RewardSystem = {}
 
 local REWARDED_KEEP = 50 -- FLOW_SPEC: keep the last 50 session keys in the profile
+
+-- EQUIPMENT_SPEC.md section 6; used only for keys Progression.Payouts does not provide.
+local SPEC_PAYOUTS: Payouts = { Elimination = 20, Assist = 8, Capture = 30, Completion = 50, Victory = 60, Draw = 30 }
+-- Accepted key spellings in Progression.Payouts (compared lower-case).
+local PAYOUT_ALIASES: { [string]: { string } } = {
+	Elimination = { "elimination", "eliminations", "kill", "kills", "perkill", "perelimination" },
+	Assist = { "assist", "assists", "perassist" },
+	Capture = { "capture", "captures", "percapture" },
+	Completion = { "completion", "complete", "completed" },
+	Victory = { "victory", "win", "wins", "won" },
+	Draw = { "draw", "tie" },
+}
 
 -- A server-unique prefix. JobId is empty in Studio, so a fresh GUID stands in for the run.
 local serverTag: string = if game.JobId ~= "" then game.JobId else ("studio-" .. HttpService:GenerateGUID(false))
 
 -- sessionKey -> userId -> award (this server only; the profile guard covers everything else)
 local cache: { [string]: { [number]: Award } } = {}
+-- Live kill credits of the current session: userId -> { kills, credits }.
+local liveKey: string? = nil
+local livePaid: { [number]: { kills: number, credits: number } } = {}
+-- Victim bodies already paid for (bodies are new every life, so this is per elimination).
+local paidVictims: { [Model]: boolean } = setmetatable({} :: { [Model]: boolean }, { __mode = "k" })
+
+----------------------------------------------------------------------------------------------------
+-- Helpers
+
+local function cleanAmount(value: any): number?
+	if typeof(value) ~= "number" or value ~= value or value == math.huge or value < 0 then
+		return nil
+	end
+	return math.floor(value)
+end
+
+-- Progression.Payouts (another builder adds it), key by key, with the spec's numbers as fallback.
+local function payouts(): Payouts
+	local source: any = (Progression :: any).Payouts
+	local lowered: { [string]: any } = {}
+	if typeof(source) == "table" then
+		for key, value in source do
+			if typeof(key) == "string" then
+				lowered[string.lower(key)] = value
+			end
+		end
+	end
+	local out: { [string]: number } = {}
+	for name, fallback in SPEC_PAYOUTS :: any do
+		local found: number? = nil
+		for _, alias in PAYOUT_ALIASES[name] do
+			found = cleanAmount(lowered[alias])
+			if found then
+				break
+			end
+		end
+		out[name] = found or fallback
+	end
+	return out :: any
+end
 
 function RewardSystem.sessionKey(sessionId: number): string
 	return serverTag .. ":" .. tostring(math.floor(sessionId))
@@ -70,7 +141,7 @@ local function normalizeKey(sessionKey: string | number): string
 	return sessionKey :: string
 end
 
-local function stat(value: number?, player: Player, attribute: string): number
+local function stat(value: number?, player: Player, attribute: string, max: number): number
 	local v: any = value
 	if v == nil then
 		v = player:GetAttribute(attribute)
@@ -78,7 +149,7 @@ local function stat(value: number?, player: Player, attribute: string): number
 	if typeof(v) ~= "number" or v ~= v or v < 0 then
 		return 0
 	end
-	return math.floor(v)
+	return math.min(math.floor(v), max)
 end
 
 -- Drops the oldest keys until at most REWARDED_KEEP remain.
@@ -98,10 +169,61 @@ local function prune(rewarded: { [string]: number })
 	end
 end
 
+local function countText(count: number, singular: string, plural: string): string
+	return string.format("%d %s", count, if count == 1 then singular else plural)
+end
+
+local function emptyEarnings(wallet: number): Earnings
+	return { lines = {}, total = 0, walletAfter = wallet }
+end
+
 function RewardSystem.get(sessionKey: string | number, player: Player): Award?
 	local byUser = cache[normalizeKey(sessionKey)]
 	return if byUser then byUser[player.UserId] else nil
 end
+
+----------------------------------------------------------------------------------------------------
+-- Live elimination credits
+
+function RewardSystem.setSession(sessionKey: string?)
+	if sessionKey ~= liveKey then
+		livePaid = {}
+	end
+	liveKey = sessionKey
+end
+
+local function payKill(player: Player, victim: Model)
+	local key = liveKey
+	if key == nil or paidVictims[victim] then
+		return
+	end
+	paidVictims[victim] = true
+	if player.Parent ~= Players then
+		return
+	end
+	local profile = DataService.get(player)
+	if profile == nil or profile.rewarded[key] ~= nil then
+		return -- not loaded (award() pays it at the end) or the match is already settled
+	end
+	local amount = payouts().Elimination
+	if amount <= 0 then
+		return
+	end
+	local paid = DataService.update(player, function(data)
+		data.credits += amount
+	end)
+	if not paid then
+		return
+	end
+	local entry = livePaid[player.UserId] or { kills = 0, credits = 0 }
+	livePaid[player.UserId] = entry
+	entry.kills += 1
+	entry.credits += amount
+	Net.event("FlowNotice"):FireClient(player, "Reward", string.format("+%d CR", amount))
+end
+
+----------------------------------------------------------------------------------------------------
+-- Match end
 
 -- Used when award() gets no results table (see the header).
 local function resultsFromState(): Results
@@ -129,6 +251,9 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 	local source: Results = if typeof(results) == "table" then results :: Results else resultsFromState()
 	local winner: string = if typeof(source.winner) == "string" then source.winner else "Draw"
 	local entries: { ResultEntry } = if typeof(source.players) == "table" then source.players else {}
+	local pay = payouts()
+	local caps = Progression.Reward
+	local live = if key == liveKey then livePaid else {}
 
 	for _, entry in entries do
 		if typeof(entry) ~= "table" then
@@ -150,32 +275,70 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 		end
 		if profile.rewarded[key] ~= nil then
 			-- Already granted (another call path or a rejoin to this server): report zero gain.
-			local award: Award = { xp = 0, credits = 0, levelBefore = profile.level, levelAfter = profile.level }
+			local award: Award = {
+				xp = 0,
+				credits = 0,
+				levelBefore = profile.level,
+				levelAfter = profile.level,
+				earnings = emptyEarnings(profile.credits),
+			}
 			awarded[p.UserId] = award
 			out[p] = award
 			continue
 		end
 
 		local team = entry.team or TeamUtil.teamOf(p)
-		local won = winner ~= "Draw" and team ~= nil and team == winner
-		local kills = stat(entry.kills, p, "M_Kills")
-		local deaths = stat(entry.deaths, p, "M_Deaths")
-		local captures = stat(entry.captures, p, "M_Captures")
-		local objectiveSeconds = stat(entry.objectiveSeconds, p, "M_ObjectiveSeconds")
-		local xp, credits = Progression.reward({
+		local decided = winner == "Teal" or winner == "Amber"
+		local won = decided and team ~= nil and team == winner
+		local draw = not decided
+		local kills = stat(entry.kills, p, "M_Kills", caps.MaxKills)
+		local deaths = stat(entry.deaths, p, "M_Deaths", caps.MaxKills)
+		local assists = stat(entry.assists, p, "M_Assists", caps.MaxKills)
+		local captures = stat(entry.captures, p, "M_Captures", caps.MaxCaptures)
+		local objectiveSeconds = stat(entry.objectiveSeconds, p, "M_ObjectiveSeconds", caps.MaxObjectiveSeconds)
+		local completed = entry.completed ~= false
+		local xp = Progression.reward({
 			kills = kills,
 			captures = captures,
 			objectiveSeconds = objectiveSeconds,
 			won = won,
-			completed = entry.completed,
+			completed = completed,
 		})
+
+		-- Earnings lines (the results screen lists them all; zero-count unit lines stay visible).
+		local lines: { Line } = {}
+		local function add(label: string, count: number, credits: number, text: string)
+			table.insert(lines, { label = label, count = count, credits = credits, text = text })
+		end
+		add("Eliminations", kills, kills * pay.Elimination, countText(kills, "elimination", "eliminations"))
+		add("Assists", assists, assists * pay.Assist, countText(assists, "assist", "assists"))
+		if captures > 0 then
+			add("Captures", captures, captures * pay.Capture, countText(captures, "capture", "captures"))
+		end
+		if completed then
+			add("Completion", 1, pay.Completion, "Completion")
+		end
+		if won then
+			add("Victory", 1, pay.Victory, "Victory")
+		elseif draw then
+			add("Draw", 1, pay.Draw, "Draw")
+		end
+		local total = 0
+		for _, line in lines do
+			total += line.credits
+		end
+		-- Kills already paid live are part of the total; only the rest is added now.
+		local paidLive = live[p.UserId]
+		local due = math.max(0, total - (if paidLive then paidLive.credits else 0))
 
 		local levelBefore = profile.level
 		local levelAfter = levelBefore
+		local walletAfter = profile.credits
+		local lifetime = { wins = 0, eliminations = 0, captures = 0 }
 		local now = workspace:GetServerTimeNow()
 		DataService.update(p, function(data)
 			data.xp += xp
-			data.credits += credits
+			data.credits += due
 			data.rewarded[key] = now
 			prune(data.rewarded)
 			local s = data.stats
@@ -187,12 +350,37 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 				s.wins += 1
 			end
 			levelAfter = Progression.levelFromXp(data.xp)
+			walletAfter = data.credits
+			lifetime = { wins = s.wins, eliminations = s.kills, captures = s.captures }
 		end)
-		local award: Award = { xp = xp, credits = credits, levelBefore = levelBefore, levelAfter = levelAfter }
+		local award: Award = {
+			xp = xp,
+			credits = total,
+			levelBefore = levelBefore,
+			levelAfter = levelAfter,
+			earnings = { lines = lines, total = total, walletAfter = walletAfter },
+		}
 		awarded[p.UserId] = award
 		out[p] = award
+
+		local okBoard, boardErr = pcall(LeaderboardService.recordMatch, p, {
+			wins = if won then 1 else 0,
+			eliminations = kills,
+			captures = captures,
+		}, lifetime)
+		if not okBoard then
+			warn("[Blackline] leaderboard record failed: " .. tostring(boardErr))
+		end
 	end
 	return out
+end
+
+function RewardSystem.init()
+	StatsSystem.KillCounted:Connect(function(player: any, victim: any)
+		if typeof(player) == "Instance" and player:IsA("Player") and typeof(victim) == "Instance" and victim:IsA("Model") then
+			payKill(player, victim)
+		end
+	end)
 end
 
 return RewardSystem

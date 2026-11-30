@@ -16,6 +16,7 @@ Implements docs/blackline/ASSET_CONTRACT.md for destruction modules:
 import hashlib
 import json
 import math
+import os
 import random
 import sys
 from pathlib import Path
@@ -133,6 +134,7 @@ class Geo:
         if regions:
             Ri = R.inverted()
             for f in faces:
+                f.normal_update()  # hull faces have no normal yet: without this the region override never applied
                 n = Ri @ f.normal
                 ax = max(range(3), key=lambda i: abs(n[i]))
                 if abs(n[ax]) > 0.99:
@@ -1077,7 +1079,7 @@ class Stage:
         sc.render.engine = "CYCLES"
         sc.cycles.device = "CPU"
         sc.cycles.samples = samples
-        sc.cycles.use_denoising = True
+        sc.cycles.use_denoising = os.environ.get("BL_DENOISE", "1") == "1"  # BL_DENOISE=0 when RAM is short
         try:
             sc.cycles.denoiser = "OPENIMAGEDENOISE"
         except Exception:
@@ -1167,7 +1169,7 @@ class Stage:
             me.materials.append(self._col_mat)
             ob = bpy.data.objects.new("QC_Col", me)
             M = Matrix.Translation(Vector(offset))
-            if leaf_rot is not None and b.get("attach") == "Leaf":
+            if leaf_rot is not None and b.get("attach", "Root") != "Root":  # any hinged part (Leaf, Door, Lid...)
                 pv = Vector(leaf_pivot)
                 M = M @ Matrix.Translation(pv) @ leaf_rot.to_4x4() @ Matrix.Translation(-pv)
             ob.matrix_world = M

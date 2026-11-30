@@ -389,14 +389,28 @@ exit = function(reason: string)
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 	end
 	InputController.setMode("Foot")
+	-- The flight locked the mouse every frame. Back in the match the first-person camera locks it
+	-- again; anywhere else (the session ended mid-flight) the cursor must come back.
+	if CameraController.getMode() ~= "Match" then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
 end
 
 function DroneController.exit()
 	exit("exit")
 end
 
+-- Deployed (FlowState InMatch; a Studio test that never set a FlowState counts too).
+local function inMatch(): boolean
+	local flow = player:GetAttribute("FlowState")
+	return flow == "InMatch" or (flow == nil and RunService:IsStudio())
+end
+
 local function consider(instance: Instance)
-	if instance:IsA("Model") and instance:GetAttribute("OwnerId") == player.UserId and not instance:GetAttribute("Destroyed") then
+	if not (instance:IsA("Model") and instance.Parent ~= nil) then
+		return
+	end
+	if instance:GetAttribute("OwnerId") == player.UserId and not instance:GetAttribute("Destroyed") and inMatch() then
 		enter(instance)
 	end
 end
@@ -436,6 +450,13 @@ function DroneController.start()
 	-- Losing the character any other way (reset, map change) also ends the flight.
 	player.CharacterRemoving:Connect(function()
 		exit("died")
+	end)
+	-- Leaving the match mid-flight (session end, results) ends it too; the server removes the
+	-- drone as well (GadgetSystem), this just doesn't wait for that to replicate.
+	player:GetAttributeChangedSignal("FlowState"):Connect(function()
+		if drone ~= nil and not inMatch() then
+			exit("left")
+		end
 	end)
 end
 

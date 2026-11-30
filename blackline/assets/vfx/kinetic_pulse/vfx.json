@@ -1,0 +1,204 @@
+{
+ "kit": "kinetic_pulse",
+ "power": "kinetic_pulse",
+ "displayName": "Kinetic Pulse",
+ "weapon": "tactical_baton",
+ "studsPerMeter": 3.57,
+ "axes": "Blender Z up, forward -Y; Roblox = (-x, z, y)",
+ "origin": "floor impact point; every piece's GLB origin is its own pivot (see each piece)",
+ "collection": "kinetic_pulse",
+ "colours": {
+  "amber": [
+   255,
+   162,
+   26
+  ],
+  "arc": [
+   191,
+   217,
+   255
+  ],
+  "flash": [
+   255,
+   233,
+   176
+  ]
+ },
+ "pieces": {
+  "RingStrip": {
+   "file": "RingStrip.glb",
+   "pivot": "centred flat on the floor",
+   "size": [
+    1.9994,
+    1.9994,
+    0.045
+   ],
+   "bboxMin": [
+    -0.9997,
+    -0.9997,
+    0.0
+   ],
+   "bboxMax": [
+    0.9997,
+    0.9997,
+    0.045
+   ],
+   "sizeMeters": [
+    0.5601,
+    0.5601,
+    0.0126
+   ],
+   "meshes": [
+    {
+     "name": "RingStrip",
+     "tris": 576,
+     "material": "M_pulse_Amber",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      162,
+      26
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "modelled at radius 1 stud: scale X and Z (Roblox) to the gameplay radius in studs (5 m = 17.85) and set the height separately",
+   "notes": "bevelled ring in 16 segments (expanding pressure ring)",
+   "radius": 1.0,
+   "segments": 16,
+   "blendLayoutOffsetX": 0.9997
+  },
+  "LightningRibbon": {
+   "file": "LightningRibbon.glb",
+   "pivot": "start of the bolt, on the floor",
+   "size": [
+    0.7232,
+    3.012,
+    0.4002
+   ],
+   "bboxMin": [
+    -0.3829,
+    -3.0054,
+    0.0375
+   ],
+   "bboxMax": [
+    0.3403,
+    0.0065,
+    0.4377
+   ],
+   "sizeMeters": [
+    0.2026,
+    0.8437,
+    0.1121
+   ],
+   "meshes": [
+    {
+     "name": "LightningRibbon",
+     "tris": 80,
+     "material": "M_pulse_Arc",
+     "robloxMaterial": "Neon",
+     "color": [
+      191,
+      217,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "use as modelled (3 studs long) or scale its length",
+   "notes": "zigzag arc that runs along -Y from its start and stays under 0.5 studs high; place several along the ring, tangent to it",
+   "length": 3.0,
+   "blendLayoutOffsetX": 3.1823
+  },
+  "SparkCard": {
+   "file": "SparkCard.glb",
+   "pivot": "centred flat on the floor",
+   "size": [
+    1.5309,
+    1.2845,
+    0.12
+   ],
+   "bboxMin": [
+    -0.7912,
+    -0.5843,
+    0.0
+   ],
+   "bboxMax": [
+    0.7397,
+    0.7002,
+    0.12
+   ],
+   "sizeMeters": [
+    0.4288,
+    0.3598,
+    0.0336
+   ],
+   "meshes": [
+    {
+     "name": "SparkCard",
+     "tris": 108,
+     "material": "M_pulse_Amber",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      162,
+      26
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "modelled at radius 1 stud: scale to 2-4 studs at the impact point",
+   "notes": "radiant floor spark burst (flat star mesh, no texture needed)",
+   "radius": 1.0,
+   "blendLayoutOffsetX": 5.1139
+  },
+  "ContactDisk": {
+   "file": "ContactDisk.glb",
+   "pivot": "centred flat on the floor",
+   "size": [
+    2.0,
+    2.0,
+    0.06
+   ],
+   "bboxMin": [
+    -1.0,
+    -1.0,
+    0.0
+   ],
+   "bboxMax": [
+    1.0,
+    1.0,
+    0.06
+   ],
+   "sizeMeters": [
+    0.5602,
+    0.5602,
+    0.0168
+   ],
+   "meshes": [
+    {
+     "name": "ContactDisk",
+     "tris": 48,
+     "material": "M_pulse_Flash",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      233,
+      176
+     ],
+     "emissive": true,
+     "transparency": 0.15
+    }
+   ],
+   "scale": "modelled at radius 1 stud: scale to 1.5-3 studs",
+   "notes": "contact flash disk under the baton tip; show for a few frames only (the strongest flash is brief)",
+   "radius": 1.0,
+   "blendLayoutOffsetX": 7.6535
+  }
+ },
+ "contactSheet": "kinetic_pulse_contact.png",
+ "usage": "every piece is cosmetic: CanCollide, CanQuery and CanTouch off, cleaned up after the effect"
+}

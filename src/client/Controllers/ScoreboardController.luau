@@ -1,12 +1,18 @@
 --!strict
--- BLACKLINE in-match scoreboard (docs/blackline/FLOW_SPEC.md, "Scoreboard").
--- While the local player is InMatch: hold Tab on desktop, or tap the small list button beside the
--- score bar on phones. Per team it lists every player and bot with kills, deaths, captures and
--- objective time (StatsSystem's M_Kills, M_Deaths, M_Captures, M_ObjectiveSeconds attributes on
--- the Player or the bot model). Your team is listed first, your row is highlighted and your
--- teammates' names are cyan. The Roblox player list is turned off during a match so Tab shows
--- only this board.
--- FlowController may also drive it: ScoreboardController.show(), .hide(), .isOpen().
+-- BLACKLINE live scoreboard, hold to peek (docs/blackline/EQUIPMENT_SPEC.md section 4, target
+-- docs/blackline/reference/ui_hold_scoreboard.png).
+-- While the local player is InMatch, holding Tab (desktop), the View button (gamepad) or the podium
+-- button (HudController, top right) shows the pop-up; releasing hides it at once. There is no
+-- toggle and no paging. The pop-up is display only: nothing in it is Active, so it never sinks a
+-- fire or move touch and never frees or captures the mouse.
+-- Layout: map / mode title, the score bar (BLUE left, RED right, the clock between), then two team
+-- tables side by side (Teal = BLUE on the left, Amber = RED on the right) with K / D / A / CAP per
+-- player from StatsSystem's M_Kills, M_Deaths, M_Assists, M_Captures attributes (on the Player or
+-- the bot model). Your row carries an orange marker, an outline and "(YOU)". Team names and
+-- colours come from Config.Teams[...].DisplayName / Color.
+-- The Roblox player list is turned off during a match so Tab shows only this board.
+-- API: ScoreboardController.setPeek(source, held), .peek(held) (the touch podium), .show(), .hide(),
+-- .isOpen().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,9 +24,10 @@ local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
+local BotNames = require(Shared.BotNames)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local HudController = require(script.Parent.HudController)
 
-type Button = Kit.Button
 type MapInfo = { DisplayName: string, Description: string, Objective: string, Thumbnail: string }
 
 local player = Players.LocalPlayer
@@ -29,30 +36,34 @@ local FONTS = Kit.Fonts
 
 local ScoreboardController = {}
 
--- Base layout (pixels before Kit scaling; the canvas fits a 667x375 phone).
-local CANVAS = Vector2.new(600, 300)
-local EDGE = 14
-local HEADER_H = 46
+-- Base layout (pixels before Kit scaling; the canvas fits a 667x375 phone under the score plate).
+local PAD = 10
+local TITLE_H = 22
+local SCORE_H = 30
+local HEAD_H = 20
 local ROW_H = 22
-local STAT_W = 64
-local STAT_COLS = { "KILLS", "DEATHS", "CAPS", "OBJ" }
+local NAME_TEXT_SIZE = 13 -- player name in a row (the bot marker is scaled from it)
+local MIN_ROWS = 4
+local MAX_ROWS = 6
+local GAP = 8
+local CANVAS_W = 560
+local CLOCK_W = 92
+local TABLE_W = (CANVAS_W - PAD * 2 - GAP) / 2
+local STAT_COLS = { "K", "D", "A", "CAP" }
+local STAT_W = { 30, 30, 30, 40 }
+local TOP_SECTION = PAD + TITLE_H + 6 + SCORE_H + GAP
+local CANVAS_H = TOP_SECTION + HEAD_H + MAX_ROWS * ROW_H + PAD
 local DISPLAY_ORDER = 12 -- over the HUD (5) and controls (6), under the flow screens (18+)
-local REFRESH_HZ = 4
+local REFRESH_HZ = 10
 local BOT_FOLDER = "CrosswireBots"
--- The touch button sits just right of HudController's touch score bar (350 px wide, top at
--- y = 50 in an IgnoreGuiInset ScreenGui, 66 px tall, unscaled).
-local SCOREBAR_HALF_WIDTH = 175
-local SCOREBAR_TOP = 50
-local SCOREBAR_HEIGHT = 66
-local TOUCH_BUTTON = 44
+local TEAMS = { "Teal", "Amber" } -- left table, right table (BLUE left, RED right)
 
 type Entry = {
 	name: string,
-	team: string,
 	kills: number,
 	deaths: number,
+	assists: number,
 	captures: number,
-	objective: number,
 	isBot: boolean,
 	isMe: boolean,
 }
@@ -60,34 +71,30 @@ type Entry = {
 type RowRefs = {
 	frame: Frame,
 	marker: Frame,
+	stroke: UIStroke,
 	name: TextLabel,
 	stats: { TextLabel },
 }
 
-type TeamRefs = {
+type TableRefs = {
 	frame: Frame,
-	label: TextLabel,
-	score: TextLabel,
-	rule: Frame,
+	rows: { RowRefs },
 }
 
 type Refs = {
 	gui: ScreenGui,
-	canvas: Frame,
+	area: Frame,
+	window: Frame,
 	title: TextLabel,
-	subtitle: TextLabel,
-	hint: TextLabel,
-	list: ScrollingFrame,
-	empty: TextLabel,
-	buttonGui: ScreenGui,
-	button: Button,
+	clock: TextLabel,
+	scoreNames: { TextLabel },
+	scoreValues: { TextLabel },
+	tables: { TableRefs },
 }
 
 local refs: Refs? = nil
-local rows: { RowRefs } = {}
-local teamRows: { TeamRefs } = {}
+local holds: { [string]: boolean } = {}
 local open = false
-local tabHeld = false
 local playerListHidden = false
 local refreshAccum = 0
 
@@ -96,26 +103,21 @@ local refreshAccum = 0
 local function stat(instance: Instance, name: string): number
 	local value = instance:GetAttribute(name)
 	if typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
-		return math.max(0, value)
+		return math.max(0, math.floor(value))
 	end
 	return 0
 end
 
-local function entryFor(instance: Instance, name: string, team: string, isBot: boolean, isMe: boolean): Entry
+local function entryFor(instance: Instance, name: string, isBot: boolean, isMe: boolean): Entry
 	return {
 		name = name,
-		team = team,
 		kills = stat(instance, "M_Kills"),
 		deaths = stat(instance, "M_Deaths"),
+		assists = stat(instance, "M_Assists"),
 		captures = stat(instance, "M_Captures"),
-		objective = stat(instance, "M_ObjectiveSeconds"),
 		isBot = isBot,
 		isMe = isMe,
 	}
-end
-
-local function myTeam(): string?
-	return TeamUtil.teamOf(player)
 end
 
 -- Every combatant on a team: players with a Teal / Amber Team, and the bots in Workspace.
@@ -124,7 +126,7 @@ local function collect(): { [string]: { Entry } }
 	for _, other in Players:GetPlayers() do
 		local team = TeamUtil.teamOf(other)
 		if team then
-			table.insert(byTeam[team], entryFor(other, other.DisplayName, team, false, other == player))
+			table.insert(byTeam[team], entryFor(other, other.DisplayName, false, other == player))
 		end
 	end
 	local bots = workspace:FindFirstChild(BOT_FOLDER)
@@ -132,8 +134,8 @@ local function collect(): { [string]: { Entry } }
 		for _, model in bots:GetChildren() do
 			local team = model:GetAttribute("CrosswireTeam")
 			if model:IsA("Model") and (team == "Teal" or team == "Amber") then
-				local name = string.gsub(model.Name, "^Bot ", "")
-				table.insert(byTeam[team], entryFor(model, name, team, true, false))
+				local name = BotNames.fromModelName(model.Name) or model.Name
+				table.insert(byTeam[team], entryFor(model, name, true, false))
 			end
 		end
 	end
@@ -153,17 +155,12 @@ local function collect(): { [string]: { Entry } }
 end
 
 local function teamScore(team: string): number
-	local value: any
-	if team == "Teal" then
-		value = State.get("ScoreTeal")
-	else
-		value = State.get("ScoreAmber")
-	end
-	return if typeof(value) == "number" then value else 0
+	local value: any = if team == "Teal" then State.get("ScoreTeal") else State.get("ScoreAmber")
+	return if typeof(value) == "number" and value == value then math.max(0, math.floor(value)) else 0
 end
 
--- The board is available in a match: FlowState InMatch, or (before the session flow exists, no
--- FlowState at all) while the match phases run.
+-- The board is available in a match: FlowState InMatch, or (an old-style test with no FlowState
+-- at all) while the match phases run.
 local function available(): boolean
 	local flow = player:GetAttribute("FlowState")
 	if flow ~= nil then
@@ -175,8 +172,21 @@ end
 
 -- View ------------------------------------------------------------------------------------------
 
-local function statX(index: number): number
-	return CANVAS.X - EDGE * 2 - 10 - (#STAT_COLS - index + 1) * STAT_W
+-- Right edge x of stat column `index` inside a table (columns are right-aligned, CAP last).
+local function statRight(index: number): number
+	local right = TABLE_W - 8
+	for i = #STAT_COLS, index + 1, -1 do
+		right -= STAT_W[i]
+	end
+	return right
+end
+
+local function statsWidth(): number
+	local total = 0
+	for _, w in STAT_W do
+		total += w
+	end
+	return total
 end
 
 local function cell(parent: Instance, text: string, x: number, width: number, alignX: Enum.TextXAlignment, color: Color3, font: Enum.Font, size: number, name: string): TextLabel
@@ -187,89 +197,224 @@ local function cell(parent: Instance, text: string, x: number, width: number, al
 		color = color,
 		alignX = alignX,
 		truncate = true,
+		zIndex = 3,
 	})
 end
 
-local function teamRow(r: Refs, index: number): TeamRefs
-	local existing = teamRows[index]
-	if existing then
-		return existing
-	end
+local function buildTable(window: Frame, index: number, team: string): TableRefs
+	local color = TeamUtil.color(team)
 	local frame: Frame = Kit.new("Frame", {
-		Name = "Team" .. index,
-		Size = UDim2.new(1, 0, 0, ROW_H + 4),
-		BackgroundTransparency = 1,
-	}, r.list)
-	local created: TeamRefs = {
-		frame = frame,
-		label = cell(frame, "", 10, 200, Enum.TextXAlignment.Left, COLORS.Text, FONTS.Heavy, 15, "Team"),
-		score = cell(frame, "", statX(1) - 90, 80, Enum.TextXAlignment.Right, COLORS.Text, FONTS.Heavy, 15, "Score"),
-		rule = Kit.new("Frame", {
-			Name = "Rule",
-			Size = UDim2.new(1, -10, 0, 1),
-			Position = UDim2.new(0, 6, 1, -1),
-			BackgroundTransparency = 0.5,
-			BorderSizePixel = 0,
-		}, frame),
-	}
-	for i, label in STAT_COLS do
-		cell(frame, label, statX(i), STAT_W, Enum.TextXAlignment.Right, COLORS.Muted, FONTS.Heavy, 10, label)
-	end
-	teamRows[index] = created
-	return created
-end
-
-local function playerRow(r: Refs, index: number): RowRefs
-	local existing = rows[index]
-	if existing then
-		return existing
-	end
-	local frame: Frame = Kit.new("Frame", {
-		Name = "Row" .. index,
-		Size = UDim2.new(1, 0, 0, ROW_H),
+		Name = "Table" .. team,
+		Size = UDim2.fromOffset(TABLE_W, HEAD_H + MAX_ROWS * ROW_H),
+		Position = UDim2.fromOffset(PAD + (index - 1) * (TABLE_W + GAP), TOP_SECTION),
 		BackgroundColor3 = COLORS.GraphiteRaised,
-		BackgroundTransparency = 1,
+		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
-	}, r.list)
-	local marker: Frame = Kit.new("Frame", {
-		Name = "Marker",
+		ClipsDescendants = true,
+		ZIndex = 2,
+	}, window)
+	Kit.new("Frame", {
+		Name = "TeamStrip",
 		Size = UDim2.new(0, 3, 1, 0),
-		BackgroundColor3 = COLORS.Orange,
+		BackgroundColor3 = color,
 		BorderSizePixel = 0,
-		Visible = false,
+		ZIndex = 3,
 	}, frame)
-	local stats: { TextLabel } = {}
+	local header: Frame = Kit.new("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, HEAD_H),
+		BackgroundColor3 = COLORS.Graphite,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, frame)
+	cell(header, "PLAYER", 12, TABLE_W - statsWidth() - 20, Enum.TextXAlignment.Left, COLORS.Muted, FONTS.Heavy, 11, "Player")
 	for i, label in STAT_COLS do
-		stats[i] = cell(frame, "", statX(i), STAT_W, Enum.TextXAlignment.Right, COLORS.Muted, FONTS.Bold, 14, label)
+		cell(header, label, statRight(i) - STAT_W[i], STAT_W[i], Enum.TextXAlignment.Right, COLORS.Muted, FONTS.Heavy, 11, label)
 	end
-	local created: RowRefs = {
-		frame = frame,
-		marker = marker,
-		name = cell(frame, "", 12, statX(1) - 18, Enum.TextXAlignment.Left, COLORS.Text, FONTS.Bold, 14, "Name"),
-		stats = stats,
+	local rows: { RowRefs } = {}
+	for r = 1, MAX_ROWS do
+		local row: Frame = Kit.new("Frame", {
+			Name = "Row" .. r,
+			Size = UDim2.new(1, -6, 0, ROW_H - 2),
+			Position = UDim2.fromOffset(4, HEAD_H + (r - 1) * ROW_H + 1),
+			BackgroundColor3 = COLORS.OrangeDim,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 2,
+		}, frame)
+		local stroke: UIStroke = Kit.new("UIStroke", {
+			Color = COLORS.Orange,
+			Thickness = 1.5,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Enabled = false,
+		}, row)
+		local marker: Frame = Kit.new("Frame", {
+			Name = "Marker",
+			Size = UDim2.new(0, 3, 1, 0),
+			BackgroundColor3 = COLORS.Orange,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 3,
+		}, row)
+		local stats: { TextLabel } = {}
+		for i, label in STAT_COLS do
+			stats[i] = cell(row, "", statRight(i) - STAT_W[i] - 4, STAT_W[i], Enum.TextXAlignment.Right, COLORS.Text, FONTS.Bold, 13, label)
+		end
+		local nameLabel = cell(row, "", 8, TABLE_W - statsWidth() - 22, Enum.TextXAlignment.Left, COLORS.Text, FONTS.Bold, NAME_TEXT_SIZE, "Name")
+		nameLabel.RichText = true -- the bot marker (paintRow)
+		rows[r] = {
+			frame = row,
+			marker = marker,
+			stroke = stroke,
+			name = nameLabel,
+			stats = stats,
+		}
+	end
+	return { frame = frame, rows = rows }
+end
+
+local function scoreBlock(window: Frame, team: string, index: number): (TextLabel, TextLabel)
+	local info = Config.Teams[team]
+	local width = (CANVAS_W - PAD * 2 - CLOCK_W - 8) / 2
+	local x = if index == 1 then PAD else CANVAS_W - PAD - width
+	local block: Frame = Kit.new("Frame", {
+		Name = "Score" .. team,
+		Size = UDim2.fromOffset(width, SCORE_H),
+		Position = UDim2.fromOffset(x, PAD + TITLE_H + 6),
+		BackgroundColor3 = COLORS.White, -- the gradient carries the team colours
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, window)
+	Kit.new("UIGradient", {
+		Color = ColorSequence.new(if index == 1 then info.Color else info.Dim, if index == 1 then info.Dim else info.Color),
+	}, block)
+	-- BLUE reads "BLUE ... 32" (score towards the clock); RED reads "RED ... 27".
+	local name = Kit.text(block, info.DisplayName, UDim2.new(0.6, 0, 1, 0), UDim2.fromOffset(12, 0), nil, {
+		name = "Team",
+		font = FONTS.Heavy,
+		textSize = 16,
+		alignX = Enum.TextXAlignment.Left,
+		zIndex = 3,
+	})
+	local value = Kit.text(block, "0", UDim2.new(0.35, 0, 1, 0), UDim2.new(1, -12, 0, 0), Vector2.new(1, 0), {
+		name = "Score",
+		font = FONTS.Heavy,
+		textSize = 22,
+		alignX = Enum.TextXAlignment.Right,
+		zIndex = 3,
+	})
+	return name, value
+end
+
+local function build(): Refs
+	local gui = Kit.screen("BlacklineScoreboard", DISPLAY_ORDER)
+	gui.Enabled = false
+	-- Full-screen coordinates, so the area can start right under the HUD's score plate.
+	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	local area: Frame = Kit.new("Frame", {
+		Name = "Area",
+		Size = UDim2.new(1, 0, 1, -80),
+		Position = UDim2.fromOffset(0, 72),
+		BackgroundTransparency = 1,
+	}, gui)
+	local canvas = Kit.canvas(area, Vector2.new(CANVAS_W, CANVAS_H), {
+		name = "Canvas",
+		position = UDim2.fromScale(0.5, 0),
+		anchor = Vector2.new(0.5, 0),
+	})
+	local window = Kit.panel(canvas, UDim2.new(1, 0, 0, CANVAS_H), UDim2.new(), nil, { name = "Window", transparency = 0.08 })
+	local title = Kit.text(window, "", UDim2.new(1, -PAD * 2, 0, TITLE_H), UDim2.fromOffset(PAD, PAD), nil, {
+		name = "Title",
+		font = FONTS.Heavy,
+		textSize = 17,
+		truncate = true,
+		zIndex = 3,
+	})
+	local scoreNames: { TextLabel } = {}
+	local scoreValues: { TextLabel } = {}
+	for index, team in TEAMS do
+		scoreNames[index], scoreValues[index] = scoreBlock(window, team, index)
+	end
+	local clockBox: Frame = Kit.new("Frame", {
+		Name = "ClockBox",
+		Size = UDim2.fromOffset(CLOCK_W, SCORE_H),
+		Position = UDim2.fromOffset(CANVAS_W / 2, PAD + TITLE_H + 6),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = COLORS.Graphite,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, window)
+	local clock = Kit.text(clockBox, "--:--", UDim2.fromScale(1, 1), UDim2.new(), nil, {
+		name = "Clock",
+		font = FONTS.Heavy,
+		textSize = 18,
+		zIndex = 3,
+	})
+	local tables: { TableRefs } = {}
+	for index, team in TEAMS do
+		tables[index] = buildTable(window, index, team)
+	end
+	return {
+		gui = gui,
+		area = area,
+		window = window,
+		title = title,
+		clock = clock,
+		scoreNames = scoreNames,
+		scoreValues = scoreValues,
+		tables = tables,
 	}
-	rows[index] = created
+end
+
+local function ensureBuilt(): Refs
+	local existing = refs
+	if existing then
+		return existing
+	end
+	local created = build()
+	refs = created
 	return created
 end
 
-local function paintRow(row: RowRefs, entry: Entry, teammate: boolean, order: number)
+local function paintRow(row: RowRefs, entry: Entry)
 	row.frame.Visible = true
-	row.frame.LayoutOrder = order
-	row.frame.BackgroundTransparency = if entry.isMe then 0 else 1
+	row.frame.BackgroundTransparency = if entry.isMe then 0.35 else 1
+	row.stroke.Enabled = entry.isMe
 	row.marker.Visible = entry.isMe
-	row.name.Text = entry.name .. (if entry.isBot then "  BOT" else "")
+	local safe = BotNames.escape(entry.name)
+	local name = if entry.isMe then "▶ " .. safe .. " (YOU)" else safe
+	-- Bots: the small grey marker (text, colour and size from Config.Session via BotNames). It goes
+	-- before the name so a long name's truncation never hides it.
+	local tag = if entry.isBot then BotNames.richTag(NAME_TEXT_SIZE) else ""
+	row.name.Text = if tag ~= "" then tag .. " " .. name else name
 	row.name.Font = if entry.isMe then FONTS.Heavy else FONTS.Bold
-	row.name.TextColor3 = if entry.isMe then COLORS.Text elseif teammate then COLORS.Cyan else COLORS.Text
-	local values = {
-		tostring(math.floor(entry.kills)),
-		tostring(math.floor(entry.deaths)),
-		tostring(math.floor(entry.captures)),
-		Kit.formatClock(entry.objective),
-	}
+	local values = { entry.kills, entry.deaths, entry.assists, entry.captures }
 	for i, label in row.stats do
-		label.Text = values[i] or ""
-		label.TextColor3 = if entry.isMe then COLORS.Text else COLORS.Muted
+		label.Text = tostring(values[i] or 0)
+		label.Font = if entry.isMe then FONTS.Heavy else FONTS.Bold
 	end
+end
+
+-- The rows a table shows: the top MAX_ROWS, with your own row swapped in last if it fell off.
+local function visibleEntries(list: { Entry }): { Entry }
+	local out: { Entry } = {}
+	local mine: Entry? = nil
+	for i, entry in list do
+		if i <= MAX_ROWS then
+			table.insert(out, entry)
+		elseif entry.isMe then
+			mine = entry
+		end
+	end
+	if mine then
+		out[MAX_ROWS] = mine
+	end
+	return out
 end
 
 local function refresh()
@@ -277,49 +422,49 @@ local function refresh()
 	if r == nil or not open then
 		return
 	end
-	local mine = myTeam()
-	local order = 0
-	local used = 0
-	local usedTeams = 0
+	-- Start under the HUD's score plate / top-right row.
+	local top = HudController.topReserve() + 6
+	r.area.Position = UDim2.fromOffset(0, top)
+	r.area.Size = UDim2.new(1, 0, 1, -(top + 6))
+
 	local byTeam = collect()
-	local teams = if mine == "Amber" then { "Amber", "Teal" } else { "Teal", "Amber" }
-	for _, team in teams do
-		local list = byTeam[team]
-		if #list > 0 then
-			usedTeams += 1
-			local header = teamRow(r, usedTeams)
-			local color = TeamUtil.color(team)
-			order += 1
-			header.frame.Visible = true
-			header.frame.LayoutOrder = order
-			header.label.Text = TeamUtil.symbol(team) .. "  " .. string.upper(team) .. (if team == mine then "  //  YOUR TEAM" else "")
-			header.label.TextColor3 = color
-			header.score.Text = tostring(math.floor(teamScore(team)))
-			header.score.TextColor3 = color
-			header.rule.BackgroundColor3 = color
-			for _, entry in list do
-				used += 1
-				order += 1
-				paintRow(playerRow(r, used), entry, mine ~= nil and team == mine, order)
+	local shown = MIN_ROWS
+	for index, team in TEAMS do
+		local entries = visibleEntries(byTeam[team])
+		shown = math.max(shown, #entries)
+		local tbl = r.tables[index]
+		for i, row in tbl.rows do
+			local entry = entries[i]
+			if entry then
+				paintRow(row, entry)
+			else
+				row.frame.Visible = false
 			end
 		end
+		local info = Config.Teams[team]
+		r.scoreNames[index].Text = info.DisplayName
+		r.scoreValues[index].Text = tostring(teamScore(team))
 	end
-	for i = used + 1, #rows do
-		rows[i].frame.Visible = false
+	shown = math.min(shown, MAX_ROWS)
+	local tableH = HEAD_H + shown * ROW_H
+	for _, tbl in r.tables do
+		tbl.frame.Size = UDim2.fromOffset(TABLE_W, tableH)
 	end
-	for i = usedTeams + 1, #teamRows do
-		teamRows[i].frame.Visible = false
-	end
-	r.empty.Visible = used == 0
+	r.window.Size = UDim2.new(1, 0, 0, TOP_SECTION + tableH + PAD)
+
+	local phase = State.get("Phase")
+	local endsAt = State.get("PhaseEndsAt")
+	r.clock.Text = if phase ~= nil and phase ~= "Waiting" and typeof(endsAt) == "number" then Kit.formatClock(endsAt - State.now()) else "--:--"
+	r.clock.TextColor3 = if phase == "SuddenDeath" then COLORS.Bad else COLORS.Text
 
 	local arena = State.get("ArenaId")
 	local info: MapInfo? = if typeof(arena) == "string" and arena ~= "" then Config.Maps[arena] else nil
 	local arenaName = State.get("ArenaName")
-	local mapName = if info and info.DisplayName ~= "" then info.DisplayName elseif typeof(arenaName) == "string" then string.upper(arenaName) else ""
+	local mapName = if info and info.DisplayName ~= "" then info.DisplayName elseif typeof(arenaName) == "string" then arenaName else ""
 	local mode = State.get("Mode")
 	local modeText = if mode == "Core" then "CORE CAPTURE" elseif mode == "TDM" then "TEAM DEATHMATCH" else ""
-	r.subtitle.Text = if mapName ~= "" and modeText ~= "" then mapName .. "  //  " .. modeText else mapName .. modeText
-	r.hint.Text = if Kit.isTouch() then "" else "HOLD TAB"
+	mapName = string.upper(mapName)
+	r.title.Text = if mapName ~= "" and modeText ~= "" then mapName .. "  /  " .. modeText elseif mapName ~= "" then mapName else (if modeText ~= "" then modeText else "SCOREBOARD")
 end
 
 local function setPlayerListHidden(hidden: boolean)
@@ -336,152 +481,63 @@ local function setPlayerListHidden(hidden: boolean)
 end
 
 local function setOpen(value: boolean)
-	local r = refs
-	if r == nil or value == open then
+	if value == open then
 		return
 	end
+	local r = ensureBuilt()
 	open = value
-	r.gui.Enabled = value
-	r.button:setSelected(value)
 	if value then
-		r.list.CanvasPosition = Vector2.zero
 		refreshAccum = 0
 		refresh()
 	end
+	r.gui.Enabled = value
 end
 
--- Button visibility, availability and the core player list follow the flow state.
-local function syncAvailability()
-	local r = refs
-	if r == nil then
-		return
+local function anyHeld(): boolean
+	for _, held in holds do
+		if held then
+			return true
+		end
 	end
+	return false
+end
+
+local function sync()
+	setOpen(anyHeld() and available())
+end
+
+-- Availability and the core player list follow the flow state.
+local function syncAvailability()
 	local can = available()
 	setPlayerListHidden(can)
-	r.buttonGui.Enabled = can and Kit.isTouch()
 	if not can then
-		tabHeld = false
-		setOpen(false)
+		table.clear(holds)
 	end
-end
-
--- Build -----------------------------------------------------------------------------------------
-
-local function listGlyph(parent: Instance)
-	local glyph: Frame = Kit.new("Frame", {
-		Name = "Glyph",
-		Size = UDim2.fromScale(0.42, 0.36),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		ZIndex = 2,
-	}, parent)
-	for i = 0, 2 do
-		Kit.new("Frame", {
-			Name = "Bar" .. i,
-			Size = UDim2.fromScale(1, 0.2),
-			Position = UDim2.fromScale(0, i * 0.4),
-			BackgroundColor3 = COLORS.Text,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		}, glyph)
-	end
-end
-
-local function build(): Refs
-	local gui = Kit.screen("BlacklineScoreboard", DISPLAY_ORDER)
-	gui.Enabled = false
-	local canvas = Kit.canvas(gui, CANVAS, { name = "Canvas" })
-	local window = Kit.panel(canvas, UDim2.fromScale(1, 1), UDim2.new(), nil, { name = "Window", transparency = 0.06 })
-	Kit.slash(window, { size = UDim2.fromOffset(22, 22), position = UDim2.fromOffset(EDGE, 23), anchor = Vector2.new(0, 0.5) })
-	local title = Kit.text(window, "SCOREBOARD", UDim2.fromOffset(180, 22), UDim2.fromOffset(EDGE + 28, 23), Vector2.new(0, 0.5), {
-		name = "Title",
-		font = FONTS.Heavy,
-		textSize = 20,
-		alignX = Enum.TextXAlignment.Left,
-	})
-	local subtitle = Kit.text(window, "", UDim2.new(1, -(EDGE * 2 + 230), 0, 14), UDim2.new(1, -EDGE - 70, 0, 23), Vector2.new(1, 0.5), {
-		name = "Map",
-		font = FONTS.Heavy,
-		textSize = 12,
-		color = COLORS.Muted,
-		alignX = Enum.TextXAlignment.Right,
-		truncate = true,
-	})
-	local hint = Kit.text(window, "", UDim2.fromOffset(64, 14), UDim2.new(1, -EDGE, 0, 23), Vector2.new(1, 0.5), {
-		name = "Hint",
-		font = FONTS.Heavy,
-		textSize = 10,
-		color = COLORS.Muted,
-		alignX = Enum.TextXAlignment.Right,
-	})
-	local list: ScrollingFrame = Kit.new("ScrollingFrame", {
-		Name = "Teams",
-		Size = UDim2.new(1, -EDGE * 2, 1, -(HEADER_H + 10)),
-		Position = UDim2.fromOffset(EDGE, HEADER_H),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = 4,
-		ScrollBarImageColor3 = COLORS.Border,
-		ScrollBarImageTransparency = 0.4,
-		ZIndex = 1,
-	}, window)
-	Kit.list(list, Enum.FillDirection.Vertical, 2)
-	local empty = Kit.text(window, "NO PLAYERS ON A TEAM YET", UDim2.new(1, -EDGE * 2, 0, 20), UDim2.fromScale(0.5, 0.55), Vector2.new(0.5, 0.5), {
-		name = "Empty",
-		font = FONTS.Heavy,
-		textSize = 14,
-		color = COLORS.Muted,
-	})
-
-	-- Touch toggle beside the score bar. Its own ScreenGui shares the HUD's coordinates. It draws
-	-- above the board (which can reach this corner on a phone) so it can always close it again.
-	local buttonGui = Kit.screen("BlacklineScoreboardButton", DISPLAY_ORDER + 1)
-	buttonGui.Enabled = false
-	buttonGui.IgnoreGuiInset = true
-	buttonGui.ScreenInsets = Enum.ScreenInsets.None
-	local button = Kit.button(buttonGui, "", {
-		name = "ScoreboardToggle",
-		size = UDim2.fromOffset(TOUCH_BUTTON, TOUCH_BUTTON),
-		position = UDim2.new(0.5, SCOREBAR_HALF_WIDTH + 8, 0, SCOREBAR_TOP + (SCOREBAR_HEIGHT - TOUCH_BUTTON) / 2),
-	})
-	listGlyph(button.root)
-
-	return {
-		gui = gui,
-		canvas = canvas,
-		title = title,
-		subtitle = subtitle,
-		hint = hint,
-		list = list,
-		empty = empty,
-		buttonGui = buttonGui,
-		button = button,
-	}
-end
-
-local function ensureBuilt(): Refs
-	local existing = refs
-	if existing then
-		return existing
-	end
-	local created = build()
-	refs = created
-	return created
+	sync()
 end
 
 -- Public ----------------------------------------------------------------------------------------
 
+-- A hold source ("tab", "touch", "pad", ...) went down or up. The board shows while any is held.
+function ScoreboardController.setPeek(source: string, held: boolean)
+	if held and not available() then
+		return
+	end
+	holds[source] = if held then true else nil
+	sync()
+end
+
+-- The touch podium button (HudController): held = finger down.
+function ScoreboardController.peek(held: boolean)
+	ScoreboardController.setPeek("touch", held)
+end
+
 function ScoreboardController.show()
-	ensureBuilt()
-	setOpen(true)
+	ScoreboardController.setPeek("api", true)
 end
 
 function ScoreboardController.hide()
-	tabHeld = false
+	table.clear(holds)
 	setOpen(false)
 end
 
@@ -494,36 +550,34 @@ function ScoreboardController.init()
 end
 
 function ScoreboardController.start()
-	local r = ensureBuilt()
-	r.button.Activated:Connect(function()
-		if available() then
-			setOpen(not open)
-		end
-	end)
-
+	ensureBuilt()
 	UserInputService.InputBegan:Connect(function(input: InputObject)
-		if input.KeyCode ~= Enum.KeyCode.Tab or UserInputService:GetFocusedTextBox() ~= nil then
-			return
-		end
-		if available() then
-			tabHeld = true
-			setOpen(true)
+		local key = input.KeyCode
+		if key == Enum.KeyCode.Tab then
+			if UserInputService:GetFocusedTextBox() == nil then
+				ScoreboardController.setPeek("tab", true)
+			end
+		elseif key == Enum.KeyCode.ButtonSelect then
+			ScoreboardController.setPeek("pad", true)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if input.KeyCode == Enum.KeyCode.Tab and tabHeld then
-			tabHeld = false
-			setOpen(false)
+		local key = input.KeyCode
+		if key == Enum.KeyCode.Tab then
+			ScoreboardController.setPeek("tab", false)
+		elseif key == Enum.KeyCode.ButtonSelect then
+			ScoreboardController.setPeek("pad", false)
 		end
+	end)
+	-- Alt-tabbing away mid-hold never delivers the key-up; drop every hold.
+	UserInputService.WindowFocusReleased:Connect(function()
+		ScoreboardController.hide()
 	end)
 
 	player:GetAttributeChangedSignal("FlowState"):Connect(syncAvailability)
-	player:GetPropertyChangedSignal("Team"):Connect(refresh)
 	State.changed("Phase", function()
 		syncAvailability()
 	end)
-	Kit.ScaleChanged:Connect(syncAvailability) -- touch <-> mouse changes the scale and the button
-	UserInputService.LastInputTypeChanged:Connect(syncAvailability)
 
 	RunService.Heartbeat:Connect(function(dt: number)
 		if not open then

@@ -1,7 +1,7 @@
 --!strict
 -- Per-arena environment placements (data in src/shared/Environment/Maps/<ArenaId>.luau).
 --
--- MapPlacer.place(arenaId, arenaModel, build) builds every destructible, rolling door and glazed partition of that
+-- MapPlacer.place(arenaId, arenaModel, build) builds every destructible, rolling door, glazed partition and doorway of that
 -- arena into a Folder "EnvMap" under the arena model and returns it. MapPlacer.clear() destroys everything placed
 -- (the services unregister on Destroying). MapPlacer.validate(arenaId, arenaModel?) checks the data: kits exist,
 -- nothing overlaps anything else, everything is inside the arena bounds, nothing is near a spawn pad.
@@ -10,6 +10,7 @@
 local Workspace = game:GetService("Workspace")
 
 local Env = game:GetService("ReplicatedStorage"):WaitForChild("CrosswireShared"):WaitForChild("Environment")
+local EnvConfig = require(Env.EnvConfig)
 local EnvKit = require(Env.EnvKit)
 local RollingDoorService = require(script.Parent.RollingDoorService)
 
@@ -88,6 +89,58 @@ local function glazedPartition(parent: Instance, g: any, base: CFrame, build: Bu
 	return m
 end
 
+-- Size of a door kit's frame (width, height, depth) from its bounds; the wall around it is cut to this.
+local function frameSize(kitId: string): Vector3
+	local kit = EnvKit.get(kitId) :: any
+	if kit and kit.boundsMin and kit.boundsMax then
+		return Vector3.new(kit.boundsMax.X - kit.boundsMin.X, kit.boundsMax.Y, kit.boundsMax.Z - kit.boundsMin.Z)
+	end
+	return Vector3.new(4.6, 7.82, 1.12)
+end
+
+-- Doorway: a short wall run (brick by default) across a passage with a hinged door kit in a centred opening.
+-- The wall pieces are plain anchored parts that block movement and shots; the door is a normal kit module, so it
+-- opens from its prompt, breaks under fire and resets like any other.
+local function doorway(parent: Instance, d: any, base: CFrame, build: BuildFn): Model
+	local m = Instance.new("Model")
+	m.Name = d.id
+	m.Parent = parent
+	local kitId = d.kit or "door_wood"
+	local category = d.material or "brick"
+	local W, H, T = d.width, d.height, d.thickness
+	local frame = frameSize(kitId)
+	local function piece(name: string, x0: number, x1: number, y0: number, y1: number)
+		if x1 - x0 < 0.02 or y1 - y0 < 0.02 then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Size = Vector3.new(x1 - x0, y1 - y0, T)
+		p.CFrame = base * CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, 0)
+		p.Color = EnvConfig.CategoryColor[category] or Color3.fromRGB(140, 74, 54)
+		p.Material = EnvConfig.CategoryMaterial[category] or Enum.Material.Brick
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = m
+	end
+	piece("Pier_L", -W / 2, -frame.X / 2, 0, H)
+	piece("Pier_R", frame.X / 2, W / 2, 0, H)
+	piece("Lintel", -frame.X / 2, frame.X / 2, frame.Y, H)
+	-- a coping course on top so the run reads as a built wall, not a slab
+	local cap = Instance.new("Part")
+	cap.Name = "Coping"
+	cap.Anchored = true
+	cap.Size = Vector3.new(W, 0.3, T + 0.3)
+	cap.CFrame = base * CFrame.new(0, H + 0.15, 0)
+	cap.Color = Color3.fromRGB(150, 146, 138)
+	cap.Material = Enum.Material.Concrete
+	cap.Parent = m
+	m:SetAttribute("Material", category)
+	build(kitId, base, { parent = m, name = d.id .. "_Door" })
+	return m
+end
+
 function MapPlacer.place(arenaId: string, arena: Model, build: BuildFn): Folder?
 	local data = mapData(arenaId)
 	if not data then
@@ -114,8 +167,31 @@ function MapPlacer.place(arenaId: string, arena: Model, build: BuildFn): Folder?
 	for _, g in data.glazing or {} do
 		glazedPartition(folder, g, o * placeCF(g.pos, g.rotY), build)
 	end
+	for _, d in data.doorways or {} do
+		if EnvKit.get(d.kit or "door_wood") then
+			doorway(folder, d, o * placeCF(d.pos, d.rotY), build)
+		else
+			warn(("[EnvMap] %s: kit %s missing, %s skipped"):format(arenaId, d.kit or "door_wood", d.id))
+		end
+	end
 	table.insert(placed, folder)
 	return folder
+end
+
+-- What a full placement of this arena should register (EnvDev.mapTest compares the live counts with this).
+function MapPlacer.expected(arenaId: string): { walls: number, windows: number, hingedDoors: number, rollingDoors: number }
+	local data = mapData(arenaId)
+	local e = { walls = 0, windows = 0, hingedDoors = 0, rollingDoors = 0 }
+	if not data then
+		return e
+	end
+	e.walls = #(data.destructibles or {})
+	e.rollingDoors = #(data.rollingDoors or {})
+	e.hingedDoors = #(data.doorways or {})
+	for _, g in data.glazing or {} do
+		e.windows += #g.windowCentres
+	end
+	return e
 end
 
 function MapPlacer.clear()
@@ -128,7 +204,7 @@ function MapPlacer.clear()
 end
 
 -- ------------------------------------------------------------------------------------------------ validation
-type Box = { name: string, cf: CFrame, size: Vector3 }
+type Box = { name: string, cf: CFrame, size: Vector3, joins: string? } -- joins: id of a placement it may touch
 
 local function corners(b: Box): (Vector3, Vector3)
 	local h = b.size / 2
@@ -178,7 +254,12 @@ function MapPlacer.footprints(arenaId: string, o: CFrame?): { Box }
 	end
 	for _, g in data.glazing or {} do
 		table.insert(out, { name = g.id, cf = base * placeCF(g.pos, g.rotY) * CFrame.new(0, g.height / 2, 0),
-			size = Vector3.new(g.length, g.height, math.max(g.thickness, 1)) })
+			size = Vector3.new(g.length, g.height, math.max(g.thickness, 1)), joins = g.joins })
+	end
+	for _, d in data.doorways or {} do
+		local depth = math.max(d.thickness, frameSize(d.kit or "door_wood").Z)
+		table.insert(out, { name = d.id, cf = base * placeCF(d.pos, d.rotY) * CFrame.new(0, d.height / 2, 0),
+			size = Vector3.new(d.width, d.height, depth) })
 	end
 	return out
 end
@@ -196,18 +277,40 @@ function MapPlacer.validate(arenaId: string, arena: Model?): { { name: string, o
 		return results
 	end
 	local missing = {}
+	local wanted: { [string]: boolean } = {}
 	for _, p in data.destructibles or {} do
-		if not EnvKit.get(p.kit) then
-			table.insert(missing, p.kit)
+		wanted[p.kit] = true
+	end
+	for _, d in data.doorways or {} do
+		wanted[d.kit or "door_wood"] = true
+	end
+	if #(data.glazing or {}) > 0 then
+		wanted.window_glass = true
+	end
+	for kitId in wanted do
+		if not EnvKit.get(kitId) then
+			table.insert(missing, kitId)
 		end
 	end
+	table.sort(missing)
 	check("every kit exists", #missing == 0, table.concat(missing, ", "))
+	-- a doorway must be wide and tall enough to hold its door frame
+	local tight = {}
+	for _, d in data.doorways or {} do
+		local frame = frameSize(d.kit or "door_wood")
+		if d.width < frame.X + 0.4 or d.height < frame.Y then
+			table.insert(tight, d.id)
+		end
+	end
+	check("every doorway fits its door frame", #tight == 0, table.concat(tight, ", "))
 	local o = origin(arena)
 	local boxes = MapPlacer.footprints(arenaId, o)
 	local clash = {}
 	for i = 1, #boxes do
 		for j = i + 1, #boxes do
-			if overlap(boxes[i], boxes[j], 0.25) then
+			local a, b = boxes[i], boxes[j]
+			local joined = a.joins == b.name or b.joins == a.name
+			if not joined and overlap(a, b, 0.25) then
 				table.insert(clash, boxes[i].name .. "/" .. boxes[j].name)
 			end
 		end

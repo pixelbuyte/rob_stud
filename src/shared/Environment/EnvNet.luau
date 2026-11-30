@@ -10,6 +10,8 @@
 --       "State"   { model: Model, state: number, prev: number, pos: Vector3?, normal: Vector3?, at: number }
 --       "Reset"   { at: number }                                   clear every cosmetic debris piece and mark
 --       "Spark"   { pos: Vector3, normal: Vector3? }
+--       "Explosion" { model: Model, pos: Vector3, radius: number, at: number }   barrel going off (HazardFx)
+--       "Detach"  { model: Model, part: string, debris: { string }, pos: Vector3?, at: number }   valve shot off
 --   EnvImpact(pos: Vector3, normal: Vector3, surface: string)       unreliable; impact puffs the server wants shown
 --                                                                    (explosions, prop hits). Bullet impacts are
 --                                                                    played locally by the weapon effects code.
@@ -17,7 +19,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-export type EnvFxKind = "State" | "Reset" | "Spark"
+export type EnvFxKind = "State" | "Reset" | "Spark" | "Explosion" | "Detach"
 
 local FOLDER = "EnvNet"
 local EnvNet = {}

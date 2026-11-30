@@ -219,7 +219,9 @@ function RigBuilder.build(asset: string, options: BuildOptions?): Built
 			motor.C1 = frames[name]:Inverse() * pivot
 			motor.Parent = handle
 			motors[name] = motor
-			if name == "Glow" or name == "Screen" then
+			-- Any emissive part (Glow, Screen, the axe's Crystal, the baton's Coil, lenses, light bars)
+			-- carries a glowColor in its rig data; the importer leaves those untextured and grey.
+			if name == "Glow" or name == "Screen" or info.glowColor ~= nil then
 				part.Material = Enum.Material.Neon
 				local glow = (options and options.glowColor) or (if info.glowColor then color(info.glowColor) else nil)
 				if glow then

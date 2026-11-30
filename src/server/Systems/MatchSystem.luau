@@ -15,6 +15,15 @@
 -- left the server or the session. Between matches the server sits in "Waiting" with no bots
 -- (MatchSystem.idle), so HQ stays empty of AI.
 --
+-- Team picker (EQUIPMENT_SPEC.md section 7):
+--   MatchSystem.prepare(arenaId)   activates the arena right after the vote (lighting, props, map
+--                                  interactions) so the picker shows the live map; runSession then
+--                                  skips that work for the same arena
+--   players arrive at runSession already on their picked teams (TeamSystem.applyPicks); anyone
+--   without a team joins the smaller one (TeamSystem.ensureTeams)
+--   MatchSystem.joinable(): boolean      a match is running and still open to late joiners
+--   MatchSystem.addPlayer(player)        a late joiner (team set, FlowState InMatch) deploys now
+--
 -- Dev hooks (DevCommands, Studio only): devSetMinPlayers (the queue size that starts a session),
 -- devEndMatch, devSetTimeLeft, devScore, devSetBotFill.
 
@@ -47,7 +56,10 @@ local forceEnd = false
 local timeOverride: number? = nil
 local running = false
 local roster: { Player } = {}
-local botFill = Config.Bots.FillToTeamSize
+-- Humans + bots per team in a session: Config.Bots.FillToTeamSize, never more than the match's team
+-- size (Config.Match.MaxPlayers / 2), so a solo player (SessionSystem's solo start) gets full teams.
+local botFill = math.clamp(Config.Bots.FillToTeamSize, 0, Config.Match.MaxPlayers // 2)
+local prepared: string? = nil -- arena id MatchSystem.prepare() already set up for the next match
 
 local function announce(message: Types.Announcement)
 	Net.event("Announce"):FireAllClients(message)
@@ -64,7 +76,9 @@ local function publishScores()
 	State.set("ScoreAmber", scores.Amber)
 end
 
--- Players needed in the queue to start a session (Config.Match.MinPlayers, or a dev override).
+-- Players needed in the queue to start a session at once (Config.Match.MinPlayers, or a dev
+-- override). A shorter queue still starts after Config.Session.SoloStartSeconds with bots
+-- (SessionSystem's solo start).
 function MatchSystem.minPlayers(): number
 	return minPlayersOverride or Config.Match.MinPlayers
 end
@@ -150,10 +164,30 @@ local function resetWorld()
 end
 
 local function endMatch(winner: string)
+	prepared = nil
 	State.set("Winner", winner)
 	setPhase("PostMatch", State.now())
 	resetWorld()
 	announce({ kind = "MatchEnd", team = winner })
+end
+
+-- Activates the arena and readies its world: switches, Core, gadgets, environment, props and the
+-- map interactions. Returns the arena now live.
+local function setupArena(arenaId: string): ArenaSystem.Arena
+	if not ArenaSystem.queue(arenaId) then
+		warn("[Crosswire] unknown arena " .. arenaId .. "; using the rotation")
+	end
+	local arena = ArenaSystem.advance()
+	CoreSystem.setEnabled(arena.mode == "Core")
+	resetWorld()
+	PropSystem.populate(arena)
+	-- Map-specific interactions (Environment lane): breakable partitions, loading doors, glass.
+	-- No-op for arenas without a Maps/<id> data module; Environment.reset() removes them again.
+	local placed, placeError = pcall(Environment.placeForArena, arena.id, arena.model)
+	if not placed then
+		warn("[Blackline] map interactions failed on " .. arena.id .. ": " .. tostring(placeError))
+	end
+	return arena
 end
 
 local function runMatch(arenaId: string): string
@@ -167,14 +201,16 @@ local function runMatch(arenaId: string): string
 	State.set("Winner", "")
 	State.set("MinPlayers", MatchSystem.minPlayers())
 
-	if not ArenaSystem.queue(arenaId) then
-		warn("[Crosswire] unknown arena " .. arenaId .. "; using the rotation")
+	local arena: ArenaSystem.Arena
+	local current = ArenaSystem.active()
+	if prepared ~= nil and prepared == arenaId and current and current.id == arenaId then
+		-- MatchSystem.prepare() already activated it for the team picker.
+		arena = current
+	else
+		arena = setupArena(arenaId)
 	end
-	local arena = ArenaSystem.advance()
-	CoreSystem.setEnabled(arena.mode == "Core")
-	TeamSystem.assignSession(roster)
-	resetWorld()
-	PropSystem.populate(arena)
+	prepared = nil
+	TeamSystem.ensureTeams(roster)
 	BotSystem.setFill(botFill)
 	TeamSystem.respawnAll(roster)
 	BotSystem.respawnAll()
@@ -236,11 +272,44 @@ function MatchSystem.runSession(arenaId: string, players: { Player }): string
 	return winner
 end
 
+-- After the vote: the winning arena goes live at once (no teams, no bots, combat not live) so the
+-- team picker can show it. runSession on the same arena keeps this setup.
+function MatchSystem.prepare(arenaId: string)
+	if running then
+		return
+	end
+	local ok, result = pcall(setupArena, arenaId)
+	if ok then
+		prepared = (result :: ArenaSystem.Arena).id
+	else
+		prepared = nil
+		warn("[Crosswire] could not prepare arena " .. arenaId .. ": " .. tostring(result))
+	end
+end
+
+-- True while a match runs and players may still join it (pre-match, live or sudden death).
+function MatchSystem.joinable(): boolean
+	return running and (phase == "PreMatch" or phase == "Active" or phase == "SuddenDeath")
+end
+
+-- A player joining the running match: their team and FlowState ("InMatch") are already set; this
+-- adds them to the roster and spawns them at their team spawn.
+function MatchSystem.addPlayer(player: Player)
+	if not running then
+		return
+	end
+	if table.find(roster, player) == nil then
+		table.insert(roster, player)
+	end
+	TeamSystem.respawn(player)
+end
+
 -- Between sessions: no bots, nothing live, the arena stays loaded for the next match.
 function MatchSystem.idle()
 	if running then
 		return
 	end
+	prepared = nil
 	roster = {}
 	BotSystem.setFill(0)
 	setPhase("Waiting", 0)

@@ -1,0 +1,548 @@
+{
+ "id": "fuse_box",
+ "displayName": "Fuse Box",
+ "category": "destruction",
+ "kind": "electrical",
+ "contract": 1,
+ "origin": "bottom-centre of the back face, on the wall surface",
+ "materialCategory": "metal",
+ "trisTotal": 1682,
+ "trisPerState": {
+  "State0_Intact": 1148,
+  "State1_Damaged": 1148,
+  "State2_Destroyed": 340
+ },
+ "bboxMin": [
+  -1.209,
+  -0.8417,
+  0.0
+ ],
+ "bboxMax": [
+  1.2717,
+  0.06,
+  3.2617
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.2,
+    -0.6,
+    0.0
+   ],
+   "bboxMax": [
+    1.2,
+    0.06,
+    3.2
+   ],
+   "tris": 136,
+   "material": "M_fuse_box",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  },
+  "State1_Damaged": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.2,
+    -0.6,
+    0.0
+   ],
+   "bboxMax": [
+    1.2,
+    0.06,
+    3.2
+   ],
+   "tris": 136,
+   "material": "M_fuse_box",
+   "showIn": [
+    1
+   ],
+   "role": "state"
+  },
+  "State2_Destroyed": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.2,
+    -0.8057,
+    0.0
+   ],
+   "bboxMax": [
+    1.2717,
+    0.06,
+    3.2617
+   ],
+   "tris": 340,
+   "material": "M_fuse_box",
+   "showIn": [
+    2
+   ],
+   "role": "state"
+  },
+  "Breakers": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -0.95,
+    -0.47,
+    0.4
+   ],
+   "bboxMax": [
+    0.95,
+    -0.1,
+    2.9
+   ],
+   "tris": 800,
+   "material": "M_fuse_box",
+   "showIn": [
+    0,
+    1
+   ],
+   "role": "component"
+  },
+  "Door": {
+   "pivot": [
+    -1.18,
+    -0.63,
+    0.02
+   ],
+   "bboxMin": [
+    -1.209,
+    -0.75,
+    0.02
+   ],
+   "bboxMax": [
+    1.18,
+    -0.601,
+    3.18
+   ],
+   "tris": 212,
+   "material": "M_fuse_box",
+   "showIn": [
+    0,
+    1
+   ],
+   "role": "moving",
+   "attach": "Door"
+  },
+  "Debris_01": {
+   "pivot": [
+    -0.0,
+    -0.63,
+    1.6
+   ],
+   "bboxMin": [
+    -1.1833,
+    -0.8417,
+    0.0204
+   ],
+   "bboxMax": [
+    1.1833,
+    -0.4183,
+    3.1796
+   ],
+   "tris": 12,
+   "material": "M_fuse_box",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    0.4829,
+    -0.3458,
+    2.2406
+   ],
+   "bboxMin": [
+    0.4565,
+    -0.4452,
+    2.1899
+   ],
+   "bboxMax": [
+    0.5155,
+    -0.2681,
+    2.2957
+   ],
+   "tris": 12,
+   "material": "M_fuse_box",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_03": {
+   "pivot": [
+    0.1459,
+    -0.3251,
+    1.932
+   ],
+   "bboxMin": [
+    0.1014,
+    -0.4458,
+    1.8224
+   ],
+   "bboxMax": [
+    0.222,
+    -0.256,
+    1.9895
+   ],
+   "tris": 12,
+   "material": "M_fuse_box",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_04": {
+   "pivot": [
+    0.6612,
+    -0.3696,
+    1.558
+   ],
+   "bboxMin": [
+    0.5982,
+    -0.4196,
+    1.4768
+   ],
+   "bboxMax": [
+    0.7161,
+    -0.3069,
+    1.6454
+   ],
+   "tris": 12,
+   "material": "M_fuse_box",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_05": {
+   "pivot": [
+    -0.0682,
+    -0.3677,
+    1.1196
+   ],
+   "bboxMin": [
+    -0.1718,
+    -0.4433,
+    1.046
+   ],
+   "bboxMax": [
+    -0.0215,
+    -0.3068,
+    1.1897
+   ],
+   "tris": 10,
+   "material": "M_fuse_box",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   -0.3,
+   1.6
+  ],
+  "LightLink": [
+   0.0,
+   -0.7,
+   1.6
+  ],
+  "Sparks": [
+   0.0,
+   -0.35,
+   1.6
+  ],
+  "PromptPanel": [
+   0.0,
+   -3.0,
+   1.6
+  ],
+  "HingeTop": [
+   -1.18,
+   -0.63,
+   2.8
+  ],
+  "HingeBottom": [
+   -1.18,
+   -0.63,
+   0.4
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact",
+    "Breakers",
+    "Door"
+   ],
+   "durability": 40,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      -0.3,
+      1.6
+     ],
+     "size": [
+      2.4,
+      0.6,
+      3.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -0.63,
+      1.6
+     ],
+     "size": [
+      2.36,
+      0.08,
+      3.16
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Door",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "sparks"
+  },
+  {
+   "name": "State1_Damaged",
+   "index": 1,
+   "label": "Damaged",
+   "parts": [
+    "State1_Damaged",
+    "Breakers",
+    "Door"
+   ],
+   "durability": 50,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      -0.3,
+      1.6
+     ],
+     "size": [
+      2.4,
+      0.6,
+      3.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -0.63,
+      1.6
+     ],
+     "size": [
+      2.36,
+      0.08,
+      3.16
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Door",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "sparks"
+  },
+  {
+   "name": "State2_Destroyed",
+   "index": 2,
+   "label": "Destroyed",
+   "parts": [
+    "State2_Destroyed"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      -0.3,
+      1.6
+     ],
+     "size": [
+      2.4,
+      0.6,
+      3.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_01",
+    "Debris_02",
+    "Debris_03",
+    "Debris_04",
+    "Debris_05"
+   ],
+   "effect": "sparks_large"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    -0.0,
+    -0.63,
+    1.6
+   ],
+   "size": [
+    2.3666,
+    0.4235,
+    3.1593
+   ],
+   "tris": 12,
+   "mass": 1.9
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    0.4829,
+    -0.3458,
+    2.2406
+   ],
+   "size": [
+    0.059,
+    0.1772,
+    0.1058
+   ],
+   "tris": 12,
+   "mass": 0.001
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    0.1459,
+    -0.3251,
+    1.932
+   ],
+   "size": [
+    0.1206,
+    0.1898,
+    0.1671
+   ],
+   "tris": 12,
+   "mass": 0.002
+  },
+  {
+   "name": "Debris_04",
+   "offset": [
+    0.6612,
+    -0.3696,
+    1.558
+   ],
+   "size": [
+    0.1179,
+    0.1127,
+    0.1686
+   ],
+   "tris": 12,
+   "mass": 0.001
+  },
+  {
+   "name": "Debris_05",
+   "offset": [
+    -0.0682,
+    -0.3677,
+    1.1196
+   ],
+   "size": [
+    0.1503,
+    0.1365,
+    0.1437
+   ],
+   "tris": 10,
+   "mass": 0.002
+  }
+ ],
+ "staticCollision": [],
+ "maxDurability": 90,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 8303,
+ "sourceHash": "0dc54c0f3da44f6b",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  2.4,
+  0.6,
+  3.2
+ ],
+ "door": {
+  "part": "Door",
+  "pivot": [
+   -1.18,
+   -0.63,
+   0.02
+  ],
+  "axis": [
+   0,
+   0,
+   -1
+  ],
+  "openAngle": 110,
+  "openSeconds": 0.4,
+  "closeSeconds": 0.35,
+  "note": "hinged on its left edge seen from the front; opens outwards"
+ },
+ "electrical": {
+  "socket": "LightLink",
+  "radius": 30,
+  "killsLightsOn": "State2_Destroyed",
+  "flickerOn": "State1_Damaged",
+  "circuitAttribute": "Circuit",
+  "note": "lights sharing the panel's Circuit attribute (or within radius when it has none) go dark when the panel reaches State2_Destroyed; they flicker at State1_Damaged"
+ }
+}

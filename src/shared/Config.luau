@@ -93,7 +93,11 @@ Config.Blaster = {
 	-- Client feel (cosmetic only)
 	DefaultFov = 72,
 	AimFov = 55,
-	AimSensitivity = 0.65,
+	-- Look sensitivity (owner feel feedback "sensitive too much"). The player's settings sliders
+	-- still multiply these and can raise them again.
+	AimSensitivity = 0.45, -- ADS sensitivity with no weapon def (was 0.65)
+	AdsSensitivityScale = 0.7, -- multiplies each weapon's Registry adsSensitivity (AR-47 0.62 -> 0.43, DMR 0.42 -> 0.29)
+	HipMouseSensitivity = 0.8, -- hip-fire mouse in a match, via MouseDeltaSensitivity (on top of the Roblox mouse setting)
 	RecoilKickDegrees = 0.7,
 	RecoilRecoverPerSecond = 10,
 	TracerSeconds = 0.09,
@@ -101,8 +105,12 @@ Config.Blaster = {
 
 -- First-person viewmodel and movement feel (client-side, cosmetic).
 Config.Viewmodel = {
-	Scale = 0.45, -- weapons are modelled at character scale; the first-person copy is shrunk to sit in view
+	Scale = 0.38, -- weapons are modelled at character scale; the first-person copy is shrunk to sit in view (was 0.45; owner: "too large")
 	HipYawDegrees = 3, -- barrel angled slightly in toward the crosshair at hip
+	-- Extra camera-space push at hip (X right, Y up, Z back), on top of each weapon's Registry hipOffset, so the
+	-- held item sits lower and further right and the middle of the screen stays clear. ADS ignores it.
+	HipNudge = Vector3.new(0.1, -0.12, 0.02),
+	MeleeNudge = Vector3.new(0.16, -0.2, 0.06),
 	ArmThickness = 0.6, -- blocky R15-style sleeve, before Scale
 	HandSize = 0.5,
 	-- Forearms run from the hand back toward an elbow below the screen edge (camera space directions).
@@ -118,6 +126,36 @@ Config.Movement = {
 	AimMultiplier = 0.75,
 	CrouchMultiplier = 0.55,
 	CrouchCameraDrop = 1.3, -- studs the first-person camera lowers while crouched
+}
+
+-- Combat core (EQUIPMENT_SPEC.md sections 2 and 8): crouch pose and recoil climb.
+Config.CombatCore = {
+	CrouchHipDrop = 0.9, -- studs the body lowers (local HipHeight); the camera adds the rest of CrouchCameraDrop
+	CrouchWaistLean = 12, -- degrees the upper body leans forward while crouched
+	CrouchBlendRate = 12, -- pose blend speed (1/s)
+	CrouchMaxPerSecond = 8, -- server rate limit on CrouchState
+	-- Recoil feel (owner feedback "the recoil it goes up too much"); per-weapon numbers are in Registry.
+	RecoilRecoverDelay = 0.08, -- seconds after the last kick before the camera starts to come back (was 0.13)
+	RecoilRecoverProportional = 3, -- extra recovery, degrees per second per degree still kicked (big kicks return faster)
+	RecoilYawCapFraction = 0.4, -- horizontal kick is held within this fraction of the weapon's climb cap
+	RecoilSwayStep = 0.37, -- step along the per-weapon sway pattern per shot (smaller = smoother drift)
+	RecoilPatternReset = 0.35, -- seconds without a shot before the sway pattern starts again from shot 1
+	RecoilPatternCycles = 1.6, -- ... or this many of the weapon's fire cycles, if longer (pumps, bolts)
+	-- Weapon switching: the only wait after a swap is this delay before the new item can fire,
+	-- per Registry category (client and server use the same numbers).
+	EquipDelay = {
+		Rifle = 0.3,
+		Shotgun = 0.35,
+		Marksman = 0.35,
+		Sidearm = 0.25,
+		Melee = 0.25,
+	} :: { [string]: number },
+	EquipDelayDefault = 0.3,
+	-- Switching away from the melee during its power windup: the server applies the switch this long
+	-- after the windup ends (the power resolves first), and the client waits this much longer again
+	-- before the new item fires, so its first shot never reaches the server while the melee is still held.
+	PowerSwitchSlack = 0.05,
+	PowerSwitchClientMargin = 0.06,
 }
 
 Config.Core = {
@@ -157,6 +195,8 @@ Config.Switches = {
 
 export type TeamInfo = {
 	Name: string,
+	DisplayName: string, -- what players see (BLUE / RED)
+	PickName: string, -- TeamPick remote argument (Blue / Red)
 	BrickColor: string,
 	Color: Color3,
 	Dim: Color3,
@@ -164,20 +204,30 @@ export type TeamInfo = {
 	Letter: string,
 }
 
+-- World scale for anything specified in metres (melee power radii, dash lengths): a stud is 0.28 m.
+Config.Scale = {
+	StudsPerMeter = 3.57,
+}
+
+-- Internal team ids stay Teal / Amber (spawn pads match on BrickColor). Players see BLUE and RED.
 Config.Teams = {
 	Teal = {
 		Name = "Teal",
+		DisplayName = "BLUE",
+		PickName = "Blue", -- TeamPick remote argument
 		BrickColor = "Teal",
-		Color = Color3.fromRGB(32, 230, 210),
-		Dim = Color3.fromRGB(12, 92, 86),
+		Color = Color3.fromRGB(52, 138, 255),
+		Dim = Color3.fromRGB(18, 52, 110),
 		Symbol = "▲",
 		Letter = "T",
 	},
 	Amber = {
 		Name = "Amber",
+		DisplayName = "RED",
+		PickName = "Red",
 		BrickColor = "Deep orange",
-		Color = Color3.fromRGB(255, 132, 36),
-		Dim = Color3.fromRGB(112, 54, 16),
+		Color = Color3.fromRGB(236, 62, 58),
+		Dim = Color3.fromRGB(104, 26, 24),
 		Symbol = "◆",
 		Letter = "A",
 	},
@@ -310,9 +360,11 @@ Config.Controls = {
 	DroneButtonSize = 62,
 	ButtonTransparency = 0.18,
 	DisabledTransparency = 0.6,
-	FireLookSensitivity = 1, -- multiplier on the default touch-camera rate for drags that start on FIRE
-	DroneLookSensitivity = 0.3, -- degrees per touch pixel
-	DroneMouseSensitivity = 0.22, -- degrees per mouse pixel
+	-- Touch look (owner feedback "sensitive too much"); Setting_touchSensitivity multiplies both.
+	FireLookSensitivity = 0.72, -- multiplier on the default touch-camera rate for drags that start on FIRE (was 1)
+	TouchLookSensitivity = 0.72, -- multiplier on the default touch camera's free look (open-screen drags) in a match
+	DroneLookSensitivity = 0.26, -- degrees per touch pixel (was 0.3)
+	DroneMouseSensitivity = 0.19, -- degrees per mouse pixel (was 0.22)
 	DroneFov = 80,
 	DesktopHintSeconds = 30,
 	-- Sprites uploaded from assets/ui/blackline (tools/ui/make_blackline_sprites.py). An empty id
@@ -334,6 +386,41 @@ Config.Controls = {
 		EmblemAmber = "rbxassetid://99515449575991",
 		EmblemTeal = "rbxassetid://117577331695092",
 		Diamond = "rbxassetid://75679543466118",
+		SlotCardActive = "rbxassetid://110743416534482",
+		-- Equipment flow sprites (EQUIPMENT_SPEC.md). Empty until uploaded; the UI falls back to shapes/text.
+		RoundButton = "rbxassetid://125083482436781",
+		RoundButtonRing = "rbxassetid://90941968580890",
+		PowerDiamond = "rbxassetid://99327968669860",
+		PowerDiamondGlow = "rbxassetid://118365634976947",
+		PowerRing = "rbxassetid://108010236290130", -- power_ring.png: the WINDUP / COOLDOWN sweep ring; empty = the bottom-to-top fill
+		CreditChip = "rbxassetid://127774156722183",
+		SlotCard = "rbxassetid://131973920588792",
+		TeamCard = "rbxassetid://131839520678740",
+		-- Per-item inventory icons rendered from the real models, keyed by item id.
+		ItemIcons = {
+			ar47_vandal = "rbxassetid://77688430707721",
+			dmr14_hunter = "rbxassetid://83876955626825",
+			m45_enforcer = "rbxassetid://71101491767100",
+			p9_sidekick = "rbxassetid://123212533848925",
+			r90_striker = "rbxassetid://136155862431247",
+			sg12_breaker = "rbxassetid://123823324199840",
+			sr7_longshot = "rbxassetid://117584607188273",
+			titan12 = "rbxassetid://93499080516815",
+			vx9_specter = "rbxassetid://79716702374137",
+			shadow_tanto = "rbxassetid://92038937514968",
+			phantom_karambit = "rbxassetid://116138048791890",
+			raven_blade = "rbxassetid://111808262613208",
+			frost_axe = "rbxassetid://130411259733167",
+			tactical_baton = "rbxassetid://82919136889626",
+			obsidian_blade = "rbxassetid://122263873223838",
+			crimson_fang = "rbxassetid://125606199368023",
+			recon_drone = "rbxassetid://125896114978528",
+			breach_charge = "rbxassetid://139407416958536",
+			decoy_projector = "rbxassetid://121350469528306",
+			ghost_module = "rbxassetid://109293927846916",
+			smoke_grenade = "rbxassetid://78169222868928",
+			flashbang = "rbxassetid://117332909662920",
+		} :: { [string]: string },
 		Icons = {
 			bullet = "rbxassetid://79969251792184",
 			crosshair = "rbxassetid://111372941180286",
@@ -351,8 +438,105 @@ Config.Controls = {
 			exit = "rbxassetid://103494158302764",
 			rifle = "rbxassetid://72852216748533",
 			pistol = "rbxassetid://96391397352014",
+			power_dash = "rbxassetid://84888016859781",
+			power_erupt = "rbxassetid://86996850771039",
+			power_pulse = "rbxassetid://71393411803349",
+			power_slam = "rbxassetid://77531864335290",
+			cart = "rbxassetid://135062520534044",
+			check = "rbxassetid://134480528812057",
+			fire_bolt = "rbxassetid://120310107456488",
+			gadget = "rbxassetid://130855096258569",
+			lock = "rbxassetid://85635706333500",
+			melee = "rbxassetid://104035822473302",
+			plus = "rbxassetid://113990359887093",
+			podium = "rbxassetid://83971513434578",
+			reset = "rbxassetid://105048937038565",
+			rotate = "rbxassetid://113651495235304",
+			wallet = "rbxassetid://90469507291045",
+			zoom = "rbxassetid://138884049853518",
 		} :: { [string]: string },
 	},
+}
+
+-- Team picker, match earnings and leaderboards (EQUIPMENT_SPEC.md sections 6 and 7; session builder's block).
+Config.SessionFlow = {
+	AssistWindowSeconds = 6, -- damage this recent counts as an assist when someone else gets the kill
+	JoinPickSeconds = 15, -- a player joining a running match picks a team within this, else the smaller team
+	PickCooldown = 0.25, -- seconds between accepted TeamPick requests per player
+	PickBlurSize = 12, -- local BlurEffect behind the team picker
+	PanelFillDesktop = 0.86, -- vote and results panels: share of the screen width on desktop
+	PanelFillPhone = 0.92, -- and on a phone
+	LeaderboardTop = 10,
+	LeaderboardScan = 100, -- entries read to find your own rank
+	LeaderboardCacheSeconds = 60,
+	LeaderboardRequestCooldown = 0.5,
+	CrateLidHoldSeconds = 2.5, -- the daily-supplies crate lid stays open this long
+}
+
+-- Solo start and the bot marker (SessionSystem, BotSystem, shared/BotNames; HQScreen, scoreboard, kill feed).
+-- Config.Match.MinPlayers still starts a multi-human session at once; these only cover a short queue.
+Config.Session = {
+	SoloStart = true, -- false: a short queue waits for Config.Match.MinPlayers humans (the old behaviour)
+	SoloStartSeconds = 8, -- a queue below MinPlayers starts with bots after this; at once when every human is queued
+	BotTag = "BOT", -- the small marker in front of a bot's name in the scoreboard and kill feed ("" hides it)
+	BotTagColor = Color3.fromRGB(150, 156, 168), -- grey
+	BotTagScale = 0.75, -- tag text size relative to the name, where the name has a fixed size
+}
+
+-- HUD and controls (EQUIPMENT_SPEC.md sections 2 and 4; ControlsController / HudController).
+Config.Hud = {
+	-- Melee power diamond: colour and short label per power id (ui_button_icons.png).
+	PowerColors = {
+		kinetic_pulse = Color3.fromRGB(255, 184, 48), -- Pulse amber
+		glacial_slam = Color3.fromRGB(80, 214, 255), -- Slam cyan
+		shadow_dash = Color3.fromRGB(176, 112, 255), -- Dash violet
+		magma_eruption = Color3.fromRGB(255, 104, 36), -- Erupt orange
+	} :: { [string]: Color3 },
+	PowerLabels = {
+		kinetic_pulse = "PULSE",
+		glacial_slam = "SLAM",
+		shadow_dash = "DASH",
+		magma_eruption = "ERUPT",
+	} :: { [string]: string },
+	PowerDefaultColor = Color3.fromRGB(255, 122, 26),
+	PowerSize = 60, -- diamond holder, base pixels
+	SlotCard = Vector2.new(56, 46), -- quickbar slot card, base pixels
+	SlotChip = 46, -- the smaller Gadget2 quick-use chip
+	SprintSize = 48, -- the small SPRINT button right of the joystick
+	CrouchSize = 54,
+	LowHealthShare = 0.25, -- the health bar turns red at or below this share
+}
+
+-- Melee POWER diamond ready pulse and the MELEE quick-strike button (ITEM_BUILD_GUIDE.md 3.4 and 4;
+-- ControlsController / InputController).
+Config.MeleeButtons = {
+	ReadyPulseSeconds = 0.25, -- a cooldown ends: the diamond scales 1 -> ReadyPulseScale -> 1 over this
+	ReadyPulseScale = 1.08,
+	ReadyFlashSeconds = 0.15, -- ... and the glow layer flashes, fading out over this
+	MeleeSize = 60, -- MELEE round button (touch cluster), base pixels
+	-- Quick strike (V / MELEE): fire reads as held for the melee's equip time plus this share of one
+	-- swing, so exactly one swing lands (the next could only start a full swing later).
+	StrikeSwingShare = 0.5,
+	StrikeWindowFallback = 0.6, -- seconds, when the melee's timings can't be read
+}
+
+-- [HazardDamageSystem] Player damage from environment explosions (Environment.Exploded) and barrel fires.
+Config.Hazards = {
+	MinFalloff = 0.25, -- linear falloff: damage * max(MinFalloff, 1 - distance / radius)
+	SelfDamageScale = 0.5, -- the player who set the barrel off always takes this share (friendly fire or not)
+	MaxRadius = 60, -- sanity clamps on Exploded arguments (studs / damage)
+	MaxDamage = 400,
+	BurnDamage = 5, -- per tick while a combatant's HumanoidRootPart is within BurnRadius of a burning barrel
+	BurnTick = 0.5, -- seconds
+	BurnRadius = 4, -- studs
+	KillerNames = { -- kill feed name when nobody gets the credit
+		barrel_explosive = "Explosive barrel",
+		barrel_fire = "Fire",
+	} :: { [string]: string },
+	DefaultKillerName = "Hazard",
+	DevBoomDistance = 10, -- /cwboom: studs in front of the player (radius 14, so about 20 damage at the root)
+	DevBoomDamage = 1000, -- environment damage that ruptures the barrel outright
+	DevBoomCleanup = 8, -- seconds before the dev barrel is removed (its fire burns 6)
 }
 
 Config.Dev = {

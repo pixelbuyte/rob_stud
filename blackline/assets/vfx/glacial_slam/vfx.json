@@ -1,0 +1,343 @@
+{
+ "kit": "glacial_slam",
+ "power": "glacial_slam",
+ "displayName": "Glacial Slam",
+ "weapon": "frost_axe",
+ "studsPerMeter": 3.57,
+ "axes": "Blender Z up, forward -Y; Roblox = (-x, z, y)",
+ "origin": "floor impact point; every piece's GLB origin is its own pivot (see each piece)",
+ "collection": "glacial_slam",
+ "colours": {
+  "ice": [
+   143,
+   216,
+   255
+  ],
+  "core": [
+   53,
+   230,
+   255
+  ],
+  "crack": [
+   111,
+   233,
+   255
+  ]
+ },
+ "pieces": {
+  "Wedge_S": {
+   "file": "Wedge_S.glb",
+   "pivot": "base centre on the floor",
+   "size": [
+    0.8425,
+    0.8309,
+    1.785
+   ],
+   "bboxMin": [
+    -0.4364,
+    -0.5355,
+    0.0
+   ],
+   "bboxMax": [
+    0.4061,
+    0.2954,
+    1.785
+   ],
+   "sizeMeters": [
+    0.236,
+    0.2327,
+    0.5
+   ],
+   "meshes": [
+    {
+     "name": "Wedge_S",
+     "tris": 18,
+     "material": "M_glacial_Ice",
+     "robloxMaterial": "Glass",
+     "color": [
+      143,
+      216,
+      255
+     ],
+     "emissive": false,
+     "transparency": 0.5
+    },
+    {
+     "name": "Wedge_S_Core",
+     "tris": 18,
+     "material": "M_glacial_Core",
+     "robloxMaterial": "Neon",
+     "color": [
+      53,
+      230,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "use as modelled; tall shards stay near the centre",
+   "notes": "ice shard 0.5 m tall, leans towards -Y (place it facing outwards from the impact point); Wedge (translucent) + Wedge_Core (emissive)",
+   "heightMeters": 0.5,
+   "leanAxis": [
+    0,
+    -1,
+    0
+   ],
+   "blendLayoutOffsetX": 0.4364
+  },
+  "Wedge_M": {
+   "file": "Wedge_M.glb",
+   "pivot": "base centre on the floor",
+   "size": [
+    1.1752,
+    1.4027,
+    3.213
+   ],
+   "bboxMin": [
+    -0.572,
+    -0.9639,
+    0.0
+   ],
+   "bboxMax": [
+    0.6032,
+    0.4388,
+    3.213
+   ],
+   "sizeMeters": [
+    0.3292,
+    0.3929,
+    0.9
+   ],
+   "meshes": [
+    {
+     "name": "Wedge_M",
+     "tris": 18,
+     "material": "M_glacial_Ice",
+     "robloxMaterial": "Glass",
+     "color": [
+      143,
+      216,
+      255
+     ],
+     "emissive": false,
+     "transparency": 0.5
+    },
+    {
+     "name": "Wedge_M_Core",
+     "tris": 18,
+     "material": "M_glacial_Core",
+     "robloxMaterial": "Neon",
+     "color": [
+      53,
+      230,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "use as modelled; tall shards stay near the centre",
+   "notes": "ice shard 0.9 m tall, leans towards -Y (place it facing outwards from the impact point); Wedge (translucent) + Wedge_Core (emissive)",
+   "heightMeters": 0.9,
+   "leanAxis": [
+    0,
+    -1,
+    0
+   ],
+   "blendLayoutOffsetX": 2.2145
+  },
+  "Wedge_L": {
+   "file": "Wedge_L.glb",
+   "pivot": "base centre on the floor",
+   "size": [
+    1.7872,
+    1.9384,
+    4.641
+   ],
+   "bboxMin": [
+    -0.7925,
+    -1.3923,
+    0.0
+   ],
+   "bboxMax": [
+    0.9948,
+    0.5461,
+    4.641
+   ],
+   "sizeMeters": [
+    0.5006,
+    0.543,
+    1.3
+   ],
+   "meshes": [
+    {
+     "name": "Wedge_L",
+     "tris": 18,
+     "material": "M_glacial_Ice",
+     "robloxMaterial": "Glass",
+     "color": [
+      143,
+      216,
+      255
+     ],
+     "emissive": false,
+     "transparency": 0.5
+    },
+    {
+     "name": "Wedge_L_Core",
+     "tris": 18,
+     "material": "M_glacial_Core",
+     "robloxMaterial": "Neon",
+     "color": [
+      53,
+      230,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "use as modelled; tall shards stay near the centre",
+   "notes": "ice shard 1.3 m tall, leans towards -Y (place it facing outwards from the impact point); Wedge (translucent) + Wedge_Core (emissive)",
+   "heightMeters": 1.3,
+   "leanAxis": [
+    0,
+    -1,
+    0
+   ],
+   "blendLayoutOffsetX": 4.4102
+  },
+  "RingStrip": {
+   "file": "RingStrip.glb",
+   "pivot": "centred flat on the floor",
+   "size": [
+    2.0,
+    2.0,
+    0.035
+   ],
+   "bboxMin": [
+    -1.0,
+    -1.0,
+    0.0
+   ],
+   "bboxMax": [
+    1.0,
+    1.0,
+    0.035
+   ],
+   "sizeMeters": [
+    0.5602,
+    0.5602,
+    0.0098
+   ],
+   "meshes": [
+    {
+     "name": "RingStrip",
+     "tris": 512,
+     "material": "M_glacial_Core",
+     "robloxMaterial": "Neon",
+     "color": [
+      53,
+      230,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "modelled at radius 1 stud: scale X and Z (Roblox) to the gameplay radius in studs (5 m = 17.85) and set the height separately",
+   "notes": "thin ground-hugging cyan ring (warning + expanding impact ring)",
+   "radius": 1.0,
+   "blendLayoutOffsetX": 7.2049
+  },
+  "IceChip": {
+   "file": "IceChip.glb",
+   "pivot": "centre of the chip",
+   "size": [
+    0.3036,
+    0.295,
+    0.55
+   ],
+   "bboxMin": [
+    -0.144,
+    -0.1534,
+    -0.25
+   ],
+   "bboxMax": [
+    0.1596,
+    0.1415,
+    0.3
+   ],
+   "sizeMeters": [
+    0.085,
+    0.0826,
+    0.1541
+   ],
+   "meshes": [
+    {
+     "name": "IceChip",
+     "tris": 10,
+     "material": "M_glacial_Ice",
+     "robloxMaterial": "Glass",
+     "color": [
+      143,
+      216,
+      255
+     ],
+     "emissive": false,
+     "transparency": 0.5
+    }
+   ],
+   "scale": "use as modelled or 0.7-1.4x",
+   "notes": "small ice chip (~0.15 m) for the burst; spawn several with random rotation",
+   "blendLayoutOffsetX": 9.1489
+  },
+  "CrackCard": {
+   "file": "CrackCard.glb",
+   "pivot": "centred flat on the floor",
+   "size": [
+    2.0,
+    2.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.0,
+    -1.0,
+    0.02
+   ],
+   "bboxMax": [
+    1.0,
+    1.0,
+    0.02
+   ],
+   "sizeMeters": [
+    0.5602,
+    0.5602,
+    0.0
+   ],
+   "meshes": [
+    {
+     "name": "CrackCard",
+     "tris": 2,
+     "material": "M_glacial_Crack",
+     "robloxMaterial": "Neon",
+     "color": [
+      111,
+      233,
+      255
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "modelled at half-size 1 stud: scale X and Z to the gameplay radius",
+   "notes": "flat 2 x 2 card, UV 0..1, CrackCard.png (512 px, transparent background) as a decal / SurfaceGui / Texture on its top face",
+   "texture": "CrackCard.png",
+   "radius": 1.0,
+   "blendLayoutOffsetX": 11.1085
+  }
+ },
+ "contactSheet": "glacial_slam_contact.png",
+ "usage": "every piece is cosmetic: CanCollide, CanQuery and CanTouch off, cleaned up after the effect"
+}

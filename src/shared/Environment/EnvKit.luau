@@ -34,6 +34,7 @@ export type Kit = {
 	displayName: string,
 	kind: string,
 	materialCategory: string,
+	exposed: string?, -- what shows through a broken face: "rebar", "lath" (EnvConfig.Exposed)
 	origin: string,
 	maxDurability: number,
 	fullDestructionAllowed: boolean,
@@ -51,6 +52,14 @@ export type Kit = {
 	fixtures: { { name: string, kind: string, position: Vector3, rotationY: number } }?,
 	physics: { density: number, friction: number, elasticity: number, maxSpeed: number }?,
 	protected: { Box }?,
+	-- industrial hazards (HazardService)
+	explosion: { radius: number, damage: number, falloff: string, position: Vector3, triggerState: number,
+		chainReaction: boolean, fireSeconds: number, firePosition: Vector3 }?,
+	valve: { part: string, attach: string, pivot: Vector3, durability: number, debris: { string },
+		vent: { position: Vector3, direction: Vector3, seconds: number, jetLength: number, sound: string } }?,
+	electrical: { position: Vector3, radius: number, killState: number, flickerState: number, circuitAttribute: string }?,
+	props: { { name: string, centre: Vector3, size: Vector3, yaw: number, mass: number, shelfLevel: number } }?,
+	cover: { height: number }?,
 }
 
 local EnvKit = {}

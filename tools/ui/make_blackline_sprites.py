@@ -20,7 +20,7 @@ import json
 import math
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 S = 4  # supersampling factor
 
@@ -213,7 +213,11 @@ class Canvas:
 
 
 def solid(size4x, color, mask, alpha):
-    img = Image.new("RGBA", size4x, color + (0,))
+    """color is an (r, g, b) tuple or a 4x-sized RGB image (gradient fills)."""
+    if isinstance(color, Image.Image):
+        img = color.convert("RGBA")
+    else:
+        img = Image.new("RGBA", size4x, color + (0,))
     img.putalpha(mask.point(lambda v: v * alpha // 255))
     return img
 
@@ -751,8 +755,548 @@ def emblem_teal():
 
 
 # ---------------------------------------------------------------------------
+# equipment flow (EQUIPMENT_SPEC.md): buttons, power diamonds, cards, chip
+# ---------------------------------------------------------------------------
+#
+# "Tintable" sprites with a dark body bake the body as graphite and the
+# accent parts as white: ImageColor3 multiplies, so the white turns the tint
+# colour while the graphite stays near-black.
+
+def vgrad(w, h, top, bottom, y0=0.0, y1=None):
+    """4x RGB image with a vertical gradient from top (at y0) to bottom (at y1), 1x units."""
+    y1 = h if y1 is None else y1
+    W, H = w * S, h * S
+    col = Image.new("RGB", (1, H))
+    px = col.load()
+    for y in range(H):
+        t = max(0.0, min(1.0, (y / S - y0) / max(1e-6, y1 - y0)))
+        px[0, y] = tuple(int(round(top[i] + (bottom[i] - top[i]) * t)) for i in range(3))
+    return col.resize((W, H), Image.NEAREST)
+
+
+def blurred(mask4x, radius_1x):
+    return mask4x.filter(ImageFilter.GaussianBlur(radius_1x * S))
+
+
+def gain(mask, k):
+    return mask.point(lambda v: min(255, int(v * k)))
+
+
+def make_round_button():
+    w = h = 256
+    c = (128, 128)
+    disc = Canvas(w, h).circle(c, 124).m
+    edge = Canvas(w, h).ring(c, 124, 2.5).m
+    rim = Canvas(w, h).ring(c, 120, 4).m
+    save(compose(w, h, [
+        (disc, GRAPHITE, 190),
+        (edge, (0, 0, 0), 110),
+        (rim, BORDER, 190),
+    ]), "round_button.png", note="dark translucent disc, thin light rim (r 116-120 of 128); icon ~45%, label below")
+    ring = Canvas(w, h).ring(c, 124, 10).m
+    save(compose(w, h, [(ring, WHITE, 255)]), "round_button_ring.png",
+         note="white ring r 114-124, covers round_button's rim; tint orange (active) or white (pressed)")
+
+
+def make_fire_ring():
+    w = h = 512
+    c = (256, 256)
+    glow = gain(blurred(Canvas(w, h).ring(c, 240, 18).m, 7), 0.55)
+    disc = Canvas(w, h).circle(c, 232).m
+    ring = Canvas(w, h).ring(c, 240, 22).m
+    fine = Canvas(w, h).ring(c, 206, 2.5).m
+    save(compose(w, h, [
+        (glow, WHITE, 255),
+        (disc, GRAPHITE, 205),
+        (ring, WHITE, 255),
+        (fine, WHITE, 45),
+    ]), "fire_ring.png",
+        note="graphite disc + bold white ring (r 218-240) + soft glow; ImageColor3 #FF7A1A tints the ring, disc stays dark")
+
+
+def diamond_pts(c, half):
+    return [(c[0], c[1] - half), (c[0] + half, c[1]), (c[0], c[1] + half), (c[0] - half, c[1])]
+
+
+POWER_DIAMOND_HALF = 98  # vertices 30 px in from each edge of the 256 canvas
+
+
+def make_power_diamond():
+    w = h = 256
+    c = (128, 128)
+    pts = diamond_pts(c, POWER_DIAMOND_HALF)
+    outer, inner = framed(w, h, pts, border=9, radius=14)
+    band = ring_mask(outer, inner)
+    edge_o, edge_i = framed(w, h, diamond_pts(c, POWER_DIAMOND_HALF + 2.5), border=2.5, radius=15)
+    edge = ring_mask(edge_o, edge_i)
+    hi_o, hi_i = framed(w, h, offset_convex(pts, 15), border=1.5, radius=6)
+    hi = ring_mask(hi_o, hi_i)
+    fill = vgrad(w, h, (0x2A, 0x2E, 0x36), (0x12, 0x14, 0x19), 30, 226)
+    save(compose(w, h, [
+        (edge, (0, 0, 0), 130),
+        (inner, fill, 240),
+        (hi, WHITE, 38),
+        (band, WHITE, 255),
+    ]), "power_diamond.png",
+        note="dark fill + white 9px border; tint per power (Pulse amber, Slam cyan, Dash violet, Erupt orange); "
+             "diamond spans 28-228")
+    glow_src = Canvas(w, h).poly(rounded(diamond_pts(c, POWER_DIAMOND_HALF + 2), 14)).m
+    glow = gain(blurred(glow_src, 9), 1.35)
+    hole = Canvas(w, h).poly(rounded(diamond_pts(c, POWER_DIAMOND_HALF - 12), 8)).m
+    glow = ImageChops.subtract(glow, hole)
+    save(compose(w, h, [(glow, WHITE, 255)]), "power_diamond_glow.png",
+         note="soft white glow; same size/position as power_diamond, layer behind it; tint per power (ACTIVE)")
+
+
+def make_power_ring():
+    """WINDUP / COOLDOWN progress ring (ITEM_BUILD_GUIDE.md 3.4): a white band that hugs the power
+    diamond's outline, in the same 256 frame as power_diamond.png. It sits 2 px past the diamond's
+    vertices and 13 px deep, so it covers the 9 px border with a little to spare. ControlsController
+    lays two copies over the diamond, each clipped to one half of the holder, and sweeps them clockwise
+    from the top with a hard-edged UIGradient transparency."""
+    w = h = 256
+    c = (128, 128)
+    outer, inner = framed(w, h, diamond_pts(c, POWER_DIAMOND_HALF + 2), border=13, radius=15)
+    save(compose(w, h, [(ring_mask(outer, inner), WHITE, 255)]), "power_ring.png",
+         note="white ring hugging power_diamond's outline (same frame, vertices at 28/228, 13px deep); "
+              "tint per power; two half-clipped copies swept clockwise from the top by UIGradient (WINDUP / COOLDOWN)")
+
+
+def make_slot_cards():
+    w, h, ch = 96, 72, 9
+    pts = [(ch, 0), (w - ch, 0), (w, ch), (w, h - ch), (w - ch, h), (ch, h), (0, h - ch), (0, ch)]
+    sc = [14, 14, 82, 58]
+    outer, inner = framed(w, h, pts, border=2, radius=3)
+    band = ring_mask(outer, inner)
+    fill = vgrad(w, h, (0x22, 0x25, 0x2C), (0x16, 0x18, 0x1E))
+    save(compose(w, h, [(outer, fill, 225), (band, BORDER, 120)]), "slot_card.png", slice_center=sc,
+         note="quickbar slot, 9-slice")
+    outer_a, inner_a = framed(w, h, pts, border=3, radius=3)
+    band_a = ring_mask(outer_a, inner_a)
+    glow_o, glow_i = framed(w, h, offset_convex(pts, 3), border=3, radius=1)
+    glow = ring_mask(glow_o, glow_i)
+    save(compose(w, h, [(outer_a, fill, 235), (glow, ORANGE, 55), (band_a, ORANGE, 255)]),
+         "slot_card_active.png", slice_center=sc, note="active slot, orange 3px border baked, 9-slice")
+
+
+def make_team_card():
+    w, h, ch = 256, 192, 16
+    m, mb = 10, 14  # margins: sides/top, bottom (room for the drop shadow)
+    pts = [(m + ch, m), (w - m - ch, m), (w - m, m + ch), (w - m, h - mb - ch), (w - m - ch, h - mb),
+           (m + ch, h - mb), (m, h - mb - ch), (m, m + ch)]
+    shadow_pts = [(x, y + 4) for x, y in pts]
+    shadow = gain(blurred(Canvas(w, h).poly(rounded(shadow_pts, 3)).m, 4), 1.0)
+    outer, inner = framed(w, h, pts, border=4, radius=3)
+    band = ring_mask(outer, inner)
+    sep_o, sep_i = framed(w, h, offset_convex(pts, 4), border=2, radius=2)
+    sep = ring_mask(sep_o, sep_i)
+    hi_o, hi_i = framed(w, h, offset_convex(pts, 10), border=1.5, radius=1)
+    hi = ring_mask(hi_o, hi_i)
+    fill = vgrad(w, h, (0xF4, 0xF4, 0xF4), (0xB4, 0xB4, 0xB4), m, h - mb)
+    sheen = Canvas(w, h).poly(offset_convex(pts, 6)).m
+    sheen = ImageChops.multiply(sheen, Canvas(w, h).rect(0, 0, w, m + 44).m)
+    sheen = blurred(sheen, 6)
+    save(compose(w, h, [
+        (shadow, (0, 0, 0), 120),
+        (outer, fill, 255),
+        (sheen, WHITE, 70),
+        (sep, (0x80, 0x80, 0x80), 150),
+        (hi, WHITE, 120),
+        (band, WHITE, 255),
+    ]), "team_card.png", slice_center=[32, 32, 224, 156],
+        note="white, clipped corners, baked drop shadow; tint red/blue via ImageColor3; 9-slice, "
+             "use SliceScale ~0.5 for cards under ~160 px wide")
+
+
+def make_credit_chip():
+    w = h = 128
+    c = (64, 64)
+    oct_pts = lambda R: regular(c[0], c[1], R, 8, 22.5)  # noqa: E731  flat top/bottom
+    brass = vgrad(w, h, (0xF6, 0xD4, 0x7E), (0x9C, 0x67, 0x22), 6, 122)
+    brass_txt = vgrad(w, h, (0xFF, 0xE0, 0x92), (0xC0, 0x84, 0x30), 40, 88)
+    face_col = vgrad(w, h, (0x33, 0x36, 0x3D), (0x15, 0x17, 0x1B), 18, 110)
+    edge = Canvas(w, h).poly_exact(rounded(oct_pts(63), 2)).m
+    rim = Canvas(w, h).poly_exact(rounded(oct_pts(61), 2)).m
+    groove = Canvas(w, h).poly_exact(oct_pts(50)).m
+    face = Canvas(w, h).poly_exact(oct_pts(47.5)).m
+    # rim bevel: a light line just inside the outer edge, top half brighter
+    bev_o = Canvas(w, h).poly_exact(rounded(oct_pts(59.5), 2)).m
+    bev_i = Canvas(w, h).poly_exact(rounded(oct_pts(57.5), 2)).m
+    bevel = ImageChops.multiply(ring_mask(bev_o, bev_i), Canvas(w, h).rect(0, 0, w, 64).m)
+
+    # "CR" in chamfered block letters
+    t = Canvas(w, h)
+    top, bot, sw = 45, 83, 9.5
+    # C
+    cx0, cx1, cc = 30, 61, 9
+    cpts = lambda x0, y0, x1, y1, k: [(x0 + k, y0), (x1 - k, y0), (x1, y0 + k), (x1, y1 - k),  # noqa: E731
+                                      (x1 - k, y1), (x0 + k, y1), (x0, y1 - k), (x0, y0 + k)]
+    t.poly_exact(cpts(cx0, top, cx1, bot, cc))
+    t.poly_exact(cpts(cx0 + sw, top + sw, cx1 - sw * 0.2, bot - sw, cc * 0.45), v=0)
+    t.rect(cx1 - sw - 1, top + sw + 3, cx1 + 1, bot - sw - 3, v=0)
+    # R
+    rx0, rx1 = 67, 98
+    bowl_b = 69
+    hs = 8  # bowl's horizontal strokes: a little thinner than the stems so the counter stays open
+    t.rect(rx0, top, rx0 + sw, bot)
+    t.poly_exact([(rx0, top), (rx1 - 8, top), (rx1, top + 8), (rx1, bowl_b - 8), (rx1 - 8, bowl_b), (rx0, bowl_b)])
+    t.poly_exact([(rx0 + sw, top + hs), (rx1 - sw - 3, top + hs), (rx1 - sw, top + hs + 3),
+                  (rx1 - sw, bowl_b - hs - 2), (rx1 - sw - 2, bowl_b - hs), (rx0 + sw, bowl_b - hs)], v=0)
+    t.poly_exact([(rx1 - 19, bowl_b - 1), (rx1 - 9.5, bowl_b - 1), (rx1 + 0.5, bot), (rx1 - 9.5, bot)])
+
+    # triple notch cut into the bottom rim
+    notch = Canvas(w, h)
+    for x in (58.5, 64, 69.5):
+        notch.rect(x - 1.4, 111, x + 1.4, 119.5, r=0.6)
+
+    save(compose(w, h, [
+        (edge, (0x14, 0x10, 0x0A), 255),
+        (rim, brass, 255),
+        (bevel, (0xFF, 0xF0, 0xC0), 110),
+        (groove, (0x4A, 0x31, 0x10), 255),
+        (face, face_col, 255),
+        (t.m, brass_txt, 255),
+        (notch.m, (0x3A, 0x26, 0x0C), 230),
+    ]), "credit_chip.png", note="octagonal brass CR token, graphite face, colours baked (do not tint)")
+
+
+# power icons ---------------------------------------------------------------
+
+def taper(cv, a, b, w0, w1):
+    """Filled quad from a (width w0) to b (width w1)."""
+    ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    f = frame(a, ang)
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    cv.poly([f(0, -w0 / 2), f(L, -w1 / 2), f(L, w1 / 2), f(0, w0 / 2)])
+    if w1 > 0:
+        cv.circle(b, w1 / 2)
+
+
+def icon_power_pulse():
+    cv = Canvas(128, 128)
+    pts = [(36, 64), (44, 52), (52, 80), (61, 20), (70, 108), (79, 38), (87, 74), (93, 58), (98, 64)]
+    cv.stroke(pts, 8.5)
+    taper(cv, (6, 64), (36, 64), 0, 8.5)
+    taper(cv, (122, 64), (98, 64), 0, 8.5)
+    save_icon(cv, "icon_power_pulse.png", pad=4, note="Kinetic Pulse waveform, white")
+
+
+def crystal(cv, base, ang, L, hw, facet=True, v=255, grow=0.0):
+    f = frame(base, ang)
+    g = grow
+    cv.poly([f(-g, 0), f(L * 0.16, -hw - g), f(L * 0.68, -hw - g), f(L + g * 1.6, 0), f(L * 0.68, hw + g),
+             f(L * 0.16, hw + g)], v=v)
+    if facet and v:
+        cv.stroke([f(L * 0.2, hw * 0.12), f(L * 0.86, hw * 0.12)], max(2.2, hw * 0.22), v=0, caps=False)
+
+
+def icon_power_slam():
+    cv = Canvas(128, 128)
+    # side crystals first, then a cut-out gap so the centre spike stays separate at 40 px
+    crystal(cv, (50, 110), -90 - 40, 66, 11)
+    crystal(cv, (78, 110), -90 + 40, 66, 11)
+    crystal(cv, (64, 114), -90, 102, 14.5, v=0, grow=4.5)
+    crystal(cv, (64, 114), -90, 102, 14.5)
+    for p, r in (((16, 44), 5.5), ((112, 44), 5.5), ((10, 90), 4), ((118, 90), 4)):
+        cv.poly(diamond_pts(p, r))
+    save_icon(cv, "icon_power_slam.png", pad=6, note="Glacial Slam ice crystals, white")
+
+
+def icon_power_dash():
+    cv = Canvas(128, 128)
+    d, wdt, y0, y1 = 32, 24, 24, 104
+    for x in (14, 60):
+        cv.poly_exact([(x, y0), (x + wdt, y0), (x + wdt + d, 64), (x + wdt, y1), (x, y1), (x + d, 64)])
+    save_icon(cv, "icon_power_dash.png", note="Shadow Dash double chevron, white")
+
+
+def icon_power_erupt():
+    cv = Canvas(128, 128)
+    # three rock spikes: (left, right, base y, tip, shoulder-left y, shoulder-right y)
+    # jagged spikes: wide base, leaning shoulders, off-centre point (reads as rock, not a tower)
+    rocks = [
+        [(14, 97), (18, 70), (26, 58), (31, 40), (40, 60), (46, 97)],
+        [(44, 97), (48, 50), (56, 30), (63, 8), (72, 28), (80, 46), (84, 97)],
+        [(82, 97), (88, 64), (98, 44), (104, 62), (112, 72), (114, 97)],
+    ]
+    # centre spike last, with a cut-out outline so neighbours stay separated at 40 px
+    for pts in (rocks[0], rocks[2], rocks[1]):
+        cv.stroke(pts + [pts[0]], 7, v=0, caps=False)
+        cv.poly(pts)
+    # glowing fissures in the rocks
+    cv.stroke([(63, 24), (59, 42), (67, 56), (61, 74), (65, 88)], 4, v=0, caps=False)
+    cv.stroke([(31, 56), (27, 70), (33, 84)], 3.5, v=0, caps=False)
+    cv.stroke([(99, 58), (103, 72), (97, 86)], 3.5, v=0, caps=False)
+    # cracked ground slab
+    cv.rect(10, 97, 118, 103, r=1)
+    cv.stroke([(10, 112), (22, 106), (33, 114)], 4.5)
+    cv.stroke([(44, 108), (56, 116), (66, 108), (78, 114)], 4.5)
+    cv.stroke([(91, 114), (104, 106), (118, 112)], 4.5)
+    save_icon(cv, "icon_power_erupt.png", pad=6, note="Magma Eruption rock spikes, white")
+
+
+# general icons ---------------------------------------------------------------
+
+def icon_cart():
+    cv = Canvas(128, 128)
+    cv.stroke([(14, 26), (28, 26), (41, 82), (96, 82)], 9)
+    cv.poly(rounded([(32, 37), (112, 37), (101, 71), (40, 71)], 3))
+    for x in (56, 72, 88):
+        cv.stroke([(x, 44), (x - 1, 64)], 4, v=0, caps=False)
+    cv.circle((48, 99), 9)
+    cv.circle((92, 99), 9)
+    save_icon(cv, "icon_cart.png", note="shop cart, white")
+
+
+def icon_podium():
+    cv = Canvas(128, 128)
+    cv.rect(47, 30, 81, 104, r=2)          # 1st
+    cv.rect(13, 56, 45, 104, r=2)          # 2nd
+    cv.rect(83, 70, 115, 104, r=2)         # 3rd
+    # digits cut out
+    cv.stroke([(59, 48), (66, 42), (66, 72)], 6, v=0)
+    cv.stroke(arc_pts((29, 74), 6.5, 195, 375, 24) + [(22.5, 94), (35.5, 94)], 5, v=0)
+    cv.stroke(arc_pts((99, 85), 5.5, 200, 450, 24), 5, v=0)
+    cv.stroke(arc_pts((99, 96), 5.5, 270, 520, 24), 5, v=0)
+    save_icon(cv, "icon_podium.png", note="scoreboard (hold to peek), white")
+
+
+def icon_wallet():
+    cv = Canvas(128, 128)
+    # bill peeking out of the top
+    cv.poly([(30, 34), (82, 14), (92, 34)])
+    cv.stroke([(26, 37), (100, 37)], 7, v=0, caps=False)
+    cv.rect(12, 38, 106, 108, r=11)
+    # clasp tab
+    cv.rect(62, 56, 122, 92, r=11, v=0)
+    cv.rect(68, 61, 116, 87, r=8)
+    cv.circle((84, 74), 6, v=0)
+    save_icon(cv, "icon_wallet.png", note="wallet, white")
+
+
+def icon_check():
+    cv = Canvas(128, 128)
+    cv.stroke([(22, 66), (52, 96), (106, 34)], 17)
+    save_icon(cv, "icon_check.png", note="white")
+
+
+def icon_lock():
+    cv = Canvas(128, 128)
+    cv.stroke([(40, 62)] + arc_pts((64, 44), 24, 180, 360, 32) + [(88, 62)], 11, caps=False)
+    cv.rect(26, 58, 102, 114, r=10)
+    cv.circle((64, 80), 8.5, v=0)
+    cv.poly([(60, 82), (68, 82), (70, 100), (58, 100)], v=0)
+    save_icon(cv, "icon_lock.png", note="white")
+
+
+def icon_melee():
+    cv = Canvas(128, 128)
+    f = frame((18, 110), -45)
+    cv.circle(f(3), 9.5)                                        # pommel
+    cv.poly(rounded([f(4, -8), f(36, -8), f(36, 8), f(4, 8)], 3))  # grip
+    for t in (14, 21, 28):
+        cv.stroke([f(t, -9), f(t, 9)], 3, v=0, caps=False)
+    cv.poly(rounded([f(37, -17), f(44, -17), f(44, 17), f(37, 17)], 3))  # guard
+    # blade: straight spine (-s side) with a clip, edge (+s) sweeping up to the point
+    blade = [f(46, -9), f(84, -9), f(92, -12), f(116, 0)]
+    for k in range(1, 13):
+        u = k / 12
+        t = 116 - u * 38
+        s = 0 + 11 * (1 - (1 - u) ** 2.4)
+        blade.append(f(t, s))
+    blade.append(f(46, 11))
+    cv.poly(blade)
+    # spine serrations near the guard
+    for t in (52, 60, 68):
+        cv.poly([f(t - 3, -10), f(t + 3, -10), f(t, -5.5)], v=0)
+    cv.stroke([f(52, 2), f(84, 2)], 3, v=0)                    # fuller
+    save_icon(cv, "icon_melee.png", note="combat knife, diagonal, white")
+
+
+def icon_fire_bolt():
+    cv = Canvas(128, 128)
+    # main spear: long thin tail widening into a barbed head pointing right
+    cv.poly([(6, 62.5), (68, 57.5), (72, 49), (120, 64), (72, 79), (68, 70.5), (6, 65.5)])
+    # swept fins above and below: blades with a barb, tips pointing forward
+    for sy in (1, -1):
+        y = lambda v: 64 + sy * (v - 64)  # noqa: E731
+        cv.poly([(40, y(51)), (72, y(36)), (69, y(28)), (98, y(17)), (84, y(42)), (48, y(56))])
+    save_icon(cv, "icon_fire_bolt.png", pad=6, note="FIRE glyph, white")
+
+
+def icon_gadget():
+    cv = Canvas(128, 128)
+    cv.rect(24, 24, 104, 104, r=12)
+    cv.rect(35, 35, 93, 93, r=6, v=0)
+    cv.rect(47, 47, 81, 81, r=4)
+    for k in (46, 64, 82):
+        cv.rect(k - 4, 10, k + 4, 22, r=2)
+        cv.rect(k - 4, 106, k + 4, 118, r=2)
+        cv.rect(10, k - 4, 22, k + 4, r=2)
+        cv.rect(106, k - 4, 118, k + 4, r=2)
+    save_icon(cv, "icon_gadget.png", pad=8, note="gadget slot, white")
+
+
+def icon_plus():
+    cv = Canvas(128, 128)
+    cv.stroke([(26, 64), (102, 64)], 18)
+    cv.stroke([(64, 26), (64, 102)], 18)
+    save_icon(cv, "icon_plus.png", note="health / add, white")
+
+
+def ellipse_pts(c, rx, ry, a0, a1, n=72):
+    return [(c[0] + rx * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
+             c[1] + ry * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+
+
+def icon_rotate():
+    cv = Canvas(128, 128)
+    # a solid isometric cube on a turntable orbit with an arrow
+    c = (64, 44)
+    e = 30  # cube edge (screen)
+    top = [(c[0], c[1] - e * 0.5), (c[0] + e * 0.87, c[1]), (c[0], c[1] + e * 0.5), (c[0] - e * 0.87, c[1])]
+    cube = [top[0], top[1], (top[1][0], top[1][1] + e), (top[2][0], top[2][1] + e),
+            (top[3][0], top[3][1] + e), top[3]]
+    cv.poly(cube)
+    cv.stroke([top[3], top[2], top[1]], 3.5, v=0, caps=False)
+    cv.stroke([top[2], (top[2][0], top[2][1] + e)], 3.5, v=0, caps=False)
+    oc = (64, 88)
+    rx, ry = 50, 17
+    a0, a1 = 150, 434  # front-left, round the back (behind the cube), ending front-right
+    pts = ellipse_pts(oc, rx, ry, a0, a1 - 14)
+    # the back of the orbit passes behind the cube: skip points hidden by it
+    vis = [p for p in pts if not (p[1] < oc[1] and abs(p[0] - 64) < e * 0.87 + 5)]
+    # split at the hidden gap
+    segs, cur = [], []
+    for p in pts:
+        if p in vis:
+            cur.append(p)
+        elif cur:
+            segs.append(cur)
+            cur = []
+    if cur:
+        segs.append(cur)
+    for sgm in segs:
+        if len(sgm) > 1:
+            cv.stroke(sgm, 8)
+    ea = math.radians(a1 - 14)
+    end = (oc[0] + rx * math.cos(ea), oc[1] + ry * math.sin(ea))
+    tx, ty = -rx * math.sin(ea), ry * math.cos(ea)
+    f = frame(end, math.degrees(math.atan2(ty, tx)))
+    cv.poly([f(20, 0), f(-3, -13), f(-3, 13)])
+    save_icon(cv, "icon_rotate.png", pad=8, note="armory preview rotate, white")
+
+
+def icon_zoom():
+    cv = Canvas(128, 128)
+    c = (54, 54)
+    cv.ring(c, 38, 11)
+    cv.stroke([(84, 84), (108, 108)], 16)
+    cv.stroke([(38, 54), (70, 54)], 9)
+    cv.stroke([(54, 38), (54, 70)], 9)
+    save_icon(cv, "icon_zoom.png", note="white")
+
+
+def icon_reset():
+    cv = Canvas(128, 128)
+    c = (64, 68)
+    # one counter-clockwise arc (y-down: decreasing angle), gap upper-left, head at the top pointing left
+    arrow_arc(cv, c, 40, 565, 282, ICON_STROKE, head_len=26, head_w=34)
+    save_icon(cv, "icon_reset.png", note="counter-clockwise restart, white")
+
+
+# ---------------------------------------------------------------------------
 # contact sheet
 # ---------------------------------------------------------------------------
+
+def tinted(im, rgb):
+    """ImageColor3-style multiply tint."""
+    r, g, b, a = im.split()
+    r = r.point(lambda v: v * rgb[0] // 255)
+    g = g.point(lambda v: v * rgb[1] // 255)
+    b = b.point(lambda v: v * rgb[2] // 255)
+    return Image.merge("RGBA", (r, g, b, a))
+
+
+def sized(im, w, h=None):
+    h = w if h is None else h
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def nine_slice(im, sc, w, h):
+    """Roblox ScaleType.Slice at SliceScale 1: corners fixed, edges and centre stretched."""
+    x0, y0, x1, y1 = sc
+    W, H = im.size
+    xs_src = [0, x0, x1, W]
+    ys_src = [0, y0, y1, H]
+    xs_dst = [0, x0, w - (W - x1), w]
+    ys_dst = [0, y0, h - (H - y1), h]
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for i in range(3):
+        for j in range(3):
+            box = (xs_src[i], ys_src[j], xs_src[i + 1], ys_src[j + 1])
+            dw, dh = xs_dst[i + 1] - xs_dst[i], ys_dst[j + 1] - ys_dst[j]
+            if dw > 0 and dh > 0 and box[2] > box[0] and box[3] > box[1]:
+                out.paste(im.crop(box).resize((dw, dh), Image.BILINEAR), (xs_dst[i], ys_dst[j]))
+    return out
+
+
+def assembled_preview(lib):
+    """One row showing the new equipment sprites assembled at phone sizes."""
+    get = lambda n: lib[n]  # noqa: E731
+    row = Image.new("RGBA", (1370, 150), (0, 0, 0, 0))
+    x = 0
+
+    def put(im, px, py):
+        row.alpha_composite(im, (int(px), int(py)))
+
+    # round buttons: normal, active (orange ring), with icons
+    for icon, active in (("icon_crosshair.png", False), ("icon_reload.png", False), ("icon_melee.png", True)):
+        put(sized(get("round_button.png"), 64), x, 20)
+        if active:
+            put(tinted(sized(get("round_button_ring.png"), 64), ORANGE), x, 20)
+        put(sized(get(icon), 28), x + 18, 31)
+        x += 72
+    # fire
+    put(tinted(sized(get("fire_ring.png"), 104), ORANGE), x, 0)
+    put(sized(get("icon_fire_bolt.png"), 40), x + 32, 26)
+    x += 112
+    # power diamonds, one with glow (ACTIVE)
+    powers = (("icon_power_pulse.png", (0xFF, 0xB0, 0x2E)), ("icon_power_slam.png", (0x4C, 0xE4, 0xF0)),
+              ("icon_power_dash.png", (0xB0, 0x6C, 0xFF)), ("icon_power_erupt.png", (0xFF, 0x6A, 0x24)))
+    for k, (icon, col) in enumerate(powers):
+        if k == 2:
+            put(tinted(sized(get("power_diamond_glow.png"), 96), col), x, 8)
+        put(tinted(sized(get("power_diamond.png"), 96), col), x, 8)
+        put(tinted(sized(get(icon), 36), (min(255, col[0] + 60), min(255, col[1] + 60), min(255, col[2] + 60))),
+            x + 30, 38)
+        x += 92
+    x += 8
+    # quickbar slot cards
+    sc = [14, 14, 82, 58]
+    for k, icon in enumerate(("icon_rifle.png", "icon_pistol.png", "icon_melee.png", "icon_gadget.png")):
+        card = nine_slice(get("slot_card_active.png" if k == 0 else "slot_card.png"), sc, 72, 56)
+        put(card, x, 36)
+        ic = get(icon)
+        s = 26 / ic.size[1]
+        ic = ic.resize((max(1, round(ic.size[0] * s)), 26), Image.LANCZOS)
+        if ic.size[0] > 60:
+            ic = ic.resize((60, round(26 * 60 / ic.size[0])), Image.LANCZOS)
+        put(ic, x + (72 - ic.size[0]) // 2, 36 + (56 - ic.size[1]) // 2)
+        if k == 0:
+            put(sized(get("icon_check.png"), 14), x + 54, 40)
+        x += 76
+    x += 6
+    # team cards
+    for col in ((0xD3, 0x2A, 0x2A), (0x1F, 0x5F, 0xE0)):
+        put(tinted(nine_slice(get("team_card.png"), [32, 32, 224, 156], 140, 112), col), x, 18)
+        x += 144
+    # credit chip at HUD sizes
+    put(sized(get("credit_chip.png"), 40), x, 4)
+    put(sized(get("credit_chip.png"), 24), x + 44, 12)
+    put(sized(get("credit_chip.png"), 64), x, 70)
+    return row
+
 
 def contact_sheet():
     files = [e["file"] for e in MANIFEST]
@@ -780,21 +1324,36 @@ def contact_sheet():
         row_h = max(row_h, th)
     y += row_h + 22 + pad
     # 40px icon readability row
-    icons = [(n, im) for n, im in imgs if n.startswith(("icon_", "emblem_"))]
+    icons = [(n, im) for n, im in imgs if n.startswith(("icon_", "emblem_", "credit_"))]
     row40_y = y + 18
-    H = row40_y + 40 + 40
+    rows40 = [[]]
+    rx = pad
+    for name, im in icons:
+        wv = round(im.size[0] * 40 / im.size[1])
+        if rx + wv > W - pad:
+            rows40.append([])
+            rx = pad
+        rows40[-1].append((name, im))
+        rx += wv + 12
+    asm = assembled_preview(dict(imgs))
+    asm_y = row40_y + len(rows40) * 52 + 28
+    H = asm_y + asm.size[1] + pad
     sheet = Image.new("RGBA", (W, H), bg)
+    sheet.alpha_composite(asm, (pad, asm_y + 18))
     d = ImageDraw.Draw(sheet)
     for name, im, px, py in placements:
         sheet.alpha_composite(im, (px, py))
         d.text((px, py + im.size[1] + 4), name.replace(".png", ""), fill=(200, 204, 210, 255), font=font)
     d.text((pad, y), "icons at 40px tall:", fill=(200, 204, 210, 255), font=font)
-    px = pad
-    for name, im in icons:
-        s = 40 / im.size[1]
-        small = im.resize((max(1, round(im.size[0] * s)), 40), Image.LANCZOS)
-        sheet.alpha_composite(small, (px, row40_y))
-        px += small.size[0] + 12
+    for r, line in enumerate(rows40):
+        px = pad
+        for name, im in line:
+            s = 40 / im.size[1]
+            small = im.resize((max(1, round(im.size[0] * s)), 40), Image.LANCZOS)
+            sheet.alpha_composite(small, (px, row40_y + r * 52))
+            px += small.size[0] + 12
+    d.text((pad, asm_y), "assembled as in game (tinted, 9-sliced, phone sizes):", fill=(200, 204, 210, 255),
+           font=font)
     sheet.save(OUT / "_contact.png")
     print("  _contact.png")
 
@@ -818,6 +1377,18 @@ def main():
     emblem_teal()
     make_diamond()
     make_tick()
+    # equipment flow (EQUIPMENT_SPEC.md)
+    make_round_button()
+    make_fire_ring()
+    make_power_diamond()
+    make_power_ring()
+    make_slot_cards()
+    make_team_card()
+    make_credit_chip()
+    for fn in (icon_power_pulse, icon_power_slam, icon_power_dash, icon_power_erupt,
+               icon_cart, icon_podium, icon_wallet, icon_check, icon_lock, icon_melee, icon_fire_bolt,
+               icon_gadget, icon_plus, icon_rotate, icon_zoom, icon_reset):
+        fn()
     manifest = {
         "generator": "tools/ui/make_blackline_sprites.py",
         "supersample": S,

@@ -16,6 +16,13 @@ EnvConfig.Damage = {
 		metal = 0.35,
 		plastic = 1.2,
 	} :: { [string]: number },
+	-- per-kit override of the material multiplier: hazards should react to a few rifle hits, not a magazine
+	KitMultiplier = {
+		barrel_explosive = 1.0, -- 80 HP: about 4 hits of 25 to rupture
+		gas_cylinder = 1.0, -- body only; the valve has its own 15 HP (any solid hit)
+		fuse_box = 0.8,
+		metal_shelving = 0.6,
+	} :: { [string]: number },
 	-- hits at or above this amount count as explosive (breaching charge 1000 / 500): no material reduction,
 	-- and they may skip straight through states. A charge must always fully open a wall.
 	ExplosiveThreshold = 300,
@@ -68,6 +75,16 @@ EnvConfig.Electrical = {
 	EmergencyRange = 30,
 }
 
+-- --------------------------------------------------------------------------------------------- industrial hazards
+EnvConfig.Hazards = {
+	ChainDelay = { 0.15, 0.35 }, -- seconds before a barrel caught in another's blast goes off (random in range)
+	ChainRadiusFraction = 0.6, -- explosives within this fraction of the radius are set off outright (chainReaction)
+	MinFalloff = 0.25, -- explosion damage never drops below this fraction inside the radius
+	LooseFolder = "EnvLoose", -- Workspace folder for props released from shelves (removed on reset)
+	ReleaseImpulse = 6, -- studs/s nudge given to shelf boxes when the shelf collapses
+	MinPropDensity = 0.08,
+}
+
 -- --------------------------------------------------------------------------------------------- client budgets / quality
 export type QualityPreset = {
 	debrisMax: number, -- cosmetic debris chunks alive at once
@@ -118,6 +135,9 @@ EnvConfig.Surfaces = {
 		mark = Color3.fromRGB(230, 240, 245), markSize = 0.4, sound = "", volume = 0.7 },
 	dirt = { dust = Color3.fromRGB(110, 92, 70), chips = Color3.fromRGB(90, 72, 52), sparks = false,
 		mark = Color3.fromRGB(40, 32, 24), markSize = 0.4, sound = "", volume = 0.5 },
+	-- ice (Frostline): bright, sharp chips and a pale frosted mark instead of the soft snow puff
+	ice = { dust = Color3.fromRGB(214, 236, 248), chips = Color3.fromRGB(190, 225, 245), sparks = false,
+		mark = Color3.fromRGB(235, 246, 252), markSize = 0.32, sound = "", volume = 0.6 },
 	snow = { dust = Color3.fromRGB(240, 244, 250), chips = Color3.fromRGB(250, 252, 255), sparks = false,
 		mark = Color3.fromRGB(170, 180, 195), markSize = 0.45, sound = "", volume = 0.4 },
 	water = { dust = Color3.fromRGB(190, 210, 220), chips = nil, sparks = false,
@@ -125,6 +145,13 @@ EnvConfig.Surfaces = {
 	plastic = { dust = Color3.fromRGB(80, 80, 84), chips = Color3.fromRGB(60, 60, 64), sparks = false,
 		mark = Color3.fromRGB(30, 30, 32), markSize = 0.2, sound = "", volume = 0.5 },
 } :: { [string]: SurfaceStyle }
+
+-- What a kit's rig.json "exposed" key adds to impacts once the face is broken (state >= fromState, 1-based):
+-- a second, smaller puff of that surface's chips or sparks. Plaster shows wooden lath; concrete shows rebar.
+EnvConfig.Exposed = {
+	lath = { surface = "wood", fromState = 2, scale = 0.6 },
+	rebar = { surface = "metal", fromState = 3, scale = 0.5 },
+} :: { [string]: { surface: string, fromState: number, scale: number } }
 
 -- Roblox Material -> surface category (for map geometry that is not a kit module)
 EnvConfig.MaterialToSurface = {
@@ -142,13 +169,13 @@ EnvConfig.MaterialToSurface = {
 	[Enum.Material.Wood] = "wood",
 	[Enum.Material.WoodPlanks] = "wood",
 	[Enum.Material.Glass] = "glass",
-	[Enum.Material.Ice] = "glass",
+	[Enum.Material.Ice] = "ice",
 	[Enum.Material.Ground] = "dirt",
 	[Enum.Material.Grass] = "dirt",
 	[Enum.Material.Mud] = "dirt",
 	[Enum.Material.Sand] = "dirt",
 	[Enum.Material.Snow] = "snow",
-	[Enum.Material.Glacier] = "snow",
+	[Enum.Material.Glacier] = "ice",
 	[Enum.Material.Water] = "water",
 	[Enum.Material.Plastic] = "plastic",
 	[Enum.Material.SmoothPlastic] = "plastic",
@@ -185,6 +212,8 @@ EnvConfig.Tags = {
 	Drawer = "EnvDrawer",
 	Prop = "EnvProp", -- unanchored physics prop (chair, crate, ...)
 	Protected = "EnvProtected", -- Part volume: spawns / objectives / boundaries; walls touching it never breach
+	Hazard = "EnvHazard", -- kit with an explosion / valve / electrical / props block (HazardService)
+	Cover = "EnvCover", -- low cover (jersey barrier): attribute CoverHeight, for bots and the HUD
 }
 
 -- Where imported kit meshes are looked up (the main session imports each <id>.glb as a Folder/Model of MeshParts).

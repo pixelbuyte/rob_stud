@@ -24,9 +24,14 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import gear_lib as gl  # noqa: E402
 
-ASSETS = ["shadow_tanto", "recon_drone", "breach_charge", "phantom_karambit", "decoy_projector", "ghost_module"]
+ASSETS = ["shadow_tanto", "recon_drone", "breach_charge", "phantom_karambit", "decoy_projector", "ghost_module",
+          "smoke_grenade", "flashbang", "raven_blade", "frost_axe", "tactical_baton", "obsidian_blade",
+          "crimson_fang"]
 MODULES = {"shadow_tanto": "gear_tanto", "recon_drone": "gear_drone", "breach_charge": "gear_charge",
-           "phantom_karambit": "gear_karambit", "decoy_projector": "gear_decoy", "ghost_module": "gear_ghost"}
+           "phantom_karambit": "gear_karambit", "decoy_projector": "gear_decoy", "ghost_module": "gear_ghost",
+           "smoke_grenade": "gear_throwables:SMOKE", "flashbang": "gear_throwables:FLASH",
+           "raven_blade": "gear_raven", "frost_axe": "gear_frost_axe", "tactical_baton": "gear_baton",
+           "obsidian_blade": "gear_obsidian", "crimson_fang": "gear_fang"}  # module[:SPEC attribute]
 
 
 def parse():
@@ -35,6 +40,7 @@ def parse():
     p.add_argument("--only", default="")
     p.add_argument("--renders", action="store_true")
     p.add_argument("--no-export", action="store_true")
+    p.add_argument("--icon-only", action="store_true", help="render renders/icon.png only; no .blend, no GLB")
     p.add_argument("--samples", type=int, default=48)
     p.add_argument("--threads", type=int, default=4)
     return p.parse_args(argv)
@@ -48,11 +54,104 @@ def frame(asset):
     return c, size, mn, mx
 
 
+def apply_display_pose(asset, spec):
+    """Put moving parts in their in-use pose (spec display_pose). Returns {name: (rest, posed)} matrices."""
+    posed = {}
+    for name, (axis, deg, offset) in spec.get("display_pose", {}).items():
+        ob = asset.objects[name]
+        rest = ob.matrix_world.copy()
+        ob.matrix_world = Matrix.Translation(ob.matrix_world.translation + Vector(offset)) @ (
+            ob.matrix_world.to_3x3().to_4x4() @ Matrix.Rotation(math.radians(deg), 4, axis))
+        posed[name] = (rest, ob.matrix_world.copy())
+    if posed:
+        bpy.context.view_layer.update()
+    return posed
+
+
+def render_icon(asset, spec, scene, rc):
+    """renders/icon.png: 256 x 256, transparent, the item filling the frame, flat readable lighting.
+    Melee: side view rolled so the item runs corner to corner. Gadgets: front three-quarter view.
+    Spec overrides: icon_dir (item -> camera), icon_roll (degrees; the screen-right end rises)."""
+    keep = set(asset.objects.values())
+    hidden = []
+    for ob in scene.objects:
+        if ob not in keep and not ob.hide_render:
+            ob.hide_render = True
+            hidden.append(ob)
+    # vertices in world space
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for ob in asset.objects.values():
+        ev = ob.evaluated_get(dg)
+        me = ev.to_mesh()
+        pts += [ob.matrix_world @ v.co for v in me.vertices]
+        ev.to_mesh_clear()
+    mn = Vector([min(p[i] for p in pts) for i in range(3)])
+    mx = Vector([max(p[i] for p in pts) for i in range(3)])
+    ext = mx - mn
+    melee = spec["category"] == "melee"
+    cam_dir = Vector(spec.get("icon_dir", (-1.0, 0.0, 0.0) if melee else (0.35, -1.0, 0.30))).normalized()
+    roll = math.radians(spec.get("icon_roll", (45.0 if ext.y > 2.5 * ext.z else 25.0) if melee else 0.0))
+    d = -cam_dir
+    right = d.cross(Vector((0, 0, 1))).normalized()
+    up = right.cross(d).normalized()
+    right, up = right * math.cos(roll) - up * math.sin(roll), up * math.cos(roll) + right * math.sin(roll)
+    us = [p.dot(right) for p in pts]
+    vs = [p.dot(up) for p in pts]
+    ws = [p.dot(d) for p in pts]
+    uc, vc = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+    span = max(max(us) - min(us), max(vs) - min(vs))
+    loc = right * uc + up * vc + d * (min(ws) - span * 3)
+    cam = gl.cam_look(scene, rc, "CAM_Icon", loc, loc + d, up=up, ortho=span * 1.06)
+    # flat lighting: bright even world + a headlight sun along the view
+    w = scene.world or bpy.data.worlds.new("GearWorld")
+    scene.world = w
+    w.use_nodes = True
+    bg = w.node_tree.nodes.get("Background")
+    old = (tuple(bg.inputs["Color"].default_value), bg.inputs["Strength"].default_value)
+    bg.inputs["Color"].default_value = (1, 1, 1, 1)
+    bg.inputs["Strength"].default_value = 0.9
+    sd = bpy.data.lights.new("IconSun", "SUN")
+    sd.energy = 2.2
+    sd.angle = math.radians(20)
+    sun = bpy.data.objects.new("IconSun", sd)
+    rc.objects.link(sun)
+    sun.matrix_world = cam.matrix_world
+    scene.render.film_transparent = True
+    scene.render.resolution_x = scene.render.resolution_y = 256
+    gl.do_render(scene, cam, asset.out / "renders" / "icon.png")
+    scene.render.film_transparent = False
+    bg.inputs["Color"].default_value, bg.inputs["Strength"].default_value = old
+    bpy.data.objects.remove(sun)
+    for ob in hidden:
+        ob.hide_render = False
+
+
+def icon_only(asset, spec, args):
+    scene = bpy.context.scene
+    gl.setup_cycles(scene, samples=args.samples, res=(256, 256), threads=args.threads)
+    rc = gl.gk.new_collection("RENDER_RIG")
+    posed = apply_display_pose(asset, spec)
+    render_icon(asset, spec, scene, rc)
+    for name, (rest, _) in posed.items():
+        asset.objects[name].matrix_world = rest
+
+
 def renders(asset, spec, args):
     scene = bpy.context.scene
     gl.setup_cycles(scene, samples=args.samples, threads=args.threads)
     rc = gl.gk.new_collection("RENDER_RIG")
+    # display pose: show moving parts in their in-use position (e.g. an extended baton) for every shot except the
+    # moved-parts check, which then shows the rest pose instead
+    posed = apply_display_pose(asset, spec)
     c, size, mn, mx = frame(asset)
+    if posed:
+        bpy.context.view_layer.update()
+        pts = [gl.eval_bbox(o) for o in asset.objects.values()]
+        mn = [min(p[0][i] for p in pts) for i in range(3)]
+        mx = [max(p[1][i] for p in pts) for i in range(3)]
+        c = Vector([(a + b) / 2 for a, b in zip(mn, mx)])
+        size = max(b - a for a, b in zip(mn, mx))
     gl.studio(scene, rc, size, mn[2] - 0.22 * size)
     rdir = asset.out / "renders"
     shots = {}
@@ -70,6 +169,8 @@ def renders(asset, spec, args):
     skin_mat = gl.bpy.data.materials.new("M_Skin")
     skin_mat.use_nodes = True
     skin_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*gl.srgb_to_lin(gl.hexc("#E0B48C")), 1)
+    if spec.get("hands_alpha"):  # small items sit inside the 0.9-stud proxy fist: see them through it
+        skin_mat.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = spec["hands_alpha"]
     sleeve_mat = gl.bpy.data.materials.new("M_Sleeve")
     sleeve_mat.use_nodes = True
     sleeve_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*gl.srgb_to_lin(gl.hexc("#2B2D31")), 1)
@@ -119,12 +220,17 @@ def renders(asset, spec, args):
         rot = Matrix.Rotation(math.radians(deg), 4, axis)
         ob.matrix_world = Matrix.Translation(ob.matrix_world.translation + Vector(offset)) @ (
             ob.matrix_world.to_3x3().to_4x4() @ rot)
-    if moves:
+    if posed and not moves:  # moved-parts check = the rest pose, against the posed hero
+        for name, (rest, _) in posed.items():
+            asset.objects[name].matrix_world = rest
+    if moves or posed:
         mcam = gl.cam_look(scene, rc, "CAM_Moved", c + Vector(spec.get("moved_dir", (1.0, 0.6, 0.9))).normalized()
                            * size * dist, c, lens=50)
         gl.do_render(scene, mcam, rdir / "rigcheck_moved.png")
         for name, m in saved.items():
             asset.objects[name].matrix_world = m
+        for name, (_, pose) in posed.items():
+            asset.objects[name].matrix_world = pose
 
     # --- skin strip
     if spec["category"] == "melee" or spec.get("skin_strip"):
@@ -148,30 +254,30 @@ def renders(asset, spec, args):
     ref = gl.REF_DIR / spec["reference"]
     gl.gkr.compare(ref, shots["hero"], rdir / "compare_hero.png", height=600, crop=spec.get("ref_crop"))
 
-    # --- UI icon: 256x256 orthographic front view on a transparent background
-    if spec.get("icon"):
-        for ob in rc.objects:
-            if ob.name.startswith("Floor"):
-                ob.hide_render = True
-        scene.render.film_transparent = True
-        scene.render.resolution_x = scene.render.resolution_y = 256
-        ext = max(mx[0] - mn[0], mx[2] - mn[2])
-        icam = gl.cam_look(scene, rc, "CAM_Icon", c + Vector((0, -size * 3, 0)), c, ortho=ext * 1.12)
-        gl.do_render(scene, icam, rdir / "icon.png")
-        scene.render.film_transparent = False
-        scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    # --- inventory icon (every asset)
+    render_icon(asset, spec, scene, rc)
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+
+    # back to the rest pose: the .blend and the GLB must match rig.json, not the display pose
+    for name, (rest, _) in posed.items():
+        asset.objects[name].matrix_world = rest
+    bpy.context.view_layer.update()
 
 
 # ----------------------------------------------------------------------------------------------------------------------
 def build_one(asset_id, args):
     t0 = time.time()
     gl.gk.reset_scene()
-    mod = __import__(MODULES[asset_id])
-    spec = mod.SPEC
+    mod_name, _, attr = MODULES[asset_id].partition(":")
+    spec = getattr(__import__(mod_name), attr or "SPEC")
     asset = gl.Asset(spec)
     asset.ensure_tracker()
     asset.build()
     asset.texture()
+    if args.icon_only:  # leave the delivered rig.json, .blend and GLB untouched
+        icon_only(asset, spec, args)
+        gl.log(f"{asset_id} icon done in {time.time() - t0:.0f}s")
+        return
     rig = asset.write_rig()
     L = rig["bboxMax"][1] - rig["bboxMin"][1]
     W = rig["bboxMax"][0] - rig["bboxMin"][0]

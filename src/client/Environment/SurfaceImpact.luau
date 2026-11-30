@@ -136,6 +136,20 @@ local function resolve(part: BasePart?, surface: string?): string
 	return "concrete"
 end
 
+-- The kit module a part belongs to may carry "Exposed" (EnvConfig.Exposed key) and its current "State".
+local function exposedOf(part: BasePart?): ({ surface: string, fromState: number, scale: number }?, number)
+	local m: Instance? = part
+	while m and m ~= Workspace do
+		local a = m:GetAttribute("Exposed")
+		if type(a) == "string" then
+			local st = m:GetAttribute("State")
+			return EnvConfig.Exposed[a], if type(st) == "number" then st else 1
+		end
+		m = m.Parent
+	end
+	return nil, 1
+end
+
 local function mark(style: EnvConfig.SurfaceStyle, part: BasePart?, pos: Vector3, normal: Vector3)
 	if style.markSize <= 0 or quality.marksMax <= 0 then
 		return
@@ -216,6 +230,19 @@ function SurfaceImpact.play(part: BasePart?, pos: Vector3, normal: Vector3, surf
 	end
 	mark(style, part, pos, n)
 	sound(style, pos)
+	-- a broken face shows what is behind it (plaster: lath splinters; concrete: rebar sparks)
+	local ex, state = exposedOf(part)
+	if ex and state >= ex.fromState then
+		local e = setFor(ex.surface)
+		e.att.WorldCFrame = s.att.WorldCFrame
+		local ek = k * ex.scale
+		if e.chips then
+			e.chips:Emit(math.max(1, math.round(5 * ek)))
+		end
+		if e.sparks then
+			e.sparks:Emit(math.max(1, math.round(8 * ek)))
+		end
+	end
 end
 
 -- Big burst used for state changes (wall cracks, breach, glass shatter, lamp spark).

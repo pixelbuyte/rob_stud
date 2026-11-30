@@ -1,0 +1,99 @@
+{
+ "id": "credit_chip",
+ "displayName": "Credit Chip",
+ "category": "hq",
+ "kind": "currency_token",
+ "contract": 1,
+ "origin": "the chip's centre (spin axis = Z); front face towards -Y; notches at the bottom (-Z)",
+ "trisTotal": 492,
+ "bboxMin": [
+  -0.7391,
+  -0.1,
+  -0.7391
+ ],
+ "bboxMax": [
+  0.7391,
+  0.1,
+  0.7391
+ ],
+ "size": [
+  1.4782,
+  0.2,
+  1.4782
+ ],
+ "parts": {
+  "Rim": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "bboxMin": [
+    -0.7391,
+    -0.1,
+    -0.7391
+   ],
+   "bboxMax": [
+    0.7391,
+    0.1,
+    0.7391
+   ],
+   "tris": 464,
+   "material": "M_credit_chip_Brass",
+   "color": [
+    199,
+    145,
+    50
+   ],
+   "metallic": 1.0,
+   "roughness": 0.32
+  },
+  "Face": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "bboxMin": [
+    -0.5636,
+    -0.065,
+    -0.5636
+   ],
+   "bboxMax": [
+    0.5636,
+    0.065,
+    0.5636
+   ],
+   "tris": 28,
+   "material": "M_credit_chip_Graphite",
+   "color": [
+    42,
+    43,
+    46
+   ],
+   "metallic": 0.550000011920929,
+   "roughness": 0.72
+  }
+ },
+ "sockets": {
+  "Center": [
+   0,
+   0,
+   0
+  ]
+ },
+ "icon": "icon.png",
+ "palette": {
+  "brass": [
+   200,
+   146,
+   46
+  ],
+  "graphite": [
+   38,
+   39,
+   42
+  ]
+ },
+ "notes": "sheet credit_chip.png: octagonal, bevelled brass rim, lower graphite inset face, raised CR on both faces, triple notch on the bottom rim"
+}

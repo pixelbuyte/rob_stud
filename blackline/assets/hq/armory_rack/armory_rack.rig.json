@@ -1,0 +1,384 @@
+{
+ "id": "armory_rack",
+ "displayName": "Armory Rack",
+ "category": "hq",
+ "kind": "armory_rack",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 852,
+ "trisPerState": {
+  "State0_Default": 852
+ },
+ "bboxMin": [
+  -4.0,
+  -0.8,
+  0.0
+ ],
+ "bboxMax": [
+  4.0,
+  0.75,
+  7.0
+ ],
+ "parts": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.0,
+    -0.79,
+    0.0
+   ],
+   "bboxMax": [
+    4.0,
+    0.75,
+    7.0
+   ],
+   "tris": 756,
+   "material": "M_armory_rack",
+   "showIn": [],
+   "role": "static"
+  },
+  "Trim": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -3.75,
+    -0.8,
+    1.21
+   ],
+   "bboxMax": [
+    3.75,
+    -0.49,
+    6.41
+   ],
+   "tris": 72,
+   "material": "M_armory_rack",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -3.5,
+    -0.52,
+    6.175
+   ],
+   "bboxMax": [
+    3.5,
+    0.545,
+    6.39
+   ],
+   "tris": 24,
+   "material": "M_armory_rack_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  }
+ },
+ "sockets": {
+  "Slot1": [
+   -2.7,
+   -0.05,
+   2.45
+  ],
+  "Slot2": [
+   -0.9,
+   -0.05,
+   2.45
+  ],
+  "Slot3": [
+   0.9,
+   -0.05,
+   2.45
+  ],
+  "Slot4": [
+   2.7,
+   -0.05,
+   2.45
+  ],
+  "PromptArmory": [
+   0.0,
+   -3.75,
+   4.3
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   3.5
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Body",
+    "Trim",
+    "Glow"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.65,
+      3.5
+     ],
+     "size": [
+      8.0,
+      0.2,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.6
+     ],
+     "size": [
+      8.0,
+      1.5,
+      1.2
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -0.05,
+      6.7
+     ],
+     "size": [
+      8.0,
+      1.4,
+      0.6
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -3.88,
+      0.0,
+      3.5
+     ],
+     "size": [
+      0.24,
+      1.5,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      3.88,
+      0.0,
+      3.5
+     ],
+     "size": [
+      0.24,
+      1.5,
+      7.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Default",
+ "seed": 12101,
+ "sourceHash": "bf65bb573eabfc2d",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ]
+ },
+ "size": [
+  8.0,
+  1.5,
+  7.0
+ ],
+ "slots": {
+  "Slot1": {
+   "grip": [
+    -2.7,
+    -0.05,
+    2.45
+   ],
+   "front": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "top": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "right": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "note": "place the gun so its Grip socket sits here: gun front (-Y) -> +Z, gun top (+Z) -> -X, gun right (-X) -> -Y"
+  },
+  "Slot2": {
+   "grip": [
+    -0.9,
+    -0.05,
+    2.45
+   ],
+   "front": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "top": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "right": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "note": "place the gun so its Grip socket sits here: gun front (-Y) -> +Z, gun top (+Z) -> -X, gun right (-X) -> -Y"
+  },
+  "Slot3": {
+   "grip": [
+    0.9,
+    -0.05,
+    2.45
+   ],
+   "front": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "top": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "right": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "note": "place the gun so its Grip socket sits here: gun front (-Y) -> +Z, gun top (+Z) -> -X, gun right (-X) -> -Y"
+  },
+  "Slot4": {
+   "grip": [
+    2.7,
+    -0.05,
+    2.45
+   ],
+   "front": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "top": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "right": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "note": "place the gun so its Grip socket sits here: gun front (-Y) -> +Z, gun top (+Z) -> -X, gun right (-X) -> -Y"
+  }
+ },
+ "gunSpaceToRack": [
+  [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   -1.0,
+   0.0
+  ]
+ ],
+ "mount": "back (+Y) against a wall"
+}

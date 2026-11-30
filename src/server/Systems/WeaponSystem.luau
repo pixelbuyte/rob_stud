@@ -5,7 +5,8 @@
 --
 -- Fire validation (per weapon): raw event cap, payload types, finite vectors, unit-ish
 -- direction, shooter alive and on a team, origin within MaxOriginOffset of the server head
--- with a clear head -> origin segment, equip finished, not reloading, ammo left, a token
+-- with a clear head -> origin segment, the client's slot (optional last argument of WeaponFire
+-- and WeaponReload) matching the slot in hand, equip finished, not reloading, ammo left, a token
 -- bucket at the weapon's rpm plus a long-run window cap.
 --
 -- Hit resolution: one server raycast per bullet or pellet against current match geometry
@@ -21,6 +22,29 @@
 -- spawns with empty hands (WeaponState weapons = {}, armed = false), keeps their preferred
 -- loadout for the next deployment, and takes no weapon damage. SessionSystem can also flip a
 -- living player with WeaponSystem.setArmed(player, armed).
+--
+-- Quickbar (docs/blackline/EQUIPMENT_SPEC.md section 2): WeaponEquip(slot) with slot Primary,
+-- Secondary, Melee or "Gadget". "Gadget" prepares Equipped_Gadget1: it is held in hand (no
+-- weapon fire, melee or reload while it is), the client uses it with GadgetUse, and GadgetSystem
+-- calls WeaponSystem.gadgetUsed after a successful use, which brings the previous weapon back.
+-- Equipping never fires. Every weapon keeps its magazine and reserve while it is put away; a
+-- reload moves rounds from reserve to magazine, a respawn refills both.
+-- Switching is allowed at any moment (no reload or busy lock): it cancels the old weapon's reload
+-- (the magazine stays as it was) and the new item can fire after Config.CombatCore.EquipDelay
+-- (per category). WeaponEquip(slot, seq?): seq (finite, optional) is echoed back as equipAck, so
+-- the client knows which of its requests a WeaponState answers. A switch away from the melee while
+-- its power winds up (PowerWindupUntil, MeleeAbilitySystem) is accepted at once but applied just
+-- after the windup, so the power still resolves and its cooldown is not lost; WeaponState already
+-- reports the slot being switched to, and the new item's equip delay counts from the request.
+-- WeaponState({ equipped, ack, equipAck, equipIn, armed, gadget = id?, weapons = { [slot] = { id,
+-- ammo, reserve, reload } } }).
+--
+-- Crouch (section 8): CrouchState(on) sets the character attribute "Crouching" while the player is
+-- deployed and alive; it clears on death, a new character and leaving the match. Every client poses
+-- crouched characters (CharacterRigController).
+--
+-- Other systems: WeaponSystem.damage(attacker, victim, amount, sourceId) applies damage through the
+-- same path as shots (melee powers).
 --
 -- Signals
 --   Eliminated(shooterTeam, shooterName, victimTeam, attacker: Player | Model | nil,
@@ -41,6 +65,7 @@ local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Types = require(Shared.Types)
 local Validate = require(Shared.Util.Validate)
+local Gadgets = require(Shared.Weapons.Gadgets)
 local Registry = require(Shared.Weapons.Registry)
 local Spread = require(Shared.Weapons.Spread)
 local MapSystem = require(script.Parent.MapSystem)
@@ -49,11 +74,13 @@ local TeamSystem = require(script.Parent.TeamSystem)
 local WorldWeapon = require(script.Parent.Parent.Weapons.WorldWeapon)
 
 type Slot = Registry.Slot
+type HandSlot = Registry.HandSlot
 type Def = Registry.Def
 
 type Held = {
 	def: Def,
 	ammo: number,
+	reserve: number,
 	reloadEndsAt: number, -- os.clock(); 0 when not reloading
 	reloadToken: number,
 	tokens: number,
@@ -66,13 +93,20 @@ type PlayerState = {
 	loadout: { [Slot]: string },
 	held: { [Slot]: Held },
 	armed: boolean,
-	equipped: Slot,
+	equipped: HandSlot,
+	lastWeapon: Slot, -- the weapon a used (or put away) gadget hands back to
 	equipReadyAt: number,
+	equipAck: number, -- latest WeaponEquip seq handled (echoed in WeaponState)
+	deferredSlot: HandSlot?, -- a switch accepted during a melee power windup, applied after it
+	deferredAt: number, -- os.clock() of that request (its equip delay counts from here)
+	deferToken: number,
 	events: number,
 	eventsAt: number,
 	ackSeq: number,
 	pitchCount: number,
 	pitchWindow: number,
+	crouchCount: number,
+	crouchWindow: number,
 }
 
 local WeaponSystem = {}
@@ -111,20 +145,50 @@ end
 
 local BURST: { [string]: number } = { Auto = 3, Semi = 2, Pump = 1.5, Melee = 1 }
 local EQUIP_TOLERANCE = 0.12 -- seconds of network slack on equip timing
+-- Most a deferred switch waits (a power windup is under a second; a bad attribute can't hold it).
+local DEFER_MAX = 2
+
+-- Seconds before a newly drawn weapon can fire (Config.CombatCore.EquipDelay by category).
+local function equipDelayOf(def: Def): number
+	return Config.CombatCore.EquipDelay[def.category] or Config.CombatCore.EquipDelayDefault
+end
 
 local states: { [Player]: PlayerState } = {}
+
+-- Shots the bucket lets through back to back. A bolt action (slow Semi) never gets a double.
+local function burstOf(def: Def): number
+	if def.fireMode == "Semi" and def.rpm <= 60 then
+		return 1
+	end
+	return BURST[def.fireMode] or 1
+end
 
 local function newHeld(def: Def): Held
 	return {
 		def = def,
 		ammo = def.magazine,
+		reserve = Registry.reserveOf(def),
 		reloadEndsAt = 0,
 		reloadToken = 0,
-		tokens = BURST[def.fireMode] or 1,
+		tokens = burstOf(def),
 		tokenTime = os.clock(),
 		recent = {},
 		lastSwing = 0,
 	}
+end
+
+-- The weapon in hand, or nil while the gadget (slot 4) is prepared.
+local function heldNow(state: PlayerState): Held?
+	local equipped = state.equipped
+	if equipped == "Gadget" then
+		return nil
+	end
+	return state.held[equipped :: Slot]
+end
+
+-- The gadget slot 4 holds for this player (Equipped_Gadget1), or nil when it's empty.
+local function preparedGadget(player: Player): string?
+	return Gadgets.equippedId(player, "Gadget1")
 end
 
 local function freshHeld(loadout: { [Slot]: string }): { [Slot]: Held }
@@ -149,12 +213,19 @@ local function stateOf(player: Player): PlayerState
 			held = if armed then freshHeld(loadout) else {},
 			armed = armed,
 			equipped = "Primary",
+			lastWeapon = "Primary",
 			equipReadyAt = 0,
+			equipAck = 0,
+			deferredSlot = nil,
+			deferredAt = 0,
+			deferToken = 0,
 			events = 0,
 			eventsAt = os.clock(),
 			ackSeq = 0,
 			pitchCount = 0,
 			pitchWindow = os.clock(),
+			crouchCount = 0,
+			crouchWindow = os.clock(),
 		}
 		states[player] = state
 	end
@@ -168,15 +239,18 @@ local function sendState(player: Player, state: PlayerState)
 		weapons[slot] = {
 			id = held.def.id,
 			ammo = held.ammo,
+			reserve = held.reserve,
 			reload = math.max(0, held.reloadEndsAt - now),
 		}
 	end
 	Net.event("WeaponState"):FireClient(player, {
-		equipped = state.equipped,
+		equipped = state.deferredSlot or state.equipped, -- a deferred switch is already accepted
 		ack = state.ackSeq,
+		equipAck = state.equipAck,
 		equipIn = math.max(0, state.equipReadyAt - now),
 		weapons = weapons,
 		armed = state.armed,
+		gadget = if state.armed then preparedGadget(player) else nil,
 	})
 end
 
@@ -187,9 +261,10 @@ local function cancelReload(held: Held)
 	end
 end
 
+-- A reload moves rounds from the reserve into the magazine; nothing to move, no reload.
 local function startReload(player: Player, state: PlayerState, held: Held)
 	local def = held.def
-	if def.fireMode == "Melee" or held.reloadEndsAt > os.clock() or held.ammo >= def.magazine then
+	if def.fireMode == "Melee" or held.reloadEndsAt > os.clock() or held.ammo >= def.magazine or held.reserve <= 0 then
 		return
 	end
 	held.reloadToken += 1
@@ -198,7 +273,9 @@ local function startReload(player: Player, state: PlayerState, held: Held)
 	sendState(player, state)
 	task.delay(def.reloadSeconds, function()
 		if states[player] == state and held.reloadToken == token then
-			held.ammo = def.magazine
+			local moved = math.clamp(def.magazine - held.ammo, 0, held.reserve)
+			held.ammo += moved
+			held.reserve -= moved
 			held.reloadEndsAt = 0
 			sendState(player, state)
 		end
@@ -331,27 +408,27 @@ local function confirm(shooter: Player?, kind: Types.HitKind)
 	end
 end
 
--- Applies damage to one character. Returns nothing; sends hit confirms and kill events.
--- `attackerModel` is the shooting bot's model when there is no shooting Player.
-local function damageCharacter(shooter: Player?, shooterName: string, shooterTeam: Types.TeamName, origin: Vector3, character: Model, victim: Player?, victimTeam: Types.TeamName?, amount: number, attackerModel: Model?)
+-- Applies damage to one character; sends hit confirms and kill events. Returns true when health
+-- was actually removed. `attackerModel` is the shooting bot's model when there is no shooting Player.
+local function damageCharacter(shooter: Player?, shooterName: string, shooterTeam: Types.TeamName, origin: Vector3, character: Model, victim: Player?, victimTeam: Types.TeamName?, amount: number, attackerModel: Model?, ignoreTeam: boolean?): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.Health <= 0 then
-		return
+		return false
 	end
-	if victimTeam == shooterTeam and not Config.Blaster.FriendlyFire then
-		return
+	if not ignoreTeam and victimTeam == shooterTeam and not Config.Blaster.FriendlyFire then
+		return false
 	end
 	-- Players and bots only take damage during live play; Studio dummies always do (practice).
 	if (victim or character:GetAttribute("CrosswireBot")) and not State.isCombatLive() then
-		return
+		return false
 	end
 	-- Nobody outside the match (HQ, results) can be hurt, wherever they stand.
 	if victim and not deployed(victim) then
-		return
+		return false
 	end
 	if character:FindFirstChildOfClass("ForceField") then
 		confirm(shooter, "Shielded")
-		return
+		return false
 	end
 	local before = humanoid.Health
 	humanoid:TakeDamage(amount)
@@ -371,6 +448,7 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 	else
 		confirm(shooter, "Hit")
 	end
+	return dealt > 0
 end
 
 -- World hits: switches, then the environment (destructibles, glass, props).
@@ -509,16 +587,22 @@ local function removeShield(character: Model)
 	end
 end
 
-local function processFire(player: Player, state: PlayerState, origin: any, direction: any, seed: any, aiming: any, claimedPart: any, claimedPos: any)
+local function processFire(player: Player, state: PlayerState, origin: any, direction: any, seed: any, aiming: any, claimedPart: any, claimedPos: any, slot: any)
 	local dir = unitDirection(direction)
 	local character, _, head = aliveCharacter(player)
 	local shooterTeam = TeamUtil.teamOf(player)
 	if not (dir and character and head and shooterTeam and validOrigin(origin, head)) then
 		return
 	end
-	local held = state.held[state.equipped]
-	if held == nil then
+	-- The slot the client fired from (optional): a shot meant for another weapon than the one the
+	-- server has in hand (a switch still deferred, or dropped as a flood) is refused, never spent
+	-- from the wrong magazine.
+	if slot ~= nil and slot ~= state.equipped then
 		return
+	end
+	local held = heldNow(state)
+	if held == nil then
+		return -- empty hands, or the gadget is prepared (it fires through GadgetUse)
 	end
 	local def = held.def
 	if def.fireMode == "Melee" then
@@ -533,7 +617,7 @@ local function processFire(player: Player, state: PlayerState, origin: any, dire
 		return
 	end
 	local rate = def.rpm / 60
-	local burst = BURST[def.fireMode] or 1
+	local burst = burstOf(def)
 	held.tokens = math.min(burst, held.tokens + (now - held.tokenTime) * rate)
 	held.tokenTime = now
 	if held.tokens < 1 then
@@ -571,13 +655,13 @@ local function countEvent(state: PlayerState): boolean
 	return state.events <= Config.Blaster.MaxEventsPerSecond
 end
 
-local function onFire(player: Player, seq: any, origin: any, direction: any, seed: any, aiming: any, claimedPart: any, claimedPos: any)
+local function onFire(player: Player, seq: any, origin: any, direction: any, seed: any, aiming: any, claimedPart: any, claimedPos: any, slot: any)
 	local state = stateOf(player)
 	if not countEvent(state) or not Validate.finiteNumber(seq) then
 		return -- flood or junk: no work, no reply
 	end
 	state.ackSeq = math.max(state.ackSeq, math.floor(seq))
-	processFire(player, state, origin, direction, seed, aiming, claimedPart, claimedPos)
+	processFire(player, state, origin, direction, seed, aiming, claimedPart, claimedPos, slot)
 	sendState(player, state) -- acks rejected shots too, so the client's prediction settles
 end
 
@@ -589,7 +673,7 @@ local function onMelee(player: Player, direction: any)
 	local dir = unitDirection(direction)
 	local character, _, head = aliveCharacter(player)
 	local shooterTeam = TeamUtil.teamOf(player)
-	local held = state.held[state.equipped]
+	local held = heldNow(state)
 	if not (dir and character and head and shooterTeam and held and held.def.melee) then
 		return
 	end
@@ -613,46 +697,200 @@ local function onMelee(player: Player, direction: any)
 	end
 end
 
-local function onReload(player: Player)
+-- WeaponReload(slot?): the optional slot is the weapon the client means; another slot than the
+-- server's (a switch it never saw) is refused and answered, so the client's prediction settles.
+local function onReload(player: Player, slot: any)
 	local state = stateOf(player)
 	if not countEvent(state) then
 		return
 	end
+	if slot ~= nil and slot ~= state.equipped then
+		sendState(player, state)
+		return
+	end
 	local character = aliveCharacter(player)
-	local held = state.held[state.equipped]
+	local held = heldNow(state)
 	if character and held then
 		startReload(player, state, held)
 	end
 end
 
-local function equip(player: Player, state: PlayerState, slot: Slot)
+-- Puts the weapon in `slot` in hand. Returns false (nothing changes) when that slot is empty.
+-- `requestedAt` (os.clock()) starts the equip delay earlier for a deferred switch.
+local function equip(player: Player, state: PlayerState, slot: Slot, requestedAt: number?): boolean
 	local held = state.held[slot]
 	if held == nil then
-		return
+		return false
 	end
-	local current = state.held[state.equipped]
+	local current = heldNow(state)
 	if current then
-		cancelReload(current)
+		cancelReload(current) -- the magazine stays as it was
 	end
+	local now = os.clock()
 	state.equipped = slot
-	state.equipReadyAt = os.clock() + held.def.equipSeconds
+	state.lastWeapon = slot
+	state.equipReadyAt = math.max(now, (requestedAt or now) + equipDelayOf(held.def))
 	local character = aliveCharacter(player)
 	if character then
 		WorldWeapon.attach(character, held.def)
 	end
+	return true
 end
 
-local function onEquip(player: Player, slot: any)
+-- Slot 4: prepares Equipped_Gadget1 (in hand, first and third person). Only for an armed player
+-- with a gadget in that slot. Returns false when nothing changes.
+local function equipGadget(player: Player, state: PlayerState, requestedAt: number?): boolean
+	local gadgetId = preparedGadget(player)
+	local character = aliveCharacter(player)
+	if not (state.armed and gadgetId and character) then
+		return false
+	end
+	local current = heldNow(state)
+	if current then
+		cancelReload(current)
+		state.lastWeapon = state.equipped :: Slot
+	end
+	local now = os.clock()
+	state.equipped = "Gadget"
+	state.equipReadyAt = math.max(now, (requestedAt or now) + Gadgets.HeldEquipSeconds)
+	WorldWeapon.attachGadget(character, gadgetId)
+	return true
+end
+
+-- Back from the gadget to the weapon it replaced (or the first weapon there is).
+local function returnFromGadget(player: Player, state: PlayerState): boolean
+	if state.equipped ~= "Gadget" then
+		return false
+	end
+	if equip(player, state, state.lastWeapon) then
+		return true
+	end
+	for _, slot in Registry.SLOTS do
+		if equip(player, state, slot) then
+			return true
+		end
+	end
+	-- No weapon at all: empty hands.
+	state.equipped = state.lastWeapon
+	local character = player.Character
+	if character then
+		WorldWeapon.remove(character)
+	end
+	return true
+end
+
+-- Puts `slot` in hand (a weapon slot or the prepared gadget). False when nothing changes.
+local function applySwitch(player: Player, state: PlayerState, slot: HandSlot, requestedAt: number?): boolean
+	if slot == "Gadget" then
+		return equipGadget(player, state, requestedAt)
+	end
+	return equip(player, state, slot :: Slot, requestedAt)
+end
+
+-- Whether a switch to `slot` could be applied (the item exists for this armed player).
+local function switchable(player: Player, state: PlayerState, slot: HandSlot): boolean
+	if slot == "Gadget" then
+		return state.armed and preparedGadget(player) ~= nil
+	end
+	return state.held[slot :: Slot] ~= nil
+end
+
+local function clearDeferred(state: PlayerState)
+	state.deferredSlot = nil
+	state.deferToken += 1
+end
+
+-- Seconds left of a melee power windup while that melee is the server's slot (0 otherwise).
+local function powerWindupLeft(player: Player, state: PlayerState): number
+	if state.equipped ~= "Melee" then
+		return 0
+	end
+	local untilAt = player:GetAttribute("PowerWindupUntil")
+	if typeof(untilAt) ~= "number" or untilAt ~= untilAt then
+		return 0
+	end
+	return math.clamp(untilAt - workspace:GetServerTimeNow(), 0, DEFER_MAX)
+end
+
+-- Applies the deferred switch once the windup (and the power's resolve right at its end) is over.
+local function scheduleDeferred(player: Player, state: PlayerState)
+	state.deferToken += 1
+	local token = state.deferToken
+	-- Config.CombatCore.PowerSwitchSlack after the windup, so the power's own resolve (scheduled for
+	-- the windup end) runs first with the melee still in hand.
+	task.delay(powerWindupLeft(player, state) + Config.CombatCore.PowerSwitchSlack, function()
+		if states[player] ~= state or state.deferToken ~= token then
+			return
+		end
+		local target = state.deferredSlot
+		state.deferredSlot = nil
+		if target and target ~= state.equipped and aliveCharacter(player) and state.armed then
+			applySwitch(player, state, target, state.deferredAt)
+		end
+		sendState(player, state) -- refused after all (slot emptied, died): the client follows
+	end)
+end
+
+local function onEquip(player: Player, slot: any, seq: any)
 	local state = stateOf(player)
-	if not countEvent(state) or not Registry.isSlot(slot) then
+	if not countEvent(state) or not Registry.isHandSlot(slot) then
 		return
 	end
-	if state.equipped == slot or aliveCharacter(player) == nil then
+	if Validate.finiteNumber(seq) then
+		state.equipAck = math.max(state.equipAck, math.floor(seq :: number))
+	end
+	local wanted = slot :: HandSlot
+	if aliveCharacter(player) == nil then
 		sendState(player, state)
 		return
 	end
-	equip(player, state, slot :: Slot)
-	sendState(player, state)
+	-- A melee power is winding up: the melee stays in hand on the server until the power resolves
+	-- (so it lands and its cooldown counts); the switch is accepted now and applied right after.
+	if state.deferredSlot ~= nil or powerWindupLeft(player, state) > 0 then
+		if wanted == state.equipped then
+			clearDeferred(state) -- back to the melee before the windup ended: nothing to apply
+		elseif switchable(player, state, wanted) then
+			local scheduled = state.deferredSlot ~= nil
+			state.deferredAt = os.clock() -- the equip delay counts from the latest request, like the client
+			state.deferredSlot = wanted
+			if not scheduled then
+				scheduleDeferred(player, state) -- otherwise the scheduled apply takes the latest choice
+			end
+		end
+		sendState(player, state)
+		return
+	end
+	if state.equipped ~= wanted then
+		applySwitch(player, state, wanted, nil)
+	end
+	sendState(player, state) -- a refused equip still answers, so the client's request settles
+end
+
+-- Crouching ------------------------------------------------------------------------------------
+
+local function setCrouching(character: Model?, on: boolean)
+	if character and (character:GetAttribute("Crouching") == true) ~= on then
+		character:SetAttribute("Crouching", if on then true else nil)
+	end
+end
+
+local function onCrouch(player: Player, on: any)
+	local state = stateOf(player)
+	local now = os.clock()
+	if now - state.crouchWindow >= 1 then
+		state.crouchWindow = now
+		state.crouchCount = 0
+	end
+	state.crouchCount += 1
+	if state.crouchCount > Config.CombatCore.CrouchMaxPerSecond or typeof(on) ~= "boolean" then
+		return
+	end
+	local character = aliveCharacter(player)
+	if character == nil then
+		return
+	end
+	-- Match only: in HQ, briefing or results nobody crouches.
+	setCrouching(character, on and state.armed and deployed(player))
 end
 
 local function onAimPitch(player: Player, pitch: any)
@@ -689,11 +927,21 @@ function WeaponSystem.setLoadout(player: Player, id: string): boolean
 		sendState(player, state)
 		return true
 	end
+	local old = state.held[def.slot]
+	if old then
+		cancelReload(old)
+	end
 	state.held[def.slot] = newHeld(def)
 	local character = aliveCharacter(player)
 	if character then
+		local current = heldNow(state)
+		if current then
+			cancelReload(current)
+		end
+		clearDeferred(state)
 		state.equipped = def.slot
-		state.equipReadyAt = os.clock() + def.equipSeconds
+		state.lastWeapon = def.slot
+		state.equipReadyAt = os.clock() + equipDelayOf(def)
 		WorldWeapon.attach(character, def)
 	end
 	sendState(player, state)
@@ -712,14 +960,107 @@ function WeaponSystem.setPreferred(player: Player, slot: Registry.Slot, id: stri
 	return true
 end
 
+-- The weapon in the player's hand (nil with empty hands or while the gadget is prepared).
 function WeaponSystem.equippedDef(player: Player): Def?
 	local state = states[player]
-	local held = if state then state.held[state.equipped] else nil
+	local held = if state then heldNow(state) else nil
 	return if held then held.def else nil
 end
 
--- Arms (fresh magazines from the preferred loadout, Primary in hand) or disarms a player.
--- Spawning does this on its own from FlowState; SessionSystem calls it for living characters.
+-- The quickbar slot in hand: "Primary" | "Secondary" | "Melee" | "Gadget".
+function WeaponSystem.equippedSlot(player: Player): HandSlot
+	local state = states[player]
+	return if state then state.equipped else "Primary"
+end
+
+-- GadgetSystem calls this after a successful GadgetUse. When that gadget was the prepared slot 4
+-- gadget, the previous weapon comes back (EQUIPMENT_SPEC.md section 2).
+function WeaponSystem.gadgetUsed(player: Player, gadgetId: string)
+	local state = states[player]
+	if state == nil or state.equipped ~= "Gadget" or preparedGadget(player) ~= gadgetId then
+		return
+	end
+	if returnFromGadget(player, state) then
+		sendState(player, state)
+	end
+end
+
+-- Damage from another system (melee powers) through the weapon damage path: team check, spawn
+-- shield, live play, kill credit, Eliminated, Damaged and HitConfirm. `sourceId` names the source
+-- (a power id); the kill feed and stats don't show it yet. Returns true when health was removed.
+-- `from` (optional) marks indirect damage from that point, such as a barrel the attacker set off: the
+-- victim's damage indicator points there instead of at the attacker, and the attacker's own spawn
+-- shield is left alone (they may have died and respawned since).
+function WeaponSystem.damage(attacker: Player, victim: Model, amount: number, _sourceId: string, from: Vector3?): boolean
+	if typeof(attacker) ~= "Instance" or not attacker:IsA("Player") or attacker.Parent ~= Players then
+		return false
+	end
+	if typeof(victim) ~= "Instance" or not victim:IsA("Model") then
+		return false
+	end
+	if typeof(amount) ~= "number" or not Validate.finiteNumber(amount) or amount <= 0 then
+		return false
+	end
+	if from ~= nil and not Validate.finiteVector3(from) then
+		return false
+	end
+	-- Only a deployed, armed attacker deals weapon damage (never from HQ, results or a spectator).
+	local attackerState = states[attacker]
+	if not deployed(attacker) or attackerState == nil or not attackerState.armed then
+		return false
+	end
+	local shooterTeam = TeamUtil.teamOf(attacker)
+	if shooterTeam == nil then
+		return false
+	end
+	-- resolveCharacter walks up from a part, so start from one inside the model.
+	local probe: Instance? = victim:FindFirstChild("HumanoidRootPart") or victim:FindFirstChildOfClass("Humanoid")
+	local model, victimPlayer, victimTeam = TeamUtil.resolveCharacter(probe)
+	if model ~= victim or victimPlayer == attacker then
+		return false
+	end
+	local attackerCharacter = attacker.Character
+	local origin: Vector3
+	if from ~= nil then
+		origin = from
+	else
+		if attackerCharacter then
+			removeShield(attackerCharacter) -- attacking ends your own spawn shield, like firing does
+		end
+		local head = if attackerCharacter then attackerCharacter:FindFirstChild("Head") else nil
+		origin = if head and head:IsA("BasePart") then head.Position else victim:GetPivot().Position
+	end
+	return damageCharacter(attacker, attacker.DisplayName, shooterTeam, origin, victim, victimPlayer, victimTeam, math.floor(amount + 0.5))
+end
+
+-- [HazardDamageSystem] Environment damage nobody gets kill credit for: a hazard with no attacker
+-- (`selfOf` nil; the kill feed shows Config.Hazards.KillerNames[sourceId]), or a player's own
+-- explosion (`selfOf` = that player, who must be the victim; the kill feed shows their name). Same
+-- live-play, deployed and spawn-shield rules as weapon damage; it never scores and never counts a
+-- kill. `origin` is the blast centre (the victim's damage indicator). Returns true when health was removed.
+function WeaponSystem.hazardDamage(victim: Model, amount: number, sourceId: string, origin: Vector3, selfOf: Player?): boolean
+	if typeof(victim) ~= "Instance" or not victim:IsA("Model") then
+		return false
+	end
+	if typeof(amount) ~= "number" or not Validate.finiteNumber(amount) or amount <= 0 then
+		return false
+	end
+	if not Validate.finiteVector3(origin) then
+		return false
+	end
+	local probe: Instance? = victim:FindFirstChild("HumanoidRootPart") or victim:FindFirstChildOfClass("Humanoid")
+	local model, victimPlayer, victimTeam = TeamUtil.resolveCharacter(probe)
+	if model ~= victim or (selfOf ~= nil and victimPlayer ~= selfOf) then
+		return false
+	end
+	local name = if selfOf then selfOf.DisplayName else (Config.Hazards.KillerNames[sourceId] or Config.Hazards.DefaultKillerName)
+	-- The "shooter" is on the victim's own team, so team deathmatch never scores it (ignoreTeam lets the damage through).
+	local team: Types.TeamName = victimTeam or "Teal"
+	return damageCharacter(nil, name, team, origin, victim, victimPlayer, victimTeam, math.floor(amount + 0.5), nil, true)
+end
+
+-- Arms (fresh magazines and reserves from the preferred loadout, Primary in hand) or disarms a
+-- player. Spawning does this on its own from FlowState; SessionSystem calls it for living characters.
 function WeaponSystem.setArmed(player: Player, armed: boolean)
 	local state = stateOf(player)
 	state.armed = armed
@@ -727,7 +1068,9 @@ function WeaponSystem.setArmed(player: Player, armed: boolean)
 		cancelReload(held)
 	end
 	state.held = if armed then freshHeld(state.loadout) else {}
+	clearDeferred(state)
 	state.equipped = "Primary"
+	state.lastWeapon = "Primary"
 	state.equipReadyAt = os.clock()
 	local character = player.Character
 	if character then
@@ -738,6 +1081,9 @@ function WeaponSystem.setArmed(player: Player, armed: boolean)
 			WorldWeapon.remove(character)
 			CollectionService:RemoveTag(character, WorldWeapon.TAG)
 		end
+		if not armed then
+			setCrouching(character, false) -- leaving the match stands you up
+		end
 	end
 	sendState(player, state)
 end
@@ -747,11 +1093,32 @@ function WeaponSystem.isArmed(player: Player): boolean
 	return state ~= nil and state.armed
 end
 
+-- The loadout changed slot 4 while it was prepared: hold the new gadget, or go back to the
+-- weapon when the slot is now empty.
+local function onGadgetSlotChanged(player: Player)
+	local state = states[player]
+	if state == nil or state.equipped ~= "Gadget" then
+		if state then
+			sendState(player, state) -- the quickbar shows the new gadget
+		end
+		return
+	end
+	local character = aliveCharacter(player)
+	local gadgetId = preparedGadget(player)
+	if gadgetId and character and state.armed then
+		WorldWeapon.attachGadget(character, gadgetId)
+	else
+		returnFromGadget(player, state)
+	end
+	sendState(player, state)
+end
+
 function WeaponSystem.init()
 	Net.event("WeaponFire").OnServerEvent:Connect(onFire)
 	Net.event("WeaponMelee").OnServerEvent:Connect(onMelee)
 	Net.event("WeaponReload").OnServerEvent:Connect(onReload)
 	Net.event("WeaponEquip").OnServerEvent:Connect(onEquip)
+	Net.event("CrouchState").OnServerEvent:Connect(onCrouch)
 	Net.unreliable("AimPitch").OnServerEvent:Connect(onAimPitch)
 	TeamSystem.CharacterSpawned:Connect(function(player: Player, _character: Model)
 		-- Every new life starts from the flow state: weapons on the arena, empty hands in HQ.
@@ -759,7 +1126,23 @@ function WeaponSystem.init()
 	end)
 	TeamSystem.CharacterDied:Connect(function(_player: Player, character: Model)
 		CollectionService:RemoveTag(character, WorldWeapon.TAG)
+		setCrouching(character, false)
 	end)
+	local function watch(player: Player)
+		player:GetAttributeChangedSignal("Equipped_Gadget1"):Connect(function()
+			onGadgetSlotChanged(player)
+		end)
+		-- Leaving the match stands you up even if nothing disarms this character (setArmed does too).
+		player:GetAttributeChangedSignal("FlowState"):Connect(function()
+			if not deployed(player) then
+				setCrouching(player.Character, false)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
 	end)

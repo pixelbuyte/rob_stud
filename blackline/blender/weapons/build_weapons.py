@@ -45,7 +45,8 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import wpn_lib as W  # noqa: E402
 
-ORDER = ["ar47_vandal", "r90_striker", "sg12_breaker", "dmr14_hunter", "titan12"]
+ORDER = ["ar47_vandal", "r90_striker", "sg12_breaker", "dmr14_hunter", "titan12", "p9_sidekick", "m45_enforcer",
+         "vx9_specter", "sr7_longshot"]
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 DRAFT = "--draft" in ARGS          # 960 x 540 at 16 samples for iteration; contract renders are 1280 x 720 at 48
 
@@ -162,8 +163,9 @@ def build_one(gid, do_export, do_renders):
                               getattr(spec, "SUPPORT_CUPS", False))
     W.log(f"{gid}: proxy forearms (yaw out, pitch down) R {forearms['R']}, L {forearms['L']}")
     W.log(f"{gid}: rig checks done at {time.time() - t0:.0f}s")
-    moved = W.moved_matrices(g, parts, getattr(spec, "MAG_SWING", 1.0))
-    problems += W.check_moved(g, parts, moved)
+    bolt_lift = getattr(spec, "BOLT_LIFT", 0.0)
+    moved = W.moved_matrices(g, parts, getattr(spec, "MAG_SWING", 1.0), bolt_lift)
+    problems += W.check_moved(g, parts, moved, bolt_lift)
     sight_kind = getattr(spec, "SIGHT_KIND", None)
     if sight_kind is None:
         sight = {}
@@ -173,7 +175,7 @@ def build_one(gid, do_export, do_renders):
         problems += sight_problems
         W.log(f"{gid}: sight {sight}")
     gap, held, support_problems = W.check_support(g, parts, getattr(spec, "SUPPORT_PART", None),
-                                                  getattr(spec, "SUPPORT_CUPS", False))
+                                                  getattr(spec, "SUPPORT_CUPS", False), getattr(spec, "SUPPORT_FACE", "under"))
     problems += support_problems
     W.log(f"{gid}: Support is {gap} from the surface of {held}")
     W.log(f"{gid}: {total}/{budget} tris {tris}, length {length:.2f}, bbox {lo}..{hi}")

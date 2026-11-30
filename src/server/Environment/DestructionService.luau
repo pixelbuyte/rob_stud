@@ -31,7 +31,7 @@ export type Entry = {
 	damage: number,
 	state: number,
 	maxState: number,
-	visuals: { [string]: { parts: { BasePart }, showIn: { [number]: boolean }, static: boolean } },
+	visuals: { [string]: { folder: Instance, parts: { BasePart }, showIn: { [number]: boolean }, static: boolean } },
 	boxes: { BasePart },
 	hitWindowStart: number,
 	hitCount: number,
@@ -133,7 +133,8 @@ end
 
 local function applyState(e: Entry, state: number, restoring: boolean)
 	for _, v in e.visuals do
-		local visible = v.static or v.showIn[state] == true
+		-- "Detached" (HazardService: a shot-off valve, a shelf box that became a physics prop) hides a part in every state
+		local visible = (v.static or v.showIn[state] == true) and v.folder:GetAttribute("Detached") ~= true
 		for _, p in v.parts do
 			local base = (p:GetAttribute("BaseTransparency") :: number?) or 0
 			p.Transparency = if visible then base else 1
@@ -142,7 +143,7 @@ local function applyState(e: Entry, state: number, restoring: boolean)
 	end
 	for _, b in e.boxes do
 		local si = (b:GetAttribute("StateIndex") :: number?) or 0
-		local on = si == 0 or si == state
+		local on = (si == 0 or si == state) and b:GetAttribute("Detached") ~= true
 		local wasOn = b.CanCollide
 		local collide = on and (b:GetAttribute("Collide") ~= false)
 		if collide and not wasOn and restoring then
@@ -195,7 +196,7 @@ function DestructionService.register(model: Model): Entry?
 					table.insert(parts, d)
 				end
 			end
-			e.visuals[f.Name] = { parts = parts, showIn = showIn, static = f:GetAttribute("Role") ~= "state" and next(showIn) == nil }
+			e.visuals[f.Name] = { folder = f, parts = parts, showIn = showIn, static = f:GetAttribute("Role") ~= "state" and next(showIn) == nil }
 		end
 	end
 	local col = model:FindFirstChild("Collision")
@@ -289,7 +290,7 @@ local function scaled(e: Entry, amount: number): number
 	if amount >= D.ExplosiveThreshold then
 		return amount * D.ExplosiveMultiplier
 	end
-	return amount * (D.MaterialMultiplier[e.kit.materialCategory] or 1)
+	return amount * (D.KitMultiplier[e.kit.id] or D.MaterialMultiplier[e.kit.materialCategory] or 1)
 end
 
 -- Returns true when the hit landed on a destructible (the caller can skip its generic impact handling).

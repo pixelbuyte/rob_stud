@@ -1,0 +1,289 @@
+{
+ "kit": "magma_eruption",
+ "power": "magma_eruption",
+ "displayName": "Magma Eruption",
+ "weapon": "obsidian_blade",
+ "studsPerMeter": 3.57,
+ "axes": "Blender Z up, forward -Y; Roblox = (-x, z, y)",
+ "origin": "floor impact point; every piece's GLB origin is its own pivot (see each piece)",
+ "collection": "magma_eruption",
+ "colours": {
+  "rock": [
+   30,
+   27,
+   28
+  ],
+  "lava": [
+   255,
+   106,
+   20
+  ],
+  "crack": [
+   255,
+   138,
+   42
+  ]
+ },
+ "pieces": {
+  "Rocks_S": {
+   "file": "Rocks_S.glb",
+   "pivot": "base centre on the floor",
+   "size": [
+    1.6897,
+    1.5026,
+    1.6065
+   ],
+   "bboxMin": [
+    -0.923,
+    -0.7116,
+    0.0
+   ],
+   "bboxMax": [
+    0.7667,
+    0.7911,
+    1.6065
+   ],
+   "sizeMeters": [
+    0.4733,
+    0.4209,
+    0.45
+   ],
+   "meshes": [
+    {
+     "name": "Rocks_S",
+     "tris": 130,
+     "material": "M_magma_Rock",
+     "robloxMaterial": "Slate",
+     "color": [
+      30,
+      27,
+      28
+     ],
+     "emissive": false,
+     "transparency": 0.0
+    },
+    {
+     "name": "Rocks_S_Glow",
+     "tris": 42,
+     "material": "M_magma_Lava",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      106,
+      20
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "use as modelled; rise from below the floor over ~0.15 s",
+   "notes": "spike cluster 0.45 m tall, 0.9 m wide (fits the 2 m wide line); Rocks (dark rock) + Rocks_Glow (lava seams and pool, emissive). One per pulse: S at 0-2 m, M at 2-4 m, L at 4-6 m, or mix",
+   "heightMeters": 0.45,
+   "widthMeters": 0.9,
+   "blendLayoutOffsetX": 0.923
+  },
+  "Rocks_M": {
+   "file": "Rocks_M.glb",
+   "pivot": "base centre on the floor",
+   "size": [
+    2.8372,
+    1.9539,
+    2.499
+   ],
+   "bboxMin": [
+    -1.4063,
+    -0.9571,
+    0.0
+   ],
+   "bboxMax": [
+    1.431,
+    0.9968,
+    2.499
+   ],
+   "sizeMeters": [
+    0.7947,
+    0.5473,
+    0.7
+   ],
+   "meshes": [
+    {
+     "name": "Rocks_M",
+     "tris": 188,
+     "material": "M_magma_Rock",
+     "robloxMaterial": "Slate",
+     "color": [
+      30,
+      27,
+      28
+     ],
+     "emissive": false,
+     "transparency": 0.0
+    },
+    {
+     "name": "Rocks_M_Glow",
+     "tris": 54,
+     "material": "M_magma_Lava",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      106,
+      20
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "use as modelled; rise from below the floor over ~0.15 s",
+   "notes": "spike cluster 0.7 m tall, 1.25 m wide (fits the 2 m wide line); Rocks (dark rock) + Rocks_Glow (lava seams and pool, emissive). One per pulse: S at 0-2 m, M at 2-4 m, L at 4-6 m, or mix",
+   "heightMeters": 0.7,
+   "widthMeters": 1.25,
+   "blendLayoutOffsetX": 3.8959
+  },
+  "Rocks_L": {
+   "file": "Rocks_L.glb",
+   "pivot": "base centre on the floor",
+   "size": [
+    3.3979,
+    2.6773,
+    3.57
+   ],
+   "bboxMin": [
+    -1.6259,
+    -1.4508,
+    0.0
+   ],
+   "bboxMax": [
+    1.772,
+    1.2265,
+    3.57
+   ],
+   "sizeMeters": [
+    0.9518,
+    0.7499,
+    1.0
+   ],
+   "meshes": [
+    {
+     "name": "Rocks_L",
+     "tris": 218,
+     "material": "M_magma_Rock",
+     "robloxMaterial": "Slate",
+     "color": [
+      30,
+      27,
+      28
+     ],
+     "emissive": false,
+     "transparency": 0.0
+    },
+    {
+     "name": "Rocks_L_Glow",
+     "tris": 66,
+     "material": "M_magma_Lava",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      106,
+      20
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "use as modelled; rise from below the floor over ~0.15 s",
+   "notes": "spike cluster 1.0 m tall, 1.6 m wide (fits the 2 m wide line); Rocks (dark rock) + Rocks_Glow (lava seams and pool, emissive). One per pulse: S at 0-2 m, M at 2-4 m, L at 4-6 m, or mix",
+   "heightMeters": 1.0,
+   "widthMeters": 1.6,
+   "blendLayoutOffsetX": 7.7529
+  },
+  "CrackCard": {
+   "file": "CrackCard.glb",
+   "pivot": "centred flat on the floor",
+   "size": [
+    2.0,
+    2.0,
+    0.0
+   ],
+   "bboxMin": [
+    -1.0,
+    -1.0,
+    0.02
+   ],
+   "bboxMax": [
+    1.0,
+    1.0,
+    0.02
+   ],
+   "sizeMeters": [
+    0.5602,
+    0.5602,
+    0.0
+   ],
+   "meshes": [
+    {
+     "name": "CrackCard",
+     "tris": 2,
+     "material": "M_magma_Crack",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      138,
+      42
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "modelled at half-size 1 stud: scale X and Z to ~1 m (3.57 studs) per pulse",
+   "notes": "flat 2 x 2 card, UV 0..1, CrackCard.png (512 px, transparent background) under each rock cluster",
+   "texture": "CrackCard.png",
+   "radius": 1.0,
+   "blendLayoutOffsetX": 11.3248
+  },
+  "Ring": {
+   "file": "Ring.glb",
+   "pivot": "centred flat on the floor",
+   "size": [
+    2.0,
+    2.0,
+    0.03
+   ],
+   "bboxMin": [
+    -1.0,
+    -1.0,
+    0.0
+   ],
+   "bboxMax": [
+    1.0,
+    1.0,
+    0.03
+   ],
+   "sizeMeters": [
+    0.5602,
+    0.5602,
+    0.0084
+   ],
+   "meshes": [
+    {
+     "name": "Ring",
+     "tris": 384,
+     "material": "M_magma_Lava",
+     "robloxMaterial": "Neon",
+     "color": [
+      255,
+      106,
+      20
+     ],
+     "emissive": true,
+     "transparency": 0.0
+    }
+   ],
+   "scale": "modelled at radius 1 stud: scale X and Z to ~1 m (3.57 studs)",
+   "notes": "warning ring per pulse (three along the line during the windup)",
+   "radius": 1.0,
+   "blendLayoutOffsetX": 14.1248
+  }
+ },
+ "contactSheet": "magma_eruption_contact.png",
+ "usage": "every piece is cosmetic: CanCollide, CanQuery and CanTouch off, cleaned up after the effect"
+}

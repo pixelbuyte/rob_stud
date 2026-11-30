@@ -47,8 +47,10 @@ HOUSE = {
     "graphite": (43, 45, 49), "offwhite": (230, 228, 222), "orange": (255, 122, 26), "olive": (92, 99, 64),
     "tan": (200, 169, 122),
 }
-LENGTH_RANGE = {"rifle": (3.0, 3.4), "shotgun": (2.6, 3.0), "dmr": (3.6, 4.0), "sidearm": (1.2, 1.5)}
-TRI_BUDGET = {"rifle": 4000, "shotgun": 3500, "dmr": 4500, "sidearm": 2500}
+# smg and sniper are not in ASSET_CONTRACT.md yet (2026-11-29): the lane chose these and flagged them to main.
+LENGTH_RANGE = {"rifle": (3.0, 3.4), "shotgun": (2.6, 3.0), "dmr": (3.6, 4.0), "sidearm": (1.2, 1.5),
+                "smg": (2.3, 2.9), "sniper": (4.2, 4.8)}
+TRI_BUDGET = {"rifle": 4000, "shotgun": 3500, "dmr": 4500, "sidearm": 2500, "smg": 4000, "sniper": 4500}
 
 # chart direction -> (toward viewer, screen right, screen up); right x up = toward viewer, so text is never mirrored
 DIRS = {
@@ -1041,8 +1043,15 @@ def check_hands(gun, parts, proxies, support_part=None, cup=False):
     return issues
 
 
-def moved_matrices(gun, parts, mag_sign=1.0):
-    """Contract rig check 2: mag 0.6 down and rotated 25 deg about its pivot; bolt or slide 0.25 back (+Y)."""
+def bolt_matrix(pivot, travel, lift):
+    """A bolt-action bolt: turned `lift` degrees about the bore axis through its pivot (the handle comes up on the
+    right, -X, side), then slid `travel` back along +Y."""
+    return Matrix.Translation(pivot + Vector((0, travel, 0))) @ Matrix.Rotation(math.radians(lift), 4, "Y")
+
+
+def moved_matrices(gun, parts, mag_sign=1.0, bolt_lift=0.0):
+    """Contract rig check 2: mag 0.6 down and rotated 25 deg about its pivot; bolt or slide 0.25 back (+Y). A
+    bolt-action bolt (`bolt_lift` > 0) is also turned up by that many degrees about its hinge first."""
     out = {}
     for name, obj in parts.items():
         piv = gun.pivots.get(name, Vector((0, 0, 0)))
@@ -1052,6 +1061,8 @@ def moved_matrices(gun, parts, mag_sign=1.0):
                              @ Matrix.Rotation(math.radians(25.0 * mag_sign), 4, "X"))
             else:
                 out[name] = Matrix.Translation(piv + Vector((0, 0.25, 0)))
+        elif name == "Bolt" and bolt_lift:
+            out[name] = bolt_matrix(piv, 0.25, bolt_lift)
         elif name in ("Bolt", "Slide"):
             out[name] = Matrix.Translation(piv + Vector((0, 0.25, 0)))
         elif name == "Trigger":
@@ -1069,9 +1080,10 @@ def part_travel(name):
     return max(0.25, GAME_TRAVEL.get(name, 0.0))
 
 
-def check_moved(gun, parts, moved):
+def check_moved(gun, parts, moved, bolt_lift=0.0):
     """The Mag in the contract's moved pose, and each sliding part over its whole travel (the contract's 0.25 or
-    the game's own travel, whichever is larger), must not cut the Body."""
+    the game's own travel, whichever is larger), must not cut the Body. A bolt-action bolt is also checked while
+    it turns up through its lift at rest, and lifted over its whole travel."""
     issues = []
     body = _bvh(parts["Body"])
     for name, m in moved.items():
@@ -1081,13 +1093,16 @@ def check_moved(gun, parts, moved):
                 issues.append(f"Mag still cuts the Body when dropped 0.6 and rotated ({len(hit)} pairs)")
         elif name in ("Bolt", "Slide", "Pump"):
             travel = part_travel(name)
-            for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
-                piv = gun.pivots[name]
-                mm = Matrix.Translation(piv + Vector((0, travel * frac, 0)))
-                hit = _bvh(parts[name], mm).overlap(body)
+            piv = gun.pivots[name]
+            poses = [(0.0, frac * travel) for frac in (0.0, 0.25, 0.5, 0.75, 1.0)]
+            if name == "Bolt" and bolt_lift:
+                poses = ([(bolt_lift * f, 0.0) for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
+                         + [(bolt_lift, frac * travel) for frac in (0.25, 0.5, 0.75, 1.0)])
+            for lift, t in poses:
+                hit = _bvh(parts[name], bolt_matrix(piv, t, lift)).overlap(body)
                 if hit:
-                    issues.append(f"{name} cuts the Body {frac * travel:.3f} into its {travel} travel "
-                                  f"({len(hit)} pairs)")
+                    issues.append(f"{name} cuts the Body turned {lift:.0f} deg and {t:.3f} into its {travel} "
+                                  f"travel ({len(hit)} pairs)")
                     break
     return issues
 
@@ -1197,9 +1212,9 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
     info, problems = dict(kind=kind), []
     if kind not in SIGHT_KINDS:
         return info, [f"SIGHT_KIND {kind!r} is not one of {SIGHT_KINDS}"]
-    if kind == "scope" and gun_kind != "dmr":
-        problems.append('SIGHT_KIND "scope" is only for the marksman rifle: the game hides the model behind the '
-                        "scope overlay on that gun alone")
+    if kind == "scope" and gun_kind not in ("dmr", "sniper"):
+        problems.append('SIGHT_KIND "scope" is only for the marksman and sniper rifles: the game hides the model '
+                        "behind a scope overlay on those alone")
     s = Vector(gun.sockets["Sight"])
     trees = {n: _bvh(o) for n, o in parts.items()}
     solid = {n: t for n, t in trees.items() if n != "Glow"}
@@ -1365,19 +1380,9 @@ def check_sight(gun, parts, kind, moved=None, gun_kind=None):
     return info, problems
 
 
-def check_support(gun, parts, support_part=None, cup=False):
-    """The game centres the first-person hand block on Support and pulls the third-person palm onto it, so the
-    socket is the palm's contact point under the part the left hand holds: the handguard, the Pump, or for a
-    sidearm the bottom of the grip and mag. Measured on the meshes:
-      - Support is on the centre line (same x as Grip);
-      - straight down from it, the held part's surface is within 0.03 and faces down (the underside), and above it
-        there is at least 0.05 of the part (the palm comes up under it, it is not on top of it or in a side wall);
-      - it is where an arm can hold it: ahead of the Grip by 0.5 to 2.2 on a long gun, within 0.8 of the Grip for
-        the sidearm's cupped hold.
-    Returns (gap, held part, problems)."""
-    held = [support_part] if support_part else (["Mag", "Body"] if cup else ["Body"])
-    s = Vector(gun.sockets["Support"])
-    g = Vector(gun.sockets["Grip"])
+def _support_inside(gun, parts, held, s, g):
+    """Support inside a vertical foregrip, like Grip inside the pistol grip: walls of the held part on all four
+    sides of it within 0.2 (it is inside a grip that thin), ahead of the Grip by 0.5 to 2.2."""
     problems = []
     if abs(s.x - g.x) > 1e-6:
         problems.append(f"Support x {s.x:+.4f} is off the centre line")
@@ -1386,21 +1391,67 @@ def check_support(gun, parts, support_part=None, cup=False):
         if n not in parts:
             continue
         t = _bvh(parts[n])
-        down = t.ray_cast(s, Vector((0, 0, -1)), 1.0)
-        up = t.ray_cast(s, Vector((0, 0, 1)), 3.0)
-        if down[0] is not None and (best is None or down[3] < best[0]):
-            best = (down[3], n, down[1].z, up[3])
+        dists = []
+        for d in (Vector((1, 0, 0)), Vector((-1, 0, 0)), Vector((0, 1, 0)), Vector((0, -1, 0))):
+            hit = t.ray_cast(s, d, 0.2)
+            dists.append(hit[3] if hit[0] is not None and hit[1].dot(d) > 0 else None)
+        if None not in dists:
+            best = (min(dists), n)
+            break
     if best is None:
-        return None, None, problems + [f"there is no surface of {' or '.join(held)} straight under Support"]
-    gap, name, normal_z, above = best
+        return None, None, problems + [f"Support is not inside a grip of {' or '.join(held)} (walls on all four "
+                                       f"sides within 0.2)"]
+    ahead, dist = g.y - s.y, (s - g).length
+    if not (0.5 <= ahead <= 2.2 and dist <= 2.2):
+        problems.append(f"Support is {ahead:+.2f} ahead of the Grip ({dist:.2f} away): not where a left arm holds "
+                        f"a long gun")
+    return round(best[0], 4), best[1], problems
+
+
+def check_support(gun, parts, support_part=None, cup=False, face="under"):
+    """The game centres the first-person hand block on Support and pulls the third-person palm onto it, so the
+    socket is the palm's contact point on the part the left hand holds. `face` says which surface the palm is on:
+    "under" (the underside of a handguard, a Pump, or a sidearm's mag base plate) or "front" (the front strap of a
+    sidearm's grip, under the trigger guard). Measured on the meshes:
+      - Support is on the centre line (same x as Grip);
+      - from the socket toward that face (down, or forward along -Y), the held part's surface is within 0.03 and
+        faces that way, and behind the socket there is at least 0.05 of the part (the palm is on that face, not on
+        another one or in a side wall);
+      - it is where an arm can hold it: ahead of the Grip by 0.5 to 2.2 on a long gun, within 0.8 of the Grip for
+        the sidearm's cupped hold.
+    Returns (gap, held part, problems)."""
+    held = [support_part] if support_part else (["Mag", "Body"] if cup else ["Body"])
+    s = Vector(gun.sockets["Support"])
+    g = Vector(gun.sockets["Grip"])
+    problems = []
+    if face not in ("under", "front", "inside"):
+        return None, None, [f"SUPPORT_FACE {face!r} is not 'under', 'front' or 'inside'"]
+    if face == "inside":
+        return _support_inside(gun, parts, held, s, g)
+    d = Vector((0, 0, -1)) if face == "under" else Vector((0, -1, 0))
+    label = "underside" if face == "under" else "front"
+    if abs(s.x - g.x) > 1e-6:
+        problems.append(f"Support x {s.x:+.4f} is off the centre line")
+    best = None
+    for n in held:
+        if n not in parts:
+            continue
+        t = _bvh(parts[n])
+        out = t.ray_cast(s, d, 1.0)
+        back = t.ray_cast(s, -d, 3.0)
+        if out[0] is not None and (best is None or out[3] < best[0]):
+            best = (out[3], n, out[1].dot(d), back[3])
+    if best is None:
+        return None, None, problems + [f"there is no {label} surface of {' or '.join(held)} next to Support"]
+    gap, name, facing, behind = best
     if gap > SUPPORT_MAX_GAP:
-        problems.append(f"Support is {gap:.3f} above the underside of {name} (at most {SUPPORT_MAX_GAP}): a hand "
+        problems.append(f"Support is {gap:.3f} from the {label} of {name} (at most {SUPPORT_MAX_GAP}): a hand "
                         f"centred on the socket would not be holding it")
-    if normal_z > -0.7:
-        problems.append(f"the surface of {name} under Support does not face down (normal z {normal_z:+.2f}): "
-                        f"this is not its underside")
-    if above is None or above < 0.05:
-        problems.append(f"there is less than 0.05 of {name} above Support: the socket is not under the part")
+    if facing < 0.7:
+        problems.append(f"the surface of {name} next to Support does not face {'down' if face == 'under' else 'forward'} "
+                        f"({facing:+.2f}): this is not its {label}")
+    if behind is None or behind < 0.05:
+        problems.append(f"there is less than 0.05 of {name} behind Support: the socket is not on its {label}")
     ahead, dist = g.y - s.y, (s - g).length
     if cup:
         if dist > 0.8:

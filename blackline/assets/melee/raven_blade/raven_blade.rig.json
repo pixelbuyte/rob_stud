@@ -1,0 +1,137 @@
+{
+  "id": "raven_blade",
+  "displayName": "Raven Blade",
+  "category": "melee",
+  "kind": "knife",
+  "contract": 1,
+  "trisTotal": 1192,
+  "bboxMin": [
+    -0.046,
+    -0.8083,
+    -0.1308
+  ],
+  "bboxMax": [
+    0.046,
+    0.386,
+    0.0737
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.046,
+        -0.8083,
+        -0.1308
+      ],
+      "bboxMax": [
+        0.046,
+        0.386,
+        0.0737
+      ],
+      "tris": 1160,
+      "material": "M_Raven_Main"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.0246,
+        -0.555,
+        0.0135
+      ],
+      "bboxMax": [
+        0.0246,
+        -0.27,
+        0.0195
+      ],
+      "tris": 32,
+      "material": "M_Raven_Glow",
+      "glowColor": [
+        200,
+        206,
+        214
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Tip": [
+      0.0,
+      -0.81,
+      -0.005
+    ],
+    "Back": [
+      0.0,
+      0.1,
+      0.07
+    ]
+  },
+  "palette": {
+    "primary": [
+      74,
+      78,
+      85
+    ],
+    "secondary": [
+      28,
+      29,
+      32
+    ],
+    "accent": [
+      169,
+      174,
+      181
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/raven_blade_standard.png",
+      "glowColor": [
+        200,
+        206,
+        214
+      ]
+    },
+    {
+      "tier": "rare",
+      "file": "skins/raven_blade_rare.png",
+      "glowColor": [
+        160,
+        170,
+        185
+      ]
+    },
+    {
+      "tier": "premium",
+      "file": "skins/raven_blade_premium.png",
+      "glowColor": [
+        255,
+        170,
+        60
+      ]
+    },
+    {
+      "tier": "animated",
+      "file": "skins/raven_blade_animated.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ],
+      "animated": true
+    }
+  ],
+  "notes": "Melee: Body + Glow. Glow = thin inlay in the fuller on both faces (Neon in Roblox, colour per skin; dim in Standard). Animated tier = dark blade with an orange edge colour plus \"animated\": true, as drawn on the sheet; the code should pulse the glow."
+}

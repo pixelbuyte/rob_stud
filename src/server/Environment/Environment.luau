@@ -12,7 +12,8 @@
 --        CONTRACT: call once per match, AFTER the arena model is parented to Workspace (and after Environment.start).
 --        Builds the arena's map-specific objects from src/shared/Environment/Maps/<arenaId>.luau (Blacksite:
 --        6 destructible warehouse partitions, 2 roll-up loading doors, a glazed security office with 2 breakable
---        windows) into <arenaModel>.EnvMap. Positions are layout space; set a CFrame attribute "LayoutOrigin" on the
+--        windows; District09: brick partitions and brick doorways with wooden doors; Frostline: plaster partitions and
+--        lab glass) into <arenaModel>.EnvMap. Positions are layout space; set a CFrame attribute "LayoutOrigin" on the
 --        arena model if it is not assembled at the world origin. Arenas without a Maps module return nil (no-op).
 --        Calling it again replaces the previous placements. Environment.reset() destroys them, so the next match
 --        (any arena) starts clean: call placeForArena again when the next arena goes live.
@@ -20,6 +21,10 @@
 --   Environment.build(kitId, cframe, options?) -> Model?   build a kit module in place (EnvDev, map integration)
 --   Environment.setInteractionGate(fn?)  optional "is a match running" check for doors / switches
 --   Environment.stats()  counts for profiling and the dev harness
+--   Environment.Exploded  Signal (position, radius, damage, falloff, source, attacker?): one per explosive barrel going
+--        off (HazardService). The environment damage is done; the combat code applies player damage from it
+--        (damage * (1 - distance / radius), never below 25% inside the radius, line of sight is its call).
+--   Environment.applyExplosion(centre, radius, damage, attacker?)   radial environment damage (gadgets, barrels)
 -- Server only. Clients never call into this; they only watch attributes and EnvFx (src/client/Environment).
 
 local CollectionService = game:GetService("CollectionService")
@@ -36,11 +41,15 @@ local PhysicsPropService = require(script.Parent.PhysicsPropService)
 local EnvironmentResetService = require(script.Parent.EnvironmentResetService)
 local RollingDoorService = require(script.Parent.RollingDoorService)
 local MapPlacer = require(script.Parent.MapPlacer)
+local HazardService = require(script.Parent.HazardService)
 
 local Environment = {}
 Environment.StateChanged = DestructionService.StateChanged -- (model, state, previous, entry)
 Environment.Interacted = InteractionService.Interacted -- (player, model, action)
 Environment.Reset = EnvironmentResetService.Reset
+-- (position, radius, damage, falloff, source: Model, attacker: Player?) once per barrel explosion. The combat code
+-- should damage players in the radius from this (linear falloff); the environment side is already handled.
+Environment.Exploded = HazardService.Exploded
 
 local started = false
 
@@ -59,7 +68,7 @@ local function propModel(part: Instance): Model?
 	return nil
 end
 
-function Environment.applyDamage(part: BasePart, amount: number, hitPos: Vector3, normal: Vector3, _attacker: Player?): boolean
+function Environment.applyDamage(part: BasePart, amount: number, hitPos: Vector3, normal: Vector3, attacker: Player?): boolean
 	assert(RunService:IsServer(), "[Env] applyDamage is server-only")
 	if not started or typeof(part) ~= "Instance" or not part:IsA("BasePart") or type(amount) ~= "number"
 		or amount ~= amount or amount <= 0 or typeof(hitPos) ~= "Vector3" or not finite(hitPos) then
@@ -72,6 +81,11 @@ function Environment.applyDamage(part: BasePart, amount: number, hitPos: Vector3
 	local handled = false
 	local e = DestructionService.entryForPart(part)
 	if e then
+		-- valve boxes and shelf boxes are handled by the hazard itself
+		if HazardService.intercept(e.model, part, amount, hitPos, normal, attacker) then
+			return true
+		end
+		HazardService.noteAttacker(e.model, attacker)
 		handled = DestructionService.damage(e, amount, hitPos, normal)
 	end
 	local prop = propModel(part)
@@ -107,6 +121,7 @@ end
 
 function Environment.reset()
 	EnvironmentResetService.resetAll()
+	HazardService.resetAll() -- after destruction reset: re-attaches valves, removes loose shelf boxes
 	RollingDoorService.resetAll()
 	MapPlacer.clear()
 end
@@ -142,6 +157,9 @@ function Environment.build(kitId: string, cf: CFrame, options: KitBuilder.BuildO
 		if CollectionService:HasTag(model, EnvConfig.Tags.Prop) then
 			PhysicsPropService.register(model)
 		end
+		if CollectionService:HasTag(model, EnvConfig.Tags.Hazard) then
+			HazardService.register(model)
+		end
 	end
 	return model
 end
@@ -165,6 +183,8 @@ function Environment.stats(): { [string]: number }
 		awakeProps = PhysicsPropService.awakeCount(),
 		resets = EnvironmentResetService.count(),
 		rollingDoors = RollingDoorService.count(),
+		hazards = HazardService.count(),
+		looseProps = HazardService.looseCount(),
 	}
 end
 
@@ -183,6 +203,8 @@ function Environment.start()
 	InteractionService.start()
 	PhysicsPropService.start()
 	RollingDoorService.start()
+	HazardService.setExplodeHandler(Environment.applyExplosion)
+	HazardService.start()
 end
 
 return Environment
