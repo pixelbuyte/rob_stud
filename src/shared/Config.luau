@@ -420,6 +420,7 @@ Config.Controls = {
 			ghost_module = "rbxassetid://109293927846916",
 			smoke_grenade = "rbxassetid://78169222868928",
 			flashbang = "rbxassetid://117332909662920",
+			field_medkit = "rbxassetid://75533607734676",
 		} :: { [string]: string },
 		Icons = {
 			bullet = "rbxassetid://79969251792184",
@@ -542,6 +543,17 @@ Config.Hazards = {
 Config.Dev = {
 	-- Studio-only chat commands (/cwsolo, /cwend, /cwbridge, ...). Never active in live servers.
 	EnableStudioCommands = true,
+}
+
+-- Health recovery (docs/blackline/HEALTH_PROGRESSION_SPEC.md section 1; HealthSystem). Players and
+-- bots alike. The Field Medkit's own numbers (25 HP over 2 s, 1 charge) are in its Gadgets def.
+Config.Health = {
+	RegenDelay = 5, -- seconds with no damage before recovery starts; every hit restarts it
+	RegenPerSecond = 5, -- HP per second while recovering, up to MaxHealth
+	TickSeconds = 0.1, -- server step for recovery and medkit healing
+	FullEpsilon = 0.5, -- HP this close to MaxHealth counts as full (medkit refused, label hidden)
+	DamageTrailSeconds = 0.6, -- HUD: the trailing "damage taken" segment fades over this
+	HealLingerSeconds = 0.8, -- HUD: "+N HP" stays this long after a heal ends
 }
 
 return Config

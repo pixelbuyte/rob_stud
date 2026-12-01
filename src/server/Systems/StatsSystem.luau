@@ -3,7 +3,8 @@
 -- Every match participant, players and bots, gets these attributes (players on the Player, bots on
 -- their current model; bot models are rebuilt every life, so the numbers are kept by bot name and
 -- written onto each new body):
---   M_Kills, M_Deaths, M_Assists, M_Captures, M_ObjectiveSeconds (whole seconds), M_Damage
+--   M_Kills, M_Deaths, M_Assists, M_Captures, M_ObjectiveSeconds (whole seconds), M_Damage,
+--   M_Healed (whole HP the Field Medkit actually restored)
 --
 -- Sources (counted only while the session tracks and combat is live: Active / SuddenDeath):
 --   kills, assists   WeaponSystem.Eliminated (attacker) plus WeaponSystem.Damaged records: anyone
@@ -13,6 +14,7 @@
 --   damage           WeaponSystem.Damaged (health actually removed)
 --   captures         CoreSystem.Scored (Core deposits)
 --   objective time   seconds carrying the Core
+--   healed           HealthSystem.MedkitHealed (real HP restored: a medkit at 90 HP adds 10)
 --
 -- API (SessionSystem)
 --   StatsSystem.begin(players)     reset: clears every M_* attribute and tracks these players
@@ -37,6 +39,7 @@ local Config = require(Shared.Config)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local CoreSystem = require(script.Parent.CoreSystem)
+local HealthSystem = require(script.Parent.HealthSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local Signal = require(Shared.Util.Signal)
 local TeamSystem = require(script.Parent.TeamSystem)
@@ -51,6 +54,7 @@ export type Row = {
 	captures: number,
 	objectiveSeconds: number,
 	damage: number,
+	healed: number, -- whole HP restored by the Field Medkit
 	isBot: boolean,
 	userId: number?,
 	player: Player?,
@@ -73,6 +77,7 @@ type Record = {
 	captures: number,
 	objective: number,
 	damage: number,
+	healed: number,
 }
 
 local StatsSystem = {}
@@ -85,8 +90,14 @@ local ATTRIBUTES = {
 	captures = "M_Captures",
 	objective = "M_ObjectiveSeconds",
 	damage = "M_Damage",
+	healed = "M_Healed",
 }
-local ATTRIBUTE_LIST = { "M_Kills", "M_Deaths", "M_Assists", "M_Captures", "M_ObjectiveSeconds", "M_Damage" }
+local ATTRIBUTE_LIST = { "M_Kills", "M_Deaths", "M_Assists", "M_Captures", "M_ObjectiveSeconds", "M_Damage", "M_Healed" }
+
+-- Healing arrives in fractional steps; float sums like 24.9999999 must still read as 25.
+local function wholeHealed(value: number): number
+	return math.floor(value + 0.001)
+end
 
 local ASSIST_WINDOW: number = Config.SessionFlow.AssistWindowSeconds
 
@@ -131,6 +142,7 @@ local function publish(record: Record)
 	inst:SetAttribute(ATTRIBUTES.captures, record.captures)
 	inst:SetAttribute(ATTRIBUTES.objective, math.floor(record.objective))
 	inst:SetAttribute(ATTRIBUTES.damage, math.floor(record.damage))
+	inst:SetAttribute(ATTRIBUTES.healed, wholeHealed(record.healed))
 end
 
 local function clearAttributes(inst: Instance)
@@ -153,6 +165,7 @@ local function newRecord(key: string, name: string, isBot: boolean, player: Play
 		captures = 0,
 		objective = 0,
 		damage = 0,
+		healed = 0,
 	}
 end
 
@@ -259,6 +272,17 @@ local function onEliminated(_shooterTeam: any, _shooterName: any, _victimTeam: a
 			end
 			damageLog[victimModel] = nil
 		end
+	end
+end
+
+local function onMedkitHealed(player: any, amount: any)
+	if not live() or typeof(amount) ~= "number" or amount <= 0 or amount ~= amount or amount == math.huge then
+		return
+	end
+	local record = recordOf(player)
+	if record then
+		record.healed += amount
+		publish(record)
 	end
 end
 
@@ -420,6 +444,7 @@ function StatsSystem.snapshot(): Snapshot
 			captures = record.captures,
 			objectiveSeconds = math.floor(record.objective),
 			damage = math.floor(record.damage),
+			healed = wholeHealed(record.healed),
 			isBot = record.isBot,
 			userId = if player then player.UserId else nil,
 			player = player,
@@ -449,6 +474,7 @@ function StatsSystem.init()
 	WeaponSystem.Damaged:Connect(onDamaged)
 	WeaponSystem.Eliminated:Connect(onEliminated)
 	CoreSystem.Scored:Connect(onScored)
+	HealthSystem.MedkitHealed:Connect(onMedkitHealed)
 	TeamSystem.CharacterDied:Connect(function(player: Player, _character: Model)
 		if TeamSystem.inMatch(player) then
 			countDeath(records[playerKey(player)])

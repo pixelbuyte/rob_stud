@@ -20,6 +20,9 @@
 --   Ghost Module: a partial cloak. The character gets GhostStart / GhostUntil (server time);
 --     clients draw it see-through (enemies more than teammates) and bots only notice it up close.
 --     Firing (WeaponFire / WeaponMelee), taking damage or using another gadget ends it early.
+--   Field Medkit: charges, not a cooldown. HealthSystem.useMedkit spends a charge and heals (it
+--     refuses at full health and keeps the charge); the pouch is worn open at the chest while the
+--     heal runs (HealthSystem.HealEnded takes it away).
 -- Drone and charge rigs come from RigBuilder (imported mesh or nothing): until the asset is
 -- imported they can't be used. The decoy projector and ghost module are worn devices welded to the
 -- character while they run: the RigBuilder rig when it exists, otherwise a small proxy box.
@@ -44,6 +47,7 @@ local Gadgets = require(Shared.Weapons.Gadgets)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
 local Layout = require(script.Parent.Parent.Map.Layout)
 local ArenaSystem = require(script.Parent.ArenaSystem)
+local HealthSystem = require(script.Parent.HealthSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
@@ -755,6 +759,17 @@ local function startGhost(player: Player, character: Model, def: Gadgets.Def): b
 	return true
 end
 
+-- Field Medkit --------------------------------------------------------------------------------
+
+-- HealthSystem owns the charge and the heal; the open pouch is worn while it runs.
+local function startMedkit(player: Player, character: Model, def: Gadgets.Def): boolean
+	if not HealthSystem.useMedkit(player, character) then
+		return false
+	end
+	attachDevice(player, character, def)
+	return true
+end
+
 -- Decoy Projector -----------------------------------------------------------------------------
 
 -- Map geometry for overlap tests: like MapSystem.geometryParams (characters, bots, cosmetics and
@@ -1052,6 +1067,8 @@ local function onUse(player: Player, id: any, look: any)
 		ok = deployDecoy(player, character, head, def, direction)
 	elseif id == "ghost_module" then
 		ok = startGhost(player, character, def)
+	elseif id == Gadgets.MEDKIT_ID then
+		ok = startMedkit(player, character, def)
 	end
 	if ok then
 		startCooldown(player, def)
@@ -1099,6 +1116,14 @@ function GadgetSystem.init()
 	end)
 	Net.event("WeaponMelee").OnServerEvent:Connect(function(player: Player)
 		breakGhost(player)
+	end)
+	-- The medkit pouch closes and goes away shortly after its heal ends (done, full or interrupted).
+	HealthSystem.HealEnded:Connect(function(player: Player, character: Model)
+		task.delay(DEVICE_LINGER, function()
+			if not HealthSystem.isHealing(character) then
+				removeDevice(player, Gadgets.MEDKIT_ID)
+			end
+		end)
 	end)
 	TeamSystem.CharacterDied:Connect(function(player: Player)
 		clearActive(player, "breach_charge")

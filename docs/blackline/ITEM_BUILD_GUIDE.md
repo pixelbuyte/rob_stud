@@ -1,6 +1,6 @@
 # BLACKLINE item build guide
 
-How to build, rebuild and import every BLACKLINE item (9 guns, 7 melee, 6 gadgets, 4 power VFX kits), and how the
+How to build, rebuild and import every BLACKLINE item (9 guns, 7 melee, 7 gadgets, 4 power VFX kits), and how the
 HUD buttons and the melee POWER button look. It is written for a Claude session picking up an item cold.
 
 Facts in the item entries are copied from each item's `rig.json`, `TRACKER.md`, spec module or `vfx.json` as of
@@ -73,6 +73,7 @@ listed in the entries below.
 | Breaching charge | 2,500 |
 | Drone | 5,000 |
 | Decoy Projector, Ghost Module | 3,000 |
+| Field Medkit | 1,200 |
 | Grenades | 1,500 |
 
 The gun budgets come from `wpn_lib.TRI_BUDGET`, the next three rows from the contract, and the last two from the main
@@ -505,6 +506,20 @@ Rebuild: `build_gear.py -- --only <id> --renders`.
 | Parts | Body 832; Pin 116 (0.092, 0, 0.215); Spoon 36 (0, 0.072, 0.252); Glow 12 |
 | Sockets | Grip; Pin (0.092, 0, 0.215); Core (0, 0, −0.01), the flash centre |
 | Glow | White `[230,240,255]`. Skin: `standard`. |
+
+#### `field_medkit`: Field Medkit (added 2026-11-30)
+
+| | |
+|---|---|
+| Reference | `docs/blackline/HEALTH_PROGRESSION_SPEC.md`; the idea only from `ui_recover_medkit_results.png`, panels 01–02 |
+| Module | `gear_medkit.py` |
+| Role | Slot-4 gadget: restore up to 25 HP over 2 s, one charge per life (see the health spec). |
+| Silhouette | A soft olive-drab pouch with front and back bulging at mid-height, side compression straps, two rows of front webbing, a top flap folding over the front with a cross, a tab strap to a two-part buckle, and a belt clip on the back. |
+| Size | 0.87 × 0.441 × 0.69 |
+| Tris | 1,172 of 1,200 |
+| Parts | Body 908; Flap 240 (pivot 0, 0.165, 0.66, the top-back hinge; opens about local X, `flap.openAngle` −110); Glow 24 (the cross, same pivot as the Flap, `flap.riders`: rotate or weld it with the Flap) |
+| Sockets | Grip (0, 0, 0), the middle of the underside (palm under the pouch); Core (0, 0, 0.34), the pouch centre for the heal effect; Back (0, 0.23, 0.27), the belt clip |
+| Glow | `standard` olive with a green cross `[80,230,150]`; `field_medic` tan with a white cross `[240,244,240]` (the Level 5 pouch skin). |
 
 ### 2.4 Power VFX kits (`blackline/blender/vfx/build_vfx.py`, output `blackline/assets/vfx/<kit>/`)
 

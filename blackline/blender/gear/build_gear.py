@@ -26,12 +26,12 @@ import gear_lib as gl  # noqa: E402
 
 ASSETS = ["shadow_tanto", "recon_drone", "breach_charge", "phantom_karambit", "decoy_projector", "ghost_module",
           "smoke_grenade", "flashbang", "raven_blade", "frost_axe", "tactical_baton", "obsidian_blade",
-          "crimson_fang"]
+          "crimson_fang", "field_medkit"]
 MODULES = {"shadow_tanto": "gear_tanto", "recon_drone": "gear_drone", "breach_charge": "gear_charge",
            "phantom_karambit": "gear_karambit", "decoy_projector": "gear_decoy", "ghost_module": "gear_ghost",
            "smoke_grenade": "gear_throwables:SMOKE", "flashbang": "gear_throwables:FLASH",
            "raven_blade": "gear_raven", "frost_axe": "gear_frost_axe", "tactical_baton": "gear_baton",
-           "obsidian_blade": "gear_obsidian", "crimson_fang": "gear_fang"}  # module[:SPEC attribute]
+           "obsidian_blade": "gear_obsidian", "crimson_fang": "gear_fang", "field_medkit": "gear_medkit"}  # module[:SPEC attribute]
 
 
 def parse():
@@ -247,7 +247,7 @@ def renders(asset, spec, args):
             pth = rdir / f"skin_{sk['tier']}.png"
             gl.do_render(scene, hero, pth)
             paths.append(pth)
-        gl.tile_images(paths, rdir / "skin_strip.png", cols=4)
+        gl.tile_images(paths, rdir / "skin_strip.png", cols=min(4, len(paths)))
         node.image = asset.base_img
         scene.render.resolution_x, scene.render.resolution_y = 1280, 720
     # --- comparison with the sheet's final panel

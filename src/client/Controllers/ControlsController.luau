@@ -91,9 +91,12 @@ local CARD = H.SlotCard
 local CHIP = H.SlotChip
 local CARD_GAP = 4
 local HEALTH_H = 14
+local STATUS_H = 12 -- the "Recovering" / medkit "+N HP" line above the health bar
 -- Four cards, the 2 px gap frame and the chip: six list items, five paddings.
 local QUICK_W = CARD.X * 4 + CARD_GAP * 5 + 2 + CHIP
-local QUICK_H = HEALTH_H + 4 + CARD.Y
+local QUICK_H = STATUS_H + HEALTH_H + 4 + CARD.Y
+local HEAL_GREEN = Color3.fromRGB(80, 230, 150)
+local TRAIL = Color3.fromRGB(255, 214, 196) -- the trailing "damage taken" segment
 local QUICK_BOTTOM_TOUCH = 6
 local QUICK_BOTTOM_DESKTOP = 24
 local HOME_BAR_ALLOWANCE = 20 -- touch: the device bottom safe inset the full-screen HUD can't see
@@ -137,6 +140,7 @@ type Card = {
 	name: TextLabel,
 	key: TextLabel,
 	value: TextLabel,
+	count: TextLabel, -- medkit charges (hidden for other items)
 }
 
 type QuickEntry = {
@@ -175,6 +179,11 @@ local powerIconId = ""
 local windupFrom = 0 -- windupLeft when the current windup started (for the fill)
 local lastStage: PowerStage = "none"
 local pulseAt = -math.huge -- os.clock() when the last cooldown ended (READY pulse)
+-- Health bar extras (HEALTH_PROGRESSION_SPEC.md section 1).
+local trailFrom = 0 -- HP the trailing "damage taken" segment reaches back to
+local trailAt = -math.huge -- os.clock() of the last drop
+local lastHp: number? = nil
+local lastHpCharacter: Model? = nil
 
 local function touchUI(): boolean
 	return touchCapable and lastTouch
@@ -821,6 +830,12 @@ local function makeCard(row: Instance, slot: string, size: Vector2, order: numbe
 	key.ZIndex = 5
 	local value = text(root, "Cooldown", "", UDim2.new(1, -8, 0, 18), UDim2.fromScale(0.5, 0.36), Vector2.new(0.5, 0.5), WHITE, FONT_HEAVY)
 	value.ZIndex = 6
+	-- Medkit charges, at the icon's lower right (clear of the active check badge).
+	local count = text(root, "Count", "", UDim2.fromOffset(14, 12), UDim2.new(1, -3, 0, 15), Vector2.new(1, 0), WHITE, FONT_HEAVY)
+	count.TextXAlignment = Enum.TextXAlignment.Right
+	count.TextStrokeTransparency = 0.3
+	count.ZIndex = 7
+	count.Visible = false
 	local card: Card = {
 		slot = slot,
 		root = root,
@@ -834,6 +849,7 @@ local function makeCard(row: Instance, slot: string, size: Vector2, order: numbe
 		name = name,
 		key = key,
 		value = value,
+		count = count,
 	}
 	root.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputState ~= Enum.UserInputState.Begin then
@@ -886,7 +902,7 @@ local function buildQuickbar(gui: ScreenGui)
 	local health: Frame = new("Frame", {
 		Name = "Health",
 		Size = UDim2.fromOffset(CARD.X * 4 + CARD_GAP * 3, HEALTH_H),
-		Position = UDim2.new(0.5, 0, 0, 0),
+		Position = UDim2.new(0.5, 0, 0, STATUS_H),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
 	}, frame)
@@ -905,13 +921,72 @@ local function buildQuickbar(gui: ScreenGui)
 		BorderSizePixel = 0,
 	}, health)
 	round(track, UDim.new(0, 3))
-	refs.hpFill = new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0 }, track)
+	-- The trailing "damage taken" segment sits behind the fill and fades after a hit.
+	refs.hpTrail = new("Frame", { Name = "Trail", Size = UDim2.fromScale(0, 1), BackgroundColor3 = TRAIL, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, track)
+	round(refs.hpTrail, UDim.new(0, 3))
+	refs.hpFill = new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0, ZIndex = 2 }, track)
 	round(refs.hpFill, UDim.new(0, 3))
+
+	-- Status line above the bar: "Recovering · +5 HP/s", or a medkit progress ring and "+N HP".
+	local status: Frame = new("Frame", {
+		Name = "HealthStatus",
+		Size = UDim2.new(1, 0, 0, STATUS_H),
+		Position = UDim2.fromOffset(0, -STATUS_H),
+		BackgroundTransparency = 1,
+	}, health)
+	refs.regenLabel = text(status, "Recovering", string.format("Recovering · +%d HP/s", Config.Health.RegenPerSecond), UDim2.new(1, 0, 0, 11), UDim2.new(0, 0, 0.5, 0), Vector2.new(0, 0.5), HEAL_GREEN, FONT_HEAVY)
+	refs.regenLabel.TextXAlignment = Enum.TextXAlignment.Left
+	refs.regenLabel.TextStrokeTransparency = 0.5
+	refs.regenLabel.Visible = false
+	-- Progress ring: two clipped halves of a stroked circle, each revealed by a hard-edged gradient
+	-- rotated with the progress (right half 0..50%, left half 50..100%, clockwise from 12 o'clock).
+	local RING = 11
+	local ring: Frame = new("Frame", {
+		Name = "HealRing",
+		Size = UDim2.fromOffset(RING, RING),
+		Position = UDim2.new(0, 1, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, status)
+	local back: Frame = new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, ring)
+	round(back)
+	new("UIStroke", { Color = TRACK, Thickness = 2, Transparency = 0.2 }, back)
+	local reveal = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(0.501, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	local function half(name: string, x: number): UIGradient
+		local clip: Frame = new("Frame", {
+			Name = name,
+			Size = UDim2.fromScale(0.5, 1),
+			Position = UDim2.fromScale(x, 0),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+		}, ring)
+		local circle: Frame = new("Frame", {
+			Size = UDim2.fromScale(2, 1),
+			Position = UDim2.fromScale(-2 * x, 0),
+			BackgroundTransparency = 1,
+		}, clip)
+		round(circle)
+		local stroke: UIStroke = new("UIStroke", { Color = HEAL_GREEN, Thickness = 2 }, circle)
+		return new("UIGradient", { Transparency = reveal, Rotation = 0 }, stroke)
+	end
+	refs.healRing = ring
+	refs.healRight = half("Right", 0.5)
+	refs.healLeft = half("Left", 0)
+	refs.healLabel = text(status, "HealAmount", "+0 HP", UDim2.new(1, -(RING + 6), 0, 11), UDim2.new(0, RING + 5, 0.5, 0), Vector2.new(0, 0.5), HEAL_GREEN, FONT_HEAVY)
+	refs.healLabel.TextXAlignment = Enum.TextXAlignment.Left
+	refs.healLabel.TextStrokeTransparency = 0.5
+	refs.healLabel.Visible = false
 
 	local row: Frame = new("Frame", {
 		Name = "Cards",
 		Size = UDim2.new(1, 0, 0, CARD.Y),
-		Position = UDim2.fromOffset(0, HEALTH_H + 4),
+		Position = UDim2.fromOffset(0, STATUS_H + HEALTH_H + 4),
 		BackgroundTransparency = 1,
 	}, frame)
 	new("UIListLayout", {
@@ -1622,10 +1697,19 @@ local function paintCard(card: Card, entry: QuickEntry?, active: boolean, showKe
 		left = gadgetCooldown(entry)
 	end
 	local cooling = left > 0
+	-- Field medkit: the charge count on the card; an empty medkit dims like a cooling gadget.
+	local isMedkit = isGadget and id == Gadgets.MEDKIT_ID
+	card.count.Visible = isMedkit
+	if isMedkit then
+		local charges = Gadgets.medkitCharges(player)
+		card.count.Text = tostring(charges)
+		card.count.TextColor3 = if charges > 0 then WHITE else RED
+		cooling = cooling or charges < 1
+	end
 	card.name.Text = if entry and entry.name ~= "" then entry.name elseif id == nil then "EMPTY" else ""
 	card.name.TextColor3 = if active then ORANGE elseif id == nil then MUTED else WHITE
 	card.key.Visible = showKeys
-	card.value.Text = if cooling then tostring(math.ceil(left)) else ""
+	card.value.Text = if left > 0 then tostring(math.ceil(left)) else ""
 	card.stroke.Enabled = active
 	card.underline.Visible = active
 	card.check.Visible = active
@@ -1672,6 +1756,54 @@ local function updateQuickbar(entries: { [string]: QuickEntry }, active: string)
 	refs.hpText.Text = string.format("%d / %d", math.ceil(hp), math.floor(maxHp + 0.5))
 	refs.hpFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
 	refs.hpFill.BackgroundColor3 = if hp <= maxHp * H.LowHealthShare then RED else GREEN
+
+	-- Trailing "damage taken" segment: on a drop it holds the HP lost, then fades.
+	local character = player.Character
+	local clock = os.clock()
+	if character ~= lastHpCharacter then
+		lastHpCharacter = character
+		lastHp = nil
+		trailAt = -math.huge -- a new life clears the previous one's damage
+	end
+	local previous = lastHp
+	if previous and hp < previous - 0.01 then
+		trailFrom = if clock - trailAt < Config.Health.DamageTrailSeconds then math.max(trailFrom, previous) else previous
+		trailAt = clock
+	end
+	lastHp = hp
+	local trailK = (clock - trailAt) / Config.Health.DamageTrailSeconds
+	local trail: Frame = refs.hpTrail
+	if trailK < 1 and trailFrom > hp then
+		trail.Size = UDim2.fromScale(math.clamp(trailFrom / maxHp, 0, 1), 1)
+		trail.BackgroundTransparency = 0.25 + 0.75 * trailK
+	else
+		trail.BackgroundTransparency = 1
+	end
+
+	-- Status line: medkit heal (ring + real HP gained), else "Recovering · +5 HP/s".
+	local now = workspace:GetServerTimeNow()
+	local healStart = if character then character:GetAttribute(Gadgets.HEAL_START) else nil
+	local healUntil = if character then character:GetAttribute(Gadgets.HEAL_UNTIL) else nil
+	local healing = false
+	if typeof(healStart) == "number" and typeof(healUntil) == "number" and hp > 0 then
+		healing = now >= healStart and now < healUntil + Config.Health.HealLingerSeconds
+		if healing then
+			local span = math.max(healUntil - healStart, 0.01)
+			local progress = math.clamp((now - healStart) / span, 0, 1)
+			refs.healRight.Rotation = math.clamp(progress, 0, 0.5) * 360
+			refs.healLeft.Rotation = math.clamp(progress, 0.5, 1) * 360
+			local amount = if character then character:GetAttribute(Gadgets.HEAL_AMOUNT) else nil
+			local broken = if character then character:GetAttribute(Gadgets.HEAL_BROKEN) else nil
+			local interrupted = typeof(broken) == "number" and broken >= healStart
+			local label: TextLabel = refs.healLabel
+			label.Text = string.format("+%d HP", if typeof(amount) == "number" then math.max(0, math.floor(amount)) else 0)
+			label.TextColor3 = if interrupted then RED else HEAL_GREEN
+		end
+	end
+	refs.healRing.Visible = healing
+	refs.healLabel.Visible = healing
+	local regen = if character then character:GetAttribute("RegenActive") else nil
+	refs.regenLabel.Visible = not healing and regen == true and hp > 0 and hp < maxHp - Config.Health.FullEpsilon
 end
 
 local function updateAmmo(entries: { [string]: QuickEntry }, active: string)
@@ -1685,6 +1817,12 @@ local function updateAmmo(entries: { [string]: QuickEntry }, active: string)
 	if active == "Gadget" then
 		local left = gadgetCooldown(entry)
 		status = if left > 0 then string.format("%ds", math.ceil(left)) else "READY"
+		if entry and entry.id == Gadgets.MEDKIT_ID then
+			status = if GadgetController.isActive(Gadgets.MEDKIT_ID)
+				then "HEALING"
+				elseif Gadgets.medkitCharges(player) > 0 then "READY"
+				else "EMPTY"
+		end
 	elseif active == "Melee" or (entry and entry.ammo == nil and def ~= nil and def.fireMode == "Melee") then
 		status = "MELEE"
 	end

@@ -15,6 +15,9 @@
 --     LocalTransparencyModifier, with a scan ring on activation and a faint edge. Enemy name tags
 --     hide while cloaked. The local player sees a cyan screen edge and a CLOAKED timer instead.
 --   Marked enemies (SpottedUntil / SpottedTeam == my team) get a red outline.
+--   Field Medkit (character HealStart / HealUntil, HealthSystem): the worn pouch's Flap (and the
+--     Glow cross riding on it) opens about its hinge while the heal runs, with a green ring rising
+--     round the healer when it starts. The HP readout lives in ControlsController.
 -- The server owns use, cooldown, flight, marking, decoys and cloaks (GadgetSystem). This module
 -- only reads them.
 
@@ -24,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.CrosswireShared
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Gadgets = require(Shared.Weapons.Gadgets)
@@ -89,6 +93,16 @@ local function use(id: string): boolean
 		Sfx.play("Empty")
 		return false
 	end
+	if id == Gadgets.MEDKIT_ID then
+		-- No charge, full health or a heal already running: the server would refuse it (and keep
+		-- the charge), so just click.
+		local healUntil = if character then character:GetAttribute(Gadgets.HEAL_UNTIL) else nil
+		local healing = typeof(healUntil) == "number" and healUntil > serverNow()
+		if Gadgets.medkitCharges(player) < 1 or healing or humanoid.Health >= humanoid.MaxHealth - Config.Health.FullEpsilon then
+			Sfx.play("Empty")
+			return false
+		end
+	end
 	Net.event("GadgetUse"):FireServer(id, camera.CFrame.LookVector)
 	return true
 end
@@ -118,6 +132,10 @@ function GadgetController.isActive(id: string): boolean
 		return false
 	elseif id == "recon_drone" then
 		return InputController.mode() == "Drone"
+	elseif id == Gadgets.MEDKIT_ID then
+		local character = player.Character
+		local untilAt = if character then character:GetAttribute(Gadgets.HEAL_UNTIL) else nil
+		return typeof(untilAt) == "number" and untilAt > serverNow()
 	end
 	return false
 end
@@ -721,6 +739,53 @@ local function updateOverlay(t: number)
 	end
 end
 
+-- Field medkit ------------------------------------------------------------------------------------
+
+local HEAL_GREEN = Color3.fromRGB(80, 230, 150)
+local FLAP_OPEN = math.rad(110) -- rig.json openAngle -110 about Blender X = +110 about Roblox X
+local FLAP_SECONDS = 0.25 -- open at the start of a heal, close after it
+local seenHeal: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function updateMedkits()
+	local now = serverNow()
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		if character == nil then
+			continue
+		end
+		local start = character:GetAttribute(Gadgets.HEAL_START)
+		local untilAt = character:GetAttribute(Gadgets.HEAL_UNTIL)
+		if typeof(start) ~= "number" or typeof(untilAt) ~= "number" then
+			continue
+		end
+		-- A green ring climbs the healer once per heal.
+		if seenHeal[character] ~= start then
+			seenHeal[character] = start
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and now - start < 0.5 then
+				sweepRing(root.Position, root.Position.Y - 2.6, root.Position.Y + 1.8, 1.7, HEAL_GREEN, 0.6)
+				Sfx.play("Switch", root.Position, 0.3)
+			end
+		end
+		local device = character:FindFirstChild(Gadgets.DEVICE_PREFIX .. Gadgets.MEDKIT_ID)
+		if device == nil or not device:IsA("Model") then
+			continue
+		end
+		local open = math.clamp((now - start) / FLAP_SECONDS, 0, 1)
+		if now > untilAt then
+			open = math.min(open, 1 - math.clamp((now - untilAt) / FLAP_SECONDS, 0, 1))
+		end
+		local motors = motorsOf(device)
+		local turn = CFrame.Angles(FLAP_OPEN * open, 0, 0)
+		if motors.Flap then
+			motors.Flap.Transform = turn
+		end
+		if motors.Glow then
+			motors.Glow.Transform = turn -- the cross rides on the flap (same hinge pivot)
+		end
+	end
+end
+
 -- Spotted marks ----------------------------------------------------------------------------------
 
 local function updateMarks()
@@ -819,6 +884,7 @@ function GadgetController.start()
 		end
 		updateCloaks(t)
 		updateOverlay(t)
+		updateMedkits()
 		markClock += dt
 		if markClock >= 0.2 then
 			markClock = 0

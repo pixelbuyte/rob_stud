@@ -3,14 +3,21 @@
 -- target ui_match_earnings.png). Built from the server's Net "Results" payload:
 --   { sessionKey, arena, mode, outcome = "Victory" | "Defeat" | "Draw", score = { Teal, Amber },
 --     team, players = { { name, team, kills, deaths, assists, captures, objectiveSeconds, isBot, userId? } },
---     you = { kills, deaths, assists, captures, objectiveSeconds, xp, credits, levelBefore, levelAfter },
+--     you = { kills, deaths, assists, captures, objectiveSeconds, healed, xp, credits, levelBefore,
+--             levelAfter, xpBefore, xpAfter, progressBefore, progressAfter, rewards = { { level, id, name } } },
+--     career = { matches, wins },
 --     earnings = { lines = { { label, count, credits, text } }, total, walletAfter } }
 -- Layout (one large panel: Config.SessionFlow.PanelFillDesktop of the screen width on desktop,
 -- PanelFillPhone on a phone):
 --   * header: VICTORY / DEFEAT / DRAW, map // mode, the final score (BLUE - RED) and the wallet;
---   * left: the player table, per team (K / D / A / CAP / OBJ), your row marked;
+--   * left (HEALTH_PROGRESSION_SPEC.md section 3, reference panel 03): a level hexagon badge,
+--     "LEVEL N" ... "LEVEL N+1" over an orange XP bar that animates and rolls over on a level-up,
+--     "420 / 1,000 XP" and "+650 XP"; below it two tabs: THIS MATCH (eliminations, deaths, assists,
+--     captures, healing HP, plus a CAREER box: matches, wins, win rate) and SCOREBOARD (the player
+--     table per team, K / D / A / CAP / OBJ, your row marked);
 --   * right: MATCH EARNINGS, one line per earning ("6 eliminations  +120"), the TOTAL bar
---     ("+276 CR"), then XP earned and an animated level bar;
+--     ("+276 CR", CR on its own line), then the level reward callout (the reward this match
+--     unlocked, else the next one);
 --   * bottom: VIEW ARMORY (ShopScreen.open("Armory"), required lazily), RETURN TO HQ (FlowReturnHQ)
 --     and PLAY AGAIN (QueueJoin, primary), plus the countdown to the automatic return.
 -- The payload is cached whenever it arrives (even before the screen opens). Opening with no payload
@@ -27,6 +34,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Progression = require(Shared.Progression)
 local State = require(Shared.State)
 local Kit = require(script.Parent.Parent.UI.Kit)
 
@@ -62,12 +70,58 @@ local BAR_SECONDS = 0.7
 -- Table columns: name, then K / D / A / CAP / OBJ right-aligned.
 local STAT_COLS = { "K", "D", "A", "CAP", "OBJ" }
 local STAT_W = 32
+-- Level block, tabs and pages in the left column (base pixels).
+local LEVEL_H = 52
+local BADGE_R = 25 -- hexagon circumradius
+local LEVEL_X = EDGE + BADGE_R * 2 + 8 -- text and bar start right of the badge
+local LEVEL_W = TABLE_W - (LEVEL_X - EDGE)
+local TAB_H = 28
+local TABS_Y = BODY_TOP + LEVEL_H + 4
+local PAGE_Y = TABS_Y + TAB_H + 4
+local PAGE_H = BODY_TOP + BODY_H - PAGE_Y
+local MATCH_W = 176
+local BOX_TITLE_H = 18
+local STAT_ROW_H = 18
+local REWARD_H = 30
+local MAX_BAR_STEPS = 3 -- a bigger level jump animates the first level, then the last
+-- "This match" rows and "Career" rows: key, label.
+local MATCH_ROWS: { { string } } = {
+	{ "kills", "Eliminations" },
+	{ "deaths", "Deaths" },
+	{ "assists", "Assists" },
+	{ "captures", "Captures" },
+	{ "healed", "Healing" },
+}
+local CAREER_ROWS: { { string } } = {
+	{ "matches", "Matches" },
+	{ "wins", "Wins" },
+	{ "winRate", "Win rate" },
+}
 
 type Row = { name: string, team: string, kills: number, deaths: number, assists: number, captures: number, objectiveSeconds: number, isBot: boolean, userId: number? }
-type You = { kills: number, deaths: number, assists: number, captures: number, objectiveSeconds: number, xp: number, credits: number, levelBefore: number, levelAfter: number, progressBefore: number?, progressAfter: number? }
+type RewardInfo = { level: number, id: string, name: string }
+type You = {
+	kills: number,
+	deaths: number,
+	assists: number,
+	captures: number,
+	objectiveSeconds: number,
+	healed: number,
+	xp: number,
+	credits: number,
+	levelBefore: number,
+	levelAfter: number,
+	xpBefore: number?,
+	xpAfter: number?,
+	progressBefore: number?,
+	progressAfter: number?,
+	rewards: { RewardInfo },
+}
 type Line = { label: string, count: number, credits: number, text: string }
 type Earnings = { lines: { Line }, total: number, walletAfter: number? }
-type Payload = { sessionKey: string, arena: string, mode: string, outcome: string, scoreTeal: number, scoreAmber: number, team: string, players: { Row }, you: You, earnings: Earnings }
+type Payload = { sessionKey: string, arena: string, mode: string, outcome: string, scoreTeal: number, scoreAmber: number, team: string, players: { Row }, you: You, careerMatches: number, careerWins: number, earnings: Earnings }
+type Tab = "match" | "board"
+type Step = { level: number, from: number, to: number, need: number }
 
 type Refs = {
 	gui: ScreenGui,
@@ -81,10 +135,21 @@ type Refs = {
 	loading: TextLabel,
 	lines: Frame,
 	totalValue: TextLabel,
-	xp: TextLabel,
-	levelLabel: TextLabel,
-	levelNote: TextLabel,
+	xp: TextLabel, -- "+650 XP"
+	badgeNumber: TextLabel,
+	levelLabel: TextLabel, -- "LEVEL N" (left of the bar)
+	levelTo: TextLabel, -- "LEVEL N+1" (right of the bar)
+	levelNote: TextLabel, -- "LEVEL UP"
+	xpText: TextLabel, -- "420 / 1,000 XP"
 	barFill: Frame,
+	tabMatch: TextButton,
+	tabBoard: TextButton,
+	matchPage: Frame,
+	statValues: { [string]: TextLabel },
+	careerValues: { [string]: TextLabel },
+	rewardBox: Frame,
+	rewardCaption: TextLabel,
+	rewardName: TextLabel,
 	timer: Timer,
 	armory: Button,
 	playAgain: Button,
@@ -102,6 +167,8 @@ local lastRequest = -math.huge
 local actionLockUntil = 0
 local animSeq = 0
 local mouseBound = false
+local currentTab: Tab = "match"
+local hasPayload = false -- a payload is on screen (pages visible)
 
 -- Payload parsing (the server's word, but checked so a bad field never breaks the screen) --------
 
@@ -176,6 +243,23 @@ local function parse(raw: any): Payload?
 	local progressBefore = you.progressBefore
 	local progressAfter = you.progressAfter
 	local score: any = if typeof(raw.score) == "table" then raw.score else {}
+	local rewards: { RewardInfo } = {}
+	if typeof(you.rewards) == "table" then
+		for _, entry in you.rewards do
+			if typeof(entry) == "table" and typeof(entry.name) == "string" then
+				table.insert(rewards, {
+					level = math.max(1, math.floor(num(entry.level, 1))),
+					id = str(entry.id, ""),
+					name = entry.name,
+				})
+			end
+		end
+	end
+	local xpBefore = you.xpBefore
+	local xpAfter = you.xpAfter
+	local career: any = if typeof(raw.career) == "table" then raw.career else {}
+	local attrMatches = player:GetAttribute("Career_Matches")
+	local attrWins = player:GetAttribute("Career_Wins")
 	return {
 		sessionKey = str(raw.sessionKey, ""),
 		arena = str(raw.arena, ""),
@@ -191,13 +275,19 @@ local function parse(raw: any): Payload?
 			assists = num(you.assists, 0),
 			captures = num(you.captures, 0),
 			objectiveSeconds = num(you.objectiveSeconds, 0),
+			healed = math.max(0, math.floor(num(you.healed, 0))),
 			xp = math.max(0, num(you.xp, 0)),
 			credits = math.max(0, num(you.credits, 0)),
 			levelBefore = levelBefore,
 			levelAfter = math.max(levelBefore, math.floor(num(you.levelAfter, levelBefore))),
+			xpBefore = if typeof(xpBefore) == "number" and xpBefore == xpBefore then math.max(0, xpBefore) else nil,
+			xpAfter = if typeof(xpAfter) == "number" and xpAfter == xpAfter then math.max(0, xpAfter) else nil,
 			progressBefore = if typeof(progressBefore) == "number" then math.clamp(num(progressBefore, 0), 0, 1) else nil,
 			progressAfter = if typeof(progressAfter) == "number" then math.clamp(num(progressAfter, 0), 0, 1) else nil,
+			rewards = rewards,
 		},
+		careerMatches = math.max(0, math.floor(num(career.matches, num(attrMatches, 0)))),
+		careerWins = math.max(0, math.floor(num(career.wins, num(attrWins, 0)))),
 		earnings = parseEarnings(raw.earnings),
 	}
 end
@@ -218,30 +308,43 @@ end
 
 -- Level progress --------------------------------------------------------------------------------
 
--- Optional: Shared.Progression.xpForLevel(level) -> total XP at which `level` starts.
-local function xpForLevel(level: number): number?
-	local module = Shared:FindFirstChild("Progression")
-	if module == nil or not module:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, progression = pcall(require, module)
-	if not ok or typeof(progression) ~= "table" or typeof(progression.xpForLevel) ~= "function" then
-		return nil
-	end
-	local okCall, value = pcall(progression.xpForLevel, level)
-	if okCall and typeof(value) == "number" and value == value then
-		return value
-	end
-	return nil
-end
-
 local function fractionIn(level: number, totalXp: number): number?
-	local start = xpForLevel(level)
-	local nextStart = xpForLevel(level + 1)
-	if start == nil or nextStart == nil or nextStart <= start then
+	local start = Progression.xpForLevel(level)
+	local nextStart = Progression.xpForLevel(level + 1)
+	if nextStart <= start then
 		return nil
 	end
 	return math.clamp((totalXp - start) / (nextStart - start), 0, 1)
+end
+
+-- The bar's animation, one step per level crossed: XP inside the level from -> to, out of `need`
+-- (0 at the max level). Uses the payload's total XP before / after and the shared curve; nil when
+-- the payload has no totals (an older server), and the bar falls back to plain fractions.
+local function stepsFor(you: You): { Step }?
+	local xpBefore = you.xpBefore
+	local xpAfter = you.xpAfter
+	if xpBefore == nil or xpAfter == nil then
+		return nil
+	end
+	local maxLevel = Progression.Curve.MaxLevel
+	local last = math.clamp(you.levelAfter, 1, maxLevel)
+	local first = math.clamp(you.levelBefore, 1, last)
+	local steps: { Step } = {}
+	for level = first, last do
+		local start = Progression.xpForLevel(level)
+		local need = Progression.xpToNext(level)
+		local from = if level == first then math.max(0, xpBefore - start) else 0
+		local to = if level == last then math.max(0, xpAfter - start) else need
+		if need > 0 then
+			from = math.min(from, need)
+			to = math.min(to, need)
+		end
+		table.insert(steps, { level = level, from = from, to = math.max(from, to), need = need })
+	end
+	if #steps > MAX_BAR_STEPS then
+		steps = { steps[1], steps[#steps] }
+	end
+	return steps
 end
 
 -- Bar fractions before and after this match: the payload's own numbers, else Progression and the
@@ -499,14 +602,36 @@ local function setWallet(r: Refs, value: number?)
 	r.wallet.Text = if amount then commas(amount) .. " CR" else "-- CR"
 end
 
-local function animateBar(r: Refs, you: You)
-	animSeq += 1
-	local seq = animSeq
+-- Level block -------------------------------------------------------------------------------------
+
+-- Shows the level labels for `level` (badge, "LEVEL N", "LEVEL N+1" or MAX).
+local function showLevel(r: Refs, level: number, atMax: boolean)
+	r.badgeNumber.Text = tostring(level)
+	r.levelLabel.Text = "LEVEL " .. level
+	r.levelTo.Text = if atMax then "MAX" else "LEVEL " .. (level + 1)
+end
+
+local function showStep(r: Refs, step: Step, value: number)
+	local atMax = step.need <= 0
+	showLevel(r, step.level, atMax)
+	if atMax then
+		r.barFill.Size = UDim2.fromScale(1, 1)
+		r.xpText.Text = "MAX LEVEL"
+		return
+	end
+	local v = math.clamp(value, 0, step.need)
+	r.barFill.Size = UDim2.fromScale(v / step.need, 1)
+	r.xpText.Text = string.format("%s / %s XP", commas(v), commas(step.need))
+end
+
+-- Older payloads without XP totals: the bar sweeps between the fractions (rolling over once on a
+-- level-up), no "x / y XP" line.
+local function animateFractions(r: Refs, you: You, seq: number)
 	local before, after = progress(you)
 	local levelUp = you.levelAfter > you.levelBefore
 	local info = TweenInfo.new(BAR_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	r.levelLabel.Text = "LEVEL " .. you.levelBefore
-	r.levelNote.Text = ""
+	showLevel(r, you.levelBefore, false)
+	r.xpText.Text = ""
 	r.barFill.Size = UDim2.fromScale(before, 1)
 	task.delay(0.35, function()
 		if seq ~= animSeq or not shown then
@@ -521,7 +646,7 @@ local function animateBar(r: Refs, you: You)
 			if seq ~= animSeq then
 				return
 			end
-			r.levelLabel.Text = "LEVEL " .. you.levelAfter
+			showLevel(r, you.levelAfter, false)
 			r.levelNote.Text = "LEVEL UP"
 			r.barFill.Size = UDim2.fromScale(0, 1)
 			TweenService:Create(r.barFill, info, { Size = UDim2.fromScale(after, 1) }):Play()
@@ -530,11 +655,143 @@ local function animateBar(r: Refs, you: You)
 	end)
 end
 
+-- The XP bar fills from the old progress to the new one; on a level-up it fills to the end, the
+-- labels step to the next level ("LEVEL UP"), it empties and fills again (once per level crossed).
+local function animateBar(r: Refs, you: You)
+	animSeq += 1
+	local seq = animSeq
+	r.levelNote.Text = ""
+	local found = stepsFor(you)
+	if found == nil or #found == 0 then
+		animateFractions(r, you, seq)
+		return
+	end
+	local steps: { Step } = found
+	showStep(r, steps[1], steps[1].from)
+	local info = TweenInfo.new(BAR_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local driver = Instance.new("NumberValue")
+	local index = 1
+	local function play()
+		if seq ~= animSeq or not shown then
+			driver:Destroy()
+			return
+		end
+		local step = steps[index]
+		driver.Value = step.from
+		showStep(r, step, step.from)
+		local conn = driver.Changed:Connect(function(value: number)
+			if seq == animSeq then
+				showStep(r, step, value)
+			end
+		end)
+		local tween = TweenService:Create(driver, info, { Value = step.to })
+		tween.Completed:Connect(function()
+			conn:Disconnect()
+			if seq ~= animSeq then
+				driver:Destroy()
+				return
+			end
+			showStep(r, step, step.to)
+			if index < #steps then
+				index += 1
+				r.levelNote.Text = "LEVEL UP"
+				task.delay(0.15, play)
+			else
+				driver:Destroy()
+			end
+		end)
+		tween:Play()
+	end
+	task.delay(0.35, play)
+end
+
+-- Pages -------------------------------------------------------------------------------------------
+
+local function paintTab(button: TextButton, selected: boolean)
+	button.TextColor3 = if selected then COLORS.Orange else COLORS.Muted
+	button.BackgroundColor3 = if selected then COLORS.GraphiteRaised else COLORS.Graphite
+	local stroke = button:FindFirstChild("Stroke")
+	if stroke and stroke:IsA("UIStroke") then
+		stroke.Color = if selected then COLORS.Orange else COLORS.Track
+	end
+end
+
+local function applyTab(r: Refs)
+	paintTab(r.tabMatch, currentTab == "match")
+	paintTab(r.tabBoard, currentTab == "board")
+	r.matchPage.Visible = hasPayload and currentTab == "match"
+	r.playerTable.Visible = hasPayload and currentTab == "board"
+end
+
+local function fillMatch(r: Refs, payload: Payload?)
+	local you = if payload then payload.you else nil
+	local values: { [string]: string } = {
+		kills = if you then commas(you.kills) else "-",
+		deaths = if you then commas(you.deaths) else "-",
+		assists = if you then commas(you.assists) else "-",
+		captures = if you then commas(you.captures) else "-",
+		healed = if you then commas(you.healed) .. " HP" else "-",
+	}
+	for key, label in r.statValues do
+		label.Text = values[key] or "-"
+	end
+	local matches = if payload then payload.careerMatches else 0
+	local wins = if payload then math.min(payload.careerWins, payload.careerMatches) else 0
+	local career: { [string]: string } = {
+		matches = if payload then commas(matches) else "-",
+		wins = if payload then commas(wins) else "-",
+		winRate = if payload and matches > 0 then string.format("%d%%", math.floor(wins / matches * 100 + 0.5)) else "-",
+	}
+	for key, label in r.careerValues do
+		label.Text = career[key] or "-"
+	end
+end
+
+-- The level reward callout: rewards this match unlocked (orange outline), else the next reward.
+local function fillReward(r: Refs, payload: Payload?)
+	if payload == nil then
+		r.rewardCaption.Text = ""
+		r.rewardName.Text = ""
+		Kit.setOutline(r.rewardBox, nil)
+		return
+	end
+	local rewards = payload.you.rewards
+	if #rewards > 0 then
+		local names: { string } = {}
+		for _, reward in rewards do
+			table.insert(names, reward.name)
+		end
+		r.rewardCaption.Text = if #rewards == 1
+			then string.format("LEVEL %d REWARD UNLOCKED", rewards[1].level)
+			else string.format("%d LEVEL REWARDS UNLOCKED", #rewards)
+		r.rewardCaption.TextColor3 = COLORS.Orange
+		r.rewardName.Text = table.concat(names, ", ")
+		r.rewardName.TextColor3 = COLORS.Text
+		Kit.setOutline(r.rewardBox, COLORS.Orange)
+		return
+	end
+	local nextReward = Progression.nextReward(payload.you.levelAfter)
+	r.rewardCaption.TextColor3 = COLORS.Muted
+	r.rewardName.TextColor3 = COLORS.Muted
+	if nextReward then
+		r.rewardCaption.Text = string.format("NEXT REWARD  ·  LEVEL %d", nextReward.level)
+		r.rewardName.Text = nextReward.name
+	else
+		r.rewardCaption.Text = "EVERY LEVEL REWARD UNLOCKED"
+		r.rewardName.Text = ""
+	end
+	Kit.setOutline(r.rewardBox, nil)
+end
+
 -- `payload` nil shows the waiting state.
 local function render(r: Refs, payload: Payload?, replayBar: boolean)
 	r.loading.Visible = payload == nil
-	r.playerTable.Visible = payload ~= nil
+	hasPayload = payload ~= nil
+	applyTab(r)
+	fillMatch(r, payload)
+	fillReward(r, payload)
 	if payload == nil then
+		animSeq += 1 -- stop a running bar animation
 		r.outcome.Text = "MATCH COMPLETE"
 		r.outcome.TextColor3 = COLORS.Text
 		r.slash.TextColor3 = COLORS.Muted
@@ -542,9 +799,12 @@ local function render(r: Refs, payload: Payload?, replayBar: boolean)
 		r.score.Text = ""
 		fillEarnings(r, { lines = {}, total = 0, walletAfter = nil })
 		setWallet(r, nil)
-		r.xp.Text = "-"
+		r.xp.Text = ""
+		r.badgeNumber.Text = "-"
 		r.levelLabel.Text = ""
+		r.levelTo.Text = ""
 		r.levelNote.Text = ""
+		r.xpText.Text = ""
 		r.barFill.Size = UDim2.fromScale(0, 1)
 		return
 	end
@@ -657,6 +917,107 @@ end
 
 -- Build -----------------------------------------------------------------------------------------
 
+-- A pointy-top hexagon of circumradius `radius`, centred in `parent`, drawn as three rotated
+-- rectangles (radius x radius*sqrt(3)) so it needs no sprite.
+local function hexagon(parent: Instance, name: string, radius: number, color: Color3, zIndex: number): Frame
+	local holder: Frame = Kit.new("Frame", {
+		Name = name,
+		Size = UDim2.fromOffset(radius * 2, radius * 2),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ZIndex = zIndex,
+	}, parent)
+	for index, angle in { 30, 90, 150 } do
+		Kit.new("Frame", {
+			Name = "Band" .. index,
+			Size = UDim2.fromOffset(radius, radius * math.sqrt(3)),
+			Position = UDim2.fromScale(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = angle,
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = zIndex,
+		}, holder)
+	end
+	return holder
+end
+
+-- A flat tab button (selected: orange label and outline; see paintTab).
+local function makeTab(parent: Instance, label: string, name: string, x: number, width: number): TextButton
+	local button: TextButton = Kit.new("TextButton", {
+		Name = name,
+		Text = label,
+		AutoButtonColor = false,
+		Size = UDim2.fromOffset(width, TAB_H),
+		Position = UDim2.fromOffset(x, TABS_Y),
+		BackgroundColor3 = COLORS.Graphite,
+		BorderSizePixel = 0,
+		Font = FONTS.Heavy,
+		TextSize = 12,
+		TextColor3 = COLORS.Muted,
+		ZIndex = 1,
+	}, parent)
+	Kit.new("UICorner", { CornerRadius = UDim.new(0, 4) }, button)
+	Kit.new("UIStroke", {
+		Name = "Stroke",
+		Color = COLORS.Track,
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, button)
+	return button
+end
+
+-- A titled box ("/ THIS MATCH") with label / value rows; returns the value labels by row key.
+local function statBox(parent: Instance, title: string, name: string, x: number, width: number, rows: { { string } }, rowH: number, valueW: number): { [string]: TextLabel }
+	local box = Kit.panel(parent, UDim2.fromOffset(width, PAGE_H), UDim2.fromOffset(x, 0), nil, {
+		name = name,
+		style = "fill",
+		color = COLORS.Graphite,
+		transparency = 0.1,
+		sliceScale = 0.6,
+	})
+	Kit.text(box, string.format('<font color="#%s">/</font>  %s', COLORS.Orange:ToHex(), title), UDim2.new(1, -16, 0, BOX_TITLE_H), UDim2.fromOffset(8, 1), nil, {
+		name = "Title",
+		font = FONTS.Heavy,
+		textSize = 11,
+		alignX = Enum.TextXAlignment.Left,
+		rich = true,
+	})
+	local values: { [string]: TextLabel } = {}
+	for index, row in rows do
+		local key, label = row[1], row[2]
+		local line: Frame = Kit.new("Frame", {
+			Name = "Row_" .. key,
+			Size = UDim2.new(1, -16, 0, rowH),
+			Position = UDim2.fromOffset(8, BOX_TITLE_H + (index - 1) * rowH),
+			BackgroundTransparency = 1,
+			ZIndex = 1,
+		}, box)
+		Kit.new("Frame", {
+			Name = "Rule",
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = COLORS.Track,
+			BorderSizePixel = 0,
+			ZIndex = 1,
+		}, line)
+		Kit.text(line, label, UDim2.new(1, -valueW, 1, 0), UDim2.new(), nil, {
+			name = "Label",
+			font = FONTS.Bold,
+			textSize = 12,
+			alignX = Enum.TextXAlignment.Left,
+			truncate = true,
+		})
+		values[key] = Kit.text(line, "-", UDim2.new(0, valueW, 1, 0), UDim2.fromScale(1, 0), Vector2.new(1, 0), {
+			name = "Value",
+			font = FONTS.Heavy,
+			textSize = 13,
+			alignX = Enum.TextXAlignment.Right,
+		})
+	end
+	return values
+end
+
 local function build(): Refs
 	local gui = Kit.screen("BlacklineResults", DISPLAY_ORDER)
 	gui.Enabled = false
@@ -768,11 +1129,98 @@ local function build(): Refs
 		ZIndex = 1,
 	}, window)
 
-	-- Player table (left)
+	-- Level block (left, top): hexagon badge, LEVEL N ... LEVEL N+1, the XP bar, "x / y XP", "+n XP".
+	local badge: Frame = Kit.new("Frame", {
+		Name = "LevelBadge",
+		Size = UDim2.fromOffset(BADGE_R * 2, BADGE_R * 2),
+		Position = UDim2.fromOffset(EDGE, BODY_TOP + 1),
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+	}, window)
+	hexagon(badge, "Rim", BADGE_R, COLORS.Border, 1)
+	hexagon(badge, "Face", BADGE_R - 3, COLORS.GraphiteRaised, 2)
+	local badgeNumber = Kit.text(badge, "-", UDim2.fromScale(1, 1), UDim2.new(), nil, {
+		name = "Number",
+		font = FONTS.Heavy,
+		textSize = 22,
+		zIndex = 3,
+	})
+	local levelLabel = Kit.text(window, "", UDim2.fromOffset(100, 18), UDim2.fromOffset(LEVEL_X, BODY_TOP + 1), nil, {
+		name = "Level",
+		font = FONTS.Heavy,
+		textSize = 16,
+		alignX = Enum.TextXAlignment.Left,
+	})
+	local levelNote = Kit.text(window, "", UDim2.fromOffset(80, 18), UDim2.fromOffset(LEVEL_X + LEVEL_W / 2, BODY_TOP + 1), Vector2.new(0.5, 0), {
+		name = "LevelNote",
+		font = FONTS.Heavy,
+		textSize = 12,
+		color = COLORS.Good,
+	})
+	local levelTo = Kit.text(window, "", UDim2.fromOffset(90, 18), UDim2.fromOffset(LEVEL_X + LEVEL_W, BODY_TOP + 1), Vector2.new(1, 0), {
+		name = "LevelNext",
+		font = FONTS.Heavy,
+		textSize = 14,
+		color = COLORS.Muted,
+		alignX = Enum.TextXAlignment.Right,
+	})
+	local track: Frame = Kit.new("Frame", {
+		Name = "LevelTrack",
+		Size = UDim2.fromOffset(LEVEL_W, 10),
+		Position = UDim2.fromOffset(LEVEL_X, BODY_TOP + 23),
+		BackgroundColor3 = COLORS.Track,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 1,
+	}, window)
+	Kit.new("UICorner", { CornerRadius = UDim.new(0, 5) }, track)
+	local barFill: Frame = Kit.new("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = COLORS.Orange,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, track)
+	Kit.new("UICorner", { CornerRadius = UDim.new(0, 5) }, barFill)
+	local xpText = Kit.text(window, "", UDim2.fromOffset(150, 14), UDim2.fromOffset(LEVEL_X, BODY_TOP + 37), nil, {
+		name = "XPProgress",
+		font = FONTS.Bold,
+		textSize = 12,
+		color = COLORS.Muted,
+		alignX = Enum.TextXAlignment.Left,
+	})
+	local xp = Kit.text(window, "", UDim2.fromOffset(90, 14), UDim2.fromOffset(LEVEL_X + LEVEL_W, BODY_TOP + 37), Vector2.new(1, 0), {
+		name = "XP",
+		font = FONTS.Heavy,
+		textSize = 12,
+		color = COLORS.Orange,
+		alignX = Enum.TextXAlignment.Right,
+	})
+
+	-- Tabs (left): THIS MATCH | SCOREBOARD.
+	local tabW = (TABLE_W - 6) / 2
+	local tabMatch = makeTab(window, "THIS MATCH", "TabMatch", EDGE, tabW)
+	local tabBoard = makeTab(window, "SCOREBOARD", "TabScoreboard", EDGE + tabW + 6, tabW)
+
+	-- THIS MATCH page: the match table and the Career box.
+	local matchPage: Frame = Kit.new("Frame", {
+		Name = "ThisMatch",
+		Size = UDim2.fromOffset(TABLE_W, PAGE_H),
+		Position = UDim2.fromOffset(EDGE, PAGE_Y),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 1,
+	}, window)
+	local statValues = statBox(matchPage, "THIS MATCH", "MatchBox", 0, MATCH_W, MATCH_ROWS, STAT_ROW_H, 64)
+	local careerRowH = math.floor((PAGE_H - BOX_TITLE_H - 4) / #CAREER_ROWS)
+	local careerValues = statBox(matchPage, "CAREER", "CareerBox", MATCH_W + 6, TABLE_W - MATCH_W - 6, CAREER_ROWS, careerRowH, 40)
+
+	-- SCOREBOARD page: the player table.
 	local scroller: ScrollingFrame = Kit.new("ScrollingFrame", {
 		Name = "Players",
-		Size = UDim2.fromOffset(TABLE_W, BODY_H),
-		Position = UDim2.fromOffset(EDGE, BODY_TOP),
+		Visible = false,
+		Size = UDim2.fromOffset(TABLE_W, PAGE_H),
+		Position = UDim2.fromOffset(EDGE, PAGE_Y),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
@@ -784,7 +1232,7 @@ local function build(): Refs
 		ZIndex = 1,
 	}, window)
 	Kit.list(scroller, Enum.FillDirection.Vertical, 2)
-	local loading = Kit.text(window, "LOADING RESULTS", UDim2.fromOffset(TABLE_W, 20), UDim2.fromOffset(EDGE + TABLE_W / 2, BODY_TOP + BODY_H / 2), Vector2.new(0.5, 0.5), {
+	local loading = Kit.text(window, "LOADING RESULTS", UDim2.fromOffset(TABLE_W, 20), UDim2.fromOffset(EDGE + TABLE_W / 2, PAGE_Y + PAGE_H / 2), Vector2.new(0.5, 0.5), {
 		name = "Loading",
 		font = FONTS.Heavy,
 		textSize = 14,
@@ -837,45 +1285,29 @@ local function build(): Refs
 		color = COLORS.Graphite,
 		alignX = Enum.TextXAlignment.Right,
 	})
-	-- XP and level (under the total)
-	local xpTop = totalTop + TOTAL_H + 6
-	local xp = Kit.text(earningsPanel, "-", UDim2.fromOffset(90, 14), UDim2.fromOffset(10, xpTop), nil, {
-		name = "XP",
-		font = FONTS.Heavy,
-		textSize = 12,
-		color = COLORS.Text,
-		alignX = Enum.TextXAlignment.Left,
+	-- Level reward callout (under the total): the reward this match unlocked, else the next one.
+	local rewardTop = totalTop + TOTAL_H + 6
+	local rewardBox = Kit.panel(earningsPanel, UDim2.new(1, -20, 0, REWARD_H), UDim2.fromOffset(10, rewardTop), nil, {
+		name = "LevelReward",
+		style = "fill",
+		color = COLORS.GraphiteRaised,
+		sliceScale = 0.5,
 	})
-	local levelLabel = Kit.text(earningsPanel, "", UDim2.fromOffset(80, 14), UDim2.fromOffset(100, xpTop), nil, {
-		name = "Level",
+	local rewardCaption = Kit.text(rewardBox, "", UDim2.new(1, -16, 0, 11), UDim2.fromOffset(8, 3), nil, {
+		name = "Caption",
 		font = FONTS.Heavy,
-		textSize = 12,
+		textSize = 9,
 		color = COLORS.Muted,
 		alignX = Enum.TextXAlignment.Left,
+		truncate = true,
 	})
-	local levelNote = Kit.text(earningsPanel, "", UDim2.fromOffset(80, 14), UDim2.new(1, -10, 0, xpTop), Vector2.new(1, 0), {
-		name = "LevelNote",
-		font = FONTS.Heavy,
+	local rewardName = Kit.text(rewardBox, "", UDim2.new(1, -16, 0, 14), UDim2.fromOffset(8, 14), nil, {
+		name = "Name",
+		font = FONTS.Bold,
 		textSize = 12,
-		color = COLORS.Good,
-		alignX = Enum.TextXAlignment.Right,
+		alignX = Enum.TextXAlignment.Left,
+		truncate = true,
 	})
-	local track: Frame = Kit.new("Frame", {
-		Name = "LevelTrack",
-		Size = UDim2.new(1, -20, 0, 6),
-		Position = UDim2.fromOffset(10, xpTop + 20),
-		BackgroundColor3 = COLORS.Track,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		ZIndex = 1,
-	}, earningsPanel)
-	local barFill: Frame = Kit.new("Frame", {
-		Name = "Fill",
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = COLORS.Text,
-		BorderSizePixel = 0,
-		ZIndex = 1,
-	}, track)
 
 	-- Actions (bottom): VIEW ARMORY left; RETURN TO HQ and PLAY AGAIN right; countdown between.
 	local armory = Kit.button(window, "VIEW ARMORY", {
@@ -937,15 +1369,35 @@ local function build(): Refs
 		lines = lines,
 		totalValue = totalValue,
 		xp = xp,
+		badgeNumber = badgeNumber,
 		levelLabel = levelLabel,
+		levelTo = levelTo,
 		levelNote = levelNote,
+		xpText = xpText,
 		barFill = barFill,
+		tabMatch = tabMatch,
+		tabBoard = tabBoard,
+		matchPage = matchPage,
+		statValues = statValues,
+		careerValues = careerValues,
+		rewardBox = rewardBox,
+		rewardCaption = rewardCaption,
+		rewardName = rewardName,
 		timer = timer,
 		armory = armory,
 		playAgain = playAgain,
 		returnHQ = returnHQ,
 		unlock = unlock,
 	}
+	tabMatch.Activated:Connect(function()
+		currentTab = "match"
+		applyTab(created)
+	end)
+	tabBoard.Activated:Connect(function()
+		currentTab = "board"
+		applyTab(created)
+	end)
+	applyTab(created)
 	local keys: { State.Key } = { "SessionEndsAt", "SessionPhase" }
 	for _, key in keys do
 		State.changed(key, function()
@@ -982,6 +1434,7 @@ function ResultsScreen.show()
 		return
 	end
 	shown = true
+	currentTab = "match"
 	r.gui.Enabled = true
 	r.unlock.Visible = true
 	actionLockUntil = 0

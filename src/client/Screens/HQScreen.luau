@@ -6,7 +6,8 @@
 --   * right column: the DEPLOY panel (mode label, queue status, FIND MATCH) and LOADOUT, OPERATORS,
 --     SETTINGS;
 --   * left column: SHOP and DAILY SUPPLIES side buttons (DailyReadyAt drives the caption) and
---     LEADERBOARDS (Screens/LeaderboardsScreen, required on use).
+--     LEADERBOARDS (Screens/LeaderboardsScreen, required on use) with CAREER beside it
+--     (Screens/CareerScreen, required on use).
 -- While a session is running and can still be joined (its team pick, or a live match with room),
 -- FIND MATCH joins it straight away (SessionSystem puts the player in the team picker); the status
 -- line says so.
@@ -151,6 +152,16 @@ function HQScreen.openLeaderboards()
 		screen.open()
 	else
 		Kit.toast("LEADERBOARDS ARE NOT AVAILABLE YET", { tone = "muted" })
+	end
+end
+
+--- Opens the career screen through CareerScreen.open().
+function HQScreen.openCareer()
+	local screen = lazyModule(script.Parent, "CareerScreen")
+	if screen and typeof(screen.open) == "function" then
+		screen.open()
+	else
+		Kit.toast("CAREER IS NOT AVAILABLE YET", { tone = "muted" })
 	end
 end
 
@@ -538,14 +549,27 @@ local function build(): Refs
 	daily.Activated:Connect(function()
 		HQScreen.openShop("Daily")
 	end)
-	local boards = Kit.button(left, "LEADERBOARDS", {
+	-- LEADERBOARDS keeps the column width; CAREER sits next to it (Screens/CareerScreen).
+	local boardsRow: Frame = Kit.new("Frame", {
+		Name = "BoardsRow",
+		Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
+		BackgroundTransparency = 1,
+		LayoutOrder = 4,
+	}, left)
+	local boards = Kit.button(boardsRow, "LEADERBOARDS", {
 		name = "Leaderboards",
 		icon = "up",
 		size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
 		textSize = 13,
-		layoutOrder = 4,
 	})
 	boards.Activated:Connect(HQScreen.openLeaderboards)
+	local career = Kit.button(boardsRow, "CAREER", {
+		name = "Career",
+		size = UDim2.fromOffset(96, BUTTON_HEIGHT),
+		position = UDim2.new(1, ROW_GAP, 0, 0),
+		textSize = 13,
+	})
+	career.Activated:Connect(HQScreen.openCareer)
 	-- Lift the label and put the status caption under it.
 	local content = daily.root:FindFirstChild("Content")
 	if content and content:IsA("GuiObject") then

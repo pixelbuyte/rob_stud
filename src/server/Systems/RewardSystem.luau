@@ -7,7 +7,14 @@
 -- Eliminations pay live: every elimination StatsSystem counts for a player during the session pays
 -- the Elimination amount at once (idempotent per victim body) with a FlowNotice("Reward", "+20 CR")
 -- toast. At match end award() pays the remaining lines, once per player per session key, so the
--- results total = live kill credits + what award() adds. XP still follows Progression.reward.
+-- results total = live kill credits + what award() adds.
+-- XP follows Progression.reward (HEALTH_PROGRESSION_SPEC.md section 2): completion 100, win +100,
+-- eliminations 50, assists 25, captures 75. It is granted in the same profile update and under the
+-- same `rewarded` guard as the Credits, so a match id never pays XP twice. Level rewards reached by
+-- the new XP are unlocked into the profile (DataService also grants anything at or below the
+-- level), and the career totals grow: matches, wins, eliminations (stats.kills), deaths, assists,
+-- captures and medkitHealed. Healing comes from the M_Healed match stat (the health system adds
+-- it; read defensively, 0 when absent).
 --
 --   RewardSystem.sessionKey(sessionId: number): string
 --     A key that is unique across servers ("<JobId>:<sessionId>"; Studio uses a per-run id).
@@ -22,13 +29,15 @@
 --   RewardSystem.get(sessionKey, player): Award?   the cached award for the results payload
 --
 -- Award = { xp, credits (the match total, live kills included), levelBefore, levelAfter,
+--           xpBefore, xpAfter (total profile XP), rewards = { { level, id, name } } (unlocked by
+--           this match), healed (medkit HP this match), career = { matches, wins } (after),
 --           earnings = { lines = { { label, count, credits, text } }, total, walletAfter } }
 --   label  "Eliminations" | "Assists" | "Captures" | "Completion" | "Victory" | "Draw"
 --   text   ready to show: "6 eliminations", "1 capture", "Completion", "Victory"
 --
 -- Results (built by SessionSystem from StatsSystem's frozen M_* attributes):
 --   { winner = "Teal" | "Amber" | "Draw", players = { { player, team?, kills?, deaths?, assists?,
---     captures?, objectiveSeconds?, completed? } } }
+--     captures?, objectiveSeconds?, healed?, completed? } } }
 -- A nil stat falls back to the player's M_* attribute, and a nil team to the player's current Team.
 -- `completed = false` drops the completion line (default true). With `results` nil the winner comes
 -- from State "Winner" and the players are everyone whose FlowState is InMatch or Results.
@@ -54,6 +63,7 @@ export type ResultEntry = {
 	assists: number?,
 	captures: number?,
 	objectiveSeconds: number?,
+	healed: number?,
 	completed: boolean?,
 }
 
@@ -64,7 +74,20 @@ export type Results = {
 
 export type Line = { label: string, count: number, credits: number, text: string }
 export type Earnings = { lines: { Line }, total: number, walletAfter: number }
-export type Award = { xp: number, credits: number, levelBefore: number, levelAfter: number, earnings: Earnings }
+export type RewardUnlock = { level: number, id: string, name: string }
+export type Career = { matches: number, wins: number }
+export type Award = {
+	xp: number,
+	credits: number,
+	levelBefore: number,
+	levelAfter: number,
+	xpBefore: number,
+	xpAfter: number,
+	rewards: { RewardUnlock },
+	healed: number,
+	career: Career,
+	earnings: Earnings,
+}
 
 type Payouts = { Elimination: number, Assist: number, Capture: number, Completion: number, Victory: number, Draw: number }
 
@@ -280,6 +303,11 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 				credits = 0,
 				levelBefore = profile.level,
 				levelAfter = profile.level,
+				xpBefore = profile.xp,
+				xpAfter = profile.xp,
+				rewards = {},
+				healed = 0,
+				career = { matches = profile.stats.matches, wins = profile.stats.wins },
 				earnings = emptyEarnings(profile.credits),
 			}
 			awarded[p.UserId] = award
@@ -296,9 +324,12 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 		local assists = stat(entry.assists, p, "M_Assists", caps.MaxKills)
 		local captures = stat(entry.captures, p, "M_Captures", caps.MaxCaptures)
 		local objectiveSeconds = stat(entry.objectiveSeconds, p, "M_ObjectiveSeconds", caps.MaxObjectiveSeconds)
+		-- M_Healed is written by the health system; absent or junk reads as 0.
+		local healed = stat(entry.healed, p, "M_Healed", caps.MaxHealed)
 		local completed = entry.completed ~= false
 		local xp = Progression.reward({
 			kills = kills,
+			assists = assists,
 			captures = captures,
 			objectiveSeconds = objectiveSeconds,
 			won = won,
@@ -333,7 +364,11 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 
 		local levelBefore = profile.level
 		local levelAfter = levelBefore
+		local xpBefore = profile.xp
+		local xpAfter = xpBefore
 		local walletAfter = profile.credits
+		local hadUnlocks = table.clone(profile.unlocks)
+		local career: Career = { matches = profile.stats.matches, wins = profile.stats.wins }
 		local lifetime = { wins = 0, eliminations = 0, captures = 0 }
 		local now = workspace:GetServerTimeNow()
 		DataService.update(p, function(data)
@@ -344,20 +379,39 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 			local s = data.stats
 			s.kills += kills
 			s.deaths += deaths
+			s.assists += assists
 			s.captures += captures
+			s.medkitHealed += healed
 			s.matches += 1
 			if won then
 				s.wins += 1
 			end
 			levelAfter = Progression.levelFromXp(data.xp)
+			xpAfter = data.xp
+			for _, reward in Progression.rewardsUpTo(levelAfter) do
+				data.unlocks[reward.id] = true
+			end
 			walletAfter = data.credits
+			career = { matches = s.matches, wins = s.wins }
 			lifetime = { wins = s.wins, eliminations = s.kills, captures = s.captures }
 		end)
+		-- Rewards this match unlocked (new in the profile's set; listed lowest level first).
+		local unlocked: { RewardUnlock } = {}
+		for _, reward in Progression.LevelRewards do
+			if profile.unlocks[reward.id] == true and hadUnlocks[reward.id] ~= true then
+				table.insert(unlocked, { level = reward.level, id = reward.id, name = reward.name })
+			end
+		end
 		local award: Award = {
 			xp = xp,
 			credits = total,
 			levelBefore = levelBefore,
 			levelAfter = levelAfter,
+			xpBefore = xpBefore,
+			xpAfter = xpAfter,
+			rewards = unlocked,
+			healed = healed,
+			career = career,
 			earnings = { lines = lines, total = total, walletAfter = walletAfter },
 		}
 		awarded[p.UserId] = award

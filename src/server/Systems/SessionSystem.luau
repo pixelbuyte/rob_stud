@@ -55,7 +55,11 @@
 --   { sessionKey, sessionId, arena, arenaName, mode, outcome = "Victory" | "Defeat" | "Draw",
 --     winner, score = { Teal, Amber }, team, endsAt,
 --     players = { { name, team, kills, deaths, assists, captures, objectiveSeconds, isBot, userId? } },
---     you = { kills, deaths, assists, captures, objectiveSeconds, xp, credits, levelBefore, levelAfter },
+--     you = { kills, deaths, assists, captures, objectiveSeconds, healed, xp, credits (CR earned),
+--             levelBefore, levelAfter, xpBefore, xpAfter (total XP), intoBefore, needBefore,
+--             intoAfter, needAfter (XP inside the level / XP that level needs; need 0 = max level),
+--             progressBefore, progressAfter (0..1), rewards = { { level, id, name } } },
+--     career = { matches, wins },
 --     earnings = { lines = { { label, count, credits, text } }, total, walletAfter } }
 --
 -- Dev hooks (DevCommands): devQueue, devJoin, devTeam, devSkip, devSetTimeLeft, devForceArena,
@@ -67,6 +71,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Progression = require(Shared.Progression)
 local Signal = require(Shared.Util.Signal)
 local State = require(Shared.State)
 local Types = require(Shared.Types)
@@ -628,6 +633,27 @@ local function showResults(s: Session, winner: string)
 		local earnings: any = if award and typeof(award.earnings) == "table"
 			then award.earnings
 			else { lines = {}, total = 0, walletAfter = numberOr(player:GetAttribute("Credits"), 0) }
+		-- Level bar numbers (HEALTH_PROGRESSION_SPEC.md section 3): total XP before / after, and the
+		-- XP inside each level against what that level needs, so the client draws "420 / 1,000 XP".
+		local xpNow = numberOr(player:GetAttribute("XP"), 0)
+		local xpBefore = if award then numberOr(award.xpBefore, xpNow) else xpNow
+		local xpAfter = if award then numberOr(award.xpAfter, xpNow) else xpNow
+		local levelBefore = if award then numberOr(award.levelBefore, level) else level
+		local levelAfter = if award then numberOr(award.levelAfter, level) else level
+		local intoBefore = math.max(0, xpBefore - Progression.xpForLevel(levelBefore))
+		local needBefore = Progression.xpToNext(levelBefore)
+		local intoAfter = math.max(0, xpAfter - Progression.xpForLevel(levelAfter))
+		local needAfter = Progression.xpToNext(levelAfter)
+		local rewards: { any } = {}
+		if award and typeof(award.rewards) == "table" then
+			for _, reward in award.rewards do
+				table.insert(rewards, { level = reward.level, id = reward.id, name = reward.name })
+			end
+		end
+		local career = {
+			matches = if award then numberOr(award.career.matches, 0) else numberOr(player:GetAttribute("Career_Matches"), 0),
+			wins = if award then numberOr(award.career.wins, 0) else numberOr(player:GetAttribute("Career_Wins"), 0),
+		}
 		local payload = {
 			sessionKey = s.key,
 			sessionId = s.id,
@@ -646,11 +672,22 @@ local function showResults(s: Session, winner: string)
 				assists = if row then row.assists else 0,
 				captures = if row then row.captures else 0,
 				objectiveSeconds = if row then row.objectiveSeconds else 0,
+				healed = if award then numberOr(award.healed, 0) else 0,
 				xp = if award then numberOr(award.xp, 0) else 0,
 				credits = if award then numberOr(award.credits, 0) else 0,
-				levelBefore = if award then numberOr(award.levelBefore, level) else level,
-				levelAfter = if award then numberOr(award.levelAfter, level) else level,
+				levelBefore = levelBefore,
+				levelAfter = levelAfter,
+				xpBefore = xpBefore,
+				xpAfter = xpAfter,
+				intoBefore = intoBefore,
+				needBefore = needBefore,
+				intoAfter = intoAfter,
+				needAfter = needAfter,
+				progressBefore = if needBefore > 0 then math.clamp(intoBefore / needBefore, 0, 1) else 1,
+				progressAfter = if needAfter > 0 then math.clamp(intoAfter / needAfter, 0, 1) else 1,
+				rewards = rewards,
 			},
+			career = career,
 			earnings = earnings,
 		}
 		results[player] = payload

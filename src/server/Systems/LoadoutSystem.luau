@@ -310,20 +310,16 @@ function LoadoutSystem.equipGadget(player: Player, id: string): (boolean, string
 	if profile == nil then
 		return false, "Your profile is still loading."
 	end
-	for _, slot in GADGET_SLOTS do
-		if profile.equipped[slot] == id then
-			return true, nil -- already equipped
-		end
+	-- Armory EQUIP always puts the gadget in slot 4 (Gadget1, in hand on key 4), as the owner's spec says
+	-- ("After purchase, the button becomes Equip in Slot 4"). Whatever was in slot 4 moves to the Q chip.
+	local previous = profile.equipped.Gadget1 or defaultGadget("Gadget1")
+	if previous == id then
+		return true, nil -- already in slot 4
 	end
-	-- Slot 4 (Gadget1, the prepared gadget on the quickbar) first, so a new gadget is in hand on
-	-- key 4; Gadget2 (the small quick-use chip) only when Gadget1 already holds a bought gadget.
-	local target = "Gadget1"
-	local inSecond = profile.equipped.Gadget2
-	local inFirst = profile.equipped.Gadget1
-	if not (inFirst == nil or Progression.isFree(inFirst)) and (inSecond == nil or Progression.isFree(inSecond)) then
-		target = "Gadget2"
+	if previous and previous ~= "" then
+		selectGadget(player, "Gadget2", previous)
 	end
-	return selectGadget(player, target, id)
+	return selectGadget(player, "Gadget1", id)
 end
 
 local function onSelect(player: Player, slot: any, id: any)

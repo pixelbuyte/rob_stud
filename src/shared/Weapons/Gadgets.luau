@@ -2,7 +2,7 @@
 -- BLACKLINE gadgets: data for the two gadget slots. The server owns every use (GadgetSystem);
 -- clients only animate rigs and draw effects (GadgetController).
 -- Numbers come from the reference sheets (drone cooldown 30 s; decoy 8 s / 25 s / 25 studs;
--- ghost about 4 s / 25 s). The piloted drone gets a longer battery than the sheet's 12 s so there
+-- ghost about 4 s / 25 s; field medkit 25 HP over 2 s, one charge per life). The piloted drone gets a longer battery than the sheet's 12 s so there
 -- is time to fly and look around.
 --
 -- Slots: every player has Gadget1 and Gadget2. The server mirrors the equipped ids on the Player
@@ -55,6 +55,10 @@ export type Def = {
 	enemyTransparency: number?, -- how enemies see a cloaked player
 	friendlyTransparency: number?, -- how teammates (and bots' owner's team) see them
 	revealRange: number?, -- bots notice a cloaked enemy only this close
+	-- Field medkit (HealthSystem does the healing)
+	healAmount: number?, -- HP restored by one full use
+	healSeconds: number?, -- the heal runs over this long; damage interrupts it
+	charges: number?, -- charges per life (reset on every spawn)
 	-- Worn device (attached to the character while the ability runs)
 	mountPart: string?, -- character part the device is welded to
 	mountOffset: CFrame?, -- relative to that part
@@ -139,6 +143,22 @@ local defs: { [string]: Def } = {
 		proxySize = Vector3.new(0.6, 0.62, 0.27),
 		glowColor = Color3.fromRGB(47, 140, 255),
 	},
+	field_medkit = {
+		id = "field_medkit",
+		displayName = "Field Medkit",
+		short = "MEDKIT",
+		asset = "field_medkit",
+		icon = "medkit",
+		cooldown = 0, -- limited by charges, not by a clock
+		healAmount = 25,
+		healSeconds = 2,
+		charges = 1,
+		-- Held open at chest height while it heals (the Grip is the middle of the pouch's underside).
+		mountPart = "UpperTorso",
+		mountOffset = CFrame.new(0, -0.6, -0.78),
+		proxySize = Vector3.new(0.87, 0.69, 0.44),
+		glowColor = Color3.fromRGB(80, 230, 150),
+	},
 }
 
 -- Default gadget per slot when the server hasn't mirrored an equipped one.
@@ -164,6 +184,14 @@ Gadgets.GHOST_UNTIL = "GhostUntil"
 Gadgets.DECOY_TAG = "BlacklineDecoy"
 -- Name of a worn device model inside a character.
 Gadgets.DEVICE_PREFIX = "BlacklineGadget_"
+-- Field medkit attributes written by HealthSystem (server time). MedkitCharges is on the Player;
+-- the heal attributes are on the character.
+Gadgets.MEDKIT_ID = "field_medkit"
+Gadgets.MEDKIT_CHARGES = "MedkitCharges"
+Gadgets.HEAL_START = "HealStart"
+Gadgets.HEAL_UNTIL = "HealUntil" -- pulled back to the stop time when a heal ends early
+Gadgets.HEAL_AMOUNT = "HealAmount" -- whole HP actually restored by the current / last heal
+Gadgets.HEAL_BROKEN = "HealBroken" -- set when damage interrupted the heal
 
 function Gadgets.get(id: string): Def?
 	return defs[id]
@@ -181,6 +209,15 @@ function Gadgets.ids(): { string }
 	end
 	table.sort(out)
 	return out
+end
+
+-- Medkit charges left this life (0 when the attribute is missing or junk).
+function Gadgets.medkitCharges(player: Player): number
+	local value = player:GetAttribute(Gadgets.MEDKIT_CHARGES)
+	if typeof(value) == "number" and value == value and value > 0 and value < math.huge then
+		return math.floor(value)
+	end
+	return 0
 end
 
 -- Player attribute holding the server time when the gadget is ready again.

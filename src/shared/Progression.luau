@@ -14,13 +14,18 @@ local Powers = require(script.Parent.Weapons.Powers)
 
 local Progression = {}
 
--- XP curve -------------------------------------------------------------------------------------
--- Going from level L to L + 1 costs Base + Step * (L - 1) XP. With the reward formula below an
--- average match (a few kills, a win half the time) is worth ~450 XP, so level 2 takes about two
--- matches and later levels slow down gently.
+-- XP curve (docs/blackline/HEALTH_PROGRESSION_SPEC.md section 2) --------------------------------
+-- Everyone starts at Level 1. Going from level L to L + 1 costs PerLevel * L XP (L1 -> 2 = 250,
+-- L4 -> 5 = 1,000); leftover XP carries forward. The profile stores TOTAL XP and the level is
+-- derived from it, so carry-over is automatic. Level never changes max HP or regen.
+--
+-- Worked check (spec section 2): a win with 6 eliminations, 3 assists and 1 capture is
+--   100 (completion) + 100 (win) + 6 * 50 + 3 * 25 + 1 * 75 = 650 XP.
+-- Level 4 starts at xpForLevel(4) = 250 * (1 + 2 + 3) = 1,500 total XP, so "Level 4 at 420 / 1,000"
+-- is 1,920 total. 1,920 + 650 = 2,570. Level 5 starts at 250 * (1 + 2 + 3 + 4) = 2,500, Level 6 at
+-- 3,750, so the result is Level 5 with 2,570 - 2,500 = 70 / xpToNext(5) = 1,250. Matches the spec.
 Progression.Curve = {
-	Base = 600,
-	Step = 150,
+	PerLevel = 250,
 	MaxLevel = 100,
 }
 
@@ -31,14 +36,14 @@ function Progression.xpToNext(level: number): number
 	if l >= curve.MaxLevel then
 		return 0
 	end
-	return curve.Base + curve.Step * (l - 1)
+	return curve.PerLevel * l
 end
 
--- Total XP needed to reach `level` from zero (level 1 needs 0).
+-- Total XP needed to reach `level` from zero (level 1 needs 0): PerLevel * (1 + 2 + ... + (level - 1)).
 function Progression.xpForLevel(level: number): number
 	local curve = Progression.Curve
 	local n = math.clamp(math.floor(level), 1, curve.MaxLevel) - 1
-	return n * curve.Base + curve.Step * n * (n - 1) // 2
+	return curve.PerLevel * n * (n + 1) // 2
 end
 
 function Progression.levelFromXp(xp: number): number
@@ -61,20 +66,22 @@ function Progression.levelProgress(xp: number): (number, number, number)
 	return level, into, Progression.xpToNext(level)
 end
 
--- Match rewards --------------------------------------------------------------------------------
--- XP = Completion + PerKill * kills + PerCapture * captures + PerObjectiveSecond * objective
--- seconds + Win (on a win). Credits = XP // CreditsDivisor. The Max* caps only stop a broken
--- stat feed from minting a fortune; no real match gets near them.
+-- Match XP (HEALTH_PROGRESSION_SPEC.md section 2) --------------------------------------------------
+-- XP = Completion (finished the match) + Win (on a win) + PerKill * credited eliminations
+--      + PerAssist * credited assists + PerCapture * completed objective captures.
+-- XP only: Credits are the separate earnings table below (Progression.Payouts). The Max* caps
+-- only stop a broken stat feed from minting a fortune; no real match gets near them.
 Progression.Reward = {
 	Completion = 100,
+	Win = 100,
 	PerKill = 50,
-	PerCapture = 150,
-	PerObjectiveSecond = 2,
-	Win = 200,
-	CreditsDivisor = 10,
+	PerAssist = 25,
+	PerCapture = 75,
 	MaxKills = 200,
+	MaxAssists = 200,
 	MaxCaptures = 50,
-	MaxObjectiveSeconds = 1800,
+	MaxObjectiveSeconds = 1800, -- cap for the objective-time stat (no XP of its own)
+	MaxHealed = 100000, -- cap for the medkit-healing stat (no XP of its own)
 }
 
 -- Match earnings in Credits (EQUIPMENT_SPEC.md section 6), paid once per player per match by
@@ -91,8 +98,9 @@ Progression.Payouts = {
 
 export type RewardInput = {
 	kills: number,
+	assists: number?, -- defaults to 0
 	captures: number,
-	objectiveSeconds: number,
+	objectiveSeconds: number?, -- accepted for older callers; earns no XP
 	won: boolean,
 	completed: boolean?, -- defaults to true
 }
@@ -104,20 +112,85 @@ local function count(value: any, max: number): number
 	return math.min(math.floor(value), max)
 end
 
--- Returns (xp, credits) for one player's match.
-function Progression.reward(input: RewardInput): (number, number)
+-- Returns the XP for one player's match (see the Match XP table above).
+function Progression.reward(input: RewardInput): number
 	local r = Progression.Reward
 	local xp = 0
 	if input.completed ~= false then
 		xp += r.Completion
 	end
-	xp += r.PerKill * count(input.kills, r.MaxKills)
-	xp += r.PerCapture * count(input.captures, r.MaxCaptures)
-	xp += r.PerObjectiveSecond * count(input.objectiveSeconds, r.MaxObjectiveSeconds)
-	if input.won then
+	if input.won == true then
 		xp += r.Win
 	end
-	return xp, xp // r.CreditsDivisor
+	xp += r.PerKill * count(input.kills, r.MaxKills)
+	xp += r.PerAssist * count(input.assists, r.MaxAssists)
+	xp += r.PerCapture * count(input.captures, r.MaxCaptures)
+	return xp
+end
+
+-- Level rewards (HEALTH_PROGRESSION_SPEC.md section 2) ---------------------------------------------
+-- Cosmetic only. Each is an unlock id stored in the profile's `unlocks` set once the player reaches
+-- the level (DataService grants every reward at or below the current level, so a profile can never
+-- miss one). The art is a placeholder until it is modelled.
+export type LevelReward = { level: number, id: string, name: string }
+
+Progression.LevelRewards = {
+	{ level = 2, id = "banner_district09", name = "District 09 player banner" },
+	{ level = 5, id = "skin_field_medic_pouch", name = "Field Medic pouch skin" },
+	{ level = 10, id = "loadout_preset_2", name = "Second saved loadout preset" },
+	{ level = 15, id = "emblem_relay_animated", name = "Animated relay emblem" },
+	{ level = 20, id = "outfit_veteran_operator", name = "Veteran operator outfit" },
+} :: { LevelReward }
+
+-- The reward for an unlock id, or nil.
+function Progression.levelRewardById(id: string): LevelReward?
+	for _, reward in Progression.LevelRewards do
+		if reward.id == id then
+			return reward
+		end
+	end
+	return nil
+end
+
+-- Every reward a player at `level` has earned, lowest level first.
+function Progression.rewardsUpTo(level: number): { LevelReward }
+	local out: { LevelReward } = {}
+	if typeof(level) ~= "number" or level ~= level then
+		return out
+	end
+	for _, reward in Progression.LevelRewards do
+		if reward.level <= level then
+			table.insert(out, reward)
+		end
+	end
+	return out
+end
+
+-- Rewards reached by going from `levelBefore` to `levelAfter` (levels in (before, after]).
+function Progression.rewardsBetween(levelBefore: number, levelAfter: number): { LevelReward }
+	local out: { LevelReward } = {}
+	if typeof(levelBefore) ~= "number" or typeof(levelAfter) ~= "number" or levelBefore ~= levelBefore or levelAfter ~= levelAfter then
+		return out
+	end
+	for _, reward in Progression.LevelRewards do
+		if reward.level > levelBefore and reward.level <= levelAfter then
+			table.insert(out, reward)
+		end
+	end
+	return out
+end
+
+-- The next reward above `level`, or nil when every reward is unlocked.
+function Progression.nextReward(level: number): LevelReward?
+	if typeof(level) ~= "number" or level ~= level then
+		return Progression.LevelRewards[1]
+	end
+	for _, reward in Progression.LevelRewards do
+		if reward.level > level then
+			return reward
+		end
+	end
+	return nil
 end
 
 -- Armory catalog -------------------------------------------------------------------------------
@@ -267,6 +340,11 @@ local entries: { [string]: Entry } = {
 		"Press FIRE to clamp the charge on.",
 		"It arms and blows a hole through breakable cover.",
 	} },
+	field_medkit = { kind = "Gadget", slot = "Gadget", name = "Field Medkit", role = "Healing", rarity = "Common", icon = "medkit", price = 500, description = "Restore up to 25 HP over 2 seconds. Taking damage interrupts healing. One charge per life.", steps = {
+		"Equip it in slot 4: every life starts with 1 charge.",
+		"Hold slot 4 and press FIRE to heal up to 25 HP over 2 s.",
+		"Taking damage stops the heal and uses up the charge.",
+	} },
 	decoy_projector = { kind = "Gadget", slot = "Gadget", name = "Decoy Projector", role = "Deception", rarity = "Rare", icon = "decoy", price = 1200, description = "Projects a hologram of you that draws enemy attention and fire.", steps = {
 		"Equip it in slot 4 and aim where the decoy should stand.",
 		"Press FIRE: a hologram of you forms there.",
@@ -334,7 +412,7 @@ Progression.ShopOrder = {
 	"ar47_vandal", "r90_striker", "vx9_specter", "sg12_breaker", "dmr14_hunter", "sr7_longshot",
 	"titan12", "p9_sidekick", "m45_enforcer",
 	"shadow_tanto", "tactical_baton", "phantom_karambit", "raven_blade", "obsidian_blade", "crimson_fang", "frost_axe",
-	"recon_drone", "breach_charge", "decoy_projector", "ghost_module",
+	"recon_drone", "breach_charge", "field_medkit", "decoy_projector", "ghost_module",
 	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag",
 } :: { string }
 

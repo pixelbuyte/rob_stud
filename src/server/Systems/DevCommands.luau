@@ -23,6 +23,8 @@
 --   /cwkit [melee id]  owns + equips the test loadout sg12_breaker / p9_sidekick / shadow_tanto /
 --                      ghost_module (or another melee, e.g. frost_axe, tactical_baton)
 --   /cwcr [n]          adds n Credits (default 5000) to your profile
+--   /cwxp [n]          adds n XP (default 650); /cwxp level <L> [into] sets Level L with `into` XP
+--                      (e.g. /cwxp level 4 420 then /cwxp: Level 5 at 70 / 1,250, pouch skin unlocked)
 --   /cwring [glacial_slam|kinetic_pulse]  enemy dummies just inside, on and just outside the power's
 --                      ring from your current impact point, plus one inside the ring behind a wall
 --   /cwrecharge        clears every melee power cooldown and windup
@@ -58,6 +60,7 @@ local MeleeAbilitySystem = require(script.Parent.MeleeAbilitySystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local Registry = require(Shared.Weapons.Registry)
 local Powers = require(Shared.Weapons.Powers)
+local Progression = require(Shared.Progression)
 
 local DevCommands = {}
 
@@ -341,6 +344,39 @@ local handlers: { [string]: Handler } = {
 			return "Profile not loaded"
 		end
 		return string.format("+%d CR (Studio; saved to this account if Studio has DataStore API access)", amount)
+	end,
+	xp = function(player, args)
+		-- /cwxp [n]                 adds n XP (default 650, the spec's worked example)
+		-- /cwxp level <L> [into]    sets the profile to Level L with `into` XP inside it (e.g. 4 420)
+		local target = player or Players:GetPlayers()[1]
+		if target == nil then
+			return "No player"
+		end
+		local profile = DataService.get(target)
+		if profile == nil then
+			return "Profile not loaded"
+		end
+		local levelBefore = profile.level
+		local newXp: number
+		if string.lower(args[2] or "") == "level" then
+			local level = math.floor(tonumber(args[3] or "") or 0)
+			local into = math.floor(tonumber(args[4] or "") or 0)
+			if level < 1 or level > Progression.Curve.MaxLevel or into < 0 or into >= math.max(1, Progression.xpToNext(level)) then
+				return "Usage: /cwxp level <1..100> [xp inside the level]"
+			end
+			newXp = Progression.xpForLevel(level) + into
+		else
+			local amount = math.floor(tonumber(args[2] or "") or 650)
+			if amount <= 0 or amount > 1000000 then
+				return "Usage: /cwxp [1..1000000] | /cwxp level <L> [into]"
+			end
+			newXp = profile.xp + amount
+		end
+		DataService.update(target, function(data)
+			data.xp = newXp
+		end)
+		local level, into, need = Progression.levelProgress(profile.xp)
+		return string.format("XP %d: Level %d -> %d at %d / %d (unlocks: %s)", profile.xp, levelBefore, level, into, need, tostring(target:GetAttribute("Unlocks")))
 	end,
 	recharge = function()
 		MeleeAbilitySystem.reset()

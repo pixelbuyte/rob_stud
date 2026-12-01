@@ -163,6 +163,33 @@ local function firearm(s: FirearmSpec): RigData
 	return finish(s.id, s.kind, boxes, pivots, sockets, s.accent)
 end
 
+-- Field Medkit pouch, matching blackline/assets/gadgets/field_medkit/field_medkit.rig.json until
+-- the Gear lane's mesh is imported: Grip in the middle of the underside, the Flap (and the Glow
+-- cross riding on it) hinged along the back top edge, Core at the pouch centre, Back on the clip.
+local function medkit(): RigData
+	local olive: Vec = { 92, 99, 64 }
+	local oliveDark: Vec = { 62, 68, 48 }
+	local glow: Vec = { 80, 230, 150 }
+	local boxes: { Box } = {}
+	local function add(part: string, min: Vec, max: Vec, color: Vec, neon: boolean?)
+		table.insert(boxes, { part = part, min = min, max = max, color = color, neon = neon })
+	end
+	add("Body", { -0.42, -0.18, 0.01 }, { 0.42, 0.23, 0.62 }, olive)
+	add("Body", { -0.434, -0.19, 0.08 }, { -0.42, 0.2, 0.5 }, oliveDark) -- side straps
+	add("Body", { 0.42, -0.19, 0.08 }, { 0.434, 0.2, 0.5 }, oliveDark)
+	add("Flap", { -0.435, -0.211, 0.62 }, { 0.435, 0.18, 0.7 }, oliveDark) -- over the top
+	add("Flap", { -0.435, -0.211, 0.16 }, { 0.435, -0.18, 0.62 }, oliveDark) -- down the front
+	add("Glow", { -0.03, -0.225, 0.47 }, { 0.03, -0.211, 0.67 }, glow, true) -- the cross
+	add("Glow", { -0.085, -0.225, 0.54 }, { 0.085, -0.211, 0.6 }, glow, true)
+	local hinge: Vec = { 0, 0.165, 0.66 }
+	local sockets: { [string]: Vec } = {
+		Grip = { 0, 0, 0 },
+		Core = { 0, 0, 0.34 },
+		Back = { 0, 0.23, 0.27 },
+	}
+	return finish("field_medkit", "medkit", boxes, { Body = { 0, 0, 0 }, Flap = hinge, Glow = hinge }, sockets, glow)
+end
+
 type BladeSpec = {
 	id: string,
 	bladeLen: number,
@@ -337,6 +364,7 @@ local rigs: { [string]: RigData } = {
 		blade = GRAPHITE,
 		glow = VIOLET,
 	}),
+	field_medkit = medkit(),
 }
 
 local ProxyRigs = {}

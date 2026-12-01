@@ -39,6 +39,13 @@
 --
 -- Profile note: `rewarded` maps sessionKey -> the server time it was awarded (FLOW_SPEC shows
 -- `true`); the time lets RewardSystem keep only the newest entries. Check it with `~= nil`.
+--
+-- Levels and career (HEALTH_PROGRESSION_SPEC.md sections 2 and 3): `unlocks` is a set of level
+-- reward ids; every reward at or below the profile's level is granted on load and after every
+-- update, so the set can never miss one. `stats` holds the career totals (matches, wins, kills =
+-- eliminations, deaths, assists, captures, medkitHealed). Fields missing from older profiles
+-- default to 0 / empty. Mirrored as attributes too: Unlocks (comma list, sorted) and
+-- Career_<Matches|Wins|Eliminations|Deaths|Assists|Captures|MedkitHealed> (the HQ Career screen).
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -50,7 +57,16 @@ local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local Signal = require(Shared.Util.Signal)
 
-export type Stats = { kills: number, deaths: number, captures: number, matches: number, wins: number }
+-- Career totals. `kills` is the career eliminations count (the name LeaderboardService reads).
+export type Stats = {
+	kills: number,
+	deaths: number,
+	assists: number,
+	captures: number,
+	matches: number,
+	wins: number,
+	medkitHealed: number, -- lifetime HP restored by the Field Medkit
+}
 
 export type Profile = {
 	version: number,
@@ -58,6 +74,7 @@ export type Profile = {
 	level: number,
 	credits: number,
 	owned: { [string]: boolean },
+	unlocks: { [string]: boolean }, -- level reward ids (Progression.LevelRewards)
 	equipped: { [string]: string },
 	settings: { [string]: number | boolean },
 	dailyClaimedAt: number,
@@ -155,6 +172,10 @@ local function freeOwned(): { [string]: boolean }
 	return owned
 end
 
+local function defaultStats(): Stats
+	return { kills = 0, deaths = 0, assists = 0, captures = 0, matches = 0, wins = 0, medkitHealed = 0 }
+end
+
 local function defaultProfile(): Profile
 	return {
 		version = PROFILE_VERSION,
@@ -162,13 +183,21 @@ local function defaultProfile(): Profile
 		level = 1,
 		credits = Progression.StartingCredits,
 		owned = freeOwned(),
+		unlocks = {},
 		equipped = table.clone(Progression.DefaultEquipped),
 		settings = defaultSettings(),
 		dailyClaimedAt = 0,
 		dailyStreak = 0,
 		rewarded = {},
-		stats = { kills = 0, deaths = 0, captures = 0, matches = 0, wins = 0 },
+		stats = defaultStats(),
 	}
+end
+
+-- Grants every level reward at or below the profile's level (never removes one).
+local function syncUnlocks(profile: Profile)
+	for _, reward in Progression.rewardsUpTo(profile.level) do
+		profile.unlocks[reward.id] = true
+	end
 end
 
 -- Builds a clean profile from whatever the DataStore returned: missing or mistyped fields get
@@ -255,11 +284,23 @@ local function reconcile(raw: any): Profile
 		profile.stats = {
 			kills = wholeNumber(s.kills, 0, 0, 1e9),
 			deaths = wholeNumber(s.deaths, 0, 0, 1e9),
+			assists = wholeNumber(s.assists, 0, 0, 1e9),
 			captures = wholeNumber(s.captures, 0, 0, 1e9),
 			matches = wholeNumber(s.matches, 0, 0, 1e9),
 			wins = wholeNumber(s.wins, 0, 0, 1e9),
+			medkitHealed = wholeNumber(s.medkitHealed, 0, 0, 1e12),
 		}
 	end
+
+	-- Level reward unlocks: only known ids are kept; anything earned by level is (re)granted.
+	if typeof(raw.unlocks) == "table" then
+		for id, value in raw.unlocks do
+			if typeof(id) == "string" and value == true and Progression.levelRewardById(id) ~= nil then
+				profile.unlocks[id] = true
+			end
+		end
+	end
+	syncUnlocks(profile)
 	return profile
 end
 
@@ -271,6 +312,7 @@ local function snapshot(profile: Profile): { [string]: any }
 		level = profile.level,
 		credits = profile.credits,
 		owned = table.clone(profile.owned),
+		unlocks = table.clone(profile.unlocks),
 		equipped = table.clone(profile.equipped),
 		settings = table.clone(profile.settings),
 		dailyClaimedAt = profile.dailyClaimedAt,
@@ -319,6 +361,23 @@ local function mirror(player: Player, profile: Profile)
 	for name, value in profile.settings do
 		player:SetAttribute("Setting_" .. name, value)
 	end
+	-- Level rewards and career totals (HQ Career screen, results screen).
+	local unlockList: { string } = {}
+	for id, value in profile.unlocks do
+		if value == true then
+			table.insert(unlockList, id)
+		end
+	end
+	table.sort(unlockList)
+	player:SetAttribute("Unlocks", table.concat(unlockList, ","))
+	local s = profile.stats
+	player:SetAttribute("Career_Matches", s.matches)
+	player:SetAttribute("Career_Wins", s.wins)
+	player:SetAttribute("Career_Eliminations", s.kills)
+	player:SetAttribute("Career_Deaths", s.deaths)
+	player:SetAttribute("Career_Assists", s.assists)
+	player:SetAttribute("Career_Captures", s.captures)
+	player:SetAttribute("Career_MedkitHealed", s.medkitHealed)
 end
 
 -- Saving -----------------------------------------------------------------------------------------
@@ -539,6 +598,7 @@ function DataService.update(player: Player, fn: (Profile) -> ()): boolean
 	profile.credits = math.max(0, math.floor(profile.credits))
 	profile.xp = math.max(0, math.floor(profile.xp))
 	profile.level = Progression.levelFromXp(profile.xp)
+	syncUnlocks(profile)
 	mirror(player, profile)
 	record.dirty = true
 	scheduleSave(player, record)
