@@ -1,0 +1,630 @@
+{
+ "_meta": {
+  "file": "water_config.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "sea": {
+  "name": "Frontier Sound (open sea) and Aster Bay",
+  "surface_m": 0.0,
+  "swimmable": true,
+  "coastline": [
+   [
+    -4000,
+    -1700
+   ],
+   [
+    -3700,
+    -1850
+   ],
+   [
+    -3300,
+    -2050
+   ],
+   [
+    -2900,
+    -2250
+   ],
+   [
+    -2500,
+    -2350
+   ],
+   [
+    -2100,
+    -2450
+   ],
+   [
+    -1700,
+    -2550
+   ],
+   [
+    -1350,
+    -2700
+   ],
+   [
+    -1180,
+    -2980
+   ],
+   [
+    -1000,
+    -2760
+   ],
+   [
+    -930,
+    -2350
+   ],
+   [
+    -960,
+    -1980
+   ],
+   [
+    -880,
+    -1720
+   ],
+   [
+    -600,
+    -1610
+   ],
+   [
+    -200,
+    -1575
+   ],
+   [
+    300,
+    -1590
+   ],
+   [
+    700,
+    -1640
+   ],
+   [
+    960,
+    -1810
+   ],
+   [
+    1010,
+    -2150
+   ],
+   [
+    960,
+    -2550
+   ],
+   [
+    1060,
+    -2900
+   ],
+   [
+    1350,
+    -3060
+   ],
+   [
+    1800,
+    -3170
+   ],
+   [
+    2350,
+    -3230
+   ],
+   [
+    2620,
+    -3520
+   ],
+   [
+    3000,
+    -3650
+   ],
+   [
+    3500,
+    -3700
+   ],
+   [
+    4000,
+    -3640
+   ]
+  ],
+  "polygon": [
+   [
+    -4000,
+    -1700
+   ],
+   [
+    -3700,
+    -1850
+   ],
+   [
+    -3300,
+    -2050
+   ],
+   [
+    -2900,
+    -2250
+   ],
+   [
+    -2500,
+    -2350
+   ],
+   [
+    -2100,
+    -2450
+   ],
+   [
+    -1700,
+    -2550
+   ],
+   [
+    -1350,
+    -2700
+   ],
+   [
+    -1180,
+    -2980
+   ],
+   [
+    -1000,
+    -2760
+   ],
+   [
+    -930,
+    -2350
+   ],
+   [
+    -960,
+    -1980
+   ],
+   [
+    -880,
+    -1720
+   ],
+   [
+    -600,
+    -1610
+   ],
+   [
+    -200,
+    -1575
+   ],
+   [
+    300,
+    -1590
+   ],
+   [
+    700,
+    -1640
+   ],
+   [
+    960,
+    -1810
+   ],
+   [
+    1010,
+    -2150
+   ],
+   [
+    960,
+    -2550
+   ],
+   [
+    1060,
+    -2900
+   ],
+   [
+    1350,
+    -3060
+   ],
+   [
+    1800,
+    -3170
+   ],
+   [
+    2350,
+    -3230
+   ],
+   [
+    2620,
+    -3520
+   ],
+   [
+    3000,
+    -3650
+   ],
+   [
+    3500,
+    -3700
+   ],
+   [
+    4000,
+    -3640
+   ],
+   [
+    4000,
+    -4000
+   ],
+   [
+    -4000,
+    -4000
+   ]
+  ],
+  "notes": "Sea lies south of the coastline; Aster Bay is the inlet between Point Lumen (-1180,-2980) and the container terminal (1060,-2900). Roblox: terrain water or a water mesh plane; see 15_GAME_ENGINE."
+ },
+ "islands": [
+  {
+   "id": "ISL_KESTREL",
+   "name": "Kestrel Island",
+   "district": "D13",
+   "polygon": [
+    [
+     -950,
+     -3250
+    ],
+    [
+     -700,
+     -3130
+    ],
+    [
+     -350,
+     -3150
+    ],
+    [
+     -60,
+     -3320
+    ],
+    [
+     0,
+     -3600
+    ],
+    [
+     -200,
+     -3880
+    ],
+    [
+     -550,
+     -3950
+    ],
+    [
+     -850,
+     -3800
+    ],
+    [
+     -1000,
+     -3520
+    ]
+   ],
+   "max_elevation_m": 45
+  }
+ ],
+ "lakes": [
+  {
+   "id": "LAKE_HALDEN",
+   "name": "Halden Reservoir",
+   "polygon": [
+    [
+     -1300,
+     2950
+    ],
+    [
+     -1050,
+     2650
+    ],
+    [
+     -500,
+     2600
+    ],
+    [
+     200,
+     2600
+    ],
+    [
+     520,
+     2750
+    ],
+    [
+     560,
+     3150
+    ],
+    [
+     420,
+     3500
+    ],
+    [
+     0,
+     3620
+    ],
+    [
+     -600,
+     3600
+    ],
+    [
+     -1100,
+     3400
+    ]
+   ],
+   "surface_m": 285.0,
+   "max_depth_m": 45.0,
+   "swimmable": true,
+   "underwater_poi": [
+    "UW_DROWNED_CHAPEL"
+   ],
+   "notes": "Held by Halden Dam (D19). Drowned old village chapel on the bed at (-300, 3000), depth 30 m."
+  }
+ ],
+ "rivers": [
+  {
+   "id": "RIV_CORRAN",
+   "name": "Corran River",
+   "width_m": 40,
+   "depth_m": 4.0,
+   "bank_height_m": 2.5,
+   "bank_blend_m": 60,
+   "flow": "north->south",
+   "swimmable": true,
+   "path": [
+    [
+     -100,
+     2520,
+     195
+    ],
+    [
+     -250,
+     2250,
+     170
+    ],
+    [
+     -500,
+     1900,
+     140
+    ],
+    [
+     -700,
+     1550,
+     105
+    ],
+    [
+     -820,
+     1200,
+     70
+    ],
+    [
+     -900,
+     900,
+     45
+    ],
+    [
+     -960,
+     500,
+     30
+    ],
+    [
+     -980,
+     100,
+     20
+    ],
+    [
+     -940,
+     -300,
+     12
+    ],
+    [
+     -910,
+     -700,
+     7
+    ],
+    [
+     -960,
+     -1100,
+     4
+    ],
+    [
+     -920,
+     -1450,
+     2
+    ],
+    [
+     -870,
+     -1700,
+     0
+    ]
+   ],
+   "notes": "path = [x, y, water_surface_m]. Gorge between the dam and Corran Heights, embanked stone quays through Old Town, estuary into Aster Bay."
+  },
+  {
+   "id": "RIV_BRACKWATER",
+   "name": "Brackwater Channel",
+   "width_m": 30,
+   "depth_m": 3.0,
+   "bank_height_m": 1.0,
+   "bank_blend_m": 40,
+   "flow": "north-east->south-west",
+   "swimmable": true,
+   "path": [
+    [
+     -940,
+     -1150,
+     4
+    ],
+    [
+     -1200,
+     -1500,
+     3
+    ],
+    [
+     -1450,
+     -1850,
+     2
+    ],
+    [
+     -1600,
+     -2200,
+     1
+    ],
+    [
+     -1680,
+     -2540,
+     0
+    ]
+   ],
+   "notes": "Old distributary; the levee breach that flooded Brackwater (D29) starts at (-1300, -1650)."
+  },
+  {
+   "id": "RIV_VARR_CREEK",
+   "name": "Varr Creek",
+   "width_m": 12,
+   "depth_m": 1.5,
+   "bank_height_m": 1.5,
+   "bank_blend_m": 25,
+   "flow": "west->east",
+   "swimmable": false,
+   "path": [
+    [
+     -2600,
+     3300,
+     700
+    ],
+    [
+     -2200,
+     3050,
+     520
+    ],
+    [
+     -1800,
+     2900,
+     380
+    ],
+    [
+     -1400,
+     2950,
+     290
+    ],
+    [
+     -1280,
+     3000,
+     285
+    ]
+   ],
+   "notes": "Mountain stream into the reservoir; Varr Falls (42 m drop) at (-1800, 2900)."
+  },
+  {
+   "id": "CANAL_HALDEN",
+   "name": "Halden Irrigation Canal",
+   "width_m": 8,
+   "depth_m": 2.0,
+   "bank_height_m": 0.8,
+   "bank_blend_m": 10,
+   "flow": "west->east",
+   "swimmable": true,
+   "lined": "concrete",
+   "path": [
+    [
+     300,
+     2400,
+     200
+    ],
+    [
+     1500,
+     2100,
+     175
+    ],
+    [
+     2500,
+     1900,
+     152
+    ],
+    [
+     3600,
+     1900,
+     140
+    ]
+   ],
+   "notes": "Concrete canal from the dam tailrace to Corran Fields; lock gate + sluice interaction at (1500, 2100)."
+  }
+ ],
+ "flood_zones": [
+  {
+   "id": "FLOOD_BRACKWATER",
+   "district": "D29",
+   "water_surface_m": 1.6,
+   "polygon": [
+    [
+     -1900,
+     -1550
+    ],
+    [
+     -1250,
+     -1550
+    ],
+    [
+     -1150,
+     -2100
+    ],
+    [
+     -1450,
+     -2450
+    ],
+    [
+     -1900,
+     -2400
+    ]
+   ],
+   "street_depth_m": 0.6,
+   "notes": "Knee-deep streets (wading, slows movement), deeper basements (swim), roofs as islands. Ground floors partly submerged."
+  }
+ ],
+ "waterfalls": [
+  {
+   "id": "WF_VARR_FALLS",
+   "pos": [
+    -1800,
+    2900
+   ],
+   "top_m": 422,
+   "bottom_m": 380,
+   "width_m": 14
+  },
+  {
+   "id": "WF_DAM_SPILLWAY",
+   "pos": [
+    -100,
+    2545
+   ],
+   "top_m": 288,
+   "bottom_m": 195,
+   "width_m": 60,
+   "notes": "Spillway chute; flow animated (texture scroll / beams), gates operable."
+  }
+ ],
+ "swimming": {
+  "default": "All sea, bay, reservoir, rivers and flooded basements are swimmable. Diving allowed in sea <= 30 m, reservoir and the flooded metro spur (UG)."
+ },
+ "underwater_pois": [
+  {
+   "id": "UW_DROWNED_CHAPEL",
+   "pos": [
+    -300,
+    3000,
+    255
+   ],
+   "in": "LAKE_HALDEN"
+  },
+  {
+   "id": "UW_SUNKEN_FERRY",
+   "pos": [
+    200,
+    -2400,
+    -18
+   ],
+   "in": "Aster Bay"
+  },
+  {
+   "id": "UW_BAY_BRIDGE_PIER_CACHE",
+   "pos": [
+    30,
+    -2830,
+    -24
+   ],
+   "in": "Aster Bay"
+  }
+ ]
+}

@@ -1,0 +1,225 @@
+{
+ "_meta": {
+  "file": "world_coordinates.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "conversion": {
+  "to_roblox": "X = x*3.57; Y = z*3.57; Z = -y*3.57",
+  "from_roblox": "x = X/3.57; y = -Z/3.57; z = Y/3.57",
+  "blender": "1 BU = 1 m, X east, Y north, Z up (no conversion inside Blender)",
+  "gltf_export": "Exporter writes Y-up; the export script scales by 3.57 so GLB units are studs"
+ },
+ "survey_benchmarks": [
+  {
+   "name": "Origin marker, Union Plaza north edge",
+   "m": [
+    0,
+    0,
+    18
+   ],
+   "studs": [
+    0.0,
+    64.26,
+    0.0
+   ]
+  },
+  {
+   "name": "Titan Spire base",
+   "m": [
+    120,
+    -150,
+    18
+   ],
+   "studs": [
+    428.4,
+    64.26,
+    535.5
+   ]
+  },
+  {
+   "name": "Union Central Station clock",
+   "m": [
+    0,
+    1250,
+    42
+   ],
+   "studs": [
+    0.0,
+    149.94,
+    -4462.5
+   ]
+  },
+  {
+   "name": "Halden Dam crest centre",
+   "m": [
+    -100,
+    2560,
+    292
+   ],
+   "studs": [
+    -357.0,
+    1042.44,
+    -9139.2
+   ]
+  },
+  {
+   "name": "Mount Varr summit",
+   "m": [
+    -2900,
+    3500,
+    1180
+   ],
+   "studs": [
+    -10353.0,
+    4212.6,
+    -12495.0
+   ]
+  },
+  {
+   "name": "Frontier Intl control tower",
+   "m": [
+    3000,
+    -2250,
+    6
+   ],
+   "studs": [
+    10710.0,
+    21.42,
+    8032.5
+   ]
+  },
+  {
+   "name": "Kestrel Island lighthouse jetty",
+   "m": [
+    -950,
+    -3250,
+    2
+   ],
+   "studs": [
+    -3391.5,
+    7.14,
+    11602.5
+   ]
+  },
+  {
+   "name": "Point Lumen lighthouse",
+   "m": [
+    -1180,
+    -2950,
+    14
+   ],
+   "studs": [
+    -4212.6,
+    49.98,
+    10531.5
+   ]
+  },
+  {
+   "name": "Ashfall water tower",
+   "m": [
+    3620,
+    -300,
+    198
+   ],
+   "studs": [
+    12923.4,
+    706.86,
+    1071.0
+   ]
+  },
+  {
+   "name": "Redcut Quarry rim office",
+   "m": [
+    3000,
+    3100,
+    300
+   ],
+   "studs": [
+    10710.0,
+    1071.0,
+    -11067.0
+   ]
+  },
+  {
+   "name": "Halden Village chapel",
+   "m": [
+    1050,
+    3250,
+    372
+   ],
+   "studs": [
+    3748.5,
+    1328.04,
+    -11602.5
+   ]
+  },
+  {
+   "name": "Titan Arena centre spot",
+   "m": [
+    -1650,
+    -1100,
+    8
+   ],
+   "studs": [
+    -5890.5,
+    28.56,
+    3927.0
+   ]
+  }
+ ],
+ "corners": [
+  {
+   "corner": "NW",
+   "m": [
+    -4000,
+    4000
+   ],
+   "studs_xz": [
+    -14280.0,
+    -14280.0
+   ],
+   "distance_from_origin_studs": 20195
+  },
+  {
+   "corner": "NE",
+   "m": [
+    4000,
+    4000
+   ],
+   "studs_xz": [
+    14280.0,
+    -14280.0
+   ],
+   "distance_from_origin_studs": 20195
+  },
+  {
+   "corner": "SE",
+   "m": [
+    4000,
+    -4000
+   ],
+   "studs_xz": [
+    14280.0,
+    14280.0
+   ],
+   "distance_from_origin_studs": 20195
+  },
+  {
+   "corner": "SW",
+   "m": [
+    -4000,
+    -4000
+   ],
+   "studs_xz": [
+    -14280.0,
+    14280.0
+   ],
+   "distance_from_origin_studs": 20195
+  }
+ ]
+}

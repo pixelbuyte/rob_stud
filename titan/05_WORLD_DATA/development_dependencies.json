@@ -1,0 +1,292 @@
+{
+ "_meta": {
+  "file": "development_dependencies.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres unless *_studs",
+  "canonical": true,
+  "generator": "tools/bootstrap_registries.py (one-shot)"
+ },
+ "tools": [
+  {
+   "name": "Blender",
+   "version": "5.2 (installed: C:/Program Files/Blender Foundation/Blender 5.2/blender.exe)",
+   "use": "all 3D construction, headless scripts"
+  },
+  {
+   "name": "Blender bundled Python",
+   "version": "ships with Blender 5.2",
+   "use": "bpy/bmesh scripts; titan_lib is stdlib-only"
+  },
+  {
+   "name": "Python (host)",
+   "version": "3.14 via the py launcher (no numpy/matplotlib installed)",
+   "use": "05_WORLD_DATA/tools/*.py"
+  },
+  {
+   "name": "Node.js",
+   "version": "26.1",
+   "use": "BLACKLINE tools/studio/*.mjs (sync, MCP, kit proxies, glb-bounds)"
+  },
+  {
+   "name": "Roblox Studio + Studio MCP",
+   "version": "current",
+   "use": "import, tests (main session only)"
+  },
+  {
+   "name": "Microsoft Edge (headless)",
+   "version": "system",
+   "use": "SVG -> PNG map renders (optional)"
+  },
+  {
+   "name": "Higgsfield MCP",
+   "version": "connected",
+   "use": "concept images (budget < 50 credits total)"
+  }
+ ],
+ "phases": [
+  {
+   "phase": 1,
+   "name": "Project initialization and file structure",
+   "depends": [],
+   "milestone": "A"
+  },
+  {
+   "phase": 2,
+   "name": "Terrain, mountains, rivers, coastlines, water",
+   "depends": [
+    1
+   ],
+   "milestone": "B"
+  },
+  {
+   "phase": 3,
+   "name": "World boundaries, districts, geographic layout",
+   "depends": [
+    1
+   ],
+   "milestone": "B"
+  },
+  {
+   "phase": 4,
+   "name": "Roads, highways, bridges, transport",
+   "depends": [
+    2,
+    3
+   ],
+   "milestone": "B"
+  },
+  {
+   "phase": 5,
+   "name": "Large-scale architectural blockout",
+   "depends": [
+    3,
+    4
+   ],
+   "milestone": "F"
+  },
+  {
+   "phase": 6,
+   "name": "Playable prototype district (VD-01 then Milestone D)",
+   "depends": [
+    2,
+    4,
+    7,
+    8
+   ],
+   "milestone": "C/D"
+  },
+  {
+   "phase": 7,
+   "name": "Modular building generation",
+   "depends": [
+    1
+   ],
+   "milestone": "C/E"
+  },
+  {
+   "phase": 8,
+   "name": "Interior construction",
+   "depends": [
+    7
+   ],
+   "milestone": "C/E"
+  },
+  {
+   "phase": 9,
+   "name": "Underground environments",
+   "depends": [
+    4,
+    7
+   ],
+   "milestone": "G"
+  },
+  {
+   "phase": 10,
+   "name": "Vehicles, transport assets, props",
+   "depends": [
+    1
+   ],
+   "milestone": "E"
+  },
+  {
+   "phase": 11,
+   "name": "Materials, textures, environmental detail",
+   "depends": [
+    7
+   ],
+   "milestone": "E"
+  },
+  {
+   "phase": 12,
+   "name": "Vegetation and natural environments",
+   "depends": [
+    2
+   ],
+   "milestone": "E/G"
+  },
+  {
+   "phase": 13,
+   "name": "Animation and interactive-object preparation",
+   "depends": [
+    7,
+    10
+   ],
+   "milestone": "E"
+  },
+  {
+   "phase": 14,
+   "name": "Lighting, atmosphere, presentation",
+   "depends": [
+    6
+   ],
+   "milestone": "H"
+  },
+  {
+   "phase": 15,
+   "name": "Optimization, collision, LOD",
+   "depends": [
+    7,
+    12
+   ],
+   "milestone": "C onwards"
+  },
+  {
+   "phase": 16,
+   "name": "Roblox export and functionality integration",
+   "depends": [
+    15
+   ],
+   "milestone": "C/H"
+  },
+  {
+   "phase": 17,
+   "name": "Validation, testing, final assembly",
+   "depends": [
+    16
+   ],
+   "milestone": "I"
+  }
+ ],
+ "scripts": [
+  {
+   "file": "00_initialize_project.py",
+   "phase": 1
+  },
+  {
+   "file": "01_validate_environment.py",
+   "phase": 1
+  },
+  {
+   "file": "02_generate_terrain.py",
+   "phase": 2
+  },
+  {
+   "file": "03_generate_water.py",
+   "phase": 2
+  },
+  {
+   "file": "04_generate_districts.py",
+   "phase": 3
+  },
+  {
+   "file": "05_generate_roads.py",
+   "phase": 4
+  },
+  {
+   "file": "06_generate_bridges.py",
+   "phase": 4
+  },
+  {
+   "file": "07_generate_buildings.py",
+   "phase": 7
+  },
+  {
+   "file": "08_generate_interiors.py",
+   "phase": 8
+  },
+  {
+   "file": "09_generate_underground.py",
+   "phase": 9
+  },
+  {
+   "file": "10_generate_vegetation.py",
+   "phase": 12
+  },
+  {
+   "file": "11_generate_props.py",
+   "phase": 10
+  },
+  {
+   "file": "12_generate_vehicles.py",
+   "phase": 10
+  },
+  {
+   "file": "13_generate_materials.py",
+   "phase": 11
+  },
+  {
+   "file": "14_prepare_interactions.py",
+   "phase": 13
+  },
+  {
+   "file": "15_prepare_animations.py",
+   "phase": 13
+  },
+  {
+   "file": "16_generate_collision.py",
+   "phase": 15
+  },
+  {
+   "file": "17_generate_lods.py",
+   "phase": 15
+  },
+  {
+   "file": "18_setup_lighting.py",
+   "phase": 14
+  },
+  {
+   "file": "19_validate_world.py",
+   "phase": 17
+  },
+  {
+   "file": "20_render_previews.py",
+   "phase": 17
+  },
+  {
+   "file": "21_export_world.py",
+   "phase": 16
+  }
+ ],
+ "milestones": {
+  "A": "Research foundation",
+  "B": "World blueprint",
+  "C": "Technical prototype (VD-01)",
+  "D": "Complete prototype district",
+  "E": "Modular production library",
+  "F": "Full-world blockout",
+  "G": "Progressive district completion",
+  "H": "Roblox integration",
+  "I": "Optimization and polish"
+ }
+}

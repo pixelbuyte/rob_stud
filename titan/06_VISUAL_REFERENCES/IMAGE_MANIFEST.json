@@ -1,0 +1,668 @@
+{
+ "budget_cap": 50,
+ "balance_before": 225.22,
+ "balance_after": 192.72,
+ "spent": 32.5,
+ "images": [
+  {
+   "n": 1,
+   "file": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_AI_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "1:1"
+   },
+   "reference_media": [
+    "72485cca-be7c-435e-811c-177bf1b22e3d (00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001_crop.png)"
+   ],
+   "prompt_ref": "image_prompts.json images n=1",
+   "cost_credits": 2.0,
+   "job_id": "b646fa99-557a-4d8c-910b-78262728df18",
+   "generated": "2026-12-01",
+   "bytes": 7387717,
+   "review": "REJECTED (labels) / kept as style reference",
+   "review_notes": "Geography follows the reference, but many labels are misplaced (Old Town east of downtown, Halden Village NW, Wonderpier/Sunreach/Union Station SE, duplicate Galleria/Redcut). Do NOT use its labels. Use TITAN_WORLD_MASTER_LABELLED_001 or TITAN_WORLD_MASTER_CODE_001."
+  },
+  {
+   "n": 2,
+   "file": "06_VISUAL_REFERENCES/01_SATELLITE_MAPS/TITAN_WORLD_SATELLITE_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "1:1"
+   },
+   "reference_media": [
+    "72485cca-be7c-435e-811c-177bf1b22e3d (00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001_crop.png)"
+   ],
+   "prompt_ref": "image_prompts.json images n=2",
+   "cost_credits": 2.0,
+   "job_id": "c6a78379-dd2a-4f35-b5d0-7c9dbec26170",
+   "generated": "2026-12-01",
+   "bytes": 8931252,
+   "review": "ACCEPTED",
+   "review_notes": "Geography matches the code reference (bay, island, causeway, bridge, river, reservoir, dam, quarry NE, fields, desert E, runway SE, ring road). Deviations: Helix Campus (D26) drawn as a logistics park; Ironworks (D07) sparse; runway ~150 m north of data. Base image for TITAN_WORLD_MASTER_LABELLED_001."
+  },
+  {
+   "n": 3,
+   "file": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_AERIAL_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [
+    "72485cca-be7c-435e-811c-177bf1b22e3d (00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001_crop.png)"
+   ],
+   "prompt_ref": "image_prompts.json images n=3",
+   "cost_credits": 2.0,
+   "job_id": "2c7fe235-8244-4564-8a7a-5ecba092faa4",
+   "generated": "2026-12-01",
+   "bytes": 6853435,
+   "review": "ACCEPTED (mood)",
+   "review_notes": "Strong cinematic overview. Deviations: farmland shown west (data: north-east), sea shown beyond the northern mountains (data: land), container quay inside the bay. Needle tower silhouette resembles a real tower: model an original crown/taper."
+  },
+  {
+   "n": 4,
+   "file": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D01_DOWNTOWN_AERIAL_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [
+    "72485cca-be7c-435e-811c-177bf1b22e3d (00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001_crop.png)"
+   ],
+   "prompt_ref": "image_prompts.json images n=4",
+   "cost_credits": 2.0,
+   "job_id": "24f038a8-8e6d-4ca5-926f-ce6ac45c58a1",
+   "generated": "2026-12-01",
+   "bytes": 9129893,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "Sail-shaped hotel and needle tower resemble real-world landmarks: use for mood/composition only; Aster Crown Hotel and Titan Spire must be original designs."
+  },
+  {
+   "n": 5,
+   "file": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D07_D09_D10_INDUSTRIAL_COAST_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [
+    "72485cca-be7c-435e-811c-177bf1b22e3d (00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001_crop.png)"
+   ],
+   "prompt_ref": "image_prompts.json images n=5",
+   "cost_credits": 2.0,
+   "job_id": "e579ed6c-5048-4579-a788-a14d99ec081f",
+   "generated": "2026-12-01",
+   "bytes": 8635780,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 6,
+   "file": "06_VISUAL_REFERENCES/09_UNDERGROUND/TITAN_UNDERGROUND_CUTAWAY_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=6",
+   "cost_credits": 2.0,
+   "job_id": "f9f9b4a3-b9e1-4cf4-b799-aac9d553371b",
+   "generated": "2026-12-01",
+   "bytes": 6854856,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "Labels match the brief (B1 concourse, B2 parking/service, B3 red+green, B4 blue, culvert). Depths authoritative in underground_network.json."
+  },
+  {
+   "n": 7,
+   "file": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_ISOMETRIC_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [
+    "72485cca-be7c-435e-811c-177bf1b22e3d (00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001_crop.png)"
+   ],
+   "prompt_ref": "image_prompts.json images n=7",
+   "cost_credits": 2.0,
+   "job_id": "d42ca3de-f709-49fd-9c99-c131b6d11fa7",
+   "generated": "2026-12-01",
+   "bytes": 7168368,
+   "review": "ACCEPTED (mood + relief)",
+   "review_notes": "Relief layout matches (peaks NW, dam/reservoir N, escarpment + quarry E/NE, bay, island). Downtown needle resembles a real-world observation tower: do not copy; Titan Spire design is original (see WORLD_DESIGN_BIBLE)."
+  },
+  {
+   "n": 8,
+   "file": "06_VISUAL_REFERENCES/04_ARCHITECTURE/TITAN_STYLE_GUIDE_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=8",
+   "cost_credits": 2.0,
+   "job_id": "5abfd700-e96d-4f38-93e4-509b422c094b",
+   "generated": "2026-12-01",
+   "bytes": 6522437,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "Eight regional columns with swatches; hex codes in the image are illustrative; district_manifest palettes are authoritative."
+  },
+  {
+   "n": 9,
+   "file": "06_VISUAL_REFERENCES/12_MODULAR_ASSETS/TITAN_ASSET_OLDTOWN_KIT_PRODUCTION_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=9",
+   "cost_credits": 2.0,
+   "job_id": "84585f24-cd6d-4e1d-82e7-ccddd85185fa",
+   "generated": "2026-12-01",
+   "bytes": 5502198,
+   "review": "ACCEPTED",
+   "review_notes": "Usable 8-stage kit sheet. Panel 1 dimension labels are swapped (floor/wall); authoritative sizes are in asset_registry.json."
+  },
+  {
+   "n": 10,
+   "file": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D03_VD01_OLDTOWN_AERIAL_001.png",
+   "requested_model": "nano_banana_pro",
+   "reported_backend": "nano_banana_2",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=10",
+   "cost_credits": 2.0,
+   "job_id": "69b8015f-111a-4f66-a6ed-5809b703db01",
+   "generated": "2026-12-01",
+   "bytes": 9439886,
+   "review": "ACCEPTED",
+   "review_notes": "Excellent VD-01 target look: river with quay walls, 3-arch bridge, clock hall on square, two metro canopies, covered market, rowhouses with roof terraces, warehouses on the far bank. Layout is illustrative; VD01_clock_hall_quarter.json positions win."
+  },
+  {
+   "n": 11,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D01_STREET_GAMEPLAY_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=11",
+   "cost_credits": 0.5,
+   "job_id": "6d06fa08-8116-4a6b-93ba-ffa7dc4258c6",
+   "generated": "2026-12-01",
+   "bytes": 8038625,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 12,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D03_LANE_GAMEPLAY_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=12",
+   "cost_credits": 0.5,
+   "job_id": "0bc0d50b-95c9-49e0-b99e-ea6b0247d546",
+   "generated": "2026-12-01",
+   "bytes": 8272065,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 13,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D04_NIGHT_MARKET_RAIN_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=13",
+   "cost_credits": 0.5,
+   "job_id": "3eb989b4-cb36-4443-80b9-ff0c82c2b682",
+   "generated": "2026-12-01",
+   "bytes": 7476097,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 14,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D21_METRO_PLATFORM_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=14",
+   "cost_credits": 0.5,
+   "job_id": "2cd99b61-e281-487b-82ee-d8861e266772",
+   "generated": "2026-12-01",
+   "bytes": 7498060,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 15,
+   "file": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D22_CONCOURSE_MALL_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=15",
+   "cost_credits": 0.5,
+   "job_id": "fedea639-0d07-4013-8e8d-a8a9ea170caf",
+   "generated": "2026-12-01",
+   "bytes": 8291416,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 16,
+   "file": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D07_ASSEMBLY_HALL_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=16",
+   "cost_credits": 0.5,
+   "job_id": "1d74c543-8130-490c-a582-07a5c63a2949",
+   "generated": "2026-12-01",
+   "bytes": 8279155,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 17,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D10_CONTAINER_MAZE_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=17",
+   "cost_credits": 0.5,
+   "job_id": "29a1bbeb-6854-4f88-b6b3-5560e5020b70",
+   "generated": "2026-12-01",
+   "bytes": 8133493,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 18,
+   "file": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D08_TERMINAL1_DERELICT_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=18",
+   "cost_credits": 0.5,
+   "job_id": "ac3cff86-e207-457b-b17e-58cbadd2dd26",
+   "generated": "2026-12-01",
+   "bytes": 7916533,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 19,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D14_VILLAGE_SNOW_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=19",
+   "cost_credits": 0.5,
+   "job_id": "9b84feb8-f8d0-472b-a287-c5edd200a11b",
+   "generated": "2026-12-01",
+   "bytes": 8193749,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 20,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D19_DAM_CREST_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=20",
+   "cost_credits": 0.5,
+   "job_id": "3bace792-20c6-486b-af35-62b9691af983",
+   "generated": "2026-12-01",
+   "bytes": 7619003,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 21,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D29_FLOODED_STREET_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=21",
+   "cost_credits": 0.5,
+   "job_id": "a860379f-ba4b-45e7-ad16-f4a87b143b1b",
+   "generated": "2026-12-01",
+   "bytes": 8165431,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 22,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D24_WONDERPIER_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=22",
+   "cost_credits": 0.5,
+   "job_id": "fdda140d-7f15-4575-b815-91186582affc",
+   "generated": "2026-12-01",
+   "bytes": 8207600,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 23,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_BAY_BRIDGE_DRIVE_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=23",
+   "cost_credits": 0.5,
+   "job_id": "04c243af-9c6f-408c-b8ca-2a1850cdbad2",
+   "generated": "2026-12-01",
+   "bytes": 7423569,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 24,
+   "file": "06_VISUAL_REFERENCES/17_WEATHER/TITAN_D18_DUST_STORM_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=24",
+   "cost_credits": 0.5,
+   "job_id": "078ab84f-5693-44f0-995d-72c6953898fb",
+   "generated": "2026-12-01",
+   "bytes": 7867002,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 25,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_ROOFTOP_SKYLINE_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=25",
+   "cost_credits": 0.5,
+   "job_id": "c7d217c8-187a-41cf-aaf9-2d307ca67599",
+   "generated": "2026-12-01",
+   "bytes": 7615319,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "Needle tower resembles a real-world observation tower: mood only."
+  },
+  {
+   "n": 26,
+   "file": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_APARTMENT_INTERIOR_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=26",
+   "cost_credits": 0.5,
+   "job_id": "ac887580-fa44-459c-ab8e-57e295e910c9",
+   "generated": "2026-12-01",
+   "bytes": 7157652,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 27,
+   "file": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_OFFICE_FLOOR_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=27",
+   "cost_credits": 0.5,
+   "job_id": "d5c6ec5f-4f90-4524-9473-c1e54ffef3e9",
+   "generated": "2026-12-01",
+   "bytes": 7571086,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 28,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D26_HELIX_CAMPUS_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=28",
+   "cost_credits": 0.5,
+   "job_id": "7d3d79c6-6976-4c6b-99d9-3fdbd6f3e6f8",
+   "generated": "2026-12-01",
+   "bytes": 8113986,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 29,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D17_FARMLAND_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=29",
+   "cost_credits": 0.5,
+   "job_id": "7222d05f-0d84-4626-87c5-1ba6af39703f",
+   "generated": "2026-12-01",
+   "bytes": 8638360,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 30,
+   "file": "06_VISUAL_REFERENCES/09_UNDERGROUND/TITAN_D31_CRYSTAL_GROTTO_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=30",
+   "cost_credits": 0.5,
+   "job_id": "ba6cb5e2-d1a9-4075-acc1-21878da6f8c5",
+   "generated": "2026-12-01",
+   "bytes": 8320480,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 31,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D13_KESTREL_FORT_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=31",
+   "cost_credits": 0.5,
+   "job_id": "552e3ed8-51bd-48f4-8cad-67b021b65489",
+   "generated": "2026-12-01",
+   "bytes": 7264453,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 32,
+   "file": "06_VISUAL_REFERENCES/15_DESTRUCTION_STATES/TITAN_DESTRUCTION_STATES_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=32",
+   "cost_credits": 0.5,
+   "job_id": "5caa3b72-dfda-49b6-bd67-7c8fa2e7410a",
+   "generated": "2026-12-01",
+   "bytes": 6993332,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 33,
+   "file": "06_VISUAL_REFERENCES/17_WEATHER/TITAN_D03_WEATHER_VARIANTS_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=33",
+   "cost_credits": 0.5,
+   "job_id": "c2116b85-92a6-498f-87ef-a3c4924093e5",
+   "generated": "2026-12-01",
+   "bytes": 8255140,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "Same-geometry weather sheet as requested (sunrise, midday, night rain, fog)."
+  },
+  {
+   "n": 34,
+   "file": "06_VISUAL_REFERENCES/07_FLOOR_PLANS/TITAN_ROWHOUSE_SECTION_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=34",
+   "cost_credits": 0.5,
+   "job_id": "1967f9ce-845d-4b9a-bc73-2c0416184954",
+   "generated": "2026-12-01",
+   "bytes": 7196422,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  },
+  {
+   "n": 35,
+   "file": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D20_UNION_STATION_001.png",
+   "requested_model": "seedream_5_0_flash",
+   "reported_backend": "seedream_5_0_flash",
+   "settings": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9"
+   },
+   "reference_media": [],
+   "prompt_ref": "image_prompts.json images n=35",
+   "cost_credits": 0.5,
+   "job_id": "fc5af1cf-faf1-444b-a743-fcf401f8d3ca",
+   "generated": "2026-12-01",
+   "bytes": 8344659,
+   "review": "ACCEPTED (spot-checked on CONTACT_SHEET_001.png)",
+   "review_notes": "On brief; look-and-feel reference. Geometry/positions come from the data, not the image."
+  }
+ ],
+ "derived_zero_credit": [
+  {
+   "file": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_LABELLED_001.png",
+   "from": "image n=2 + code labels (05_WORLD_DATA/tools/label_satellite.py)",
+   "cost_credits": 0
+  }
+ ],
+ "code_maps": [
+  "00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001",
+  "00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001(_crop)",
+  "03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001",
+  "02_TERRAIN_BLUEPRINTS/TITAN_ELEVATION_CODE_001",
+  "10_TRANSPORTATION/TITAN_TRANSPORT_CODE_001",
+  "09_UNDERGROUND/TITAN_UNDERGROUND_CODE_001",
+  "21_ROBLOX_IMPLEMENTATION/TITAN_CHUNK_GRID_CODE_001",
+  "00_MASTER_WORLD/TITAN_ACCESSIBILITY_CODE_001",
+  "00_MASTER_WORLD/TITAN_GAMEPLAY_CODE_001"
+ ]
+}

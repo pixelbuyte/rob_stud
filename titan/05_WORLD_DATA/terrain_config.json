@@ -1,0 +1,474 @@
+{
+ "_meta": {
+  "file": "terrain_config.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "version_note": "v0 blockout field. Sampled by titan_world.TerrainField; Blender phase 2 builds terrain meshes from it. v0.2: smooth district blending + ridged highland noise.",
+ "idw_power": 2.2,
+ "noise_scale_m": 900,
+ "default_roughness_m": 12.0,
+ "flatten_blend_m": 120,
+ "beach_width_m": 140,
+ "beach_height_m": 1.8,
+ "sea_floor_slope": 0.035,
+ "sea_floor_max_depth_m": 40,
+ "anchors": [
+  {
+   "x": -2900,
+   "y": 3500,
+   "z": 1180,
+   "name": "Mount Varr"
+  },
+  {
+   "x": -1900,
+   "y": 3250,
+   "z": 980,
+   "name": "Halvard Spire"
+  },
+  {
+   "x": -3600,
+   "y": 2900,
+   "z": 900,
+   "name": ""
+  },
+  {
+   "x": -3800,
+   "y": 3800,
+   "z": 1000,
+   "name": ""
+  },
+  {
+   "x": -2400,
+   "y": 2850,
+   "z": 720,
+   "name": ""
+  },
+  {
+   "x": -3300,
+   "y": 2500,
+   "z": 640,
+   "name": "Varr Pass shoulder"
+  },
+  {
+   "x": -2000,
+   "y": 3800,
+   "z": 900,
+   "name": ""
+  },
+  {
+   "x": -1200,
+   "y": 3850,
+   "z": 780,
+   "name": ""
+  },
+  {
+   "x": -600,
+   "y": 3880,
+   "z": 760,
+   "name": "Northwall"
+  },
+  {
+   "x": 200,
+   "y": 3880,
+   "z": 700,
+   "name": ""
+  },
+  {
+   "x": 700,
+   "y": 3850,
+   "z": 640,
+   "name": ""
+  },
+  {
+   "x": -1400,
+   "y": 3150,
+   "z": 340,
+   "name": ""
+  },
+  {
+   "x": -1150,
+   "y": 2600,
+   "z": 300,
+   "name": ""
+  },
+  {
+   "x": -480,
+   "y": 2550,
+   "z": 315,
+   "name": "dam west abutment"
+  },
+  {
+   "x": 260,
+   "y": 2550,
+   "z": 320,
+   "name": "dam east abutment"
+  },
+  {
+   "x": 650,
+   "y": 2700,
+   "z": 330,
+   "name": ""
+  },
+  {
+   "x": 600,
+   "y": 3450,
+   "z": 380,
+   "name": ""
+  },
+  {
+   "x": -100,
+   "y": 2330,
+   "z": 190,
+   "name": "tailrace"
+  },
+  {
+   "x": 1100,
+   "y": 3250,
+   "z": 372,
+   "name": "Halden Village"
+  },
+  {
+   "x": 1900,
+   "y": 3700,
+   "z": 870,
+   "name": "Greyback Peak"
+  },
+  {
+   "x": 2400,
+   "y": 3300,
+   "z": 640,
+   "name": ""
+  },
+  {
+   "x": 1700,
+   "y": 2500,
+   "z": 300,
+   "name": ""
+  },
+  {
+   "x": 2300,
+   "y": 2750,
+   "z": 290,
+   "name": ""
+  },
+  {
+   "x": 1400,
+   "y": 2150,
+   "z": 190,
+   "name": ""
+  },
+  {
+   "x": 3300,
+   "y": 3800,
+   "z": 460,
+   "name": ""
+  },
+  {
+   "x": 3600,
+   "y": 3600,
+   "z": 560,
+   "name": ""
+  },
+  {
+   "x": 3900,
+   "y": 3200,
+   "z": 380,
+   "name": ""
+  },
+  {
+   "x": 2900,
+   "y": 3200,
+   "z": 320,
+   "name": "quarry rim west"
+  },
+  {
+   "x": 3600,
+   "y": 2400,
+   "z": 170,
+   "name": ""
+  },
+  {
+   "x": 2500,
+   "y": 2300,
+   "z": 160,
+   "name": ""
+  },
+  {
+   "x": 3700,
+   "y": -1500,
+   "z": 172,
+   "name": ""
+  },
+  {
+   "x": 3700,
+   "y": 800,
+   "z": 215,
+   "name": ""
+  },
+  {
+   "x": 3500,
+   "y": -500,
+   "z": 205,
+   "name": ""
+  },
+  {
+   "x": 3950,
+   "y": -1900,
+   "z": 160,
+   "name": ""
+  },
+  {
+   "x": 2600,
+   "y": 1000,
+   "z": 110,
+   "name": ""
+  },
+  {
+   "x": 2100,
+   "y": -150,
+   "z": 55,
+   "name": ""
+  },
+  {
+   "x": -3800,
+   "y": 1000,
+   "z": 190,
+   "name": ""
+  },
+  {
+   "x": -2300,
+   "y": 1300,
+   "z": 200,
+   "name": ""
+  },
+  {
+   "x": -3000,
+   "y": 2000,
+   "z": 380,
+   "name": ""
+  },
+  {
+   "x": -2000,
+   "y": 2200,
+   "z": 300,
+   "name": ""
+  },
+  {
+   "x": -1500,
+   "y": 1800,
+   "z": 165,
+   "name": ""
+  },
+  {
+   "x": -700,
+   "y": 1200,
+   "z": 62,
+   "name": ""
+  },
+  {
+   "x": -1100,
+   "y": 1500,
+   "z": 110,
+   "name": ""
+  },
+  {
+   "x": -3400,
+   "y": 600,
+   "z": 48,
+   "name": ""
+  },
+  {
+   "x": -2300,
+   "y": -800,
+   "z": 14,
+   "name": ""
+  },
+  {
+   "x": -3900,
+   "y": -400,
+   "z": 40,
+   "name": ""
+  },
+  {
+   "x": -3900,
+   "y": -1100,
+   "z": 22,
+   "name": ""
+  },
+  {
+   "x": -2000,
+   "y": -1250,
+   "z": 5,
+   "name": ""
+  },
+  {
+   "x": 0,
+   "y": -1500,
+   "z": 3,
+   "name": ""
+  },
+  {
+   "x": 1300,
+   "y": -2200,
+   "z": 3,
+   "name": ""
+  },
+  {
+   "x": 2200,
+   "y": -2700,
+   "z": 3,
+   "name": ""
+  },
+  {
+   "x": 3200,
+   "y": -3300,
+   "z": 4,
+   "name": ""
+  },
+  {
+   "x": -500,
+   "y": -3550,
+   "z": 45,
+   "name": "Kestrel Island hill"
+  },
+  {
+   "x": -1150,
+   "y": -2800,
+   "z": 12,
+   "name": "Point Lumen"
+  },
+  {
+   "x": 360,
+   "y": 2640,
+   "z": 320,
+   "name": ""
+  },
+  {
+   "x": -560,
+   "y": 2640,
+   "z": 315,
+   "name": ""
+  }
+ ],
+ "pads": [
+  {
+   "id": "PAD_QUARRY_PIT",
+   "floor_m": 170,
+   "blend_m": 140,
+   "polygon": [
+    [
+     3100,
+     3150
+    ],
+    [
+     3500,
+     3050
+    ],
+    [
+     3650,
+     3350
+    ],
+    [
+     3450,
+     3650
+    ],
+    [
+     3150,
+     3550
+    ]
+   ],
+   "notes": "Stepped benches every 12 m from the 300 m rim to the 170 m floor (benches built as meshes)."
+  }
+ ],
+ "heightmap": {
+  "derived_path": "05_WORLD_DATA/derived/heightmap_513.r16",
+  "size": 513,
+  "spacing_m": 15.625,
+  "format": "uint16 little-endian raw, row 0 = north (y=+4000), col 0 = west (x=-4000); JSON sidecar has min_m/max_m for scaling"
+ },
+ "materials_by_rule": [
+  {
+   "rule": "z > 760",
+   "material": "Snow",
+   "roblox": "Enum.Material.Snow"
+  },
+  {
+   "rule": "slope > 38 deg",
+   "material": "Rock cliff",
+   "roblox": "Enum.Material.Rock"
+  },
+  {
+   "rule": "district D18 or D28",
+   "material": "Sandstone / sand",
+   "roblox": "Enum.Material.Sandstone"
+  },
+  {
+   "rule": "z < 2.5 and near sea",
+   "material": "Sand beach",
+   "roblox": "Enum.Material.Sand"
+  },
+  {
+   "rule": "district D16 or D15 (z<760)",
+   "material": "Leafy forest floor / ground",
+   "roblox": "Enum.Material.Ground"
+  },
+  {
+   "rule": "district D17",
+   "material": "Grass / crop fields",
+   "roblox": "Enum.Material.Grass"
+  },
+  {
+   "rule": "urban districts",
+   "material": "covered by road/pavement meshes; terrain below is Concrete/Mud",
+   "roblox": "Enum.Material.Concrete"
+  }
+ ],
+ "features": [
+  {
+   "id": "TF_ASHFALL_ESCARPMENT",
+   "type": "escarpment",
+   "line": [
+    [
+     3200,
+     -2000
+    ],
+    [
+     3200,
+     1200
+    ]
+   ],
+   "drop_m": 170,
+   "notes": "Plateau edge between the industrial plain and the desert; switchback road A8."
+  },
+  {
+   "id": "TF_CORRAN_GORGE",
+   "type": "gorge",
+   "line": [
+    [
+     -100,
+     2520
+    ],
+    [
+     -700,
+     1550
+    ]
+   ],
+   "depth_m": 60
+  },
+  {
+   "id": "TF_VARR_PASS",
+   "type": "pass",
+   "pos": [
+    -3450,
+    2850
+   ],
+   "elev_m": 640
+  }
+ ],
+ "ridge_amplitude_m": 160
+}

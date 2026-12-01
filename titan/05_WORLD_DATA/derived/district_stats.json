@@ -1,0 +1,632 @@
+{
+ "D01": {
+  "name": "Central Metropolis",
+  "area_km2": 0.88,
+  "land_pct": 100.0,
+  "elev_mean_m": 19.8,
+  "elev_min_m": 15.9,
+  "elev_max_m": 23.8,
+  "grid_refs": [
+   "D4",
+   "D5",
+   "E4",
+   "E5"
+  ],
+  "adjacent": [
+   "D02",
+   "D03",
+   "D04",
+   "D06",
+   "D27",
+   "D34"
+  ]
+ },
+ "D02": {
+  "name": "Financial District",
+  "area_km2": 0.56,
+  "land_pct": 100.0,
+  "elev_mean_m": 25.5,
+  "elev_min_m": 21.5,
+  "elev_max_m": 29.7,
+  "grid_refs": [
+   "E4",
+   "E5",
+   "F4",
+   "F5"
+  ],
+  "adjacent": [
+   "D01",
+   "D06",
+   "D25",
+   "D30",
+   "D34",
+   "D35"
+  ]
+ },
+ "D03": {
+  "name": "Historical Old Town",
+  "area_km2": 0.72,
+  "land_pct": 94.4,
+  "elev_mean_m": 16.2,
+  "elev_min_m": 0.4,
+  "elev_max_m": 41.7,
+  "grid_refs": [
+   "C5",
+   "C6",
+   "D5",
+   "D6"
+  ],
+  "adjacent": [
+   "D01",
+   "D04",
+   "D11",
+   "D27"
+  ]
+ },
+ "D04": {
+  "name": "Lantern Quarter",
+  "area_km2": 0.32,
+  "land_pct": 100.0,
+  "elev_mean_m": 12.7,
+  "elev_min_m": 10.5,
+  "elev_max_m": 14.6,
+  "grid_refs": [
+   "D5",
+   "D6",
+   "E5",
+   "E6"
+  ],
+  "adjacent": [
+   "D01",
+   "D03",
+   "D11",
+   "D34"
+  ]
+ },
+ "D05": {
+  "name": "Residential Suburbs",
+  "area_km2": 3.37,
+  "land_pct": 100.0,
+  "elev_mean_m": 49.3,
+  "elev_min_m": 18.2,
+  "elev_max_m": 106.7,
+  "grid_refs": [
+   "A4",
+   "A5",
+   "B4",
+   "B5",
+   "C4"
+  ],
+  "adjacent": [
+   "D16",
+   "D23",
+   "D24",
+   "D33"
+  ]
+ },
+ "D06": {
+  "name": "Northgate Heights",
+  "area_km2": 0.48,
+  "land_pct": 100.0,
+  "elev_mean_m": 35.3,
+  "elev_min_m": 28.4,
+  "elev_max_m": 40.4,
+  "grid_refs": [
+   "D4",
+   "E4"
+  ],
+  "adjacent": [
+   "D01",
+   "D02",
+   "D20",
+   "D27",
+   "D30"
+  ]
+ },
+ "D07": {
+  "name": "Ironworks Industrial Zone",
+  "area_km2": 3.39,
+  "land_pct": 100.0,
+  "elev_mean_m": 16.8,
+  "elev_min_m": 6.1,
+  "elev_max_m": 61.0,
+  "grid_refs": [
+   "F5",
+   "F6",
+   "G5",
+   "G6",
+   "H5",
+   "H6"
+  ],
+  "adjacent": [
+   "D08",
+   "D09",
+   "D10",
+   "D18",
+   "D25",
+   "D26",
+   "D34"
+  ]
+ },
+ "D08": {
+  "name": "Frontier International Airport",
+  "area_km2": 1.95,
+  "land_pct": 100.0,
+  "elev_mean_m": 9.2,
+  "elev_min_m": 5.1,
+  "elev_max_m": 44.9,
+  "grid_refs": [
+   "G7",
+   "G8",
+   "H7",
+   "H8"
+  ],
+  "adjacent": [
+   "D07",
+   "D10",
+   "D18"
+  ]
+ },
+ "D09": {
+  "name": "Aster Shipping Harbor",
+  "area_km2": 0.64,
+  "land_pct": 89.1,
+  "elev_mean_m": 3.2,
+  "elev_min_m": -2.9,
+  "elev_max_m": 7.4,
+  "grid_refs": [
+   "E6",
+   "E7",
+   "F6",
+   "F7"
+  ],
+  "adjacent": [
+   "D07",
+   "D10"
+  ]
+ },
+ "D10": {
+  "name": "Eastport Container Terminal",
+  "area_km2": 1.08,
+  "land_pct": 100.0,
+  "elev_mean_m": 4.3,
+  "elev_min_m": 1.8,
+  "elev_max_m": 19.1,
+  "grid_refs": [
+   "F7",
+   "F8",
+   "G7",
+   "G8"
+  ],
+  "adjacent": [
+   "D07",
+   "D08",
+   "D09"
+  ]
+ },
+ "D11": {
+  "name": "Aster Waterfront",
+  "area_km2": 0.96,
+  "land_pct": 85.4,
+  "elev_mean_m": 5.2,
+  "elev_min_m": -3.8,
+  "elev_max_m": 17.8,
+  "grid_refs": [
+   "D6",
+   "E6"
+  ],
+  "adjacent": [
+   "D03",
+   "D04",
+   "D34"
+  ]
+ },
+ "D12": {
+  "name": "Sunreach Beach Resort",
+  "area_km2": 0.96,
+  "land_pct": 83.3,
+  "elev_mean_m": 13.4,
+  "elev_min_m": -11.1,
+  "elev_max_m": 40.6,
+  "grid_refs": [
+   "A6",
+   "A7",
+   "B6",
+   "B7"
+  ],
+  "adjacent": [
+   "D24"
+  ]
+ },
+ "D13": {
+  "name": "Kestrel Island",
+  "area_km2": 0.9,
+  "land_pct": 71.1,
+  "elev_mean_m": 16.0,
+  "elev_min_m": -7.5,
+  "elev_max_m": 38.0,
+  "grid_refs": [
+   "D8"
+  ],
+  "adjacent": []
+ },
+ "D14": {
+  "name": "Halden Village",
+  "area_km2": 0.7,
+  "land_pct": 100.0,
+  "elev_mean_m": 379.5,
+  "elev_min_m": 352.8,
+  "elev_max_m": 429.1,
+  "grid_refs": [
+   "E1",
+   "E2",
+   "F1",
+   "F2"
+  ],
+  "adjacent": []
+ },
+ "D15": {
+  "name": "Varr Highlands",
+  "area_km2": 4.84,
+  "land_pct": 99.8,
+  "elev_mean_m": 755.2,
+  "elev_min_m": 370.3,
+  "elev_max_m": 1230.9,
+  "grid_refs": [
+   "A1",
+   "A2",
+   "B1",
+   "B2",
+   "C1",
+   "C2",
+   "D1",
+   "E1"
+  ],
+  "adjacent": [
+   "D16"
+  ]
+ },
+ "D16": {
+  "name": "Greywood Forest",
+  "area_km2": 3.68,
+  "land_pct": 100.0,
+  "elev_mean_m": 288.2,
+  "elev_min_m": 101.8,
+  "elev_max_m": 658.8,
+  "grid_refs": [
+   "A2",
+   "A3",
+   "A4",
+   "B2",
+   "B3",
+   "B4",
+   "C2",
+   "C3",
+   "C4"
+  ],
+  "adjacent": [
+   "D05",
+   "D15",
+   "D32"
+  ]
+ },
+ "D17": {
+  "name": "Corran Fields",
+  "area_km2": 3.0,
+  "land_pct": 99.7,
+  "elev_mean_m": 178.1,
+  "elev_min_m": 136.2,
+  "elev_max_m": 243.5,
+  "grid_refs": [
+   "F2",
+   "F3",
+   "G2",
+   "G3",
+   "H2",
+   "H3"
+  ],
+  "adjacent": [
+   "D18",
+   "D26",
+   "D28"
+  ]
+ },
+ "D18": {
+  "name": "Ashfall Flats",
+  "area_km2": 2.24,
+  "land_pct": 100.0,
+  "elev_mean_m": 178.5,
+  "elev_min_m": 95.7,
+  "elev_max_m": 205.5,
+  "grid_refs": [
+   "H3",
+   "H4",
+   "H5",
+   "H6"
+  ],
+  "adjacent": [
+   "D07",
+   "D08",
+   "D17",
+   "D26"
+  ]
+ },
+ "D19": {
+  "name": "Halden Dam",
+  "area_km2": 0.32,
+  "land_pct": 71.9,
+  "elev_mean_m": 260.1,
+  "elev_min_m": 185.2,
+  "elev_max_m": 320.2,
+  "grid_refs": [
+   "D2",
+   "E2"
+  ],
+  "adjacent": []
+ },
+ "D20": {
+  "name": "Union Central Railway Hub",
+  "area_km2": 0.8,
+  "land_pct": 100.0,
+  "elev_mean_m": 50.8,
+  "elev_min_m": 39.7,
+  "elev_max_m": 76.8,
+  "grid_refs": [
+   "D3",
+   "E3",
+   "F3"
+  ],
+  "adjacent": [
+   "D06",
+   "D30",
+   "D32",
+   "D35"
+  ]
+ },
+ "D23": {
+  "name": "Titan Arena Stadium",
+  "area_km2": 0.49,
+  "land_pct": 100.0,
+  "elev_mean_m": 9.5,
+  "elev_min_m": 4.8,
+  "elev_max_m": 17.0,
+  "grid_refs": [
+   "C5",
+   "C6"
+  ],
+  "adjacent": [
+   "D05",
+   "D24",
+   "D29",
+   "D33"
+  ]
+ },
+ "D24": {
+  "name": "Wonderpier Park",
+  "area_km2": 0.56,
+  "land_pct": 100.0,
+  "elev_mean_m": 11.4,
+  "elev_min_m": 5.5,
+  "elev_max_m": 32.4,
+  "grid_refs": [
+   "B6"
+  ],
+  "adjacent": [
+   "D05",
+   "D12",
+   "D23",
+   "D29"
+  ]
+ },
+ "D25": {
+  "name": "St. Corran Medical Campus",
+  "area_km2": 0.42,
+  "land_pct": 100.0,
+  "elev_mean_m": 28.4,
+  "elev_min_m": 22.1,
+  "elev_max_m": 38.0,
+  "grid_refs": [
+   "F4",
+   "F5"
+  ],
+  "adjacent": [
+   "D02",
+   "D07",
+   "D35"
+  ]
+ },
+ "D26": {
+  "name": "Helix Research Campus",
+  "area_km2": 1.95,
+  "land_pct": 100.0,
+  "elev_mean_m": 99.6,
+  "elev_min_m": 66.5,
+  "elev_max_m": 131.8,
+  "grid_refs": [
+   "F3",
+   "F4",
+   "F5",
+   "G3",
+   "G4",
+   "G5",
+   "H3",
+   "H4",
+   "H5"
+  ],
+  "adjacent": [
+   "D07",
+   "D17",
+   "D18",
+   "D35"
+  ]
+ },
+ "D27": {
+  "name": "University District",
+  "area_km2": 0.88,
+  "land_pct": 92.0,
+  "elev_mean_m": 33.8,
+  "elev_min_m": 10.9,
+  "elev_max_m": 84.5,
+  "grid_refs": [
+   "C4",
+   "C5",
+   "D4",
+   "D5"
+  ],
+  "adjacent": [
+   "D01",
+   "D03",
+   "D06"
+  ]
+ },
+ "D28": {
+  "name": "Redcut Quarry",
+  "area_km2": 1.44,
+  "land_pct": 100.0,
+  "elev_mean_m": 371.5,
+  "elev_min_m": 170.0,
+  "elev_max_m": 592.8,
+  "grid_refs": [
+   "G1",
+   "G2",
+   "H1",
+   "H2"
+  ],
+  "adjacent": [
+   "D17"
+  ]
+ },
+ "D29": {
+  "name": "Brackwater",
+  "area_km2": 1.5,
+  "land_pct": 74.7,
+  "elev_mean_m": 3.3,
+  "elev_min_m": -16.8,
+  "elev_max_m": 15.7,
+  "grid_refs": [
+   "C6",
+   "C7"
+  ],
+  "adjacent": [
+   "D23",
+   "D24"
+  ]
+ },
+ "D30": {
+  "name": "Meridian Yards",
+  "area_km2": 0.35,
+  "land_pct": 100.0,
+  "elev_mean_m": 38.7,
+  "elev_min_m": 33.2,
+  "elev_max_m": 44.4,
+  "grid_refs": [
+   "E4",
+   "F4"
+  ],
+  "adjacent": [
+   "D02",
+   "D06",
+   "D20",
+   "D35"
+  ]
+ },
+ "D32": {
+  "name": "Corran Heights",
+  "area_km2": 0.96,
+  "land_pct": 94.8,
+  "elev_mean_m": 144.2,
+  "elev_min_m": 63.3,
+  "elev_max_m": 211.6,
+  "grid_refs": [
+   "C3",
+   "D3"
+  ],
+  "adjacent": [
+   "D16",
+   "D20"
+  ]
+ },
+ "D33": {
+  "name": "Westgate Galleria",
+  "area_km2": 0.63,
+  "land_pct": 100.0,
+  "elev_mean_m": 17.4,
+  "elev_min_m": 12.7,
+  "elev_max_m": 29.3,
+  "grid_refs": [
+   "C4",
+   "C5"
+  ],
+  "adjacent": [
+   "D05",
+   "D23"
+  ]
+ },
+ "D34": {
+  "name": "Starlight Row",
+  "area_km2": 0.56,
+  "land_pct": 100.0,
+  "elev_mean_m": 15.0,
+  "elev_min_m": 12.1,
+  "elev_max_m": 18.4,
+  "grid_refs": [
+   "E5",
+   "E6",
+   "F5",
+   "F6"
+  ],
+  "adjacent": [
+   "D01",
+   "D02",
+   "D04",
+   "D07",
+   "D11"
+  ]
+ },
+ "D35": {
+  "name": "Northeast Stack",
+  "area_km2": 0.64,
+  "land_pct": 100.0,
+  "elev_mean_m": 59.6,
+  "elev_min_m": 41.4,
+  "elev_max_m": 84.0,
+  "grid_refs": [
+   "F3",
+   "F4"
+  ],
+  "adjacent": [
+   "D02",
+   "D20",
+   "D25",
+   "D26",
+   "D30"
+  ]
+ },
+ "D21": {
+  "name": "Underground Metro Network",
+  "layer": "underground",
+  "footprint_km2": 23.01,
+  "depth_m": [
+   -5.5,
+   -24
+  ]
+ },
+ "D22": {
+  "name": "Concourse Below",
+  "layer": "underground",
+  "footprint_km2": 0.36,
+  "depth_m": [
+   -5.5,
+   -11
+  ]
+ },
+ "D31": {
+  "name": "Greywood Caverns",
+  "layer": "underground",
+  "footprint_km2": 0.64,
+  "depth_m": [
+   -10,
+   -90
+  ]
+ }
+}

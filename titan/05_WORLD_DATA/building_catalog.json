@@ -1,0 +1,1478 @@
+{
+ "_meta": {
+  "file": "building_catalog.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "access_tiers": {
+  "A": "Fully enterable: every floor that is built has rooms, doors, stairs, furniture, lights and a roof hatch.",
+  "B": "Partial: lobby/ground floor + 1-2 representative floors + stair core + roof; other floors sealed (expandable).",
+  "C": "Exterior + roof access only (ladder/fire escape); interior blocked by locked doors with a reason.",
+  "D": "Backdrop: far-field skyline mass, LOD-only, reserved for later tiers. Never placed within 60 m of a walkable street without a C/B/A building in front of it."
+ },
+ "quota_totals": {
+  "A_enterable": 318,
+  "B_partial": 311,
+  "C_roof_only": 111,
+  "D_backdrop": 75
+ },
+ "progressive_targets": {
+  "milestone_C_validation_district": 6,
+  "milestone_D_prototype_district": 30,
+  "milestone_F_blockout": "all footprints as blocks",
+  "milestone_G_wave1": 120,
+  "milestone_G_wave2": 220,
+  "long_term": 318
+ },
+ "architecture_rules": {
+  "floor_heights_m": {
+   "residential": 3.0,
+   "office": 3.9,
+   "retail_ground": 4.5,
+   "industrial": [
+    8,
+    22
+   ]
+  },
+  "wall_thickness_m": {
+   "exterior": 0.3,
+   "interior": 0.15,
+   "party_wall": 0.25
+  },
+  "doors_m": {
+   "interior": [
+    1.0,
+    2.1
+   ],
+   "exterior": [
+    1.12,
+    2.2
+   ],
+   "double": [
+    2.0,
+    2.4
+   ],
+   "garage": [
+    2.6,
+    2.3
+   ],
+   "industrial_roller": [
+    5.0,
+    5.0
+   ]
+  },
+  "windows_m": {
+   "residential": [
+    1.2,
+    1.4,
+    0.9
+   ],
+   "office_band": [
+    1.6,
+    2.6,
+    0.2
+   ],
+   "note": "[w, h, sill]"
+  },
+  "stairs_m": {
+   "rise": 0.175,
+   "run": 0.28,
+   "width_min": 1.2,
+   "landing_min": 1.2
+  },
+  "elevator_car_m": [
+   1.6,
+   1.6,
+   2.4
+  ],
+  "corridor_min_width_m": 1.8,
+  "ceiling_min_m": 2.7,
+  "roof_parapet_m": 1.05,
+  "balcony_rail_m": 1.05,
+  "rule_no_dead_rooms": "Every room has a purpose tag and furniture set; no room smaller than 2.4 x 2.4 m (R15 + camera), no door leading to nothing.",
+  "rule_variety": "Each building is (archetype, kit family, palette variant, roof type, facade rhythm, seeded floor plan). No two adjacent buildings may share all five."
+ },
+ "archetypes": [
+  {
+   "id": "BT_RES_HOUSE_S",
+   "name": "Small detached house",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     9,
+     12
+    ],
+    "d": [
+     10,
+     13
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 3.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_HOUSE_GROUND",
+    "INT_HOUSE_UPPER"
+   ],
+   "kit_family": "KIT_RESIDENTIAL_TIMBER",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D05",
+    "D29",
+    "D32"
+   ],
+   "tri_budget": {
+    "lod0": 9000,
+    "lod1": 3000,
+    "lod2": 600
+   },
+   "notes": ""
+  },
+  {
+   "id": "BT_RES_HOUSE_M",
+   "name": "Two-storey house with garage",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     12,
+     16
+    ],
+    "d": [
+     12,
+     15
+    ]
+   },
+   "floors": [
+    2,
+    2
+   ],
+   "floor_height_m": 3.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_HOUSE_GROUND",
+    "INT_HOUSE_UPPER",
+    "INT_GARAGE"
+   ],
+   "kit_family": "KIT_RESIDENTIAL_TIMBER",
+   "roof_access": true,
+   "basement": true,
+   "elevator": false,
+   "districts": [
+    "D05",
+    "D32"
+   ],
+   "tri_budget": {
+    "lod0": 12000,
+    "lod1": 4000,
+    "lod2": 800
+   },
+   "notes": ""
+  },
+  {
+   "id": "BT_RES_ROWHOUSE_OLD",
+   "name": "Old-town rowhouse",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     7,
+     10
+    ],
+    "d": [
+     12,
+     16
+    ]
+   },
+   "floors": [
+    3,
+    5
+   ],
+   "floor_height_m": 3.4,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_SHOP_SMALL",
+    "INT_APT_1BR",
+    "INT_STAIR_CORE_NARROW",
+    "INT_ATTIC"
+   ],
+   "kit_family": "KIT_MASONRY_OLD",
+   "roof_access": true,
+   "basement": true,
+   "elevator": false,
+   "districts": [
+    "D03",
+    "D27"
+   ],
+   "tri_budget": {
+    "lod0": 14000,
+    "lod1": 4500,
+    "lod2": 900
+   },
+   "notes": "Ground floor shop or cafe, flats above, cellar; party walls shared by the row generator."
+  },
+  {
+   "id": "BT_RES_APT_LOW",
+   "name": "Low-rise apartment block",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     20,
+     32
+    ],
+    "d": [
+     14,
+     18
+    ]
+   },
+   "floors": [
+    3,
+    5
+   ],
+   "floor_height_m": 3.1,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_LOBBY_SMALL",
+    "INT_APT_1BR",
+    "INT_APT_2BR",
+    "INT_STAIR_CORE"
+   ],
+   "kit_family": "KIT_RESIDENTIAL_MASONRY",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D05",
+    "D06",
+    "D29",
+    "D32"
+   ],
+   "tri_budget": {
+    "lod0": 20000,
+    "lod1": 6000,
+    "lod2": 1200
+   },
+   "notes": ""
+  },
+  {
+   "id": "BT_RES_APT_TOWER",
+   "name": "Apartment tower",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     24,
+     30
+    ],
+    "d": [
+     20,
+     26
+    ]
+   },
+   "floors": [
+    12,
+    30
+   ],
+   "floor_height_m": 3.1,
+   "default_access_tier": "B",
+   "interior_templates": [
+    "INT_LOBBY",
+    "INT_APT_2BR",
+    "INT_STAIR_CORE",
+    "INT_MECH_ROOM"
+   ],
+   "kit_family": "KIT_RESIDENTIAL_MASONRY",
+   "roof_access": true,
+   "basement": true,
+   "elevator": true,
+   "districts": [
+    "D06",
+    "D11"
+   ],
+   "tri_budget": {
+    "lod0": 35000,
+    "lod1": 9000,
+    "lod2": 1500
+   },
+   "notes": "Tier B: lobby, 2 full floors, stair core, roof; other floors are sealed behind fire doors (expandable)."
+  },
+  {
+   "id": "BT_RES_CHALET",
+   "name": "Alpine chalet",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     10,
+     14
+    ],
+    "d": [
+     10,
+     12
+    ]
+   },
+   "floors": [
+    2,
+    3
+   ],
+   "floor_height_m": 2.9,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_CABIN",
+    "INT_HOUSE_UPPER"
+   ],
+   "kit_family": "KIT_TIMBER_ALPINE",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D14",
+    "D15"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_RES_CABIN",
+   "name": "Forest cabin",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     6,
+     9
+    ],
+    "d": [
+     6,
+     8
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 2.8,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_CABIN"
+   ],
+   "kit_family": "KIT_TIMBER_LOG",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D16",
+    "D15"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_RES_FARMHOUSE",
+   "name": "Farmhouse",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     12,
+     16
+    ],
+    "d": [
+     10,
+     14
+    ]
+   },
+   "floors": [
+    2,
+    2
+   ],
+   "floor_height_m": 3.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_HOUSE_GROUND",
+    "INT_HOUSE_UPPER"
+   ],
+   "kit_family": "KIT_RESIDENTIAL_TIMBER",
+   "roof_access": true,
+   "basement": true,
+   "elevator": false,
+   "districts": [
+    "D17"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_RES_ADOBE",
+   "name": "Adobe compound house",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     12,
+     20
+    ],
+    "d": [
+     12,
+     20
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 3.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_ADOBE_ROOMS",
+    "INT_COURTYARD"
+   ],
+   "kit_family": "KIT_ADOBE",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D18"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_RES_COTTAGE_FISH",
+   "name": "Fishing cottage",
+   "category": "residential",
+   "footprint_m": {
+    "w": [
+     7,
+     10
+    ],
+    "d": [
+     8,
+     10
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 2.8,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_CABIN"
+   ],
+   "kit_family": "KIT_COASTAL_TIMBER",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D13",
+    "D29"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_SHOPHOUSE",
+   "name": "Lantern shophouse",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     6,
+     9
+    ],
+    "d": [
+     14,
+     20
+    ]
+   },
+   "floors": [
+    2,
+    4
+   ],
+   "floor_height_m": 3.4,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_SHOP_SMALL",
+    "INT_RESTAURANT",
+    "INT_APT_1BR",
+    "INT_ROOF_GARDEN"
+   ],
+   "kit_family": "KIT_SHOPHOUSE",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D04"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_STRIP",
+   "name": "Strip mall unit row",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     40,
+     90
+    ],
+    "d": [
+     16,
+     20
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 4.5,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_SHOP_SMALL",
+    "INT_CAFE",
+    "INT_LAUNDROMAT"
+   ],
+   "kit_family": "KIT_COMMERCIAL_LIGHT",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D05",
+    "D35"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_OFFICE_MID",
+   "name": "Mid-rise office",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     26,
+     40
+    ],
+    "d": [
+     20,
+     30
+    ]
+   },
+   "floors": [
+    6,
+    14
+   ],
+   "floor_height_m": 3.9,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_LOBBY",
+    "INT_OFFICE_OPEN",
+    "INT_OFFICE_CELLULAR",
+    "INT_STAIR_CORE",
+    "INT_MECH_ROOM"
+   ],
+   "kit_family": "KIT_OFFICE_CURTAIN",
+   "roof_access": true,
+   "basement": true,
+   "elevator": true,
+   "districts": [
+    "D01",
+    "D02",
+    "D34"
+   ],
+   "tri_budget": {
+    "lod0": 30000,
+    "lod1": 8000,
+    "lod2": 1400
+   },
+   "notes": "Tier A buildings get 3-4 fully furnished floors; remaining floors reuse the same floor plate instance."
+  },
+  {
+   "id": "BT_COM_OFFICE_TOWER",
+   "name": "Office tower",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     34,
+     50
+    ],
+    "d": [
+     30,
+     50
+    ]
+   },
+   "floors": [
+    20,
+    60
+   ],
+   "floor_height_m": 3.9,
+   "default_access_tier": "B",
+   "interior_templates": [
+    "INT_LOBBY_GRAND",
+    "INT_OFFICE_OPEN",
+    "INT_SKY_LOBBY",
+    "INT_STAIR_CORE"
+   ],
+   "kit_family": "KIT_OFFICE_CURTAIN",
+   "roof_access": true,
+   "basement": true,
+   "elevator": true,
+   "districts": [
+    "D01",
+    "D02"
+   ],
+   "tri_budget": {
+    "lod0": 45000,
+    "lod1": 12000,
+    "lod2": 2000
+   },
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_HOTEL",
+   "name": "Hotel",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     30,
+     50
+    ],
+    "d": [
+     20,
+     30
+    ]
+   },
+   "floors": [
+    6,
+    30
+   ],
+   "floor_height_m": 3.3,
+   "default_access_tier": "B",
+   "interior_templates": [
+    "INT_LOBBY_GRAND",
+    "INT_HOTEL_ROOMS",
+    "INT_RESTAURANT",
+    "INT_STAIR_CORE"
+   ],
+   "kit_family": "KIT_OFFICE_CURTAIN",
+   "roof_access": true,
+   "basement": false,
+   "elevator": true,
+   "districts": [
+    "D11",
+    "D12",
+    "D34"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_RESTAURANT",
+   "name": "Restaurant / cafe",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     12,
+     20
+    ],
+    "d": [
+     12,
+     20
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 3.6,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_RESTAURANT",
+    "INT_KITCHEN"
+   ],
+   "kit_family": "KIT_COMMERCIAL_LIGHT",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D01",
+    "D03",
+    "D04",
+    "D11",
+    "D34"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_GAS_STATION",
+   "name": "Gas station",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     30,
+     40
+    ],
+    "d": [
+     20,
+     30
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 4.5,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_SHOP_SMALL"
+   ],
+   "kit_family": "KIT_COMMERCIAL_LIGHT",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D05",
+    "D17",
+    "D18",
+    "D35"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_SUPERMARKET",
+   "name": "Supermarket",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     50,
+     70
+    ],
+    "d": [
+     40,
+     50
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 5.5,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_SUPERMARKET",
+    "INT_WAREHOUSE_FLOOR"
+   ],
+   "kit_family": "KIT_COMMERCIAL_LIGHT",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D05",
+    "D06"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_PARKING_GARAGE",
+   "name": "Parking garage",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     40,
+     70
+    ],
+    "d": [
+     30,
+     50
+    ]
+   },
+   "floors": [
+    3,
+    8
+   ],
+   "floor_height_m": 3.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_PARKING_DECK",
+    "INT_STAIR_CORE"
+   ],
+   "kit_family": "KIT_PARKING",
+   "roof_access": true,
+   "basement": false,
+   "elevator": true,
+   "districts": [
+    "D01",
+    "D02",
+    "D08",
+    "D25",
+    "D33"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_COM_THEATRE",
+   "name": "Theatre / music hall",
+   "category": "commercial",
+   "footprint_m": {
+    "w": [
+     40,
+     60
+    ],
+    "d": [
+     50,
+     80
+    ]
+   },
+   "floors": [
+    3,
+    4
+   ],
+   "floor_height_m": 5.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_AUDITORIUM",
+    "INT_LOBBY_GRAND",
+    "INT_BACKSTAGE"
+   ],
+   "kit_family": "KIT_TERRACOTTA",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D34"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_CIV_SCHOOL",
+   "name": "School",
+   "category": "civic",
+   "footprint_m": {
+    "w": [
+     60,
+     90
+    ],
+    "d": [
+     40,
+     60
+    ]
+   },
+   "floors": [
+    2,
+    2
+   ],
+   "floor_height_m": 3.6,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_CLASSROOM_WING",
+    "INT_GYM",
+    "INT_CAFETERIA"
+   ],
+   "kit_family": "KIT_CIVIC_BRICK",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D05",
+    "D32"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_CIV_COMMUNITY",
+   "name": "Community center",
+   "category": "civic",
+   "footprint_m": {
+    "w": [
+     40,
+     50
+    ],
+    "d": [
+     30,
+     40
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 4.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_GYM",
+    "INT_OFFICE_CELLULAR"
+   ],
+   "kit_family": "KIT_CIVIC_BRICK",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D05"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_CIV_POLICE",
+   "name": "Police station",
+   "category": "civic",
+   "footprint_m": {
+    "w": [
+     30,
+     40
+    ],
+    "d": [
+     24,
+     30
+    ]
+   },
+   "floors": [
+    2,
+    3
+   ],
+   "floor_height_m": 3.6,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_LOBBY_SMALL",
+    "INT_OFFICE_CELLULAR",
+    "INT_HOLDING"
+   ],
+   "kit_family": "KIT_CIVIC_BRICK",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D01",
+    "D03",
+    "D05"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_CIV_FIRE",
+   "name": "Fire station",
+   "category": "civic",
+   "footprint_m": {
+    "w": [
+     24,
+     36
+    ],
+    "d": [
+     20,
+     30
+    ]
+   },
+   "floors": [
+    2,
+    2
+   ],
+   "floor_height_m": 4.5,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_GARAGE_BAY",
+    "INT_DORM"
+   ],
+   "kit_family": "KIT_CIVIC_BRICK",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D03",
+    "D05",
+    "D07"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_CIV_UNI_HALL",
+   "name": "University hall",
+   "category": "civic",
+   "footprint_m": {
+    "w": [
+     40,
+     70
+    ],
+    "d": [
+     20,
+     30
+    ]
+   },
+   "floors": [
+    3,
+    4
+   ],
+   "floor_height_m": 4.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_LECTURE_HALL",
+    "INT_CLASSROOM_WING",
+    "INT_OFFICE_CELLULAR"
+   ],
+   "kit_family": "KIT_MASONRY_OLD",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D27"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_CIV_HOSPITAL_WING",
+   "name": "Hospital wing",
+   "category": "civic",
+   "footprint_m": {
+    "w": [
+     40,
+     80
+    ],
+    "d": [
+     20,
+     30
+    ]
+   },
+   "floors": [
+    3,
+    8
+   ],
+   "floor_height_m": 4.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_HOSPITAL_WARD",
+    "INT_OPERATING",
+    "INT_LOBBY"
+   ],
+   "kit_family": "KIT_PANEL_WHITE",
+   "roof_access": true,
+   "basement": false,
+   "elevator": true,
+   "districts": [
+    "D25"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_IND_WAREHOUSE_S",
+   "name": "Small warehouse",
+   "category": "industrial",
+   "footprint_m": {
+    "w": [
+     24,
+     40
+    ],
+    "d": [
+     18,
+     30
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 8.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_WAREHOUSE_FLOOR",
+    "INT_OFFICE_MEZZ"
+   ],
+   "kit_family": "KIT_INDUSTRIAL_STEEL",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D07",
+    "D09",
+    "D10",
+    "D17"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_IND_WAREHOUSE_L",
+   "name": "Large warehouse",
+   "category": "industrial",
+   "footprint_m": {
+    "w": [
+     60,
+     120
+    ],
+    "d": [
+     40,
+     60
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 12.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_WAREHOUSE_FLOOR",
+    "INT_OFFICE_MEZZ",
+    "INT_LOADING_DOCK"
+   ],
+   "kit_family": "KIT_INDUSTRIAL_STEEL",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D07",
+    "D09",
+    "D10"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_IND_FACTORY",
+   "name": "Factory hall",
+   "category": "industrial",
+   "footprint_m": {
+    "w": [
+     80,
+     220
+    ],
+    "d": [
+     40,
+     90
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 12.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_FACTORY_LINE",
+    "INT_CONTROL_ROOM",
+    "INT_CATWALK_RING"
+   ],
+   "kit_family": "KIT_INDUSTRIAL_STEEL",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D07"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_IND_HANGAR",
+   "name": "Aircraft hangar",
+   "category": "industrial",
+   "footprint_m": {
+    "w": [
+     60,
+     90
+    ],
+    "d": [
+     50,
+     70
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 22.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_HANGAR_FLOOR",
+    "INT_OFFICE_MEZZ"
+   ],
+   "kit_family": "KIT_INDUSTRIAL_STEEL",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D08"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_IND_BARN",
+   "name": "Barn",
+   "category": "industrial",
+   "footprint_m": {
+    "w": [
+     16,
+     30
+    ],
+    "d": [
+     10,
+     18
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 5.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_BARN"
+   ],
+   "kit_family": "KIT_TIMBER_FARM",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D17"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_IND_PUMPHOUSE",
+   "name": "Pump house / substation",
+   "category": "industrial",
+   "footprint_m": {
+    "w": [
+     8,
+     16
+    ],
+    "d": [
+     8,
+     12
+    ]
+   },
+   "floors": [
+    1,
+    1
+   ],
+   "floor_height_m": 4.5,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_MECH_ROOM"
+   ],
+   "kit_family": "KIT_INDUSTRIAL_STEEL",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D07",
+    "D19",
+    "D29"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_RSC_LAB",
+   "name": "Research lab block",
+   "category": "research",
+   "footprint_m": {
+    "w": [
+     40,
+     70
+    ],
+    "d": [
+     20,
+     30
+    ]
+   },
+   "floors": [
+    2,
+    4
+   ],
+   "floor_height_m": 4.2,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_LAB",
+    "INT_OFFICE_OPEN",
+    "INT_CLEAN_ROOM"
+   ],
+   "kit_family": "KIT_PANEL_WHITE",
+   "roof_access": true,
+   "basement": false,
+   "elevator": true,
+   "districts": [
+    "D26"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  },
+  {
+   "id": "BT_LEI_RIDE_STATION",
+   "name": "Ride station / arcade",
+   "category": "leisure",
+   "footprint_m": {
+    "w": [
+     20,
+     40
+    ],
+    "d": [
+     15,
+     30
+    ]
+   },
+   "floors": [
+    1,
+    2
+   ],
+   "floor_height_m": 5.0,
+   "default_access_tier": "A",
+   "interior_templates": [
+    "INT_ARCADE_HALL"
+   ],
+   "kit_family": "KIT_FAIRGROUND",
+   "roof_access": true,
+   "basement": false,
+   "elevator": false,
+   "districts": [
+    "D24"
+   ],
+   "tri_budget": null,
+   "notes": ""
+  }
+ ],
+ "interior_templates_used": [
+  "INT_ADOBE_ROOMS",
+  "INT_APT_1BR",
+  "INT_APT_2BR",
+  "INT_ARCADE_HALL",
+  "INT_ATTIC",
+  "INT_AUDITORIUM",
+  "INT_BACKSTAGE",
+  "INT_BARN",
+  "INT_CABIN",
+  "INT_CAFE",
+  "INT_CAFETERIA",
+  "INT_CATWALK_RING",
+  "INT_CLASSROOM_WING",
+  "INT_CLEAN_ROOM",
+  "INT_CONTROL_ROOM",
+  "INT_COURTYARD",
+  "INT_DORM",
+  "INT_FACTORY_LINE",
+  "INT_GARAGE",
+  "INT_GARAGE_BAY",
+  "INT_GYM",
+  "INT_HANGAR_FLOOR",
+  "INT_HOLDING",
+  "INT_HOSPITAL_WARD",
+  "INT_HOTEL_ROOMS",
+  "INT_HOUSE_GROUND",
+  "INT_HOUSE_UPPER",
+  "INT_KITCHEN",
+  "INT_LAB",
+  "INT_LAUNDROMAT",
+  "INT_LECTURE_HALL",
+  "INT_LOADING_DOCK",
+  "INT_LOBBY",
+  "INT_LOBBY_GRAND",
+  "INT_LOBBY_SMALL",
+  "INT_MECH_ROOM",
+  "INT_OFFICE_CELLULAR",
+  "INT_OFFICE_MEZZ",
+  "INT_OFFICE_OPEN",
+  "INT_OPERATING",
+  "INT_PARKING_DECK",
+  "INT_RESTAURANT",
+  "INT_ROOF_GARDEN",
+  "INT_SHOP_SMALL",
+  "INT_SKY_LOBBY",
+  "INT_STAIR_CORE",
+  "INT_STAIR_CORE_NARROW",
+  "INT_SUPERMARKET",
+  "INT_WAREHOUSE_FLOOR"
+ ],
+ "hero_buildings": [
+  "LM_TITAN_SPIRE",
+  "LM_UNION_PLAZA",
+  "LM_SKYBRIDGE_LOOP",
+  "LM_MERIDIAN_TWINS",
+  "LM_EXCHANGE_HALL",
+  "LM_CLOCK_HALL",
+  "LM_OLD_STONE_BRIDGE",
+  "LM_RIVER_QUAY_MARKET",
+  "LM_LANTERN_GATE",
+  "LM_NIGHT_MARKET",
+  "LM_WESTGATE_SCHOOL",
+  "LM_WATER_TOWER_WEST",
+  "LM_COMMUNITY_CENTER",
+  "LM_HEIGHTS_COURTS",
+  "LM_FOUNDRY_STACKS",
+  "LM_ASSEMBLY_HALL_7",
+  "LM_GANTRY_CRANE_YARD",
+  "LM_CONTROL_TOWER",
+  "LM_TERMINAL_1_DERELICT",
+  "LM_HANGAR_3",
+  "LM_RUNWAY_09_27",
+  "LM_HALCYON_DRIFT",
+  "LM_HARBOR_MASTER",
+  "LM_DRY_DOCK",
+  "LM_STS_CRANES",
+  "LM_CUSTOMS_SHED",
+  "LM_ASTER_CROWN_HOTEL",
+  "LM_MARINA",
+  "LM_SUNREACH_HOTEL",
+  "LM_SUNREACH_PIER",
+  "LM_KESTREL_FORT",
+  "LM_KESTREL_CAUSEWAY",
+  "LM_HALDEN_CHAPEL",
+  "LM_CABLECAR_BASE",
+  "LM_MOUNT_VARR",
+  "LM_NORTHWALL_STATION",
+  "LM_VARR_FALLS",
+  "LM_VARR_PASS_TUNNEL",
+  "LM_GREYWOOD_LOOKOUT",
+  "LM_LOGGING_CAMP",
+  "LM_GRAIN_SILOS",
+  "LM_CANAL_LOCK",
+  "LM_ASHFALL_WATER_TOWER",
+  "LM_SOLAR_FIELD",
+  "LM_CARAVAN_MARKET",
+  "LM_HALDEN_DAM",
+  "LM_TURBINE_HALL",
+  "LM_UNION_CENTRAL_STATION",
+  "LM_SIGNAL_BOX",
+  "LM_UNION_PLAZA_INTERCHANGE",
+  "LM_METRO_DEPOT",
+  "LM_CONCOURSE_ATRIUM",
+  "LM_TITAN_ARENA",
+  "LM_FERRIS_WHEEL",
+  "LM_TIMBER_COASTER",
+  "LM_FUNHOUSE",
+  "LM_MEDICAL_TOWER_HELIPAD",
+  "LM_HELIX_DOME",
+  "LM_HELIX_SUBLEVEL",
+  "LM_UNIVERSITY_LIBRARY",
+  "LM_BOATHOUSE",
+  "LM_QUARRY_PIT",
+  "LM_CRUSHER_PLANT",
+  "LM_POINT_LUMEN",
+  "LM_TILTED_CHURCH",
+  "LM_LEVEE_BREACH",
+  "LM_SKELETON_TOWER",
+  "LM_TOWER_CRANES",
+  "LM_CRYSTAL_GROTTO",
+  "LM_OLD_MINE_ADIT",
+  "LM_HEIGHTS_FUNICULAR",
+  "LM_HILLTOP_WATER_TOWER",
+  "LM_GALLERIA_VAULT",
+  "LM_STARLIGHT_THEATRE",
+  "LM_PRISM_HOTEL",
+  "LM_NE_STACK",
+  "LM_TRUCK_STOP",
+  "LM_ASTER_BAY_BRIDGE",
+  "LM_CORRAN_VIADUCT"
+ ],
+ "placement": "Hero buildings are placed from district_manifest.landmarks. Generic buildings are placed per street-grid block by 07_generate_buildings.py using the district quotas, the archetype list for that district and sub_seed('buildings', chunk_id). Generated placements are written to 05_WORLD_DATA/generated/buildings_<chunk>.json so they are stable and reviewable."
+}

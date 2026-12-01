@@ -1,0 +1,1594 @@
+{
+ "_meta": {
+  "file": "material_registry.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres unless *_studs",
+  "canonical": true,
+  "generator": "tools/bootstrap_registries.py (one-shot)"
+ },
+ "policy": {
+  "texture_sizes": "512 default; 1024 only for surfaces >= 20 studs or hero assets; 256 for small props; no 4K (RBX-057, research s.10.6 #23)",
+  "reuse": "Prefer MaterialVariants (tileable, world-space) + trim sheets; tint with SurfaceAppearance.Color or part Color; one texture set per kit family where possible.",
+  "normal_maps": "OpenGL (Y+) convention",
+  "transparency": "0 or 1 except glass/VFX (overdraw)",
+  "texel_density": "about 64-128 px per stud near camera surfaces",
+  "naming": "Blender M_<NAME>; Roblox MaterialVariant TITAN_<NAME>; registry id MAT_<NAME>"
+ },
+ "materials": [
+  {
+   "id": "MAT_GLASS_CURTAIN_BLUE",
+   "roblox_material": "Enum.Material.Glass",
+   "material_variant": "TITAN_GLASS_CURTAIN_BLUE",
+   "base_colour": "#5C7E9B",
+   "roughness": 0.08,
+   "metalness": 0.6,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Blue-tinted curtain wall glass with mullion trim sheet",
+   "blender_material": "M_GLASS_CURTAIN_BLUE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_GLASS_CURTAIN_DARK",
+   "roblox_material": "Enum.Material.Glass",
+   "material_variant": "TITAN_GLASS_CURTAIN_DARK",
+   "base_colour": "#2A333B",
+   "roughness": 0.06,
+   "metalness": 0.7,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Dark reflective tower glass",
+   "blender_material": "M_GLASS_CURTAIN_DARK",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_GLASS_CURTAIN_GREEN",
+   "roblox_material": "Enum.Material.Glass",
+   "material_variant": "TITAN_GLASS_CURTAIN_GREEN",
+   "base_colour": "#6E8F86",
+   "roughness": 0.1,
+   "metalness": 0.5,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Green-tinted terminal glazing",
+   "blender_material": "M_GLASS_CURTAIN_GREEN",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_GLASS_CLEAR",
+   "roblox_material": "Enum.Material.Glass",
+   "material_variant": "TITAN_GLASS_CLEAR",
+   "base_colour": "#BFD4DA",
+   "roughness": 0.05,
+   "metalness": 0.1,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Clear glazing, transparency 0.6 max",
+   "blender_material": "M_GLASS_CLEAR",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_GLASS_SHED",
+   "roblox_material": "Enum.Material.Glass",
+   "material_variant": "TITAN_GLASS_SHED",
+   "base_colour": "#AFC3C8",
+   "roughness": 0.15,
+   "metalness": 0.2,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Dirty train-shed roof glass",
+   "blender_material": "M_GLASS_SHED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_GLASS_SHOPFRONT",
+   "roblox_material": "Enum.Material.Glass",
+   "material_variant": "TITAN_GLASS_SHOPFRONT",
+   "base_colour": "#C9D8DC",
+   "roughness": 0.05,
+   "metalness": 0.1,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Shopfront glazing",
+   "blender_material": "M_GLASS_SHOPFRONT",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STONE_PALE",
+   "roblox_material": "Enum.Material.Limestone",
+   "material_variant": "TITAN_STONE_PALE",
+   "base_colour": "#D9D2C5",
+   "roughness": 0.7,
+   "metalness": 0.0,
+   "texture_px": 1024,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Pale limestone cladding",
+   "blender_material": "M_STONE_PALE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STONE_WHITE",
+   "roblox_material": "Enum.Material.Marble",
+   "material_variant": "TITAN_STONE_WHITE",
+   "base_colour": "#EEEAE2",
+   "roughness": 0.4,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "White stone",
+   "blender_material": "M_STONE_WHITE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STONE_GREY",
+   "roblox_material": "Enum.Material.Slate",
+   "material_variant": "TITAN_STONE_GREY",
+   "base_colour": "#7D8487",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Grey rubble stone",
+   "blender_material": "M_STONE_GREY",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STONE_FIELD",
+   "roblox_material": "Enum.Material.Cobblestone",
+   "material_variant": "TITAN_STONE_FIELD",
+   "base_colour": "#9A9384",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Field-stone masonry",
+   "blender_material": "M_STONE_FIELD",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STONE_RETAINING",
+   "roblox_material": "Enum.Material.Rock",
+   "material_variant": "TITAN_STONE_RETAINING",
+   "base_colour": "#8C857A",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Retaining wall stone",
+   "blender_material": "M_STONE_RETAINING",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_GRANITE_DARK",
+   "roblox_material": "Enum.Material.Granite",
+   "material_variant": "TITAN_GRANITE_DARK",
+   "base_colour": "#3C3F42",
+   "roughness": 0.35,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Polished dark granite base",
+   "blender_material": "M_GRANITE_DARK",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STEEL_BRUSHED",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_STEEL_BRUSHED",
+   "base_colour": "#A3A8AD",
+   "roughness": 0.35,
+   "metalness": 1.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Brushed stainless",
+   "blender_material": "M_STEEL_BRUSHED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STEEL_PAINTED_BLUE",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_STEEL_PAINTED_BLUE",
+   "base_colour": "#2E5E8C",
+   "roughness": 0.5,
+   "metalness": 0.6,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Painted crane steel",
+   "blender_material": "M_STEEL_PAINTED_BLUE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STEEL_PAINTED_GREEN",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_STEEL_PAINTED_GREEN",
+   "base_colour": "#4C6B5E",
+   "roughness": 0.55,
+   "metalness": 0.5,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Painted dam gates",
+   "blender_material": "M_STEEL_PAINTED_GREEN",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_BRONZE",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_BRONZE",
+   "base_colour": "#8C6A3F",
+   "roughness": 0.4,
+   "metalness": 1.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Bronze fins and doors",
+   "blender_material": "M_BRONZE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_BRICK_OCHRE",
+   "roblox_material": "Enum.Material.Brick",
+   "material_variant": "TITAN_BRICK_OCHRE",
+   "base_colour": "#B5653A",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Ochre old-town brick",
+   "blender_material": "M_BRICK_OCHRE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_BRICK_RED",
+   "roblox_material": "Enum.Material.Brick",
+   "material_variant": "TITAN_BRICK_RED",
+   "base_colour": "#8E3B2F",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Red brick",
+   "blender_material": "M_BRICK_RED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_BRICK_BROWN",
+   "roblox_material": "Enum.Material.Brick",
+   "material_variant": "TITAN_BRICK_BROWN",
+   "base_colour": "#7A5640",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Brown estate brick",
+   "blender_material": "M_BRICK_BROWN",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_BRICK_WET",
+   "roblox_material": "Enum.Material.Brick",
+   "material_variant": "TITAN_BRICK_WET",
+   "base_colour": "#5A3A30",
+   "roughness": 0.45,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Water-darkened brick",
+   "blender_material": "M_BRICK_WET",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_PLASTER_CREAM",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_PLASTER_CREAM",
+   "base_colour": "#E3CFA3",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Cream lime render",
+   "blender_material": "M_PLASTER_CREAM",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_PLASTER_RED",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_PLASTER_RED",
+   "base_colour": "#A8322D",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Lantern Quarter red render",
+   "blender_material": "M_PLASTER_RED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STUCCO_WHITE",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_STUCCO_WHITE",
+   "base_colour": "#F7F3E8",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Resort white stucco",
+   "blender_material": "M_STUCCO_WHITE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_STUCCO_COLOURED",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_STUCCO_COLOURED",
+   "base_colour": "#E2725B",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Hillside coloured stucco (tint per house)",
+   "blender_material": "M_STUCCO_COLOURED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SLATE_ROOF",
+   "roblox_material": "Enum.Material.Slate",
+   "material_variant": "TITAN_SLATE_ROOF",
+   "base_colour": "#4B5257",
+   "roughness": 0.7,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Slate roof tiles",
+   "blender_material": "M_SLATE_ROOF",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TERRACOTTA_ROOF",
+   "roblox_material": "Enum.Material.Brick",
+   "material_variant": "TITAN_TERRACOTTA_ROOF",
+   "base_colour": "#B5553A",
+   "roughness": 0.75,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Clay roof tiles",
+   "blender_material": "M_TERRACOTTA_ROOF",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TILE_ROOF_GREEN",
+   "roblox_material": "Enum.Material.Brick",
+   "material_variant": "TITAN_TILE_ROOF_GREEN",
+   "base_colour": "#2F5D50",
+   "roughness": 0.6,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Glazed green roof tiles",
+   "blender_material": "M_TILE_ROOF_GREEN",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ASPHALT_SHINGLE",
+   "roblox_material": "Enum.Material.Asphalt",
+   "material_variant": "TITAN_ASPHALT_SHINGLE",
+   "base_colour": "#4A4A48",
+   "roughness": 0.95,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Shingles",
+   "blender_material": "M_ASPHALT_SHINGLE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_COPPER_ROOF_GREEN",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_COPPER_ROOF_GREEN",
+   "base_colour": "#5E8F7A",
+   "roughness": 0.6,
+   "metalness": 0.6,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Patinated copper",
+   "blender_material": "M_COPPER_ROOF_GREEN",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_COBBLE",
+   "roblox_material": "Enum.Material.Cobblestone",
+   "material_variant": "TITAN_COBBLE",
+   "base_colour": "#6E665C",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Cobbled lanes",
+   "blender_material": "M_COBBLE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_LACQUER",
+   "roblox_material": "Enum.Material.Wood",
+   "material_variant": "TITAN_TIMBER_LACQUER",
+   "base_colour": "#7A2E22",
+   "roughness": 0.4,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Lacquered timber",
+   "blender_material": "M_TIMBER_LACQUER",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_DARK",
+   "roblox_material": "Enum.Material.Wood",
+   "material_variant": "TITAN_TIMBER_DARK",
+   "base_colour": "#5B4636",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Dark stained timber",
+   "blender_material": "M_TIMBER_DARK",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_LIGHT",
+   "roblox_material": "Enum.Material.WoodPlanks",
+   "material_variant": "TITAN_TIMBER_LIGHT",
+   "base_colour": "#C8A574",
+   "roughness": 0.7,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Light timber cladding",
+   "blender_material": "M_TIMBER_LIGHT",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_LOG",
+   "roblox_material": "Enum.Material.Wood",
+   "material_variant": "TITAN_TIMBER_LOG",
+   "base_colour": "#6B4E31",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Log cabin",
+   "blender_material": "M_TIMBER_LOG",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_PAINTED",
+   "roblox_material": "Enum.Material.WoodPlanks",
+   "material_variant": "TITAN_TIMBER_PAINTED",
+   "base_colour": "#A3442E",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Painted boards (tint per building)",
+   "blender_material": "M_TIMBER_PAINTED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_WET",
+   "roblox_material": "Enum.Material.WoodPlanks",
+   "material_variant": "TITAN_TIMBER_WET",
+   "base_colour": "#4F4033",
+   "roughness": 0.5,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Wet pier timber",
+   "blender_material": "M_TIMBER_WET",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_WEATHERED",
+   "roblox_material": "Enum.Material.WoodPlanks",
+   "material_variant": "TITAN_TIMBER_WEATHERED",
+   "base_colour": "#8A7A66",
+   "roughness": 0.95,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Weathered fairground timber",
+   "blender_material": "M_TIMBER_WEATHERED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TIMBER_MINE",
+   "roblox_material": "Enum.Material.Wood",
+   "material_variant": "TITAN_TIMBER_MINE",
+   "base_colour": "#5C4A36",
+   "roughness": 0.95,
+   "metalness": 0.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Mine props",
+   "blender_material": "M_TIMBER_MINE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TEAK_DECK",
+   "roblox_material": "Enum.Material.WoodPlanks",
+   "material_variant": "TITAN_TEAK_DECK",
+   "base_colour": "#B08456",
+   "roughness": 0.6,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Teak decking",
+   "blender_material": "M_TEAK_DECK",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_PAPER_LANTERN",
+   "roblox_material": "Enum.Material.Fabric",
+   "material_variant": "TITAN_PAPER_LANTERN",
+   "base_colour": "#E0B04A",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 1,
+   "tiling_studs": 3.57,
+   "description": "Emissive lantern skin",
+   "blender_material": "M_PAPER_LANTERN",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SIDING_PAINTED",
+   "roblox_material": "Enum.Material.WoodPlanks",
+   "material_variant": "TITAN_SIDING_PAINTED",
+   "base_colour": "#C9B79C",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Painted lap siding (tint per house)",
+   "blender_material": "M_SIDING_PAINTED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SIDING_WATERDAMAGED",
+   "roblox_material": "Enum.Material.WoodPlanks",
+   "material_variant": "TITAN_SIDING_WATERDAMAGED",
+   "base_colour": "#7E8A82",
+   "roughness": 0.7,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Flood-stained siding with waterline",
+   "blender_material": "M_SIDING_WATERDAMAGED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_PAINTED",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_PAINTED",
+   "base_colour": "#B7B3AA",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Painted concrete",
+   "blender_material": "M_CONCRETE_PAINTED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_RAW",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_RAW",
+   "base_colour": "#9DA3A6",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Raw concrete",
+   "blender_material": "M_CONCRETE_RAW",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_PANEL",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_PANEL",
+   "base_colour": "#C7C9C6",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Precast panels",
+   "blender_material": "M_CONCRETE_PANEL",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_PRECAST",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_PRECAST",
+   "base_colour": "#B8B8B2",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Stadium precast",
+   "blender_material": "M_CONCRETE_PRECAST",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_DAM",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_DAM",
+   "base_colour": "#B8B5AC",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 1024,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 6,
+   "tiling_studs": 21.42,
+   "description": "Dam concrete with lift lines",
+   "blender_material": "M_CONCRETE_DAM",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_QUAY",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_QUAY",
+   "base_colour": "#8F8C84",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Quay concrete with bollards trim",
+   "blender_material": "M_CONCRETE_QUAY",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_WEATHERED",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_WEATHERED",
+   "base_colour": "#7F8378",
+   "roughness": 0.95,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Stained fort concrete",
+   "blender_material": "M_CONCRETE_WEATHERED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_TUNNEL",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_TUNNEL",
+   "base_colour": "#6F6E6A",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Tunnel segments",
+   "blender_material": "M_CONCRETE_TUNNEL",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONCRETE_BRIDGE",
+   "roblox_material": "Enum.Material.Concrete",
+   "material_variant": "TITAN_CONCRETE_BRIDGE",
+   "base_colour": "#9EA3A8",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 6,
+   "tiling_studs": 21.42,
+   "description": "Bridge concrete",
+   "blender_material": "M_CONCRETE_BRIDGE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CORRUGATED_STEEL",
+   "roblox_material": "Enum.Material.CorrodedMetal",
+   "material_variant": "TITAN_CORRUGATED_STEEL",
+   "base_colour": "#7B7F83",
+   "roughness": 0.6,
+   "metalness": 0.8,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Corrugated cladding",
+   "blender_material": "M_CORRUGATED_STEEL",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_RUST",
+   "roblox_material": "Enum.Material.CorrodedMetal",
+   "material_variant": "TITAN_RUST",
+   "base_colour": "#8A4B2A",
+   "roughness": 0.9,
+   "metalness": 0.6,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Rusted steel",
+   "blender_material": "M_RUST",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SAFETY_YELLOW",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_SAFETY_YELLOW",
+   "base_colour": "#E2B43A",
+   "roughness": 0.6,
+   "metalness": 0.2,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Safety paint with chevron trim",
+   "blender_material": "M_SAFETY_YELLOW",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CONTAINER_PAINTED",
+   "roblox_material": "Enum.Material.CorrodedMetal",
+   "material_variant": "TITAN_CONTAINER_PAINTED",
+   "base_colour": "#2E5E8C",
+   "roughness": 0.7,
+   "metalness": 0.6,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 6,
+   "tiling_studs": 21.42,
+   "description": "Container sides (tint: blue, red, amber, grey)",
+   "blender_material": "M_CONTAINER_PAINTED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ASPHALT",
+   "roblox_material": "Enum.Material.Asphalt",
+   "material_variant": "TITAN_ASPHALT",
+   "base_colour": "#3A3B3C",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 1024,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 8,
+   "tiling_studs": 28.56,
+   "description": "Road asphalt with lane-marking decals",
+   "blender_material": "M_ASPHALT",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ASPHALT_RUNWAY",
+   "roblox_material": "Enum.Material.Asphalt",
+   "material_variant": "TITAN_ASPHALT_RUNWAY",
+   "base_colour": "#4A4B4C",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 1024,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 10,
+   "tiling_studs": 35.7,
+   "description": "Runway asphalt",
+   "blender_material": "M_ASPHALT_RUNWAY",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SIGN_GREEN",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_SIGN_GREEN",
+   "base_colour": "#2E7D32",
+   "roughness": 0.5,
+   "metalness": 0.2,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 1,
+   "tiling_studs": 3.57,
+   "description": "Highway sign",
+   "blender_material": "M_SIGN_GREEN",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TILE_METRO",
+   "roblox_material": "Enum.Material.Ceramic",
+   "material_variant": "TITAN_TILE_METRO",
+   "base_colour": "#E8E2D0",
+   "roughness": 0.3,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Metro wall tiles with line-colour band",
+   "blender_material": "M_TILE_METRO",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TERRAZZO",
+   "roblox_material": "Enum.Material.Marble",
+   "material_variant": "TITAN_TERRAZZO",
+   "base_colour": "#EDE7DC",
+   "roughness": 0.3,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Terrazzo floors",
+   "blender_material": "M_TERRAZZO",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_PANEL_WHITE",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_PANEL_WHITE",
+   "base_colour": "#F2F4F5",
+   "roughness": 0.4,
+   "metalness": 0.1,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "White composite panels",
+   "blender_material": "M_PANEL_WHITE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_PANEL_METAL",
+   "roblox_material": "Enum.Material.DiamondPlate",
+   "material_variant": "TITAN_PANEL_METAL",
+   "base_colour": "#9AA0A6",
+   "roughness": 0.5,
+   "metalness": 0.8,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Metal panels",
+   "blender_material": "M_PANEL_METAL",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_LINO_HOSPITAL",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_LINO_HOSPITAL",
+   "base_colour": "#CFE3DA",
+   "roughness": 0.4,
+   "metalness": 0.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Hospital lino",
+   "blender_material": "M_LINO_HOSPITAL",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_MEMBRANE_ROOF",
+   "roblox_material": "Enum.Material.Fabric",
+   "material_variant": "TITAN_MEMBRANE_ROOF",
+   "base_colour": "#ECF0F1",
+   "roughness": 0.7,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 6,
+   "tiling_studs": 21.42,
+   "description": "Tensile membrane",
+   "blender_material": "M_MEMBRANE_ROOF",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SEATING_RED",
+   "roblox_material": "Enum.Material.Plastic",
+   "material_variant": "TITAN_SEATING_RED",
+   "base_colour": "#C0392B",
+   "roughness": 0.5,
+   "metalness": 0.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 1,
+   "tiling_studs": 3.57,
+   "description": "Stadium seats",
+   "blender_material": "M_SEATING_RED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_PAINT_PEELING",
+   "roblox_material": "Enum.Material.SmoothPlastic",
+   "material_variant": "TITAN_PAINT_PEELING",
+   "base_colour": "#D35454",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Peeling fairground paint",
+   "blender_material": "M_PAINT_PEELING",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_MARQUEE_LIGHTS",
+   "roblox_material": "Enum.Material.Neon",
+   "material_variant": "TITAN_MARQUEE_LIGHTS",
+   "base_colour": "#F7B538",
+   "roughness": 0.4,
+   "metalness": 0.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 1,
+   "tiling_studs": 3.57,
+   "description": "Marquee bulbs (warm)",
+   "blender_material": "M_MARQUEE_LIGHTS",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_TERRACOTTA_FACADE",
+   "roblox_material": "Enum.Material.Brick",
+   "material_variant": "TITAN_TERRACOTTA_FACADE",
+   "base_colour": "#C07A50",
+   "roughness": 0.7,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Terracotta facade blocks",
+   "blender_material": "M_TERRACOTTA_FACADE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SCAFFOLD",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_SCAFFOLD",
+   "base_colour": "#8C9196",
+   "roughness": 0.5,
+   "metalness": 0.9,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Scaffold tubes",
+   "blender_material": "M_SCAFFOLD",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_IRON_PAINTED",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_IRON_PAINTED",
+   "base_colour": "#3B4C5A",
+   "roughness": 0.55,
+   "metalness": 0.7,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Painted ironwork",
+   "blender_material": "M_IRON_PAINTED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ADOBE",
+   "roblox_material": "Enum.Material.Sand",
+   "material_variant": "TITAN_ADOBE",
+   "base_colour": "#D8B07A",
+   "roughness": 0.95,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 3,
+   "tiling_studs": 10.71,
+   "description": "Adobe render",
+   "blender_material": "M_ADOBE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SANDSTONE",
+   "roblox_material": "Enum.Material.Sandstone",
+   "material_variant": "TITAN_SANDSTONE",
+   "base_colour": "#C9A06B",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Sandstone",
+   "blender_material": "M_SANDSTONE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SHADE_CLOTH",
+   "roblox_material": "Enum.Material.Fabric",
+   "material_variant": "TITAN_SHADE_CLOTH",
+   "base_colour": "#6E8A99",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 2,
+   "tiling_studs": 7.14,
+   "description": "Shade sails",
+   "blender_material": "M_SHADE_CLOTH",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ROCK_GRANITE",
+   "roblox_material": "Enum.Material.Rock",
+   "material_variant": "TITAN_ROCK_GRANITE",
+   "base_colour": "#8C949B",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 1024,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 8,
+   "tiling_studs": 28.56,
+   "description": "Granite",
+   "blender_material": "M_ROCK_GRANITE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ROCK_RED",
+   "roblox_material": "Enum.Material.Rock",
+   "material_variant": "TITAN_ROCK_RED",
+   "base_colour": "#A0522D",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 1024,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 8,
+   "tiling_studs": 28.56,
+   "description": "Red quarry rock",
+   "blender_material": "M_ROCK_RED",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ROCK_MOSSY",
+   "roblox_material": "Enum.Material.Rock",
+   "material_variant": "TITAN_ROCK_MOSSY",
+   "base_colour": "#5C6B4E",
+   "roughness": 0.9,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Mossy rock",
+   "blender_material": "M_ROCK_MOSSY",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_ROCK_LIMESTONE",
+   "roblox_material": "Enum.Material.Limestone",
+   "material_variant": "TITAN_ROCK_LIMESTONE",
+   "base_colour": "#5A5148",
+   "roughness": 0.85,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Cave limestone",
+   "blender_material": "M_ROCK_LIMESTONE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CRYSTAL_EMISSIVE",
+   "roblox_material": "Enum.Material.Glass",
+   "material_variant": "TITAN_CRYSTAL_EMISSIVE",
+   "base_colour": "#9AD1D4",
+   "roughness": 0.1,
+   "metalness": 0.0,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 1,
+   "tiling_studs": 3.57,
+   "description": "Emissive crystals (cave)",
+   "blender_material": "M_CRYSTAL_EMISSIVE",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_SNOW",
+   "roblox_material": "Enum.Material.Snow",
+   "material_variant": "TITAN_SNOW",
+   "base_colour": "#F2F5F7",
+   "roughness": 0.8,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 6,
+   "tiling_studs": 21.42,
+   "description": "Snow",
+   "blender_material": "M_SNOW",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_FOREST_FLOOR",
+   "roblox_material": "Enum.Material.Ground",
+   "material_variant": "TITAN_FOREST_FLOOR",
+   "base_colour": "#4A3B2A",
+   "roughness": 0.95,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 4,
+   "tiling_studs": 14.28,
+   "description": "Needles and leaf litter",
+   "blender_material": "M_FOREST_FLOOR",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_CROP_FIELD",
+   "roblox_material": "Enum.Material.Grass",
+   "material_variant": "TITAN_CROP_FIELD",
+   "base_colour": "#C9A64B",
+   "roughness": 0.95,
+   "metalness": 0.0,
+   "texture_px": 512,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap"
+   ],
+   "tiling_m": 8,
+   "tiling_studs": 28.56,
+   "description": "Crop rows",
+   "blender_material": "M_CROP_FIELD",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  },
+  {
+   "id": "MAT_METAL_RAILING",
+   "roblox_material": "Enum.Material.Metal",
+   "material_variant": "TITAN_METAL_RAILING",
+   "base_colour": "#3E4A52",
+   "roughness": 0.5,
+   "metalness": 0.9,
+   "texture_px": 256,
+   "texture_maps": [
+    "ColorMap",
+    "NormalMap (OpenGL)",
+    "RoughnessMap",
+    "MetalnessMap"
+   ],
+   "tiling_m": 1,
+   "tiling_studs": 3.57,
+   "description": "Railings",
+   "blender_material": "M_METAL_RAILING",
+   "source": "procedural or CC0 (Poly Haven / ambientCG) per LEGAL_ASSET_RESOURCES.md"
+  }
+ ],
+ "unresolved_references": []
+}

@@ -1,0 +1,1064 @@
+{
+ "generated": "2026-12-01 14:57",
+ "root": "rob_stud/titan",
+ "count": 151,
+ "files": [
+  {
+   "path": "00_MASTER_INDEX/ASSET_MANIFEST.json",
+   "bytes": 641,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/CHANGELOG.md",
+   "bytes": 1125,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/COMPLETED_TASKS.json",
+   "bytes": 1305,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/DECISIONS.md",
+   "bytes": 10314,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/FILE_MANIFEST.json",
+   "bytes": 19426,
+   "ext": ".json",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/KNOWN_ISSUES.md",
+   "bytes": 2216,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/MASTER_INDEX.md",
+   "bytes": 3475,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/NEXT_ACTIONS.md",
+   "bytes": 1058,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/OWNER_DIRECTIVES.md",
+   "bytes": 70541,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/PROJECT_BIBLE.md",
+   "bytes": 1156,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/PROJECT_STATE.md",
+   "bytes": 2744,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/README.md",
+   "bytes": 1687,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/RESEARCH_INDEX.md",
+   "bytes": 1146,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/TASK_QUEUE.json",
+   "bytes": 2158,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "00_MASTER_INDEX/TITAN_SESSION_BRIEF.md",
+   "bytes": 6809,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "01_RESEARCH/BLACKLINE_REUSE_AUDIT.md",
+   "bytes": 47119,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "01_RESEARCH/BLENDER_PIPELINE_RESEARCH.md",
+   "bytes": 49180,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "01_RESEARCH/LEGAL_ASSET_RESOURCES.md",
+   "bytes": 13669,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "01_RESEARCH/RESEARCH_COVERAGE_MATRIX.md",
+   "bytes": 2536,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "01_RESEARCH/ROBLOX_LARGE_WORLD_CONSTRAINTS.md",
+   "bytes": 49935,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "02_SOURCE_LIBRARY/SOURCE_REGISTER.csv",
+   "bytes": 97838,
+   "ext": ".csv",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "02_SOURCE_LIBRARY/sources_blender_assets.csv",
+   "bytes": 28508,
+   "ext": ".csv",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "02_SOURCE_LIBRARY/sources_games.csv",
+   "bytes": 42287,
+   "ext": ".csv",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "02_SOURCE_LIBRARY/sources_roblox.csv",
+   "bytes": 21726,
+   "ext": ".csv",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "03_GAME_ANALYSIS/GAME_WORLD_DESIGN_LESSONS.md",
+   "bytes": 51705,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "04_TECHNICAL_DOCUMENTATION/ARCHITECTURE_AND_KIT_GUIDE.md",
+   "bytes": 3678,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "04_TECHNICAL_DOCUMENTATION/BLENDER_CONSTRUCTION_GUIDE.md",
+   "bytes": 13575,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "04_TECHNICAL_DOCUMENTATION/DISTRICT_BREAKDOWN.md",
+   "bytes": 57387,
+   "ext": ".md",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "04_TECHNICAL_DOCUMENTATION/ROBLOX_INTEGRATION_GUIDE.md",
+   "bytes": 7176,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "04_TECHNICAL_DOCUMENTATION/WORLD_DESIGN_BIBLE.md",
+   "bytes": 10028,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/animation_registry.json",
+   "bytes": 4118,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/asset_registry.json",
+   "bytes": 408389,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/building_catalog.json",
+   "bytes": 26758,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/collision_config.json",
+   "bytes": 1857,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/derived/connector_zones.json",
+   "bytes": 4154,
+   "ext": ".json",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/derived/district_stats.json",
+   "bytes": 9314,
+   "ext": ".json",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/derived/heightmap_513.r16",
+   "bytes": 526338,
+   "ext": ".r16",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/derived/heightmap_513.r16.json",
+   "bytes": 201,
+   "ext": ".json",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/derived/validation_report.json",
+   "bytes": 1881,
+   "ext": ".json",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/derived/watermask_513.u8",
+   "bytes": 263169,
+   "ext": ".u8",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/development_dependencies.json",
+   "bytes": 5358,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/district_manifest.json",
+   "bytes": 71168,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/districts/VD01_clock_hall_quarter.json",
+   "bytes": 14519,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/export_config.json",
+   "bytes": 5234,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/interaction_registry.json",
+   "bytes": 92575,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/interior_catalog.json",
+   "bytes": 19572,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/lod_config.json",
+   "bytes": 3490,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/material_registry.json",
+   "bytes": 45896,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/terrain_config.json",
+   "bytes": 6944,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/tools/bootstrap_registries.py",
+   "bytes": 62050,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/tools/bootstrap_world_data.py",
+   "bytes": 94404,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/tools/derive_world.py",
+   "bytes": 17807,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/tools/draw_maps.py",
+   "bytes": 40679,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/tools/gen_docs.py",
+   "bytes": 12344,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/tools/label_satellite.py",
+   "bytes": 2329,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/transportation_network.json",
+   "bytes": 23703,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/underground_network.json",
+   "bytes": 12079,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/vegetation_config.json",
+   "bytes": 2324,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/water_config.json",
+   "bytes": 8101,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/world_chunks.json",
+   "bytes": 219826,
+   "ext": ".json",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/world_config.json",
+   "bytes": 3801,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "05_WORLD_DATA/world_coordinates.json",
+   "bytes": 3198,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_ACCESSIBILITY_CODE_001.png",
+   "bytes": 502028,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_ACCESSIBILITY_CODE_001.svg",
+   "bytes": 372386,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_GAMEPLAY_CODE_001.png",
+   "bytes": 783990,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_GAMEPLAY_CODE_001.svg",
+   "bytes": 369602,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_AERIAL_001.png",
+   "bytes": 6853435,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_ISOMETRIC_001.png",
+   "bytes": 7168368,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_AI_001.png",
+   "bytes": 7387717,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+   "bytes": 1043830,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.svg",
+   "bytes": 400011,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_LABELLED_001.png",
+   "bytes": 5111888,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_LABELLED_001.svg",
+   "bytes": 11944603,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001.png",
+   "bytes": 736796,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001.svg",
+   "bytes": 361392,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_REFERENCE_FOR_AI_001_crop.png",
+   "bytes": 707548,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_RELIEF_BASE_001.png",
+   "bytes": 263303,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/01_SATELLITE_MAPS/TITAN_WORLD_SATELLITE_001.png",
+   "bytes": 8931252,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/02_TERRAIN_BLUEPRINTS/TITAN_ELEVATION_CODE_001.png",
+   "bytes": 954116,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/02_TERRAIN_BLUEPRINTS/TITAN_ELEVATION_CODE_001.svg",
+   "bytes": 707038,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D01_DOWNTOWN_AERIAL_001.png",
+   "bytes": 9129893,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D03_VD01_OLDTOWN_AERIAL_001.png",
+   "bytes": 9439886,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D07_D09_D10_INDUSTRIAL_COAST_001.png",
+   "bytes": 8635780,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png",
+   "bytes": 668831,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.svg",
+   "bytes": 373198,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/04_ARCHITECTURE/TITAN_STYLE_GUIDE_001.png",
+   "bytes": 6522437,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_APARTMENT_INTERIOR_001.png",
+   "bytes": 7157652,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D07_ASSEMBLY_HALL_001.png",
+   "bytes": 8279155,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D08_TERMINAL1_DERELICT_001.png",
+   "bytes": 7916533,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D22_CONCOURSE_MALL_001.png",
+   "bytes": 8291416,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_OFFICE_FLOOR_001.png",
+   "bytes": 7571086,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/07_FLOOR_PLANS/TITAN_ROWHOUSE_SECTION_001.png",
+   "bytes": 7196422,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/09_UNDERGROUND/TITAN_D31_CRYSTAL_GROTTO_001.png",
+   "bytes": 8320480,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/09_UNDERGROUND/TITAN_UNDERGROUND_CODE_001.png",
+   "bytes": 535401,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/09_UNDERGROUND/TITAN_UNDERGROUND_CODE_001.svg",
+   "bytes": 370218,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/09_UNDERGROUND/TITAN_UNDERGROUND_CUTAWAY_001.png",
+   "bytes": 6854856,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/10_TRANSPORTATION/TITAN_TRANSPORT_CODE_001.png",
+   "bytes": 803479,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/10_TRANSPORTATION/TITAN_TRANSPORT_CODE_001.svg",
+   "bytes": 379647,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/12_MODULAR_ASSETS/TITAN_ASSET_OLDTOWN_KIT_PRODUCTION_001.png",
+   "bytes": 5502198,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/15_DESTRUCTION_STATES/TITAN_DESTRUCTION_STATES_001.png",
+   "bytes": 6993332,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/17_WEATHER/TITAN_D03_WEATHER_VARIANTS_001.png",
+   "bytes": 8255140,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/17_WEATHER/TITAN_D18_DUST_STORM_001.png",
+   "bytes": 7867002,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_BAY_BRIDGE_DRIVE_001.png",
+   "bytes": 7423569,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D01_STREET_GAMEPLAY_001.png",
+   "bytes": 8038625,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D03_LANE_GAMEPLAY_001.png",
+   "bytes": 8272065,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D04_NIGHT_MARKET_RAIN_001.png",
+   "bytes": 7476097,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D10_CONTAINER_MAZE_001.png",
+   "bytes": 8133493,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D13_KESTREL_FORT_001.png",
+   "bytes": 7264453,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D14_VILLAGE_SNOW_001.png",
+   "bytes": 8193749,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D17_FARMLAND_001.png",
+   "bytes": 8638360,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D19_DAM_CREST_001.png",
+   "bytes": 7619003,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D20_UNION_STATION_001.png",
+   "bytes": 8344659,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D21_METRO_PLATFORM_001.png",
+   "bytes": 7498060,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D24_WONDERPIER_001.png",
+   "bytes": 8207600,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D26_HELIX_CAMPUS_001.png",
+   "bytes": 8113986,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D29_FLOODED_STREET_001.png",
+   "bytes": 8165431,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_ROOFTOP_SKYLINE_001.png",
+   "bytes": 7615319,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": true
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/21_ROBLOX_IMPLEMENTATION/TITAN_CHUNK_GRID_CODE_001.png",
+   "bytes": 756300,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/21_ROBLOX_IMPLEMENTATION/TITAN_CHUNK_GRID_CODE_001.svg",
+   "bytes": 420890,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/CONTACT_SHEET_001.png",
+   "bytes": 4883156,
+   "ext": ".png",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/CONTACT_SHEET_001.svg",
+   "bytes": 7300,
+   "ext": ".svg",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/DISTRICT_DESIGN_REGISTRY.json",
+   "bytes": 56829,
+   "ext": ".json",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/IMAGE_MANIFEST.json",
+   "bytes": 25653,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/IMAGE_PLAN.md",
+   "bytes": 4705,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/VISUAL_MASTER_INDEX.md",
+   "bytes": 12910,
+   "ext": ".md",
+   "generated": true,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/image_prompts.json",
+   "bytes": 20787,
+   "ext": ".json",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/owner_examples/owner_ref_01_overview_sheet.png",
+   "bytes": 4097969,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/owner_examples/owner_ref_02_master_world_map.png",
+   "bytes": 4050144,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "06_VISUAL_REFERENCES/owner_examples/owner_ref_03_master_world_map_copy.png",
+   "bytes": 4050144,
+   "ext": ".png",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "08_BLENDER_SCRIPTS/poc/poc_modular_wall_export.py",
+   "bytes": 10711,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "08_BLENDER_SCRIPTS/titan_lib/titan_world.py",
+   "bytes": 13839,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "12_INTERACTIONS/INTERACTION_SPEC.md",
+   "bytes": 2230,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "14_OPTIMIZATION/OPTIMIZATION_AND_STREAMING_BUDGETS.md",
+   "bytes": 3805,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "15_GAME_ENGINE/ENGINE_DECISION_AND_RUNTIME_SPLIT.md",
+   "bytes": 3099,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "16_TESTING/VALIDATION_DISTRICT_SPEC.md",
+   "bytes": 6424,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "17_DEVELOPMENT_LOGS/BUILD_LOG.md",
+   "bytes": 1362,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "17_DEVELOPMENT_LOGS/DEVLOG_2026-12-01.md",
+   "bytes": 989,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/DEVELOPMENT_HANDOFF.md",
+   "bytes": 3577,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/GEMINI_MASTER_PROMPT.md",
+   "bytes": 4242,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/REVIEW_PROTOCOL.md",
+   "bytes": 1326,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_A_RESEARCH_FOUNDATION.md",
+   "bytes": 2014,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_B_WORLD_BLUEPRINT.md",
+   "bytes": 1907,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_C_VALIDATION_DISTRICT.md",
+   "bytes": 4251,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_D_PROTOTYPE_DISTRICT.md",
+   "bytes": 2220,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_E_MODULAR_LIBRARY.md",
+   "bytes": 2141,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_F_WORLD_BLOCKOUT.md",
+   "bytes": 1891,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_G_DISTRICT_COMPLETION.md",
+   "bytes": 1690,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_H_ROBLOX_INTEGRATION.md",
+   "bytes": 1924,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/M_I_OPTIMIZATION_POLISH.md",
+   "bytes": 1818,
+   "ext": ".md",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "18_GEMINI_HANDOFF/milestone_prompts/_write_prompts.py",
+   "bytes": 11882,
+   "ext": ".py",
+   "generated": false,
+   "ai_image": false
+  },
+  {
+   "path": "19_EXPORTS/poc/TITAN_Wall_4x3p2_Door.glb",
+   "bytes": 3620,
+   "ext": ".glb",
+   "generated": false,
+   "ai_image": false
+  }
+ ]
+}

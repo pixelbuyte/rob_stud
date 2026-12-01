@@ -1,0 +1,100 @@
+{
+ "_meta": {
+  "file": "vegetation_config.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres unless *_studs",
+  "canonical": true,
+  "generator": "tools/bootstrap_registries.py (one-shot)"
+ },
+ "biomes": {
+  "urban": {
+   "species": [
+    "AS_TREE_BROADLEAF_S",
+    "AS_BUSH_M",
+    "AS_HEDGE_4M"
+   ],
+   "trees_per_ha": 18,
+   "rule": "street trees every 12-16 m on ART/COL sidewalks; parks 60/ha"
+  },
+  "suburban": {
+   "species": [
+    "AS_TREE_BROADLEAF_L",
+    "AS_TREE_BROADLEAF_S",
+    "AS_HEDGE_4M",
+    "AS_BUSH_M"
+   ],
+   "trees_per_ha": 35
+  },
+  "forest": {
+   "species": [
+    "AS_TREE_CONIFER_L",
+    "AS_TREE_CONIFER_M",
+    "AS_TREE_BROADLEAF_L",
+    "AS_BUSH_M",
+    "AS_ROCK_BOULDER_S"
+   ],
+   "trees_per_ha": 220,
+   "rule": "Poisson-disk, min spacing 5 m; clearings 15 % by seeded noise; trails keep 3 m clear"
+  },
+  "alpine": {
+   "species": [
+    "AS_TREE_CONIFER_M",
+    "AS_TREE_ALPINE_DEAD",
+    "AS_ROCK_BOULDER_L"
+   ],
+   "trees_per_ha": 60,
+   "treeline_m": 760
+  },
+  "farmland": {
+   "species": [
+    "AS_CROP_PATCH_10M",
+    "AS_TREE_BROADLEAF_L",
+    "AS_HEDGE_4M"
+   ],
+   "trees_per_ha": 4,
+   "rule": "windbreak rows along field edges"
+  },
+  "desert": {
+   "species": [
+    "AS_BUSH_M",
+    "AS_ROCK_BOULDER_S",
+    "AS_ROCK_BOULDER_L"
+   ],
+   "trees_per_ha": 1
+  },
+  "coastal": {
+   "species": [
+    "AS_TREE_PALM",
+    "AS_BUSH_M"
+   ],
+   "trees_per_ha": 10
+  },
+  "industrial": {
+   "species": [
+    "AS_BUSH_M"
+   ],
+   "trees_per_ha": 2
+  }
+ },
+ "instance_budgets_per_125m_cell": {
+  "low": 120,
+  "mid": 260,
+  "high": 420,
+  "note": "Counts of tree MeshParts (each <= 5k tris LOD0); forests rely on far cards + Atmosphere"
+ },
+ "roblox": {
+  "grass": "Terrain decoration grass (Workspace.Terrain.Decoration) only on terrain cells; urban parks use mesh grass cards",
+  "collision": "trunks: CanCollide Box proxy; foliage CanCollide/CanQuery off (bullets pass)",
+  "lod": "RenderFidelity Automatic; SLIM not used on vegetation (instancing instead)"
+ },
+ "exclusion": [
+  "road ROW + 1 m",
+  "building footprints + 2 m",
+  "rail corridor",
+  "metro portals",
+  "spawn areas",
+  "interaction prompts"
+ ],
+ "seed_rule": "sub_seed('vegetation', chunk_id)"
+}

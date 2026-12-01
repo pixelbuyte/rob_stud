@@ -1,0 +1,2098 @@
+{
+ "_meta": {
+  "file": "interaction_registry.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres unless *_studs",
+  "canonical": true,
+  "generator": "tools/bootstrap_registries.py (one-shot)"
+ },
+ "rules": {
+  "input": "ProximityPrompt (server-created, BLACKLINE pattern) or touch button on mobile",
+  "state": "server-owned attributes on the Atomic model; clients render from attributes so state survives streaming",
+  "rate_limits": "per-player cooldown 0.25 s; per-object cooldown per spec",
+  "forbidden": "no traps, no automated enemies, no hazards that damage players by themselves"
+ },
+ "interactions": [
+  {
+   "id": "IX_AIRLOCK",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_AIRLOCK",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_ARCADE_CABINET",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_ARCADE_CABINET",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BARN_DOOR",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BARN_DOOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BARRIER_ARM",
+   "category": "door",
+   "moving_components": "arm",
+   "pivot": "pivot",
+   "animation": "hinge 0->85",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "barrier_arm",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BARRIER_ARM",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BASCULE_BRIDGE",
+   "category": "machinery",
+   "moving_components": "deck leaf",
+   "pivot": "trunnion",
+   "animation": "hinge 0->70 deg with warning",
+   "authority": "server, occupancy-checked (like CROSSWIRE bridge)",
+   "blackline_reuse": "CROSSWIRE SwitchSystem bridge logic (adapt)",
+   "sound": "bridge_klaxon",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BASCULE_BRIDGE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BED_CONTROLS",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BED_CONTROLS",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BIG_SWITCH",
+   "category": "machinery",
+   "moving_components": "lever",
+   "pivot": "hinge",
+   "animation": "lever throws a district power state",
+   "authority": "server",
+   "blackline_reuse": "Electrical (adapt)",
+   "sound": "big_switch",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BIG_SWITCH",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BLINDS",
+   "category": "prop",
+   "moving_components": "slats",
+   "pivot": "top rail",
+   "animation": "scale",
+   "authority": "client cosmetic",
+   "blackline_reuse": "new",
+   "sound": "blinds",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BLINDS",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BOAT_DRIVE",
+   "category": "vehicle",
+   "moving_components": "hull",
+   "pivot": "hull centre",
+   "animation": "buoyancy (VectorForce/AlignOrientation)",
+   "authority": "driver network owner",
+   "blackline_reuse": "new",
+   "sound": "outboard",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BOAT_DRIVE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_BREAKER_PANEL",
+   "category": "lighting",
+   "moving_components": "breaker levers",
+   "pivot": "lever hinge",
+   "animation": "lever tween; drives a circuit id",
+   "authority": "server",
+   "blackline_reuse": "Electrical service fuse_box (as-is)",
+   "sound": "breaker_clunk",
+   "metadata_attributes": {
+    "TitanInteract": "IX_BREAKER_PANEL",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_CABLE_CAR",
+   "category": "transport",
+   "moving_components": "cabins",
+   "pivot": "grip point",
+   "animation": "server path follow on catenary curve",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "cable_whir",
+   "metadata_attributes": {
+    "TitanInteract": "IX_CABLE_CAR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_CANAL_LOCK",
+   "category": "water",
+   "moving_components": "lock gates + water level",
+   "pivot": "gate hinges",
+   "animation": "tween gates, tween water plane Y",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "sluice",
+   "metadata_attributes": {
+    "TitanInteract": "IX_CANAL_LOCK",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_COFFEE_MACHINE",
+   "category": "machinery",
+   "moving_components": "panel",
+   "pivot": "n/a",
+   "animation": "start/stop machinery loop",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "machine",
+   "metadata_attributes": {
+    "TitanInteract": "IX_COFFEE_MACHINE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_CONTAINER_DOORS",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_CONTAINER_DOORS",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_CONVEYOR",
+   "category": "machinery",
+   "moving_components": "belt",
+   "pivot": "n/a",
+   "animation": "texture scroll + AssemblyLinearVelocity",
+   "authority": "server toggle",
+   "blackline_reuse": "new",
+   "sound": "conveyor",
+   "metadata_attributes": {
+    "TitanInteract": "IX_CONVEYOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_CRANE_CONTROL",
+   "category": "machinery",
+   "moving_components": "slew/trolley/hook",
+   "pivot": "slew axis",
+   "animation": "HingeConstraint servo + Prismatic trolley; cab controls",
+   "authority": "server (one operator)",
+   "blackline_reuse": "new",
+   "sound": "crane",
+   "metadata_attributes": {
+    "TitanInteract": "IX_CRANE_CONTROL",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_CRATE_OPEN",
+   "category": "container",
+   "moving_components": "lid",
+   "pivot": "hinge",
+   "animation": "hinge 0->110",
+   "authority": "server if loot, else client",
+   "blackline_reuse": "EnvKit crate_wood",
+   "sound": "crate",
+   "metadata_attributes": {
+    "TitanInteract": "IX_CRATE_OPEN",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_CURTAIN",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_CURTAIN",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DIVE",
+   "category": "traversal",
+   "moving_components": "none",
+   "pivot": "n/a",
+   "animation": "underwater state: breath meter UI, fog colour",
+   "authority": "client + server breath validation",
+   "blackline_reuse": "new",
+   "sound": "underwater",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DIVE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOCK_LEVELER",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOCK_LEVELER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_BARRED",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_BARRED",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_DOUBLE",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_DOUBLE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_FIRE",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_FIRE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_GLASS",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_GLASS",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_HINGED",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_HINGED",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_KEYCARD",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_KEYCARD",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_REVOLVING",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_REVOLVING",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_SLIDING_AUTO",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_SLIDING_AUTO",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DOOR_SWING",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DOOR_SWING",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_DRAWER",
+   "category": "container",
+   "moving_components": "drawer",
+   "pivot": "slide axis",
+   "animation": "prismatic 0->0.45 m",
+   "authority": "client-only cosmetic",
+   "blackline_reuse": "new (light)",
+   "sound": "drawer",
+   "metadata_attributes": {
+    "TitanInteract": "IX_DRAWER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_ELEVATOR",
+   "category": "transport",
+   "moving_components": "car + landing doors",
+   "pivot": "car floor centre",
+   "animation": "PrismaticConstraint or CFrame tween between floor stops; doors slide",
+   "authority": "server-authoritative position, client-smoothed",
+   "blackline_reuse": "new (TITAN ElevatorService)",
+   "sound": "elevator_hum/ding",
+   "metadata_attributes": {
+    "TitanInteract": "IX_ELEVATOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_ESCALATOR",
+   "category": "transport",
+   "moving_components": "steps texture",
+   "pivot": "n/a",
+   "animation": "Texture OffsetStudsV scroll + AssemblyLinearVelocity on step parts",
+   "authority": "client visual, static velocity",
+   "blackline_reuse": "new",
+   "sound": "escalator_loop",
+   "metadata_attributes": {
+    "TitanInteract": "IX_ESCALATOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_FLY_WINCH",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_FLY_WINCH",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_FORKLIFT",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_FORKLIFT",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_FRIDGE",
+   "category": "container",
+   "moving_components": "door",
+   "pivot": "hinge",
+   "animation": "hinge + interior light",
+   "authority": "client cosmetic",
+   "blackline_reuse": "new (light)",
+   "sound": "fridge",
+   "metadata_attributes": {
+    "TitanInteract": "IX_FRIDGE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_FUME_HOOD",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_FUME_HOOD",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_FUNICULAR",
+   "category": "transport",
+   "moving_components": "2 cars",
+   "pivot": "car floor",
+   "animation": "counterweighted path follow",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "funicular",
+   "metadata_attributes": {
+    "TitanInteract": "IX_FUNICULAR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_GARAGE_DOOR",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_GARAGE_DOOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_GARAGE_DOOR_SECTIONAL",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_GARAGE_DOOR_SECTIONAL",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_GLASS_BREAKABLE",
+   "category": "destruction",
+   "moving_components": "pane states",
+   "pivot": "pane centre",
+   "animation": "state swap intact/cracked/broken + shard VFX",
+   "authority": "server-owned durability",
+   "blackline_reuse": "DestructionService states (as-is)",
+   "sound": "glass_break",
+   "metadata_attributes": {
+    "TitanInteract": "IX_GLASS_BREAKABLE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_HANGAR_DOOR",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_HANGAR_DOOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_HATCH_LADDER",
+   "category": "traversal",
+   "moving_components": "none",
+   "pivot": "ladder base",
+   "animation": "climb state (TrussPart or custom climb)",
+   "authority": "client movement, server validates",
+   "blackline_reuse": "new (traversal)",
+   "sound": "ladder_step",
+   "metadata_attributes": {
+    "TitanInteract": "IX_HATCH_LADDER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_HIDDEN_ROOM",
+   "category": "exploration",
+   "moving_components": "false wall / bookcase",
+   "pivot": "hinge",
+   "animation": "hinge open after discovering a clue",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "secret",
+   "metadata_attributes": {
+    "TitanInteract": "IX_HIDDEN_ROOM",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_HYDRANT_SPRAY",
+   "category": "water",
+   "moving_components": "spray",
+   "pivot": "n/a",
+   "animation": "particle spray when shot (cosmetic)",
+   "authority": "client",
+   "blackline_reuse": "new",
+   "sound": "spray",
+   "metadata_attributes": {
+    "TitanInteract": "IX_HYDRANT_SPRAY",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_LADDER",
+   "category": "traversal",
+   "moving_components": "none",
+   "pivot": "ladder base",
+   "animation": "climb state (TrussPart or custom climb)",
+   "authority": "client movement, server validates",
+   "blackline_reuse": "new (traversal)",
+   "sound": "ladder_step",
+   "metadata_attributes": {
+    "TitanInteract": "IX_LADDER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_LADDER_DROP",
+   "category": "traversal",
+   "moving_components": "none",
+   "pivot": "ladder base",
+   "animation": "climb state (TrussPart or custom climb)",
+   "authority": "client movement, server validates",
+   "blackline_reuse": "new (traversal)",
+   "sound": "ladder_step",
+   "metadata_attributes": {
+    "TitanInteract": "IX_LADDER_DROP",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_LIGHT_SWITCH",
+   "category": "lighting",
+   "moving_components": "light objects",
+   "pivot": "n/a",
+   "animation": "toggle Light.Enabled + emissive material swap",
+   "authority": "server state per circuit",
+   "blackline_reuse": "Electrical service (as-is)",
+   "sound": "switch_click",
+   "metadata_attributes": {
+    "TitanInteract": "IX_LIGHT_SWITCH",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_LIGHT_ZONE",
+   "category": "lighting",
+   "moving_components": "light objects",
+   "pivot": "n/a",
+   "animation": "toggle Light.Enabled + emissive material swap",
+   "authority": "server state per circuit",
+   "blackline_reuse": "Electrical service (as-is)",
+   "sound": "switch_click",
+   "metadata_attributes": {
+    "TitanInteract": "IX_LIGHT_ZONE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_LOCKER",
+   "category": "container",
+   "moving_components": "door",
+   "pivot": "hinge",
+   "animation": "hinge 0->110",
+   "authority": "client cosmetic",
+   "blackline_reuse": "new (light)",
+   "sound": "locker",
+   "metadata_attributes": {
+    "TitanInteract": "IX_LOCKER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_MACHINE_PANEL",
+   "category": "machinery",
+   "moving_components": "panel",
+   "pivot": "n/a",
+   "animation": "start/stop machinery loop",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "machine",
+   "metadata_attributes": {
+    "TitanInteract": "IX_MACHINE_PANEL",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_MOVING_PLATFORM",
+   "category": "transport",
+   "moving_components": "platform",
+   "pivot": "platform centre",
+   "animation": "PrismaticConstraint path",
+   "authority": "server",
+   "blackline_reuse": "CROSSWIRE platforms (adapt)",
+   "sound": "platform",
+   "metadata_attributes": {
+    "TitanInteract": "IX_MOVING_PLATFORM",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_OVERHEAD_CRANE",
+   "category": "machinery",
+   "moving_components": "slew/trolley/hook",
+   "pivot": "slew axis",
+   "animation": "HingeConstraint servo + Prismatic trolley; cab controls",
+   "authority": "server (one operator)",
+   "blackline_reuse": "new",
+   "sound": "crane",
+   "metadata_attributes": {
+    "TitanInteract": "IX_OVERHEAD_CRANE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_PHYSICS_PROP",
+   "category": "physics",
+   "moving_components": "whole prop",
+   "pivot": "centre of mass",
+   "animation": "unanchored, network-owned by nearest player, sleeps",
+   "authority": "server owner -> client",
+   "blackline_reuse": "EnvKit props budget (adapt per district)",
+   "sound": "impact",
+   "metadata_attributes": {
+    "TitanInteract": "IX_PHYSICS_PROP",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_PHYSICS_PROP_HEAVY",
+   "category": "physics",
+   "moving_components": "whole prop",
+   "pivot": "centre of mass",
+   "animation": "unanchored, network-owned by nearest player, sleeps",
+   "authority": "server owner -> client",
+   "blackline_reuse": "EnvKit props budget (adapt per district)",
+   "sound": "impact",
+   "metadata_attributes": {
+    "TitanInteract": "IX_PHYSICS_PROP_HEAVY",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_PROJECTOR",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_PROJECTOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_REGISTER",
+   "category": "prop",
+   "moving_components": "drawer",
+   "pivot": "slide",
+   "animation": "prismatic",
+   "authority": "client cosmetic",
+   "blackline_reuse": "new",
+   "sound": "register",
+   "metadata_attributes": {
+    "TitanInteract": "IX_REGISTER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_ROLLER_DOOR",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_ROLLER_DOOR",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_ROOF_HATCH",
+   "category": "traversal",
+   "moving_components": "hatch lid",
+   "pivot": "hinge",
+   "animation": "hinge + ladder",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "hatch",
+   "metadata_attributes": {
+    "TitanInteract": "IX_ROOF_HATCH",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_SHUTTER_ROLLER",
+   "category": "door",
+   "moving_components": "curtain",
+   "pivot": "drum axis",
+   "animation": "scale/translate curtain, drum rotate",
+   "authority": "server",
+   "blackline_reuse": "RollingDoor service (as-is)",
+   "sound": "roller_motor",
+   "metadata_attributes": {
+    "TitanInteract": "IX_SHUTTER_ROLLER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_SKYBRIDGE_DOORS",
+   "category": "door",
+   "moving_components": "leaf",
+   "pivot": "hinge line (BLACKLINE door_wood)",
+   "animation": "TweenService hinge 0->95 deg, 0.45 s",
+   "authority": "server state, client tween",
+   "blackline_reuse": "InteractionService + EnvKit kind=door (as-is)",
+   "sound": "door_open/close",
+   "metadata_attributes": {
+    "TitanInteract": "IX_SKYBRIDGE_DOORS",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_SPILLWAY_GATES",
+   "category": "water",
+   "moving_components": "gates",
+   "pivot": "gate hinge",
+   "animation": "tween gates + toggle spill VFX",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "water_roar",
+   "metadata_attributes": {
+    "TitanInteract": "IX_SPILLWAY_GATES",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_STAGE_LIGHTS",
+   "category": "lighting",
+   "moving_components": "light objects",
+   "pivot": "n/a",
+   "animation": "toggle Light.Enabled + emissive material swap",
+   "authority": "server state per circuit",
+   "blackline_reuse": "Electrical service (as-is)",
+   "sound": "switch_click",
+   "metadata_attributes": {
+    "TitanInteract": "IX_STAGE_LIGHTS",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_STOVE",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_STOVE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_SURGICAL_LIGHT",
+   "category": "lighting",
+   "moving_components": "light objects",
+   "pivot": "n/a",
+   "animation": "toggle Light.Enabled + emissive material swap",
+   "authority": "server state per circuit",
+   "blackline_reuse": "Electrical service (as-is)",
+   "sound": "switch_click",
+   "metadata_attributes": {
+    "TitanInteract": "IX_SURGICAL_LIGHT",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_SWIM",
+   "category": "traversal",
+   "moving_components": "none",
+   "pivot": "n/a",
+   "animation": "Humanoid swimming in Terrain water; custom for mesh water",
+   "authority": "client movement",
+   "blackline_reuse": "engine (Terrain water)",
+   "sound": "splash",
+   "metadata_attributes": {
+    "TitanInteract": "IX_SWIM",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_TERMINAL",
+   "category": "ui",
+   "moving_components": "screen",
+   "pivot": "n/a",
+   "animation": "SurfaceGui pages (fictional OS)",
+   "authority": "server validates actions",
+   "blackline_reuse": "new (TerminalService)",
+   "sound": "keyboard",
+   "metadata_attributes": {
+    "TitanInteract": "IX_TERMINAL",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_TOW_TUG",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_TOW_TUG",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_TRAFFIC_LIGHTS",
+   "category": "lighting",
+   "moving_components": "light objects",
+   "pivot": "n/a",
+   "animation": "toggle Light.Enabled + emissive material swap",
+   "authority": "server state per circuit",
+   "blackline_reuse": "Electrical service (as-is)",
+   "sound": "switch_click",
+   "metadata_attributes": {
+    "TitanInteract": "IX_TRAFFIC_LIGHTS",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_TRAIN_RIDE",
+   "category": "transport",
+   "moving_components": "train set",
+   "pivot": "bogie centres",
+   "animation": "server-driven path follow (CFrame along spline), players ride via platform-standing",
+   "authority": "server",
+   "blackline_reuse": "new (TrainService)",
+   "sound": "train",
+   "metadata_attributes": {
+    "TitanInteract": "IX_TRAIN_RIDE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_TURNSTILE",
+   "category": "door",
+   "moving_components": "arms",
+   "pivot": "axis",
+   "animation": "rotate on pass",
+   "authority": "client cosmetic",
+   "blackline_reuse": "new",
+   "sound": "turnstile",
+   "metadata_attributes": {
+    "TitanInteract": "IX_TURNSTILE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_VALVE",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_VALVE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_VEHICLE_DRIVE",
+   "category": "vehicle",
+   "moving_components": "wheels, doors, steering",
+   "pivot": "vehicle root at chassis centre",
+   "animation": "constraints (CylindricalConstraint wheels)",
+   "authority": "driver network owner + server speed checks",
+   "blackline_reuse": "gem_1.0/car CarBuilder (adapt)",
+   "sound": "engine",
+   "metadata_attributes": {
+    "TitanInteract": "IX_VEHICLE_DRIVE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_VENDING",
+   "category": "prop",
+   "moving_components": "dispenser",
+   "pivot": "n/a",
+   "animation": "button + item drop",
+   "authority": "server",
+   "blackline_reuse": "new",
+   "sound": "vending",
+   "metadata_attributes": {
+    "TitanInteract": "IX_VENDING",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_WADE",
+   "category": "traversal",
+   "moving_components": "none",
+   "pivot": "n/a",
+   "animation": "speed multiplier in flood zone volumes",
+   "authority": "server attribute on zone",
+   "blackline_reuse": "new",
+   "sound": "wade",
+   "metadata_attributes": {
+    "TitanInteract": "IX_WADE",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_WASHER",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_WASHER",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_WELL_PUMP",
+   "category": "prop",
+   "moving_components": "varies",
+   "pivot": "object origin",
+   "animation": "TweenService",
+   "authority": "client cosmetic unless gameplay-relevant",
+   "blackline_reuse": "new",
+   "sound": "generic",
+   "metadata_attributes": {
+    "TitanInteract": "IX_WELL_PUMP",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  },
+  {
+   "id": "IX_WINDOW_OPEN",
+   "category": "window",
+   "moving_components": "sash",
+   "pivot": "hinge line",
+   "animation": "tween 0->80 deg",
+   "authority": "server state",
+   "blackline_reuse": "EnvKit window kit",
+   "sound": "window_creak",
+   "metadata_attributes": {
+    "TitanInteract": "IX_WINDOW_OPEN",
+    "TitanId": "<entity id>",
+    "TitanState": "int",
+    "TitanCircuit": "for lights/breakers",
+    "TitanFloorStops": "for elevators (list)"
+   },
+   "blender_prep": "Separate moving parts as their own objects, pivots placed as listed, named <Asset>_<Part>; empties S_<Socket> for prompts and hinges; custom properties titan_interact/titan_pivot.",
+   "collision": "Moving parts: proxy Box parts welded to the moving assembly; CanQuery on only if bullet-blocking",
+   "performance": "Atomic model; client tweens only within 150 studs; no per-frame server loops",
+   "validation": [
+    "pivot within 0.01 m of documented position",
+    "open/closed states do not intersect walls",
+    "ProximityPrompt within 6 studs reach",
+    "works after stream-out/in (state from attribute)"
+   ],
+   "no_traps": true
+  }
+ ],
+ "total": 77
+}

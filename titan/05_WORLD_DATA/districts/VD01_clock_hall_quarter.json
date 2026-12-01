@@ -1,0 +1,830 @@
+{
+ "id": "VD-01",
+ "name": "Clock Hall Quarter (validation district)",
+ "district": "D03",
+ "bounds_m": [
+  -950,
+  -550,
+  -850,
+  -450
+ ],
+ "size_m": [
+  400,
+  400
+ ],
+ "area_km2": 0.16,
+ "chunks": [
+  "CH_C06_R08",
+  "CH_C06_R09"
+ ],
+ "distance_from_origin_studs": 3543,
+ "ground_elevation_m": 10,
+ "river": {
+  "id": "RIV_CORRAN",
+  "water_surface_m": [
+   12,
+   7
+  ],
+  "width_m": 40,
+  "bank": "stone quay walls 3 m high, two stair landings"
+ },
+ "landmarks": [
+  {
+   "id": "LM_CLOCK_HALL",
+   "pos_m": [
+    -750,
+    -650,
+    10
+   ],
+   "dims_m": [
+    34,
+    24,
+    45
+   ],
+   "tier": "A",
+   "interiors": [
+    "council chamber",
+    "archive basement",
+    "stair to clock room",
+    "belfry balcony"
+   ]
+  },
+  {
+   "id": "LM_OLD_STONE_BRIDGE",
+   "pos_m": [
+    -930,
+    -500,
+    10
+   ],
+   "dims_m": [
+    12,
+    70,
+    14
+   ],
+   "tier": "A"
+  },
+  {
+   "id": "LM_RIVER_QUAY_MARKET",
+   "pos_m": [
+    -850,
+    -820,
+    8
+   ],
+   "dims_m": [
+    90,
+    18,
+    7
+   ],
+   "tier": "A",
+   "interiors": [
+    "12 stalls",
+    "cold store"
+   ]
+  }
+ ],
+ "public_spaces": [
+  {
+   "id": "VD_SQ_CLOCK",
+   "name": "Clock Square",
+   "centre_m": [
+    -750,
+    -618
+   ],
+   "size_m": [
+    60,
+    40
+   ],
+   "surface": "MAT_COBBLE"
+  },
+  {
+   "id": "VD_QUAY",
+   "name": "Corran Quay promenade",
+   "polyline_m": [
+    [
+     -905,
+     -460
+    ],
+    [
+     -890,
+     -640
+    ],
+    [
+     -880,
+     -840
+    ]
+   ],
+   "width_m": 8
+  }
+ ],
+ "streets": {
+  "grid": "organic, 55 x 40 m blocks, rotated 12 deg, 20 % segments dropped",
+  "classes": [
+   "LANE",
+   "COL (A3 Riverside Drive at x=-880)"
+  ],
+  "vehicle_access": "A3 Riverside Drive + two lanes; square is pedestrian"
+ },
+ "underground": {
+  "metro_station": "MS_OLD_TOWN (-750,-600) B3 -16 m, island platform 120 m, 2 exits on Clock Square at (-775,-605) and (-725,-605)",
+  "drain": "UG_OLDTOWN_DRAIN brick vault 3x3 m from (-700,-500) to the river outfall (-905,-800); access hatch in VD_B01 cellar",
+  "flooded_spur_portal": "UG_FLOODED_SPUR begins at the platform's south end (sealed gate, opens later)"
+ },
+ "buildings": [
+  {
+   "id": "VD_B01",
+   "name": "Cafe Corran rowhouse",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -800,
+    -580,
+    10
+   ],
+   "pos_studs": [
+    -2856.0,
+    35.7,
+    2070.6
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "A",
+   "interiors": [
+    "INT_CAFE",
+    "INT_APT_1BR",
+    "INT_APT_1BR",
+    "INT_ATTIC",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground-floor cafe opens onto Clock Square; cellar link to UG_OLDTOWN_DRAIN hatch (hidden room IX_HIDDEN_ROOM)."
+  },
+  {
+   "id": "VD_B02",
+   "name": "Quayside flats",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -760,
+    -568,
+    10
+   ],
+   "pos_studs": [
+    -2713.2,
+    35.7,
+    2027.76
+   ],
+   "footprint_m": [
+    9,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 5,
+   "floor_height_m": 3.4,
+   "access_tier": "A",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_APT_2BR",
+    "INT_APT_1BR",
+    "INT_APT_1BR",
+    "INT_ATTIC"
+   ],
+   "notes": "Roof terrace, fire escape on the lane side."
+  },
+  {
+   "id": "VD_B03",
+   "name": "Corner store and flats",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -715,
+    -575,
+    10
+   ],
+   "pos_studs": [
+    -2552.55,
+    35.7,
+    2052.75
+   ],
+   "footprint_m": [
+    10,
+    12
+   ],
+   "bearing_deg": 12,
+   "floors": 3,
+   "floor_height_m": 3.4,
+   "access_tier": "A",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_APT_1BR",
+    "INT_ATTIC"
+   ],
+   "notes": "Security shutter (IX_SHUTTER_ROLLER) on the shopfront."
+  },
+  {
+   "id": "VD_B04",
+   "name": "Old Town police post",
+   "archetype": "BT_CIV_POLICE",
+   "pos_m": [
+    -690,
+    -622,
+    10
+   ],
+   "pos_studs": [
+    -2463.3,
+    35.7,
+    2220.54
+   ],
+   "footprint_m": [
+    24,
+    18
+   ],
+   "bearing_deg": 12,
+   "floors": 2,
+   "floor_height_m": 3.6,
+   "access_tier": "A",
+   "interiors": [
+    "INT_LOBBY_SMALL",
+    "INT_OFFICE_CELLULAR",
+    "INT_HOLDING"
+   ],
+   "notes": "Breaker panel controls the building lights (IX_BREAKER_PANEL)."
+  },
+  {
+   "id": "VD_B05",
+   "name": "Trattoria",
+   "archetype": "BT_COM_RESTAURANT",
+   "pos_m": [
+    -812,
+    -628,
+    10
+   ],
+   "pos_studs": [
+    -2898.84,
+    35.7,
+    2241.96
+   ],
+   "footprint_m": [
+    14,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 2,
+   "floor_height_m": 3.6,
+   "access_tier": "A",
+   "interiors": [
+    "INT_RESTAURANT",
+    "INT_KITCHEN",
+    "INT_APT_1BR"
+   ],
+   "notes": "Kitchen back door to a service lane."
+  },
+  {
+   "id": "VD_B06",
+   "name": "Terrace rowhouse",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -805,
+    -688,
+    10
+   ],
+   "pos_studs": [
+    -2873.85,
+    35.7,
+    2456.16
+   ],
+   "footprint_m": [
+    8,
+    15
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "A",
+   "interiors": [
+    "INT_HOUSE_GROUND",
+    "INT_APT_1BR",
+    "INT_APT_1BR",
+    "INT_ROOF_GARDEN"
+   ],
+   "notes": "Accessible roof garden with a view to the clock tower."
+  },
+  {
+   "id": "VD_B07",
+   "name": "Rowhouse 7",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -840,
+    -560,
+    10
+   ],
+   "pos_studs": [
+    -2998.8,
+    35.7,
+    1999.2
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B08",
+   "name": "Rowhouse 8",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -700,
+    -540,
+    10
+   ],
+   "pos_studs": [
+    -2499.0,
+    35.7,
+    1927.8
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B09",
+   "name": "Rowhouse 9",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -660,
+    -560,
+    10
+   ],
+   "pos_studs": [
+    -2356.2,
+    35.7,
+    1999.2
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B10",
+   "name": "Rowhouse 10",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -650,
+    -660,
+    10
+   ],
+   "pos_studs": [
+    -2320.5,
+    35.7,
+    2356.2
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B11",
+   "name": "Rowhouse 11",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -700,
+    -700,
+    10
+   ],
+   "pos_studs": [
+    -2499.0,
+    35.7,
+    2499.0
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B12",
+   "name": "Rowhouse 12",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -760,
+    -720,
+    10
+   ],
+   "pos_studs": [
+    -2713.2,
+    35.7,
+    2570.4
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B13",
+   "name": "Rowhouse 13",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -850,
+    -700,
+    10
+   ],
+   "pos_studs": [
+    -3034.5,
+    35.7,
+    2499.0
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B14",
+   "name": "Rowhouse 14",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -860,
+    -640,
+    10
+   ],
+   "pos_studs": [
+    -3070.2,
+    35.7,
+    2284.8
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B15",
+   "name": "Rowhouse 15",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -720,
+    -760,
+    10
+   ],
+   "pos_studs": [
+    -2570.4,
+    35.7,
+    2713.2
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B16",
+   "name": "Rowhouse 16",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -660,
+    -760,
+    10
+   ],
+   "pos_studs": [
+    -2356.2,
+    35.7,
+    2713.2
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B17",
+   "name": "Rowhouse 17",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -780,
+    -520,
+    10
+   ],
+   "pos_studs": [
+    -2784.6,
+    35.7,
+    1856.4
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B18",
+   "name": "Rowhouse 18",
+   "archetype": "BT_RES_ROWHOUSE_OLD",
+   "pos_m": [
+    -640,
+    -610,
+    10
+   ],
+   "pos_studs": [
+    -2284.8,
+    35.7,
+    2177.7
+   ],
+   "footprint_m": [
+    8,
+    14
+   ],
+   "bearing_deg": 12,
+   "floors": 4,
+   "floor_height_m": 3.4,
+   "access_tier": "B",
+   "interiors": [
+    "INT_SHOP_SMALL",
+    "INT_STAIR_CORE_NARROW"
+   ],
+   "notes": "Ground floor + stair + roof; upper floors sealed (expandable)"
+  },
+  {
+   "id": "VD_B19",
+   "name": "West-bank warehouse 19",
+   "archetype": "BT_IND_WAREHOUSE_S",
+   "pos_m": [
+    -1010,
+    -520,
+    10
+   ],
+   "pos_studs": [
+    -3605.7,
+    35.7,
+    1856.4
+   ],
+   "footprint_m": [
+    24,
+    18
+   ],
+   "bearing_deg": 0,
+   "floors": 1,
+   "floor_height_m": 8,
+   "access_tier": "C",
+   "interiors": [
+    "INT_WAREHOUSE_FLOOR"
+   ],
+   "notes": "Exterior + roof only in VD-01"
+  },
+  {
+   "id": "VD_B20",
+   "name": "West-bank warehouse 20",
+   "archetype": "BT_IND_WAREHOUSE_S",
+   "pos_m": [
+    -1010,
+    -620,
+    10
+   ],
+   "pos_studs": [
+    -3605.7,
+    35.7,
+    2213.4
+   ],
+   "footprint_m": [
+    24,
+    18
+   ],
+   "bearing_deg": 0,
+   "floors": 1,
+   "floor_height_m": 8,
+   "access_tier": "C",
+   "interiors": [
+    "INT_WAREHOUSE_FLOOR"
+   ],
+   "notes": "Exterior + roof only in VD-01"
+  },
+  {
+   "id": "VD_B21",
+   "name": "West-bank warehouse 21",
+   "archetype": "BT_IND_WAREHOUSE_S",
+   "pos_m": [
+    -1000,
+    -720,
+    10
+   ],
+   "pos_studs": [
+    -3570.0,
+    35.7,
+    2570.4
+   ],
+   "footprint_m": [
+    24,
+    18
+   ],
+   "bearing_deg": 0,
+   "floors": 1,
+   "floor_height_m": 8,
+   "access_tier": "C",
+   "interiors": [
+    "INT_WAREHOUSE_FLOOR"
+   ],
+   "notes": "Exterior + roof only in VD-01"
+  },
+  {
+   "id": "VD_B22",
+   "name": "West-bank warehouse 22",
+   "archetype": "BT_IND_WAREHOUSE_S",
+   "pos_m": [
+    -990,
+    -800,
+    10
+   ],
+   "pos_studs": [
+    -3534.3,
+    35.7,
+    2856.0
+   ],
+   "footprint_m": [
+    24,
+    18
+   ],
+   "bearing_deg": 0,
+   "floors": 1,
+   "floor_height_m": 8,
+   "access_tier": "C",
+   "interiors": [
+    "INT_WAREHOUSE_FLOOR"
+   ],
+   "notes": "Exterior + roof only in VD-01"
+  }
+ ],
+ "counts": {
+  "A": 9,
+  "B": 12,
+  "C": 4,
+  "note": "A includes Clock Hall, Stone Bridge, Quay Market"
+ },
+ "interactions_required": [
+  "IX_DOOR_HINGED",
+  "IX_DOOR_DOUBLE",
+  "IX_DOOR_FIRE",
+  "IX_GLASS_BREAKABLE",
+  "IX_LIGHT_SWITCH",
+  "IX_BREAKER_PANEL",
+  "IX_SHUTTER_ROLLER",
+  "IX_DRAWER",
+  "IX_FRIDGE",
+  "IX_LADDER",
+  "IX_ROOF_HATCH",
+  "IX_HIDDEN_ROOM",
+  "IX_ESCALATOR",
+  "IX_SWIM",
+  "IX_PHYSICS_PROP",
+  "IX_TERMINAL"
+ ],
+ "precision_probes": [
+  {
+   "id": "PROBE_0",
+   "pos_m": [
+    0,
+    -150,
+    18
+   ],
+   "studs_from_origin": 536
+  },
+  {
+   "id": "PROBE_8K",
+   "pos_m": [
+    2240,
+    0,
+    90
+   ],
+   "studs_from_origin": 8000
+  },
+  {
+   "id": "PROBE_EDGE",
+   "pos_m": [
+    3990,
+    0,
+    200
+   ],
+   "studs_from_origin": 14244
+  },
+  {
+   "id": "PROBE_CORNER",
+   "pos_m": [
+    3900,
+    3900,
+    330
+   ],
+   "studs_from_origin": 19690
+  }
+ ],
+ "budgets": {
+  "tier": "T4_urban",
+  "per_125m_cell": {
+   "tris": 110000,
+   "draw_items": 100,
+   "baseparts": 1200,
+   "lights_shadowed": 4
+  },
+  "whole_vd_tris_max": 1100000,
+  "place_file_delta_mb_max": 12
+ }
+}

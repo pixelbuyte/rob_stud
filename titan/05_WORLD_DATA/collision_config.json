@@ -1,0 +1,50 @@
+{
+ "_meta": {
+  "file": "collision_config.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres unless *_studs",
+  "canonical": true,
+  "generator": "tools/bootstrap_registries.py (one-shot)"
+ },
+ "source": "research s.10.5 + BLACKLINE 'visual never collides, collision boxes are the truth' (AGENTS.md)",
+ "visual_meshes": {
+  "CanCollide": false,
+  "CanTouch": false,
+  "CollisionFidelity": "Box",
+  "CanQuery": "true only for bullet-blocking cover (walls, vehicles, thick props); false for foliage, trim, clutter, glass shards"
+ },
+ "proxies": {
+  "walls_floors_crates": "Box Parts (anchored)",
+  "rocks_convex": "Hull",
+  "organic_walkable": "Default (sparingly)",
+  "PreciseConvexDecomposition": "banned except 1 hero mesh per district with sign-off",
+  "cliffs_over_200_studs": "split into Hull pieces",
+  "stairs": "invisible ramp wedge for movement + visual steps",
+  "naming": "<Object>_COL (Blender) -> Part 'Collision' children in Roblox; CanQuery per bullet rule"
+ },
+ "collision_groups": {
+  "World": "static world",
+  "Players": "R15 characters",
+  "Vehicles": "vehicle hulls",
+  "PhysicsProps": "unanchored props",
+  "Debris": "client debris (no collide with Players)",
+  "Water": "custom water volumes (no collide)",
+  "Triggers": "zone volumes (CanCollide off, CanTouch on)"
+ },
+ "physics": {
+  "anchor_static": true,
+  "awake_props_per_district_max": 50,
+  "vehicle_parts_max": 60,
+  "vehicle_constraints_max": 15,
+  "ground_vehicle_speed_cap_studs_s": 150,
+  "air_vehicle_speed_cap_studs_s": 250
+ },
+ "validation": [
+  "no door opening narrower than 1.0 m clear after proxies",
+  "player capsule (2 x 5.2 studs) passes every doorway and stair",
+  "no proxy floating > 0.05 m above visual floor",
+  "every walkable surface has a proxy",
+  "no CanCollide visual meshes"
+ ]
+}

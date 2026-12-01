@@ -1,0 +1,1713 @@
+{
+ "_meta": {
+  "file": "transportation_network.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "road_classes": {
+  "HWY": {
+   "name": "Expressway",
+   "lanes": 6,
+   "lane_m": 3.6,
+   "carriageway_m": 28,
+   "row_m": 36,
+   "speed_kmh": 100,
+   "median": "concrete barrier",
+   "sidewalk_m": 0,
+   "carriageway_studs": 99.96
+  },
+  "RUR": {
+   "name": "Rural highway",
+   "lanes": 2,
+   "lane_m": 3.5,
+   "carriageway_m": 10,
+   "row_m": 16,
+   "speed_kmh": 80,
+   "sidewalk_m": 0,
+   "carriageway_studs": 35.7
+  },
+  "ART": {
+   "name": "Arterial boulevard",
+   "lanes": 4,
+   "lane_m": 3.3,
+   "carriageway_m": 18,
+   "row_m": 30,
+   "speed_kmh": 50,
+   "sidewalk_m": 4,
+   "parking": "both sides",
+   "carriageway_studs": 64.26
+  },
+  "COL": {
+   "name": "Collector street",
+   "lanes": 2,
+   "lane_m": 3.2,
+   "carriageway_m": 11,
+   "row_m": 20,
+   "speed_kmh": 40,
+   "sidewalk_m": 3,
+   "carriageway_studs": 39.27
+  },
+  "LOC": {
+   "name": "Local street",
+   "lanes": 2,
+   "lane_m": 3.0,
+   "carriageway_m": 7,
+   "row_m": 12,
+   "speed_kmh": 30,
+   "sidewalk_m": 2.5,
+   "carriageway_studs": 24.99
+  },
+  "LANE": {
+   "name": "Old-town lane / shared street",
+   "lanes": 1,
+   "lane_m": 3.2,
+   "carriageway_m": 4.5,
+   "row_m": 6,
+   "speed_kmh": 15,
+   "sidewalk_m": 0,
+   "surface": "cobble",
+   "carriageway_studs": 16.06
+  },
+  "SRV": {
+   "name": "Service road / alley",
+   "lanes": 1,
+   "lane_m": 4,
+   "carriageway_m": 5,
+   "row_m": 6,
+   "speed_kmh": 20,
+   "carriageway_studs": 17.85
+  },
+  "DRT": {
+   "name": "Dirt / haul road",
+   "lanes": 2,
+   "lane_m": 3,
+   "carriageway_m": 6,
+   "row_m": 8,
+   "speed_kmh": 40,
+   "surface": "gravel",
+   "carriageway_studs": 21.42
+  },
+  "TRL": {
+   "name": "Trail / footpath",
+   "lanes": 0,
+   "carriageway_m": 2.5,
+   "row_m": 3,
+   "vehicles": "off-road bikes only",
+   "carriageway_studs": 8.92
+  }
+ },
+ "roads": [
+  {
+   "id": "R1",
+   "name": "Titan Ring",
+   "class": "HWY",
+   "polyline_m": [
+    [
+     -1150,
+     -1150
+    ],
+    [
+     1150,
+     -1150
+    ],
+    [
+     1150,
+     950
+    ],
+    [
+     -1150,
+     950
+    ],
+    [
+     -1150,
+     -1150
+    ]
+   ],
+   "structures": [
+    {
+     "type": "bridge",
+     "id": "BR_RING_NORTH",
+     "at": [
+      -905,
+      950
+     ]
+    },
+    {
+     "type": "bridge",
+     "id": "BR_RING_SOUTH",
+     "at": [
+      -955,
+      -1150
+     ]
+    },
+    {
+     "type": "elevated",
+     "from": [
+      400,
+      -1150
+     ],
+     "to": [
+      1150,
+      -1150
+     ],
+     "deck_above_ground_m": 9
+    }
+   ],
+   "notes": "Closed loop around the core; south side elevated past Starlight Row; interchanges with H1, H4/H2 (Stack), H6, H7."
+  },
+  {
+   "id": "H1",
+   "name": "Coastal Expressway",
+   "class": "HWY",
+   "polyline_m": [
+    [
+     -1150,
+     -760
+    ],
+    [
+     -2000,
+     -760
+    ],
+    [
+     -2750,
+     -1000
+    ],
+    [
+     -3300,
+     -1250
+    ],
+    [
+     -4000,
+     -1350
+    ]
+   ],
+   "structures": [
+    {
+     "type": "stub",
+     "at": [
+      -4000,
+      -1350
+     ],
+     "notes": "continues into future west tile"
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "id": "H2",
+   "name": "North Highway",
+   "class": "HWY",
+   "polyline_m": [
+    [
+     1500,
+     950
+    ],
+    [
+     1450,
+     1500
+    ],
+    [
+     1150,
+     2050
+    ],
+    [
+     700,
+     2450
+    ],
+    [
+     800,
+     2850
+    ],
+    [
+     950,
+     3200
+    ],
+    [
+     800,
+     3700
+    ],
+    [
+     700,
+     4000
+    ]
+   ],
+   "structures": [
+    {
+     "type": "bridge",
+     "id": "BR_H2_CANAL",
+     "at": [
+      1200,
+      2000
+     ]
+    },
+    {
+     "type": "tunnel",
+     "id": "TN_NORTHWALL",
+     "from": [
+      800,
+      3700
+     ],
+     "to": [
+      700,
+      4000
+     ]
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "id": "H3",
+   "name": "East Highway",
+   "class": "HWY",
+   "polyline_m": [
+    [
+     1900,
+     950
+    ],
+    [
+     2200,
+     1200
+    ],
+    [
+     3200,
+     1200
+    ],
+    [
+     4000,
+     1150
+    ]
+   ],
+   "structures": [
+    {
+     "type": "stub",
+     "at": [
+      4000,
+      1150
+     ]
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "id": "H4",
+   "name": "Airport Freeway",
+   "class": "HWY",
+   "polyline_m": [
+    [
+     1500,
+     700
+    ],
+    [
+     1750,
+     350
+    ],
+    [
+     1750,
+     -300
+    ],
+    [
+     2150,
+     -1000
+    ],
+    [
+     2600,
+     -1800
+    ],
+    [
+     2900,
+     -2150
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "H5",
+   "name": "Varr Pass Road",
+   "class": "RUR",
+   "polyline_m": [
+    [
+     -1150,
+     950
+    ],
+    [
+     -1700,
+     1100
+    ],
+    [
+     -2300,
+     1450
+    ],
+    [
+     -3000,
+     2050
+    ],
+    [
+     -3400,
+     2600
+    ],
+    [
+     -3500,
+     3100
+    ],
+    [
+     -3600,
+     4000
+    ]
+   ],
+   "structures": [
+    {
+     "type": "tunnel",
+     "id": "TN_VARR_PASS",
+     "from": [
+      -3500,
+      3100
+     ],
+     "to": [
+      -3600,
+      4000
+     ]
+    },
+    {
+     "type": "avalanche_gallery",
+     "from": [
+      -3400,
+      2600
+     ],
+     "to": [
+      -3500,
+      3100
+     ]
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "id": "H6",
+   "name": "Bayshore Highway",
+   "class": "HWY",
+   "polyline_m": [
+    [
+     -1150,
+     -1150
+    ],
+    [
+     -1100,
+     -1600
+    ],
+    [
+     -1050,
+     -2200
+    ],
+    [
+     -1060,
+     -2650
+    ],
+    [
+     -990,
+     -2780
+    ],
+    [
+     1040,
+     -2880
+    ],
+    [
+     1500,
+     -2950
+    ],
+    [
+     2200,
+     -2900
+    ],
+    [
+     2700,
+     -2700
+    ]
+   ],
+   "structures": [
+    {
+     "type": "bridge",
+     "id": "BR_BRACKWATER",
+     "at": [
+      -1110,
+      -1400
+     ]
+    },
+    {
+     "type": "bridge",
+     "id": "BR_ASTER_BAY",
+     "from": [
+      -990,
+      -2780
+     ],
+     "to": [
+      1040,
+      -2880
+     ]
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "id": "H7",
+   "name": "Harbor Road",
+   "class": "ART",
+   "polyline_m": [
+    [
+     1150,
+     -1150
+    ],
+    [
+     1200,
+     -1650
+    ],
+    [
+     1300,
+     -2100
+    ],
+    [
+     1500,
+     -2500
+    ],
+    [
+     1900,
+     -2600
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A1",
+   "name": "Meridian Avenue",
+   "class": "ART",
+   "polyline_m": [
+    [
+     0,
+     -1550
+    ],
+    [
+     0,
+     950
+    ],
+    [
+     0,
+     1450
+    ]
+   ],
+   "structures": [],
+   "notes": "North-south spine: Waterfront -> Lantern Gate -> Union Plaza -> Northgate -> Union Central."
+  },
+  {
+   "id": "A2",
+   "name": "Harbor Boulevard",
+   "class": "ART",
+   "polyline_m": [
+    [
+     -1150,
+     -400
+    ],
+    [
+     1100,
+     -400
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A3",
+   "name": "Riverside Drive",
+   "class": "COL",
+   "polyline_m": [
+    [
+     -880,
+     -1450
+    ],
+    [
+     -880,
+     -400
+    ],
+    [
+     -900,
+     300
+    ],
+    [
+     -860,
+     900
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A4",
+   "name": "Westgate Road",
+   "class": "ART",
+   "polyline_m": [
+    [
+     -1150,
+     200
+    ],
+    [
+     -2000,
+     150
+    ],
+    [
+     -2800,
+     100
+    ],
+    [
+     -3600,
+     0
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A5",
+   "name": "Stadium Way",
+   "class": "COL",
+   "polyline_m": [
+    [
+     -1600,
+     -760
+    ],
+    [
+     -1650,
+     -1450
+    ],
+    [
+     -1500,
+     -1900
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A6",
+   "name": "Resort Drive",
+   "class": "COL",
+   "polyline_m": [
+    [
+     -2750,
+     -1000
+    ],
+    [
+     -3100,
+     -1500
+    ],
+    [
+     -3400,
+     -1800
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A7",
+   "name": "Industrial Avenue",
+   "class": "ART",
+   "polyline_m": [
+    [
+     1150,
+     -800
+    ],
+    [
+     2000,
+     -800
+    ],
+    [
+     3000,
+     -900
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A8",
+   "name": "Ashfall Escarpment Road",
+   "class": "RUR",
+   "polyline_m": [
+    [
+     3000,
+     -900
+    ],
+    [
+     3350,
+     -750
+    ],
+    [
+     3600,
+     -400
+    ],
+    [
+     3650,
+     400
+    ],
+    [
+     3600,
+     1150
+    ]
+   ],
+   "structures": [
+    {
+     "type": "switchbacks",
+     "from": [
+      3000,
+      -900
+     ],
+     "to": [
+      3350,
+      -750
+     ],
+     "notes": "5 hairpins up 170 m"
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "id": "A8S",
+   "name": "Ashfall South Road",
+   "class": "RUR",
+   "polyline_m": [
+    [
+     3600,
+     -400
+    ],
+    [
+     3550,
+     -1500
+    ],
+    [
+     3400,
+     -2000
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A9",
+   "name": "Dam Road",
+   "class": "RUR",
+   "polyline_m": [
+    [
+     -860,
+     900
+    ],
+    [
+     -900,
+     1500
+    ],
+    [
+     -650,
+     2000
+    ],
+    [
+     -420,
+     2450
+    ],
+    [
+     -420,
+     2560
+    ],
+    [
+     220,
+     2560
+    ],
+    [
+     700,
+     2450
+    ]
+   ],
+   "structures": [
+    {
+     "type": "dam_crest",
+     "from": [
+      -420,
+      2560
+     ],
+     "to": [
+      220,
+      2560
+     ],
+     "deck_m": 292
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "id": "A10",
+   "name": "Quarry Road",
+   "class": "DRT",
+   "polyline_m": [
+    [
+     3200,
+     1200
+    ],
+    [
+     3300,
+     2000
+    ],
+    [
+     3250,
+     2700
+    ],
+    [
+     3300,
+     3050
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A11",
+   "name": "Lakeshore Road",
+   "class": "RUR",
+   "polyline_m": [
+    [
+     950,
+     3200
+    ],
+    [
+     600,
+     3500
+    ],
+    [
+     100,
+     3650
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A13",
+   "name": "Helix Drive",
+   "class": "COL",
+   "polyline_m": [
+    [
+     2200,
+     1200
+    ],
+    [
+     2500,
+     700
+    ],
+    [
+     2600,
+     200
+    ],
+    [
+     2300,
+     -250
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A14",
+   "name": "Heights Loop",
+   "class": "COL",
+   "polyline_m": [
+    [
+     -1150,
+     950
+    ],
+    [
+     -1300,
+     1300
+    ],
+    [
+     -1000,
+     1700
+    ],
+    [
+     -700,
+     1500
+    ],
+    [
+     -860,
+     900
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A15",
+   "name": "Greywood Track",
+   "class": "DRT",
+   "polyline_m": [
+    [
+     -2300,
+     1450
+    ],
+    [
+     -2600,
+     1900
+    ],
+    [
+     -2400,
+     2300
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A16",
+   "name": "Kestrel Island Road",
+   "class": "LOC",
+   "polyline_m": [
+    [
+     -930,
+     -3230
+    ],
+    [
+     -600,
+     -3400
+    ],
+    [
+     -300,
+     -3600
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  },
+  {
+   "id": "A17",
+   "name": "Northline Avenue",
+   "class": "ART",
+   "polyline_m": [
+    [
+     -1150,
+     1000
+    ],
+    [
+     1100,
+     1000
+    ]
+   ],
+   "structures": [],
+   "notes": ""
+  }
+ ],
+ "street_grids": [
+  {
+   "district": "D01",
+   "pattern": "orthogonal",
+   "block_m": [
+    120,
+    100
+   ],
+   "rotation_deg": 0,
+   "street_class": "COL"
+  },
+  {
+   "district": "D02",
+   "pattern": "orthogonal",
+   "block_m": [
+    140,
+    110
+   ],
+   "rotation_deg": 0,
+   "street_class": "COL"
+  },
+  {
+   "district": "D03",
+   "pattern": "organic",
+   "block_m": [
+    55,
+    40
+   ],
+   "rotation_deg": 12,
+   "street_class": "LANE",
+   "notes": "Irregular medieval lanes: generator jitters a 55x40 grid by +-8 m and drops 20 % of segments"
+  },
+  {
+   "district": "D04",
+   "pattern": "orthogonal_lanes",
+   "block_m": [
+    60,
+    45
+   ],
+   "rotation_deg": 0,
+   "street_class": "LANE"
+  },
+  {
+   "district": "D05",
+   "pattern": "curvilinear_loops",
+   "block_m": [
+    180,
+    90
+   ],
+   "rotation_deg": 8,
+   "street_class": "LOC"
+  },
+  {
+   "district": "D06",
+   "pattern": "superblock",
+   "block_m": [
+    200,
+    150
+   ],
+   "rotation_deg": 0,
+   "street_class": "COL"
+  },
+  {
+   "district": "D07",
+   "pattern": "industrial",
+   "block_m": [
+    260,
+    160
+   ],
+   "rotation_deg": 0,
+   "street_class": "SRV"
+  },
+  {
+   "district": "D27",
+   "pattern": "campus_quads",
+   "block_m": [
+    150,
+    120
+   ],
+   "rotation_deg": 0,
+   "street_class": "LOC"
+  },
+  {
+   "district": "D29",
+   "pattern": "orthogonal",
+   "block_m": [
+    110,
+    70
+   ],
+   "rotation_deg": -20,
+   "street_class": "LOC"
+  },
+  {
+   "district": "D32",
+   "pattern": "contour_switchbacks",
+   "block_m": [
+    140,
+    50
+   ],
+   "rotation_deg": 0,
+   "street_class": "LOC"
+  },
+  {
+   "district": "D34",
+   "pattern": "orthogonal",
+   "block_m": [
+    120,
+    100
+   ],
+   "rotation_deg": 0,
+   "street_class": "COL"
+  },
+  {
+   "district": "D14",
+   "pattern": "village_organic",
+   "block_m": [
+    70,
+    50
+   ],
+   "rotation_deg": 25,
+   "street_class": "LANE"
+  },
+  {
+   "district": "D18",
+   "pattern": "compound_cluster",
+   "block_m": [
+    80,
+    80
+   ],
+   "rotation_deg": 0,
+   "street_class": "DRT"
+  },
+  {
+   "district": "D17",
+   "pattern": "field_grid",
+   "block_m": [
+    400,
+    250
+   ],
+   "rotation_deg": 5,
+   "street_class": "DRT"
+  }
+ ],
+ "bridges": [
+  {
+   "id": "BR_ASTER_BAY",
+   "name": "Aster Bay Bridge",
+   "type": "suspension",
+   "from": [
+    -990,
+    -2780
+   ],
+   "to": [
+    1040,
+    -2880
+   ],
+   "length_m": 2032,
+   "main_span_m": 900,
+   "deck_m": 62,
+   "tower_top_m": 160,
+   "towers_at_x": [
+    -425,
+    475
+   ],
+   "clearance_m": 55,
+   "carries": [
+    "H6"
+   ],
+   "walkable_cables": true,
+   "maintenance_catwalk": true
+  },
+  {
+   "id": "BR_RING_NORTH",
+   "type": "girder",
+   "at": [
+    -905,
+    950
+   ],
+   "length_m": 90,
+   "deck_m": 50,
+   "carries": [
+    "R1"
+   ]
+  },
+  {
+   "id": "BR_RING_SOUTH",
+   "type": "girder",
+   "at": [
+    -955,
+    -1150
+   ],
+   "length_m": 90,
+   "deck_m": 12,
+   "carries": [
+    "R1"
+   ]
+  },
+  {
+   "id": "BR_BRACKWATER",
+   "type": "girder",
+   "at": [
+    -1110,
+    -1400
+   ],
+   "length_m": 70,
+   "deck_m": 9,
+   "carries": [
+    "H6"
+   ]
+  },
+  {
+   "id": "BR_OLD_STONE",
+   "type": "masonry arch",
+   "at": [
+    -930,
+    -500
+   ],
+   "length_m": 70,
+   "deck_m": 14,
+   "carries": [
+    "pedestrians"
+   ]
+  },
+  {
+   "id": "BR_CORRAN_VIADUCT",
+   "type": "rail viaduct (masonry arches)",
+   "at": [
+    -830,
+    1220
+   ],
+   "length_m": 420,
+   "deck_m": 75,
+   "carries": [
+    "RL1"
+   ]
+  },
+  {
+   "id": "BR_KESTREL_CAUSEWAY",
+   "type": "causeway + bascule section",
+   "from": [
+    -1120,
+    -3020
+   ],
+   "to": [
+    -930,
+    -3230
+   ],
+   "length_m": 285,
+   "deck_m": 3,
+   "carries": [
+    "A16"
+   ],
+   "interaction": "IX_BASCULE_BRIDGE"
+  },
+  {
+   "id": "BR_H2_CANAL",
+   "type": "girder",
+   "at": [
+    1200,
+    2000
+   ],
+   "length_m": 40,
+   "deck_m": 185,
+   "carries": [
+    "H2"
+   ]
+  },
+  {
+   "id": "BR_UNIVERSITY_FOOT",
+   "type": "footbridge",
+   "at": [
+    -960,
+    300
+   ],
+   "length_m": 60,
+   "deck_m": 27,
+   "carries": [
+    "pedestrians"
+   ]
+  },
+  {
+   "id": "BR_DAM_CREST",
+   "type": "dam crest road",
+   "from": [
+    -420,
+    2560
+   ],
+   "to": [
+    220,
+    2560
+   ],
+   "length_m": 640,
+   "deck_m": 292
+  }
+ ],
+ "tunnels": [
+  {
+   "id": "TN_NORTHWALL",
+   "name": "Northwall Tunnel",
+   "carries": "H2",
+   "from": [
+    800,
+    3700
+   ],
+   "to": [
+    700,
+    4000
+   ],
+   "length_m": 316,
+   "notes": "Portal + 300 m interior in-world; exits to the future north tile."
+  },
+  {
+   "id": "TN_VARR_PASS",
+   "name": "Varr Pass Tunnel",
+   "carries": "H5",
+   "from": [
+    -3500,
+    3100
+   ],
+   "to": [
+    -3600,
+    4000
+   ],
+   "length_m": 905
+  },
+  {
+   "id": "TN_BAYSIDE_FREIGHT",
+   "name": "Bayside freight cut",
+   "carries": "RL2",
+   "from": [
+    1600,
+    -1000
+   ],
+   "to": [
+    1450,
+    -1700
+   ],
+   "length_m": 715,
+   "notes": "Cut-and-cover under Ironworks yards"
+  }
+ ],
+ "rail_lines": [
+  {
+   "id": "RL1",
+   "name": "Frontier Mainline",
+   "tracks": 2,
+   "gauge_m": 1.435,
+   "corridor_m": 14,
+   "electrified": true,
+   "polyline_m": [
+    [
+     -4000,
+     350
+    ],
+    [
+     -3000,
+     450
+    ],
+    [
+     -2000,
+     700
+    ],
+    [
+     -1300,
+     1150
+    ],
+    [
+     -500,
+     1250
+    ],
+    [
+     0,
+     1250
+    ],
+    [
+     1100,
+     1250
+    ],
+    [
+     1700,
+     1350
+    ],
+    [
+     2500,
+     1600
+    ],
+    [
+     3300,
+     1700
+    ],
+    [
+     4000,
+     1800
+    ]
+   ],
+   "stations": [
+    "ST_WESTGATE",
+    "ST_UNION_CENTRAL",
+    "ST_FIELDS_HALT"
+   ],
+   "service": "rideable passenger train, 6 cars, loop runs between world edges"
+  },
+  {
+   "id": "RL2",
+   "name": "Harbor Freight Branch",
+   "tracks": 1,
+   "corridor_m": 8,
+   "polyline_m": [
+    [
+     1100,
+     1250
+    ],
+    [
+     1650,
+     1000
+    ],
+    [
+     1720,
+     400
+    ],
+    [
+     1720,
+     -300
+    ],
+    [
+     1600,
+     -1000
+    ],
+    [
+     1450,
+     -1700
+    ],
+    [
+     1550,
+     -2300
+    ],
+    [
+     1950,
+     -2700
+    ]
+   ],
+   "stations": [
+    "YARD_EASTPORT"
+   ],
+   "service": "freight train, rideable flatcars"
+  },
+  {
+   "id": "RL3",
+   "name": "Airport Rail Link",
+   "tracks": 2,
+   "corridor_m": 12,
+   "polyline_m": [
+    [
+     1950,
+     -2700
+    ],
+    [
+     2400,
+     -2600
+    ],
+    [
+     2900,
+     -2450
+    ]
+   ],
+   "stations": [
+    "ST_AIRPORT_RAIL"
+   ]
+  }
+ ],
+ "rail_stations": [
+  {
+   "id": "ST_WESTGATE",
+   "pos": [
+    -2000,
+    700
+   ],
+   "line": "RL1",
+   "platforms": 2,
+   "length_m": 160
+  },
+  {
+   "id": "ST_UNION_CENTRAL",
+   "pos": [
+    0,
+    1250
+   ],
+   "line": "RL1",
+   "platforms": 6,
+   "length_m": 220,
+   "landmark": "LM_UNION_CENTRAL_STATION"
+  },
+  {
+   "id": "ST_FIELDS_HALT",
+   "pos": [
+    2800,
+    1650
+   ],
+   "line": "RL1",
+   "platforms": 1,
+   "length_m": 120
+  },
+  {
+   "id": "YARD_EASTPORT",
+   "pos": [
+    1950,
+    -2700
+   ],
+   "line": "RL2",
+   "platforms": 0,
+   "length_m": 400
+  },
+  {
+   "id": "ST_AIRPORT_RAIL",
+   "pos": [
+    2900,
+    -2450
+   ],
+   "line": "RL3",
+   "platforms": 2,
+   "length_m": 160
+  }
+ ],
+ "cable_transport": [
+  {
+   "id": "CC_HALDEN_SKYLINE",
+   "type": "aerial tramway",
+   "from": {
+    "station": "LM_CABLECAR_BASE",
+    "pos": [
+     900,
+     3200,
+     365
+    ]
+   },
+   "to": {
+    "station": "LM_NORTHWALL_STATION",
+    "pos": [
+     -600,
+     3850,
+     760
+    ]
+   },
+   "length_m": 1635,
+   "cabins": 2,
+   "capacity": 12,
+   "towers": [
+    [
+     400,
+     3420,
+     0
+    ],
+    [
+     -150,
+     3660,
+     0
+    ]
+   ],
+   "speed_ms": 8
+  },
+  {
+   "id": "FN_HEIGHTS",
+   "type": "funicular",
+   "from": {
+    "pos": [
+     -750,
+     1050,
+     50
+    ]
+   },
+   "to": {
+    "pos": [
+     -1100,
+     1650,
+     160
+    ]
+   },
+   "length_m": 700,
+   "cars": 2,
+   "speed_ms": 5
+  }
+ ],
+ "aviation": {
+  "airport": "D08",
+  "runways": [
+   {
+    "id": "RWY_09_27",
+    "from": [
+     2700,
+     -2700
+    ],
+    "to": [
+     3950,
+     -2700
+    ],
+    "width_m": 45,
+    "elev_m": 6,
+    "in_world_length_m": 1250
+   },
+   {
+    "id": "RWY_14_32",
+    "from": [
+     2800,
+     -2150
+    ],
+    "to": [
+     3700,
+     -3250
+    ],
+    "width_m": 30,
+    "elev_m": 6,
+    "length_m": 1420
+   }
+  ],
+  "helipads": [
+   {
+    "id": "HP_MEDICAL",
+    "pos": [
+     1400,
+     50,
+     96
+    ]
+   },
+   {
+    "id": "HP_TITAN_SPIRE",
+    "pos": [
+     120,
+     -150,
+     338
+    ]
+   },
+   {
+    "id": "HP_KESTREL_FORT",
+    "pos": [
+     -430,
+     -3560,
+     48
+    ]
+   },
+   {
+    "id": "HP_HELIX",
+    "pos": [
+     2400,
+     400,
+     92
+    ]
+   },
+   {
+    "id": "HP_AIRPORT",
+    "pos": [
+     3500,
+     -2150,
+     6
+    ]
+   },
+   {
+    "id": "HP_NORTHWALL",
+    "pos": [
+     -560,
+     3820,
+     760
+    ]
+   },
+   {
+    "id": "HP_RESORT",
+    "pos": [
+     -3550,
+     -1500,
+     6
+    ]
+   }
+  ],
+  "notes": "Aircraft are set dressing + enterable interiors; flight is a later runtime feature (15_GAME_ENGINE)."
+ },
+ "ports": [
+  {
+   "id": "PORT_HARBOR_SLIPS",
+   "pos": [
+    1000,
+    -1900
+   ],
+   "type": "boat launch + finger piers"
+  },
+  {
+   "id": "PORT_MARINA",
+   "pos": [
+    -300,
+    -1620
+   ],
+   "type": "marina (boat spawns)"
+  },
+  {
+   "id": "PORT_KESTREL",
+   "pos": [
+    -700,
+    -3150
+   ],
+   "type": "island harbour"
+  },
+  {
+   "id": "PORT_SUNREACH",
+   "pos": [
+    -3200,
+    -2150
+   ],
+   "type": "pier + jet skis"
+  },
+  {
+   "id": "PORT_HALDEN_JETTY",
+   "pos": [
+    620,
+    3200
+   ],
+   "type": "lake jetty"
+  },
+  {
+   "id": "PORT_BRACKWATER",
+   "pos": [
+    -1500,
+    -1700
+   ],
+   "type": "flood rescue boats"
+  }
+ ],
+ "parking": [
+  {
+   "id": "PK_SPIRE_GARAGE",
+   "pos": [
+    250,
+    -350
+   ],
+   "levels": -3,
+   "type": "underground"
+  },
+  {
+   "id": "PK_FINANCIAL_GARAGE",
+   "pos": [
+    750,
+    100
+   ],
+   "levels": -3,
+   "type": "underground"
+  },
+  {
+   "id": "PK_GALLERIA_DECKS",
+   "pos": [
+    -1650,
+    -650
+   ],
+   "levels": 4,
+   "type": "structure"
+  },
+  {
+   "id": "PK_AIRPORT_STRUCTURE",
+   "pos": [
+    3050,
+    -2050
+   ],
+   "levels": 5,
+   "type": "structure"
+  },
+  {
+   "id": "PK_MEDICAL_DECK",
+   "pos": [
+    1600,
+    -200
+   ],
+   "levels": 4,
+   "type": "structure"
+  },
+  {
+   "id": "PK_STADIUM_LOTS",
+   "pos": [
+    -1850,
+    -900
+   ],
+   "levels": 1,
+   "type": "surface"
+  }
+ ],
+ "vehicle_classes": [
+  "sedan",
+  "suv",
+  "pickup",
+  "box_truck",
+  "semi_tractor",
+  "motorcycle",
+  "dirt_bike",
+  "offroad_buggy",
+  "bus",
+  "metro_train",
+  "mainline_train",
+  "freight_train",
+  "rib_boat",
+  "fishing_boat",
+  "yacht",
+  "ferry",
+  "helicopter_static",
+  "airliner_static",
+  "excavator",
+  "forklift",
+  "straddle_carrier",
+  "tractor"
+ ],
+ "notes": "Elevations: roads follow terrain except structures. Bridge decks and tunnel portals are given explicitly. Street grids are generated per district by 08_BLENDER_SCRIPTS/05_generate_roads.py using the seed."
+}

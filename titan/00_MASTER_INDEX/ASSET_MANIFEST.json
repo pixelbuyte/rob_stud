@@ -1,0 +1,7 @@
+{"updated": "2026-12-01",
+ "definitions": "05_WORLD_DATA/asset_registry.json (356 asset definitions: 233 building modules in 17 kit families + 123 doors, windows, stairs, roads, bridges, tunnels, rail, containers, industrial, construction, vegetation, rocks, furniture, lighting, props, vehicles)",
+ "built_in_blender": 0,
+ "exported": ["19_EXPORTS/poc/TITAN_Wall_4x3p2_Door.glb (proof of concept, not a registry asset)"],
+ "uploaded_to_roblox": 0,
+ "status_file_planned": "07_ASSET_DATABASE/asset_status.json (built / validated / exported / uploaded per asset id)",
+ "roblox_id_registry_planned": "07_ASSET_DATABASE/roblox_asset_ids.json"}

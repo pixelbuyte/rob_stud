@@ -1,0 +1,764 @@
+{
+ "_meta": {
+  "file": "underground_network.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "levels": {
+  "B1": {
+   "depth_below_street_m": 5.5,
+   "use": "pedestrian concourses, mall upper level, parking"
+  },
+  "B2": {
+   "depth_below_street_m": 11.0,
+   "use": "mall lower level, parking, service corridors"
+  },
+  "B3": {
+   "depth_below_street_m": 16.0,
+   "use": "metro platforms Red/Green, drainage culvert"
+  },
+  "B4": {
+   "depth_below_street_m": 24.0,
+   "use": "metro platforms Blue (crosses under Red/Green), deep labs"
+  }
+ },
+ "metro_lines": [
+  {
+   "id": "M1",
+   "name": "Red Line",
+   "colour": "#C0392B",
+   "level": "B3",
+   "stations": [
+    "MS_UNION_CENTRAL",
+    "MS_NORTHGATE",
+    "MS_UNION_PLAZA",
+    "MS_LANTERN",
+    "MS_WATERFRONT"
+   ],
+   "polyline_m": [
+    [
+     0,
+     1250
+    ],
+    [
+     0,
+     700
+    ],
+    [
+     0,
+     -150
+    ],
+    [
+     0,
+     -900
+    ],
+    [
+     0,
+     -1400
+    ]
+   ]
+  },
+  {
+   "id": "M2",
+   "name": "Blue Line",
+   "colour": "#2F6E8F",
+   "level": "B4",
+   "stations": [
+    "MS_GALLERIA",
+    "MS_UNIVERSITY",
+    "MS_UNION_PLAZA",
+    "MS_FINANCIAL",
+    "MS_MEDICAL",
+    "MS_HELIX"
+   ],
+   "polyline_m": [
+    [
+     -1650,
+     -350
+    ],
+    [
+     -800,
+     250
+    ],
+    [
+     0,
+     -150
+    ],
+    [
+     750,
+     100
+    ],
+    [
+     1400,
+     0
+    ],
+    [
+     1900,
+     250
+    ],
+    [
+     2500,
+     600
+    ]
+   ],
+   "portal": {
+    "pos": [
+     1900,
+     250
+    ],
+    "notes": "Line rises to an elevated viaduct east of the portal into Helix Research"
+   }
+  },
+  {
+   "id": "M3",
+   "name": "Green Line",
+   "colour": "#3C8A3C",
+   "level": "B3",
+   "stations": [
+    "MS_OLD_TOWN",
+    "MS_UNION_PLAZA",
+    "MS_STARLIGHT",
+    "MS_HARBOR",
+    "MS_EASTPORT",
+    "MS_AIRPORT"
+   ],
+   "polyline_m": [
+    [
+     -750,
+     -600
+    ],
+    [
+     0,
+     -150
+    ],
+    [
+     750,
+     -700
+    ],
+    [
+     1250,
+     -1900
+    ],
+    [
+     2000,
+     -2550
+    ],
+    [
+     3000,
+     -2350
+    ]
+   ]
+  }
+ ],
+ "metro_stations": [
+  {
+   "id": "MS_UNION_CENTRAL",
+   "name": "Union Central",
+   "pos_m": [
+    0,
+    1250
+   ],
+   "level": "B3",
+   "lines": [
+    "M1"
+   ],
+   "district": "D20",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 4
+  },
+  {
+   "id": "MS_NORTHGATE",
+   "name": "Northgate Heights",
+   "pos_m": [
+    0,
+    700
+   ],
+   "level": "B3",
+   "lines": [
+    "M1"
+   ],
+   "district": "D06",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_UNION_PLAZA",
+   "name": "Union Plaza (interchange)",
+   "pos_m": [
+    0,
+    -150
+   ],
+   "level": "B3+B4",
+   "lines": [
+    "M1",
+    "M2",
+    "M3"
+   ],
+   "district": "D01",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 6
+  },
+  {
+   "id": "MS_LANTERN",
+   "name": "Lantern Quarter",
+   "pos_m": [
+    0,
+    -900
+   ],
+   "level": "B3",
+   "lines": [
+    "M1"
+   ],
+   "district": "D04",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_WATERFRONT",
+   "name": "Aster Waterfront",
+   "pos_m": [
+    0,
+    -1400
+   ],
+   "level": "B3",
+   "lines": [
+    "M1"
+   ],
+   "district": "D11",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_GALLERIA",
+   "name": "Westgate Galleria",
+   "pos_m": [
+    -1650,
+    -350
+   ],
+   "level": "B4",
+   "lines": [
+    "M2"
+   ],
+   "district": "D33",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 3
+  },
+  {
+   "id": "MS_UNIVERSITY",
+   "name": "University",
+   "pos_m": [
+    -800,
+    250
+   ],
+   "level": "B4",
+   "lines": [
+    "M2"
+   ],
+   "district": "D27",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_FINANCIAL",
+   "name": "Financial District",
+   "pos_m": [
+    750,
+    100
+   ],
+   "level": "B4",
+   "lines": [
+    "M2"
+   ],
+   "district": "D02",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 3
+  },
+  {
+   "id": "MS_MEDICAL",
+   "name": "St. Corran Medical",
+   "pos_m": [
+    1400,
+    0
+   ],
+   "level": "B4",
+   "lines": [
+    "M2"
+   ],
+   "district": "D25",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_HELIX",
+   "name": "Helix Research (elevated)",
+   "pos_m": [
+    2500,
+    600
+   ],
+   "level": "elevated +8",
+   "lines": [
+    "M2"
+   ],
+   "district": "D26",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_OLD_TOWN",
+   "name": "Old Town",
+   "pos_m": [
+    -750,
+    -600
+   ],
+   "level": "B3",
+   "lines": [
+    "M3"
+   ],
+   "district": "D03",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_STARLIGHT",
+   "name": "Starlight Row",
+   "pos_m": [
+    750,
+    -700
+   ],
+   "level": "B3",
+   "lines": [
+    "M3"
+   ],
+   "district": "D34",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 3
+  },
+  {
+   "id": "MS_HARBOR",
+   "name": "Aster Harbor",
+   "pos_m": [
+    1250,
+    -1900
+   ],
+   "level": "B3",
+   "lines": [
+    "M3"
+   ],
+   "district": "D09",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_EASTPORT",
+   "name": "Eastport",
+   "pos_m": [
+    2000,
+    -2550
+   ],
+   "level": "B3",
+   "lines": [
+    "M3"
+   ],
+   "district": "D10",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 2
+  },
+  {
+   "id": "MS_AIRPORT",
+   "name": "Frontier International",
+   "pos_m": [
+    3000,
+    -2350
+   ],
+   "level": "B3",
+   "lines": [
+    "M3"
+   ],
+   "district": "D08",
+   "platform_length_m": 120,
+   "platform_type": "island",
+   "surface_exits": 3
+  }
+ ],
+ "tunnel_profile": {
+  "single_track_bore_m": [
+   5.2,
+   5.6
+  ],
+  "twin_track_box_m": [
+   9.6,
+   6.2
+  ],
+  "walkway_m": 0.9,
+  "cross_passage_every_m": 250,
+  "notes": "Every 250 m a cross passage + maintenance room (explorable)."
+ },
+ "facilities": [
+  {
+   "id": "UG_CONCOURSE_BELOW",
+   "type": "underground mall",
+   "district": "D22",
+   "rect_m": [
+    -300,
+    300,
+    -500,
+    100
+   ],
+   "levels": [
+    "B1",
+    "B2"
+   ],
+   "shop_units": 64,
+   "anchors": 2,
+   "food_court": true,
+   "atrium_skylight": "Union Plaza fountain"
+  },
+  {
+   "id": "UG_SPIRE_GARAGE",
+   "type": "parking",
+   "pos_m": [
+    250,
+    -350
+   ],
+   "levels": [
+    "B1",
+    "B2",
+    "B3"
+   ],
+   "bays": 600
+  },
+  {
+   "id": "UG_FINANCIAL_GARAGE",
+   "type": "parking",
+   "pos_m": [
+    750,
+    100
+   ],
+   "levels": [
+    "B1",
+    "B2",
+    "B3"
+   ],
+   "bays": 450
+  },
+  {
+   "id": "UG_GRAND_CULVERT",
+   "type": "drainage channel",
+   "polyline_m": [
+    [
+     0,
+     -100
+    ],
+    [
+     0,
+     -900
+    ],
+    [
+     0,
+     -1560
+    ]
+   ],
+   "section_m": [
+    8,
+    5
+   ],
+   "level": "B2-B3",
+   "outfall": [
+    0,
+    -1575
+   ],
+   "walkable_ledges": true,
+   "notes": "Storm-water culvert from downtown to the bay; grates at street level; outfall gate (interaction)."
+  },
+  {
+   "id": "UG_OLDTOWN_DRAIN",
+   "type": "drainage",
+   "polyline_m": [
+    [
+     -500,
+     -250
+    ],
+    [
+     -700,
+     -500
+    ],
+    [
+     -905,
+     -800
+    ]
+   ],
+   "section_m": [
+    3,
+    3
+   ],
+   "level": "B1",
+   "outfall": [
+    -905,
+    -800
+   ],
+   "notes": "Brick vault sewer (Victorian style), part of VD-01."
+  },
+  {
+   "id": "UG_UTILITY_LOOP",
+   "type": "service corridor",
+   "polyline_m": [
+    [
+     -350,
+     -650
+    ],
+    [
+     350,
+     -650
+    ],
+    [
+     350,
+     350
+    ],
+    [
+     -350,
+     350
+    ],
+    [
+     -350,
+     -650
+    ]
+   ],
+   "section_m": [
+    3,
+    3
+   ],
+   "level": "B2",
+   "rooms": [
+    "pump room",
+    "electrical vault",
+    "comms room",
+    "ventilation plant"
+   ]
+  },
+  {
+   "id": "UG_HOSPITAL_TUNNEL",
+   "type": "service corridor",
+   "polyline_m": [
+    [
+     1300,
+     50
+    ],
+    [
+     1600,
+     -150
+    ]
+   ],
+   "section_m": [
+    3,
+    3
+   ],
+   "level": "B1"
+  },
+  {
+   "id": "UG_METRO_DEPOT",
+   "type": "depot + control centre",
+   "pos_m": [
+    300,
+    1250
+   ],
+   "level": "B3",
+   "dims_m": [
+    260,
+    60,
+    8
+   ]
+  },
+  {
+   "id": "UG_HELIX_SUBLEVEL",
+   "type": "research labs",
+   "pos_m": [
+    2600,
+    650
+   ],
+   "level": "B2",
+   "dims_m": [
+    120,
+    60,
+    6
+   ],
+   "rooms": [
+    "clean room",
+    "server hall",
+    "test chamber",
+    "observation gallery"
+   ]
+  },
+  {
+   "id": "UG_KESTREL_BUNKER",
+   "type": "fort sublevel",
+   "pos_m": [
+    -450,
+    -3550
+   ],
+   "level": "B1-B2",
+   "dims_m": [
+    80,
+    40,
+    5
+   ]
+  },
+  {
+   "id": "UG_DAM_GALLERIES",
+   "type": "inspection galleries",
+   "pos_m": [
+    -100,
+    2560
+   ],
+   "levels": "6 galleries at 15 m spacing",
+   "notes": "Inside the dam body; connects crest elevator to turbine hall."
+  },
+  {
+   "id": "UG_FLOODED_SPUR",
+   "type": "abandoned flooded metro spur",
+   "polyline_m": [
+    [
+     -750,
+     -600
+    ],
+    [
+     -1300,
+     -1600
+    ]
+   ],
+   "level": "B3",
+   "flooded": true,
+   "notes": "Disused Green Line extension towards Brackwater; diveable; ends in the drowned Brackwater station (-1300, -1600)."
+  }
+ ],
+ "caverns": {
+  "district": "D31",
+  "nodes": [
+   {
+    "id": "CV_ENTRANCE_FOREST",
+    "pos_m": [
+     -2400,
+     2300,
+     200
+    ],
+    "type": "surface entrance (sinkhole)"
+   },
+   {
+    "id": "CV_MAIN_HALL",
+    "pos_m": [
+     -2350,
+     2150,
+     150
+    ],
+    "type": "chamber",
+    "dims_m": [
+     90,
+     60,
+     30
+    ]
+   },
+   {
+    "id": "CV_CRYSTAL_GROTTO",
+    "pos_m": [
+     -2400,
+     2100,
+     140
+    ],
+    "type": "chamber",
+    "landmark": "LM_CRYSTAL_GROTTO"
+   },
+   {
+    "id": "CV_UNDERGROUND_RIVER",
+    "pos_m": [
+     -2200,
+     1900,
+     120
+    ],
+    "type": "river passage (swim)"
+   },
+   {
+    "id": "CV_MINE_ADIT",
+    "pos_m": [
+     -2750,
+     2450,
+     520
+    ],
+    "type": "surface entrance (mine)",
+    "landmark": "LM_OLD_MINE_ADIT"
+   },
+   {
+    "id": "CV_MINE_GALLERIES",
+    "pos_m": [
+     -2700,
+     2350,
+     300
+    ],
+    "type": "timbered galleries"
+   },
+   {
+    "id": "CV_LAKE_GROTTO",
+    "pos_m": [
+     -1350,
+     3050,
+     285
+    ],
+    "type": "exit at reservoir waterline (swim)"
+   }
+  ],
+  "passages": [
+   [
+    "CV_ENTRANCE_FOREST",
+    "CV_MAIN_HALL"
+   ],
+   [
+    "CV_MAIN_HALL",
+    "CV_CRYSTAL_GROTTO"
+   ],
+   [
+    "CV_MAIN_HALL",
+    "CV_UNDERGROUND_RIVER"
+   ],
+   [
+    "CV_MAIN_HALL",
+    "CV_MINE_GALLERIES"
+   ],
+   [
+    "CV_MINE_GALLERIES",
+    "CV_MINE_ADIT"
+   ],
+   [
+    "CV_UNDERGROUND_RIVER",
+    "CV_LAKE_GROTTO"
+   ]
+  ],
+  "passage_min_section_m": [
+   2.5,
+   2.6
+  ]
+ },
+ "surface_access_types": {
+  "stair_entrance": "3 m wide stair + canopy",
+  "elevator_kiosk": "glass lift 2x2 m",
+  "escalator_bank": "2 up + 1 down",
+  "maintenance_hatch": "ladder, 1x1 m",
+  "storm_grate": "decorative only (not traversable)",
+  "portal": "tunnel portal for trains/vehicles"
+ }
+}

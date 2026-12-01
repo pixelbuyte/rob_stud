@@ -1,0 +1,2516 @@
+{
+ "_meta": {
+  "generated": "2026-12-01 14:57",
+  "source": "district_manifest.json + derived stats + IMAGE_MANIFEST.json",
+  "purpose": "One record per district: visual identity + where its references live (owner directive 3 s.21)"
+ },
+ "districts": [
+  {
+   "id": "D01",
+   "name": "Central Metropolis",
+   "theme": "downtown core",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -400,
+     400,
+     -700,
+     400
+    ]
+   ],
+   "stats": {
+    "name": "Central Metropolis",
+    "area_km2": 0.88,
+    "land_pct": 100.0,
+    "elev_mean_m": 19.8,
+    "elev_min_m": 15.9,
+    "elev_max_m": 23.8,
+    "grid_refs": [
+     "D4",
+     "D5",
+     "E4",
+     "E5"
+    ],
+    "adjacent": [
+     "D02",
+     "D03",
+     "D04",
+     "D06",
+     "D27",
+     "D34"
+    ]
+   },
+   "palette": [
+    "#2E3A46",
+    "#8FA3B5",
+    "#D9D2C5",
+    "#C89B5C",
+    "#F2EEE6"
+   ],
+   "architecture": {
+    "style": "Late-modern glass and stone towers on a 120 m block grid, podium retail, plazas, skybridges",
+    "heights_m": [
+     30,
+     320
+    ],
+    "materials": [
+     "MAT_GLASS_CURTAIN_BLUE",
+     "MAT_STONE_PALE",
+     "MAT_STEEL_BRUSHED"
+    ],
+    "silhouette": "Titan Spire (320 m) needle with a lit crown, stepped towers around Union Plaza"
+   },
+   "atmosphere": "Busy, reflective, warm stone at street level, cool glass above",
+   "landmarks": [
+    "LM_TITAN_SPIRE",
+    "LM_UNION_PLAZA",
+    "LM_SKYBRIDGE_LOOP"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D01_DOWNTOWN_AERIAL_001.png",
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D01_STREET_GAMEPLAY_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "done",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D02",
+   "name": "Financial District",
+   "theme": "banking towers",
+   "layer": "surface",
+   "rects_m": [
+    [
+     400,
+     1100,
+     -300,
+     500
+    ]
+   ],
+   "stats": {
+    "name": "Financial District",
+    "area_km2": 0.56,
+    "land_pct": 100.0,
+    "elev_mean_m": 25.5,
+    "elev_min_m": 21.5,
+    "elev_max_m": 29.7,
+    "grid_refs": [
+     "E4",
+     "E5",
+     "F4",
+     "F5"
+    ],
+    "adjacent": [
+     "D01",
+     "D06",
+     "D25",
+     "D30",
+     "D34",
+     "D35"
+    ]
+   },
+   "palette": [
+    "#1F2428",
+    "#4A5560",
+    "#B08D57",
+    "#E6E1D8"
+   ],
+   "architecture": {
+    "style": "Dark glass towers, granite bases, columned bank halls, corporate atriums",
+    "heights_m": [
+     40,
+     240
+    ],
+    "materials": [
+     "MAT_GLASS_CURTAIN_DARK",
+     "MAT_GRANITE_DARK",
+     "MAT_BRONZE"
+    ],
+    "silhouette": "Meridian Twin Towers joined by a sky lobby bridge at 150 m"
+   },
+   "atmosphere": "Clean, cold, formal; few trees, many reflections",
+   "landmarks": [
+    "LM_MERIDIAN_TWINS",
+    "LM_EXCHANGE_HALL"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D03",
+   "name": "Historical Old Town",
+   "theme": "old riverside town",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -1150,
+     -400,
+     -1100,
+     -200
+    ]
+   ],
+   "stats": {
+    "name": "Historical Old Town",
+    "area_km2": 0.72,
+    "land_pct": 94.4,
+    "elev_mean_m": 16.2,
+    "elev_min_m": 0.4,
+    "elev_max_m": 41.7,
+    "grid_refs": [
+     "C5",
+     "C6",
+     "D5",
+     "D6"
+    ],
+    "adjacent": [
+     "D01",
+     "D04",
+     "D11",
+     "D27"
+    ]
+   },
+   "palette": [
+    "#B5653A",
+    "#E3CFA3",
+    "#5C6670",
+    "#7A8C5A",
+    "#3D3A36"
+   ],
+   "architecture": {
+    "style": "3-5 storey masonry rowhouses, arcades, slate and clay roofs, cobbled lanes, stone quays",
+    "heights_m": [
+     9,
+     45
+    ],
+    "materials": [
+     "MAT_BRICK_OCHRE",
+     "MAT_PLASTER_CREAM",
+     "MAT_SLATE_ROOF",
+     "MAT_COBBLE"
+    ],
+    "silhouette": "Clock Hall tower (45 m) and the three-arch Old Stone Bridge over the Corran"
+   },
+   "atmosphere": "Warm lamplight, narrow lanes, river mist at dawn",
+   "landmarks": [
+    "LM_CLOCK_HALL",
+    "LM_OLD_STONE_BRIDGE",
+    "LM_RIVER_QUAY_MARKET"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D03_VD01_OLDTOWN_AERIAL_001.png",
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D03_LANE_GAMEPLAY_001.png",
+    "06_VISUAL_REFERENCES/17_WEATHER/TITAN_D03_WEATHER_VARIANTS_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "done",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D04",
+   "name": "Lantern Quarter",
+   "theme": "East-Asian-inspired commercial quarter (original)",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -400,
+     400,
+     -1100,
+     -700
+    ]
+   ],
+   "stats": {
+    "name": "Lantern Quarter",
+    "area_km2": 0.32,
+    "land_pct": 100.0,
+    "elev_mean_m": 12.7,
+    "elev_min_m": 10.5,
+    "elev_max_m": 14.6,
+    "grid_refs": [
+     "D5",
+     "D6",
+     "E5",
+     "E6"
+    ],
+    "adjacent": [
+     "D01",
+     "D03",
+     "D11",
+     "D34"
+    ]
+   },
+   "palette": [
+    "#A8322D",
+    "#E0B04A",
+    "#2F5D50",
+    "#F4E6C8",
+    "#1E1A18"
+   ],
+   "architecture": {
+    "style": "2-6 storey shophouses with arcades, layered signage, rooftop gardens, covered market lanes, a ceremonial gate; original designs, no real-world landmark copies",
+    "heights_m": [
+     8,
+     30
+    ],
+    "materials": [
+     "MAT_PLASTER_RED",
+     "MAT_TIMBER_LACQUER",
+     "MAT_TILE_ROOF_GREEN",
+     "MAT_PAPER_LANTERN"
+    ],
+    "silhouette": "Lantern Gate and the stepped roofs of the Night Market hall"
+   },
+   "atmosphere": "Dense, lantern-lit at night, steam and rain glow",
+   "landmarks": [
+    "LM_LANTERN_GATE",
+    "LM_NIGHT_MARKET"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D04_NIGHT_MARKET_RAIN_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D05",
+   "name": "Residential Suburbs",
+   "theme": "suburban neighbourhoods",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -3600,
+     -2000,
+     -1000,
+     800
+    ],
+    [
+     -2000,
+     -1300,
+     100,
+     800
+    ]
+   ],
+   "stats": {
+    "name": "Residential Suburbs",
+    "area_km2": 3.37,
+    "land_pct": 100.0,
+    "elev_mean_m": 49.3,
+    "elev_min_m": 18.2,
+    "elev_max_m": 106.7,
+    "grid_refs": [
+     "A4",
+     "A5",
+     "B4",
+     "B5",
+     "C4"
+    ],
+    "adjacent": [
+     "D16",
+     "D23",
+     "D24",
+     "D33"
+    ]
+   },
+   "palette": [
+    "#C9B79C",
+    "#7D8F69",
+    "#A65E46",
+    "#E8E4DA",
+    "#4F6D7A"
+   ],
+   "architecture": {
+    "style": "Detached 1-2 storey houses with garages and yards on curving streets, a school, strip mall, courts",
+    "heights_m": [
+     4,
+     12
+    ],
+    "materials": [
+     "MAT_SIDING_PAINTED",
+     "MAT_BRICK_RED",
+     "MAT_ASPHALT_SHINGLE"
+    ],
+    "silhouette": "Water tower and Westgate School gym"
+   },
+   "atmosphere": "Quiet, leafy, sprinklers, dogs barking",
+   "landmarks": [
+    "LM_WESTGATE_SCHOOL",
+    "LM_WATER_TOWER_WEST",
+    "LM_COMMUNITY_CENTER"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D06",
+   "name": "Northgate Heights",
+   "theme": "high-rise apartment district",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -400,
+     400,
+     400,
+     1000
+    ]
+   ],
+   "stats": {
+    "name": "Northgate Heights",
+    "area_km2": 0.48,
+    "land_pct": 100.0,
+    "elev_mean_m": 35.3,
+    "elev_min_m": 28.4,
+    "elev_max_m": 40.4,
+    "grid_refs": [
+     "D4",
+     "E4"
+    ],
+    "adjacent": [
+     "D01",
+     "D02",
+     "D20",
+     "D27",
+     "D30"
+    ]
+   },
+   "palette": [
+    "#8A8F94",
+    "#B98A64",
+    "#D8D3C8",
+    "#3E6B7E"
+   ],
+   "architecture": {
+    "style": "Concrete and brick slab towers (12-30 floors) around courtyards, balconies, basketball courts",
+    "heights_m": [
+     36,
+     100
+    ],
+    "materials": [
+     "MAT_CONCRETE_PAINTED",
+     "MAT_BRICK_BROWN",
+     "MAT_METAL_RAILING"
+    ],
+    "silhouette": "Five courtyard towers with rooftop water tanks"
+   },
+   "atmosphere": "Laundry lines, echoing courtyards, stairwell lights",
+   "landmarks": [
+    "LM_HEIGHTS_COURTS"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D07",
+   "name": "Ironworks Industrial Zone",
+   "theme": "heavy industry",
+   "layer": "surface",
+   "rects_m": [
+    [
+     1100,
+     1700,
+     -1650,
+     -300
+    ],
+    [
+     1700,
+     3200,
+     -2000,
+     -300
+    ]
+   ],
+   "stats": {
+    "name": "Ironworks Industrial Zone",
+    "area_km2": 3.39,
+    "land_pct": 100.0,
+    "elev_mean_m": 16.8,
+    "elev_min_m": 6.1,
+    "elev_max_m": 61.0,
+    "grid_refs": [
+     "F5",
+     "F6",
+     "G5",
+     "G6",
+     "H5",
+     "H6"
+    ],
+    "adjacent": [
+     "D08",
+     "D09",
+     "D10",
+     "D18",
+     "D25",
+     "D26",
+     "D34"
+    ]
+   },
+   "palette": [
+    "#6B5B4E",
+    "#A35A2C",
+    "#D9B23A",
+    "#4A4F55",
+    "#9AA0A6"
+   ],
+   "architecture": {
+    "style": "Steel-frame factory halls, sawtooth roofs, conveyors, pipe racks, gantry cranes, catwalks, loading docks",
+    "heights_m": [
+     8,
+     120
+    ],
+    "materials": [
+     "MAT_CORRUGATED_STEEL",
+     "MAT_CONCRETE_RAW",
+     "MAT_RUST",
+     "MAT_SAFETY_YELLOW"
+    ],
+    "silhouette": "Four Foundry Stacks (120 m) visible from the bay"
+   },
+   "atmosphere": "Steam vents, rumbling machinery, sodium lamps",
+   "landmarks": [
+    "LM_FOUNDRY_STACKS",
+    "LM_ASSEMBLY_HALL_7",
+    "LM_GANTRY_CRANE_YARD"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D07_D09_D10_INDUSTRIAL_COAST_001.png",
+    "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D07_ASSEMBLY_HALL_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D08",
+   "name": "Frontier International Airport",
+   "theme": "airport (active cargo side, derelict Terminal 1)",
+   "layer": "surface",
+   "rects_m": [
+    [
+     2650,
+     3950,
+     -3450,
+     -2000
+    ]
+   ],
+   "stats": {
+    "name": "Frontier International Airport",
+    "area_km2": 1.95,
+    "land_pct": 100.0,
+    "elev_mean_m": 9.2,
+    "elev_min_m": 5.1,
+    "elev_max_m": 44.9,
+    "grid_refs": [
+     "G7",
+     "G8",
+     "H7",
+     "H8"
+    ],
+    "adjacent": [
+     "D07",
+     "D10",
+     "D18"
+    ]
+   },
+   "palette": [
+    "#C7C9C6",
+    "#5E6B73",
+    "#E2A23B",
+    "#2B2F33"
+   ],
+   "architecture": {
+    "style": "Curved-roof terminal, derelict 1970s Terminal 1, hangars, control tower, parking structure, runways",
+    "heights_m": [
+     6,
+     62
+    ],
+    "materials": [
+     "MAT_CONCRETE_PANEL",
+     "MAT_GLASS_CURTAIN_GREEN",
+     "MAT_ASPHALT_RUNWAY"
+    ],
+    "silhouette": "Control tower (62 m) and the wave roof of Terminal 2"
+   },
+   "atmosphere": "Wind, distant jet whine (ambient), runway lights",
+   "landmarks": [
+    "LM_CONTROL_TOWER",
+    "LM_TERMINAL_1_DERELICT",
+    "LM_HANGAR_3",
+    "LM_RUNWAY_09_27"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D08_TERMINAL1_DERELICT_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D09",
+   "name": "Aster Shipping Harbor",
+   "theme": "working harbor",
+   "layer": "surface",
+   "rects_m": [
+    [
+     900,
+     1700,
+     -2500,
+     -1650
+    ]
+   ],
+   "stats": {
+    "name": "Aster Shipping Harbor",
+    "area_km2": 0.64,
+    "land_pct": 89.1,
+    "elev_mean_m": 3.2,
+    "elev_min_m": -2.9,
+    "elev_max_m": 7.4,
+    "grid_refs": [
+     "E6",
+     "E7",
+     "F6",
+     "F7"
+    ],
+    "adjacent": [
+     "D07",
+     "D10"
+    ]
+   },
+   "palette": [
+    "#7A3B2E",
+    "#2F4A5A",
+    "#D6C9A8",
+    "#E05A2B"
+   ],
+   "architecture": {
+    "style": "Brick waterfront warehouses, harbour master office, finger piers, dry dock, fish market",
+    "heights_m": [
+     6,
+     40
+    ],
+    "materials": [
+     "MAT_BRICK_RED",
+     "MAT_TIMBER_WET",
+     "MAT_CONCRETE_QUAY"
+    ],
+    "silhouette": "Docked cargo ship MV Halcyon Drift and two quay cranes"
+   },
+   "atmosphere": "Gulls, horns, rope creak, wet quays",
+   "landmarks": [
+    "LM_HALCYON_DRIFT",
+    "LM_HARBOR_MASTER",
+    "LM_DRY_DOCK"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D07_D09_D10_INDUSTRIAL_COAST_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D10",
+   "name": "Eastport Container Terminal",
+   "theme": "container port",
+   "layer": "surface",
+   "rects_m": [
+    [
+     1700,
+     2650,
+     -3150,
+     -2000
+    ]
+   ],
+   "stats": {
+    "name": "Eastport Container Terminal",
+    "area_km2": 1.08,
+    "land_pct": 100.0,
+    "elev_mean_m": 4.3,
+    "elev_min_m": 1.8,
+    "elev_max_m": 19.1,
+    "grid_refs": [
+     "F7",
+     "F8",
+     "G7",
+     "G8"
+    ],
+    "adjacent": [
+     "D07",
+     "D08",
+     "D09"
+    ]
+   },
+   "palette": [
+    "#2E5E8C",
+    "#C0392B",
+    "#E6A532",
+    "#7F8C8D",
+    "#2C3E50"
+   ],
+   "architecture": {
+    "style": "Stacked container maze, ship-to-shore cranes, straddle carriers, reefer racks, customs shed",
+    "heights_m": [
+     3,
+     75
+    ],
+    "materials": [
+     "MAT_CONTAINER_PAINTED",
+     "MAT_CONCRETE_QUAY",
+     "MAT_STEEL_PAINTED_BLUE"
+    ],
+    "silhouette": "Five blue STS cranes (75 m) at the quay"
+   },
+   "atmosphere": "Metallic clangs, beeping reversing trucks",
+   "landmarks": [
+    "LM_STS_CRANES",
+    "LM_CUSTOMS_SHED"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_D07_D09_D10_INDUSTRIAL_COAST_001.png",
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D10_CONTAINER_MAZE_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D11",
+   "name": "Aster Waterfront",
+   "theme": "luxury waterfront",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -700,
+     950,
+     -1650,
+     -1100
+    ]
+   ],
+   "stats": {
+    "name": "Aster Waterfront",
+    "area_km2": 0.96,
+    "land_pct": 85.4,
+    "elev_mean_m": 5.2,
+    "elev_min_m": -3.8,
+    "elev_max_m": 17.8,
+    "grid_refs": [
+     "D6",
+     "E6"
+    ],
+    "adjacent": [
+     "D03",
+     "D04",
+     "D34"
+    ]
+   },
+   "palette": [
+    "#F4F1EA",
+    "#2B6F8F",
+    "#C8A26B",
+    "#9CC7C8"
+   ],
+   "architecture": {
+    "style": "Glassy residential towers with stepped terraces, marina, boardwalk, yacht club, hotel",
+    "heights_m": [
+     12,
+     140
+    ],
+    "materials": [
+     "MAT_GLASS_CLEAR",
+     "MAT_STONE_WHITE",
+     "MAT_TEAK_DECK"
+    ],
+    "silhouette": "Aster Crown Hotel sail-shaped tower"
+   },
+   "atmosphere": "Sea breeze, sunset glow, yacht halyards",
+   "landmarks": [
+    "LM_ASTER_CROWN_HOTEL",
+    "LM_MARINA"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D12",
+   "name": "Sunreach Beach Resort",
+   "theme": "beach resort",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -3950,
+     -2750,
+     -2100,
+     -1300
+    ]
+   ],
+   "stats": {
+    "name": "Sunreach Beach Resort",
+    "area_km2": 0.96,
+    "land_pct": 83.3,
+    "elev_mean_m": 13.4,
+    "elev_min_m": -11.1,
+    "elev_max_m": 40.6,
+    "grid_refs": [
+     "A6",
+     "A7",
+     "B6",
+     "B7"
+    ],
+    "adjacent": [
+     "D24"
+    ]
+   },
+   "palette": [
+    "#F7F3E8",
+    "#E7B07A",
+    "#2AA0A8",
+    "#4E8B3A"
+   ],
+   "architecture": {
+    "style": "Low white resort blocks, palm courtyards, pools, beach club, pier",
+    "heights_m": [
+     4,
+     28
+    ],
+    "materials": [
+     "MAT_STUCCO_WHITE",
+     "MAT_TERRACOTTA_ROOF",
+     "MAT_TEAK_DECK"
+    ],
+    "silhouette": "Sunreach Pier with a domed pavilion"
+   },
+   "atmosphere": "Surf, pool chatter, golden hour",
+   "landmarks": [
+    "LM_SUNREACH_HOTEL",
+    "LM_SUNREACH_PIER"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D13",
+   "name": "Kestrel Island",
+   "theme": "island settlement + decommissioned naval station",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -1000,
+     0,
+     -3950,
+     -3100
+    ]
+   ],
+   "stats": {
+    "name": "Kestrel Island",
+    "area_km2": 0.9,
+    "land_pct": 71.1,
+    "elev_mean_m": 16.0,
+    "elev_min_m": -7.5,
+    "elev_max_m": 38.0,
+    "grid_refs": [
+     "D8"
+    ],
+    "adjacent": []
+   },
+   "palette": [
+    "#6E7B7F",
+    "#C2B59B",
+    "#2F5D73",
+    "#B23A2E"
+   ],
+   "architecture": {
+    "style": "Fishing cottages on a harbour, an old naval fort turned research outpost, radio mast",
+    "heights_m": [
+     4,
+     55
+    ],
+    "materials": [
+     "MAT_STONE_GREY",
+     "MAT_TIMBER_PAINTED",
+     "MAT_CONCRETE_WEATHERED"
+    ],
+    "silhouette": "Kestrel Fort bastions and the radio mast"
+   },
+   "atmosphere": "Wind, foghorn, waves on rocks",
+   "landmarks": [
+    "LM_KESTREL_FORT"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D13_KESTREL_FORT_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D14",
+   "name": "Halden Village",
+   "theme": "alpine lakeside village",
+   "layer": "surface",
+   "rects_m": [
+    [
+     600,
+     1600,
+     2900,
+     3650
+    ]
+   ],
+   "stats": {
+    "name": "Halden Village",
+    "area_km2": 0.7,
+    "land_pct": 100.0,
+    "elev_mean_m": 379.5,
+    "elev_min_m": 352.8,
+    "elev_max_m": 429.1,
+    "grid_refs": [
+     "E1",
+     "E2",
+     "F1",
+     "F2"
+    ],
+    "adjacent": []
+   },
+   "palette": [
+    "#5B4636",
+    "#D8D2C4",
+    "#3F5E4A",
+    "#A33A2B",
+    "#EDEFF2"
+   ],
+   "architecture": {
+    "style": "Timber-and-stone chalets, steep roofs, chapel, inn, cable car base station, lake jetty",
+    "heights_m": [
+     5,
+     30
+    ],
+    "materials": [
+     "MAT_TIMBER_DARK",
+     "MAT_STONE_FIELD",
+     "MAT_SLATE_ROOF"
+    ],
+    "silhouette": "Chapel spire and the Halden Skyline cable car pylons crossing the lake"
+   },
+   "atmosphere": "Cow bells, wind chimes, crisp air, snow in winter",
+   "landmarks": [
+    "LM_HALDEN_CHAPEL",
+    "LM_CABLECAR_BASE"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D14_VILLAGE_SNOW_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D15",
+   "name": "Varr Highlands",
+   "theme": "snow-covered mountains",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -4000,
+     -1500,
+     2400,
+     4000
+    ],
+    [
+     -1500,
+     600,
+     3650,
+     4000
+    ]
+   ],
+   "stats": {
+    "name": "Varr Highlands",
+    "area_km2": 4.84,
+    "land_pct": 99.8,
+    "elev_mean_m": 755.2,
+    "elev_min_m": 370.3,
+    "elev_max_m": 1230.9,
+    "grid_refs": [
+     "A1",
+     "A2",
+     "B1",
+     "B2",
+     "C1",
+     "C2",
+     "D1",
+     "E1"
+    ],
+    "adjacent": [
+     "D16"
+    ]
+   },
+   "palette": [
+    "#F2F5F7",
+    "#8C949B",
+    "#3E4A52",
+    "#2E5E3E"
+   ],
+   "architecture": {
+    "style": "Granite peaks, snowfields, mountain huts, observation station, avalanche galleries",
+    "heights_m": [
+     3,
+     25
+    ],
+    "materials": [
+     "MAT_ROCK_GRANITE",
+     "MAT_SNOW",
+     "MAT_TIMBER_DARK"
+    ],
+    "silhouette": "Mount Varr (1,180 m) and the Northwall observation station"
+   },
+   "atmosphere": "Howling wind, crunching snow, thin echoes",
+   "landmarks": [
+    "LM_MOUNT_VARR",
+    "LM_NORTHWALL_STATION",
+    "LM_VARR_FALLS",
+    "LM_VARR_PASS_TUNNEL"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D16",
+   "name": "Greywood Forest",
+   "theme": "dense forest",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -4000,
+     -1700,
+     800,
+     2400
+    ]
+   ],
+   "stats": {
+    "name": "Greywood Forest",
+    "area_km2": 3.68,
+    "land_pct": 100.0,
+    "elev_mean_m": 288.2,
+    "elev_min_m": 101.8,
+    "elev_max_m": 658.8,
+    "grid_refs": [
+     "A2",
+     "A3",
+     "A4",
+     "B2",
+     "B3",
+     "B4",
+     "C2",
+     "C3",
+     "C4"
+    ],
+    "adjacent": [
+     "D05",
+     "D15",
+     "D32"
+    ]
+   },
+   "palette": [
+    "#2F4A2E",
+    "#5C7A3A",
+    "#6B4E31",
+    "#A9B3A0"
+   ],
+   "architecture": {
+    "style": "Conifer and mixed forest, ranger tower, cabins, logging camp, trails",
+    "heights_m": [
+     3,
+     28
+    ],
+    "materials": [
+     "MAT_TIMBER_LOG",
+     "MAT_FOREST_FLOOR",
+     "MAT_ROCK_MOSSY"
+    ],
+    "silhouette": "Greywood fire lookout tower on the ridge"
+   },
+   "atmosphere": "Birdsong, creaking trunks, filtered light, fog in hollows",
+   "landmarks": [
+    "LM_GREYWOOD_LOOKOUT",
+    "LM_LOGGING_CAMP"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D17",
+   "name": "Corran Fields",
+   "theme": "rural farmland",
+   "layer": "surface",
+   "rects_m": [
+    [
+     1900,
+     3950,
+     1200,
+     2700
+    ]
+   ],
+   "stats": {
+    "name": "Corran Fields",
+    "area_km2": 3.0,
+    "land_pct": 99.7,
+    "elev_mean_m": 178.1,
+    "elev_min_m": 136.2,
+    "elev_max_m": 243.5,
+    "grid_refs": [
+     "F2",
+     "F3",
+     "G2",
+     "G3",
+     "H2",
+     "H3"
+    ],
+    "adjacent": [
+     "D18",
+     "D26",
+     "D28"
+    ]
+   },
+   "palette": [
+    "#C9A64B",
+    "#6F8B3D",
+    "#A3442E",
+    "#E9DFC7"
+   ],
+   "architecture": {
+    "style": "Patchwork fields, farmhouses, barns, grain silos, windbreak tree lines, irrigation canal",
+    "heights_m": [
+     4,
+     34
+    ],
+    "materials": [
+     "MAT_TIMBER_PAINTED",
+     "MAT_CORRUGATED_STEEL",
+     "MAT_CROP_FIELD"
+    ],
+    "silhouette": "Corran Co-op grain silos (34 m)"
+   },
+   "atmosphere": "Tractor hum, crickets, open sky",
+   "landmarks": [
+    "LM_GRAIN_SILOS"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D17_FARMLAND_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D18",
+   "name": "Ashfall Flats",
+   "theme": "desert settlement on the eastern plateau",
+   "layer": "surface",
+   "rects_m": [
+    [
+     3200,
+     3950,
+     -2000,
+     1200
+    ]
+   ],
+   "stats": {
+    "name": "Ashfall Flats",
+    "area_km2": 2.24,
+    "land_pct": 100.0,
+    "elev_mean_m": 178.5,
+    "elev_min_m": 95.7,
+    "elev_max_m": 205.5,
+    "grid_refs": [
+     "H3",
+     "H4",
+     "H5",
+     "H6"
+    ],
+    "adjacent": [
+     "D07",
+     "D08",
+     "D17",
+     "D26"
+    ]
+   },
+   "palette": [
+    "#D8B07A",
+    "#A86B3C",
+    "#6E8A99",
+    "#F1E3C6"
+   ],
+   "architecture": {
+    "style": "Sandstone and adobe compounds, a caravan market, solar array, water tower, wind pumps",
+    "heights_m": [
+     3,
+     22
+    ],
+    "materials": [
+     "MAT_ADOBE",
+     "MAT_SANDSTONE",
+     "MAT_SHADE_CLOTH"
+    ],
+    "silhouette": "Ashfall water tower and the solar field"
+   },
+   "atmosphere": "Dry wind, dust devils, heat shimmer",
+   "landmarks": [
+    "LM_ASHFALL_WATER_TOWER",
+    "LM_SOLAR_FIELD",
+    "LM_CARAVAN_MARKET"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/17_WEATHER/TITAN_D18_DUST_STORM_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D19",
+   "name": "Halden Dam",
+   "theme": "hydroelectric dam",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -500,
+     300,
+     2300,
+     2700
+    ]
+   ],
+   "stats": {
+    "name": "Halden Dam",
+    "area_km2": 0.32,
+    "land_pct": 71.9,
+    "elev_mean_m": 260.1,
+    "elev_min_m": 185.2,
+    "elev_max_m": 320.2,
+    "grid_refs": [
+     "D2",
+     "E2"
+    ],
+    "adjacent": []
+   },
+   "palette": [
+    "#B8B5AC",
+    "#4C6B5E",
+    "#E0C45C"
+   ],
+   "architecture": {
+    "style": "Concrete arch-gravity dam 640 m long, 100 m high, spillway, turbine hall, switchyard",
+    "heights_m": [
+     10,
+     102
+    ],
+    "materials": [
+     "MAT_CONCRETE_DAM",
+     "MAT_STEEL_PAINTED_GREEN"
+    ],
+    "silhouette": "Dam wall with spillway chute and crest road"
+   },
+   "atmosphere": "Roaring water, transformer hum",
+   "landmarks": [
+    "LM_HALDEN_DAM",
+    "LM_TURBINE_HALL"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D19_DAM_CREST_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D20",
+   "name": "Union Central Railway Hub",
+   "theme": "railway station and yards",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -500,
+     1100,
+     1000,
+     1500
+    ]
+   ],
+   "stats": {
+    "name": "Union Central Railway Hub",
+    "area_km2": 0.8,
+    "land_pct": 100.0,
+    "elev_mean_m": 50.8,
+    "elev_min_m": 39.7,
+    "elev_max_m": 76.8,
+    "grid_refs": [
+     "D3",
+     "E3",
+     "F3"
+    ],
+    "adjacent": [
+     "D06",
+     "D30",
+     "D32",
+     "D35"
+    ]
+   },
+   "palette": [
+    "#D8CBB0",
+    "#3B4C5A",
+    "#8C2F2F",
+    "#E5E0D4"
+   ],
+   "architecture": {
+    "style": "Grand stone station hall with an iron-and-glass train shed, freight yards, signal boxes",
+    "heights_m": [
+     8,
+     48
+    ],
+    "materials": [
+     "MAT_STONE_PALE",
+     "MAT_IRON_PAINTED",
+     "MAT_GLASS_SHED"
+    ],
+    "silhouette": "Station clock tower and arched train shed"
+   },
+   "atmosphere": "Announcements, rolling stock, pigeons",
+   "landmarks": [
+    "LM_UNION_CENTRAL_STATION",
+    "LM_SIGNAL_BOX"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D20_UNION_STATION_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D21",
+   "name": "Underground Metro Network",
+   "theme": "subway",
+   "layer": "underground",
+   "rects_m": [
+    [
+     -2700,
+     3200,
+     -2600,
+     1300
+    ]
+   ],
+   "stats": {
+    "name": "Underground Metro Network",
+    "layer": "underground",
+    "footprint_km2": 23.01,
+    "depth_m": [
+     -5.5,
+     -24
+    ]
+   },
+   "palette": [
+    "#E8E2D0",
+    "#2F6E8F",
+    "#B23A2E",
+    "#3C8A3C"
+   ],
+   "architecture": {
+    "style": "Tiled platforms, ribbed tunnels, mezzanines, maintenance bays",
+    "materials": [
+     "MAT_TILE_METRO",
+     "MAT_CONCRETE_TUNNEL"
+    ]
+   },
+   "atmosphere": "Tunnel wind, rail screech, PA chimes",
+   "landmarks": [
+    "LM_UNION_PLAZA_INTERCHANGE",
+    "LM_METRO_DEPOT"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D21_METRO_PLATFORM_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D22",
+   "name": "Concourse Below",
+   "theme": "underground shopping complex",
+   "layer": "underground",
+   "rects_m": [
+    [
+     -300,
+     300,
+     -500,
+     100
+    ]
+   ],
+   "stats": {
+    "name": "Concourse Below",
+    "layer": "underground",
+    "footprint_km2": 0.36,
+    "depth_m": [
+     -5.5,
+     -11
+    ]
+   },
+   "palette": [
+    "#EDE7DC",
+    "#C79A4B",
+    "#2C3E50"
+   ],
+   "architecture": {
+    "style": "Two-level mall under Union Plaza with a skylit atrium, food court, transit links",
+    "materials": [
+     "MAT_TERRAZZO",
+     "MAT_GLASS_SHOPFRONT",
+     "MAT_STEEL_BRUSHED"
+    ]
+   },
+   "atmosphere": "Escalator hum, muzak",
+   "landmarks": [
+    "LM_CONCOURSE_ATRIUM"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/06_BUILDING_INTERIORS/TITAN_D22_CONCOURSE_MALL_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D23",
+   "name": "Titan Arena Stadium",
+   "theme": "sports stadium",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -2000,
+     -1300,
+     -1450,
+     -760
+    ]
+   ],
+   "stats": {
+    "name": "Titan Arena Stadium",
+    "area_km2": 0.49,
+    "land_pct": 100.0,
+    "elev_mean_m": 9.5,
+    "elev_min_m": 4.8,
+    "elev_max_m": 17.0,
+    "grid_refs": [
+     "C5",
+     "C6"
+    ],
+    "adjacent": [
+     "D05",
+     "D24",
+     "D29",
+     "D33"
+    ]
+   },
+   "palette": [
+    "#C0392B",
+    "#ECF0F1",
+    "#34495E",
+    "#27AE60"
+   ],
+   "architecture": {
+    "style": "Bowl stadium with a cantilevered roof ring, concourses, locker rooms, broadcast gantry",
+    "heights_m": [
+     10,
+     48
+    ],
+    "materials": [
+     "MAT_CONCRETE_PRECAST",
+     "MAT_MEMBRANE_ROOF",
+     "MAT_SEATING_RED"
+    ],
+    "silhouette": "Roof ring with four light masts"
+   },
+   "atmosphere": "Echoing bowl, PA",
+   "landmarks": [
+    "LM_TITAN_ARENA"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D24",
+   "name": "Wonderpier Park",
+   "theme": "abandoned amusement park",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -2750,
+     -2000,
+     -1700,
+     -1000
+    ]
+   ],
+   "stats": {
+    "name": "Wonderpier Park",
+    "area_km2": 0.56,
+    "land_pct": 100.0,
+    "elev_mean_m": 11.4,
+    "elev_min_m": 5.5,
+    "elev_max_m": 32.4,
+    "grid_refs": [
+     "B6"
+    ],
+    "adjacent": [
+     "D05",
+     "D12",
+     "D23",
+     "D29"
+    ]
+   },
+   "palette": [
+    "#D35454",
+    "#F2C14E",
+    "#4AA3A2",
+    "#6D5D4B"
+   ],
+   "architecture": {
+    "style": "Rusting rides, ferris wheel, wooden coaster, funhouse, arcade halls; overgrown",
+    "heights_m": [
+     3,
+     80
+    ],
+    "materials": [
+     "MAT_PAINT_PEELING",
+     "MAT_RUST",
+     "MAT_TIMBER_WEATHERED"
+    ],
+    "silhouette": "80 m ferris wheel and the coaster lift hill"
+   },
+   "atmosphere": "Creaking metal, wind through gondolas",
+   "landmarks": [
+    "LM_FERRIS_WHEEL",
+    "LM_TIMBER_COASTER",
+    "LM_FUNHOUSE"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D24_WONDERPIER_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D25",
+   "name": "St. Corran Medical Campus",
+   "theme": "hospital campus",
+   "layer": "surface",
+   "rects_m": [
+    [
+     1100,
+     1700,
+     -300,
+     400
+    ]
+   ],
+   "stats": {
+    "name": "St. Corran Medical Campus",
+    "area_km2": 0.42,
+    "land_pct": 100.0,
+    "elev_mean_m": 28.4,
+    "elev_min_m": 22.1,
+    "elev_max_m": 38.0,
+    "grid_refs": [
+     "F4",
+     "F5"
+    ],
+    "adjacent": [
+     "D02",
+     "D07",
+     "D35"
+    ]
+   },
+   "palette": [
+    "#F5F7F8",
+    "#5FA8D3",
+    "#2E7D32",
+    "#B0BEC5"
+   ],
+   "architecture": {
+    "style": "White and glass hospital towers, emergency bay, rooftop helipad, parking deck, research wing",
+    "heights_m": [
+     10,
+     70
+    ],
+    "materials": [
+     "MAT_PANEL_WHITE",
+     "MAT_GLASS_CLEAR",
+     "MAT_LINO_HOSPITAL"
+    ],
+    "silhouette": "Main tower with the rooftop helipad H-marker"
+   },
+   "atmosphere": "Sterile hum, quiet corridors",
+   "landmarks": [
+    "LM_MEDICAL_TOWER_HELIPAD"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D26",
+   "name": "Helix Research Campus",
+   "theme": "futuristic research campus",
+   "layer": "surface",
+   "rects_m": [
+    [
+     1900,
+     3200,
+     -300,
+     1200
+    ]
+   ],
+   "stats": {
+    "name": "Helix Research Campus",
+    "area_km2": 1.95,
+    "land_pct": 100.0,
+    "elev_mean_m": 99.6,
+    "elev_min_m": 66.5,
+    "elev_max_m": 131.8,
+    "grid_refs": [
+     "F3",
+     "F4",
+     "F5",
+     "G3",
+     "G4",
+     "G5",
+     "H3",
+     "H4",
+     "H5"
+    ],
+    "adjacent": [
+     "D07",
+     "D17",
+     "D18",
+     "D35"
+    ]
+   },
+   "palette": [
+    "#F2F4F5",
+    "#4FB3BF",
+    "#A7C957",
+    "#2D3142"
+   ],
+   "architecture": {
+    "style": "Curved white labs, timber-and-glass pavilions, a research dome, landscaped terraces, test track",
+    "heights_m": [
+     6,
+     55
+    ],
+    "materials": [
+     "MAT_PANEL_WHITE",
+     "MAT_GLASS_CLEAR",
+     "MAT_TIMBER_LIGHT"
+    ],
+    "silhouette": "Helix Dome (geodesic, 55 m)"
+   },
+   "atmosphere": "Clean, quiet, soft hum, fountains",
+   "landmarks": [
+    "LM_HELIX_DOME",
+    "LM_HELIX_SUBLEVEL"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D26_HELIX_CAMPUS_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D27",
+   "name": "University District",
+   "theme": "university campus",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -1150,
+     -400,
+     -200,
+     900
+    ]
+   ],
+   "stats": {
+    "name": "University District",
+    "area_km2": 0.88,
+    "land_pct": 92.0,
+    "elev_mean_m": 33.8,
+    "elev_min_m": 10.9,
+    "elev_max_m": 84.5,
+    "grid_refs": [
+     "C4",
+     "C5",
+     "D4",
+     "D5"
+    ],
+    "adjacent": [
+     "D01",
+     "D03",
+     "D06"
+    ]
+   },
+   "palette": [
+    "#8E3B2F",
+    "#D9CBB0",
+    "#4B7F52",
+    "#6A8CA6"
+   ],
+   "architecture": {
+    "style": "Brick and stone halls around quads, library, science block, student housing, riverside boathouse",
+    "heights_m": [
+     8,
+     40
+    ],
+    "materials": [
+     "MAT_BRICK_RED",
+     "MAT_STONE_PALE",
+     "MAT_COPPER_ROOF_GREEN"
+    ],
+    "silhouette": "Library dome and bell tower"
+   },
+   "atmosphere": "Bells, chatter, leaves",
+   "landmarks": [
+    "LM_UNIVERSITY_LIBRARY",
+    "LM_BOATHOUSE"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D28",
+   "name": "Redcut Quarry",
+   "theme": "mining quarry",
+   "layer": "surface",
+   "rects_m": [
+    [
+     2700,
+     3950,
+     2700,
+     3950
+    ]
+   ],
+   "stats": {
+    "name": "Redcut Quarry",
+    "area_km2": 1.44,
+    "land_pct": 100.0,
+    "elev_mean_m": 371.5,
+    "elev_min_m": 170.0,
+    "elev_max_m": 592.8,
+    "grid_refs": [
+     "G1",
+     "G2",
+     "H1",
+     "H2"
+    ],
+    "adjacent": [
+     "D17"
+    ]
+   },
+   "palette": [
+    "#A0522D",
+    "#D2A679",
+    "#5C5552",
+    "#E3B23C"
+   ],
+   "architecture": {
+    "style": "Terraced open pit, crusher plant, conveyors, haul roads, rusted excavator, flooded lower bench",
+    "heights_m": [
+     4,
+     40
+    ],
+    "materials": [
+     "MAT_ROCK_RED",
+     "MAT_RUST",
+     "MAT_CORRUGATED_STEEL"
+    ],
+    "silhouette": "Crusher tower and conveyor bridge over the pit"
+   },
+   "atmosphere": "Gravel crunch, wind in the pit",
+   "landmarks": [
+    "LM_QUARRY_PIT",
+    "LM_CRUSHER_PLANT"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D29",
+   "name": "Brackwater",
+   "theme": "flooded neighbourhood",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -2000,
+     -950,
+     -3000,
+     -1450
+    ]
+   ],
+   "stats": {
+    "name": "Brackwater",
+    "area_km2": 1.5,
+    "land_pct": 74.7,
+    "elev_mean_m": 3.3,
+    "elev_min_m": -16.8,
+    "elev_max_m": 15.7,
+    "grid_refs": [
+     "C6",
+     "C7"
+    ],
+    "adjacent": [
+     "D23",
+     "D24"
+    ]
+   },
+   "palette": [
+    "#4E5D5A",
+    "#8A9A8E",
+    "#B89F7A",
+    "#2E4D5C"
+   ],
+   "architecture": {
+    "style": "Half-submerged 2-3 storey houses and shops, boardwalk rescue routes, levee breach, lighthouse point",
+    "heights_m": [
+     4,
+     30
+    ],
+    "materials": [
+     "MAT_SIDING_WATERDAMAGED",
+     "MAT_BRICK_WET",
+     "MAT_TIMBER_WET"
+    ],
+    "silhouette": "Point Lumen lighthouse and a tilted church spire"
+   },
+   "atmosphere": "Dripping, lapping water, gulls, eerie calm",
+   "landmarks": [
+    "LM_POINT_LUMEN",
+    "LM_TILTED_CHURCH",
+    "LM_LEVEE_BREACH"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/18_GAMEPLAY_PERSPECTIVES/TITAN_D29_FLOODED_STREET_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D30",
+   "name": "Meridian Yards",
+   "theme": "major construction zone",
+   "layer": "surface",
+   "rects_m": [
+    [
+     400,
+     1100,
+     500,
+     1000
+    ]
+   ],
+   "stats": {
+    "name": "Meridian Yards",
+    "area_km2": 0.35,
+    "land_pct": 100.0,
+    "elev_mean_m": 38.7,
+    "elev_min_m": 33.2,
+    "elev_max_m": 44.4,
+    "grid_refs": [
+     "E4",
+     "F4"
+    ],
+    "adjacent": [
+     "D02",
+     "D06",
+     "D20",
+     "D35"
+    ]
+   },
+   "palette": [
+    "#9DA3A6",
+    "#F1C40F",
+    "#E67E22",
+    "#2C3E50"
+   ],
+   "architecture": {
+    "style": "Unfinished 40-floor tower skeleton, tower cranes, scaffolding, site offices, excavated basement",
+    "heights_m": [
+     4,
+     160
+    ],
+    "materials": [
+     "MAT_CONCRETE_RAW",
+     "MAT_SCAFFOLD",
+     "MAT_SAFETY_YELLOW"
+    ],
+    "silhouette": "Skeleton tower with two tower cranes"
+   },
+   "atmosphere": "Clanking, wind through rebar",
+   "landmarks": [
+    "LM_SKELETON_TOWER",
+    "LM_TOWER_CRANES"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D31",
+   "name": "Greywood Caverns",
+   "theme": "underground caverns",
+   "layer": "underground",
+   "rects_m": [
+    [
+     -2800,
+     -2000,
+     1700,
+     2500
+    ]
+   ],
+   "stats": {
+    "name": "Greywood Caverns",
+    "layer": "underground",
+    "footprint_km2": 0.64,
+    "depth_m": [
+     -10,
+     -90
+    ]
+   },
+   "palette": [
+    "#5A5148",
+    "#2E6F86",
+    "#9AD1D4"
+   ],
+   "architecture": {
+    "style": "Limestone caverns, an underground river, crystal grotto, old mine galleries",
+    "materials": [
+     "MAT_ROCK_LIMESTONE",
+     "MAT_CRYSTAL_EMISSIVE",
+     "MAT_TIMBER_MINE"
+    ]
+   },
+   "atmosphere": "Dripping, deep reverb",
+   "landmarks": [
+    "LM_CRYSTAL_GROTTO",
+    "LM_OLD_MINE_ADIT"
+   ],
+   "images": [
+    "06_VISUAL_REFERENCES/09_UNDERGROUND/TITAN_D31_CRYSTAL_GROTTO_001.png"
+   ],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "done",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D32",
+   "name": "Corran Heights",
+   "theme": "hillside neighbourhood",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -1700,
+     -500,
+     1100,
+     1900
+    ]
+   ],
+   "stats": {
+    "name": "Corran Heights",
+    "area_km2": 0.96,
+    "land_pct": 94.8,
+    "elev_mean_m": 144.2,
+    "elev_min_m": 63.3,
+    "elev_max_m": 211.6,
+    "grid_refs": [
+     "C3",
+     "D3"
+    ],
+    "adjacent": [
+     "D16",
+     "D20"
+    ]
+   },
+   "palette": [
+    "#E2725B",
+    "#F4D35E",
+    "#5BA8A0",
+    "#EAE2D6",
+    "#6B4E3D"
+   ],
+   "architecture": {
+    "style": "Terraced houses on switchback streets, stair alleys, funicular, hilltop water tower, overlook cafe",
+    "heights_m": [
+     5,
+     20
+    ],
+    "materials": [
+     "MAT_STUCCO_COLOURED",
+     "MAT_TERRACOTTA_ROOF",
+     "MAT_STONE_RETAINING"
+    ],
+    "silhouette": "Funicular track and hilltop water tower above the city"
+   },
+   "atmosphere": "Breezy, city hum below",
+   "landmarks": [
+    "LM_HEIGHTS_FUNICULAR",
+    "LM_HILLTOP_WATER_TOWER"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D33",
+   "name": "Westgate Galleria",
+   "theme": "massive shopping center",
+   "layer": "surface",
+   "rects_m": [
+    [
+     -2000,
+     -1300,
+     -760,
+     100
+    ]
+   ],
+   "stats": {
+    "name": "Westgate Galleria",
+    "area_km2": 0.63,
+    "land_pct": 100.0,
+    "elev_mean_m": 17.4,
+    "elev_min_m": 12.7,
+    "elev_max_m": 29.3,
+    "grid_refs": [
+     "C4",
+     "C5"
+    ],
+    "adjacent": [
+     "D05",
+     "D23"
+    ]
+   },
+   "palette": [
+    "#E9E4DA",
+    "#D17A22",
+    "#2C5F7C",
+    "#6C757D"
+   ],
+   "architecture": {
+    "style": "Three-level mall with a glass barrel-vault arcade, anchor stores, parking decks, cinema",
+    "heights_m": [
+     12,
+     36
+    ],
+    "materials": [
+     "MAT_PANEL_METAL",
+     "MAT_GLASS_CLEAR",
+     "MAT_TERRAZZO"
+    ],
+    "silhouette": "Glass barrel vault and the Galleria pylon sign"
+   },
+   "atmosphere": "Indoor reverb, escalator hum",
+   "landmarks": [
+    "LM_GALLERIA_VAULT"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D34",
+   "name": "Starlight Row",
+   "theme": "downtown entertainment district",
+   "layer": "surface",
+   "rects_m": [
+    [
+     400,
+     1100,
+     -1100,
+     -300
+    ]
+   ],
+   "stats": {
+    "name": "Starlight Row",
+    "area_km2": 0.56,
+    "land_pct": 100.0,
+    "elev_mean_m": 15.0,
+    "elev_min_m": 12.1,
+    "elev_max_m": 18.4,
+    "grid_refs": [
+     "E5",
+     "E6",
+     "F5",
+     "F6"
+    ],
+    "adjacent": [
+     "D01",
+     "D02",
+     "D04",
+     "D07",
+     "D11"
+    ]
+   },
+   "palette": [
+    "#2B2D42",
+    "#EF233C",
+    "#F7B538",
+    "#EDF2F4"
+   ],
+   "architecture": {
+    "style": "Theatres, music halls, restaurants, hotel, arcade, rooftop bars, covered promenade; signage lit warm/white",
+    "heights_m": [
+     10,
+     90
+    ],
+    "materials": [
+     "MAT_TERRACOTTA_FACADE",
+     "MAT_GLASS_CLEAR",
+     "MAT_MARQUEE_LIGHTS"
+    ],
+    "silhouette": "Starlight Theatre marquee and the Prism Hotel"
+   },
+   "atmosphere": "Music spill, crowds, warm marquees (restrained neon)",
+   "landmarks": [
+    "LM_STARLIGHT_THEATRE",
+    "LM_PRISM_HOTEL"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  },
+  {
+   "id": "D35",
+   "name": "Northeast Stack",
+   "theme": "highway interchange",
+   "layer": "surface",
+   "rects_m": [
+    [
+     1100,
+     1900,
+     400,
+     1200
+    ]
+   ],
+   "stats": {
+    "name": "Northeast Stack",
+    "area_km2": 0.64,
+    "land_pct": 100.0,
+    "elev_mean_m": 59.6,
+    "elev_min_m": 41.4,
+    "elev_max_m": 84.0,
+    "grid_refs": [
+     "F3",
+     "F4"
+    ],
+    "adjacent": [
+     "D02",
+     "D20",
+     "D25",
+     "D26",
+     "D30"
+    ]
+   },
+   "palette": [
+    "#9EA3A8",
+    "#2E7D32",
+    "#F5F5F5",
+    "#FFB300"
+   ],
+   "architecture": {
+    "style": "Four-level stack interchange, ramps, sound walls, a truck stop and gas station",
+    "heights_m": [
+     0,
+     32
+    ],
+    "materials": [
+     "MAT_CONCRETE_BRIDGE",
+     "MAT_ASPHALT",
+     "MAT_SIGN_GREEN"
+    ],
+    "silhouette": "Curving four-level ramps"
+   },
+   "atmosphere": "Traffic roar",
+   "landmarks": [
+    "LM_NE_STACK",
+    "LM_TRUCK_STOP"
+   ],
+   "images": [],
+   "code_maps": [
+    "06_VISUAL_REFERENCES/00_MASTER_WORLD/TITAN_WORLD_MASTER_CODE_001.png",
+    "06_VISUAL_REFERENCES/03_DISTRICT_MAPS/TITAN_DISTRICT_BOUNDARY_CODE_001.png"
+   ],
+   "package_status": {
+    "top_down_map": "code (master + boundary)",
+    "aerial": "todo",
+    "street_level": "todo",
+    "kit_sheet": "todo",
+    "day_night": "todo",
+    "weather": "todo",
+    "construction_blueprint": "todo (Blender phase)"
+   }
+  }
+ ]
+}

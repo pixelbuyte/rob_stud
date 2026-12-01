@@ -1,0 +1,126 @@
+{
+ "_meta": {
+  "file": "lod_config.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres unless *_studs",
+  "canonical": true,
+  "generator": "tools/bootstrap_registries.py (one-shot)"
+ },
+ "source": "01_RESEARCH/ROBLOX_LARGE_WORLD_CONSTRAINTS.md s.10 (RBX-011, RBX-014, RBX-015, RBX-020, RBX-057)",
+ "streaming": {
+  "StreamingEnabled": true,
+  "ModelStreamingBehavior": "Improved",
+  "StreamOutBehavior": "Opportunistic",
+  "StreamingIntegrityMode": "PauseOutsideLoadedArea",
+  "PredictiveStreamingMode": "Enabled",
+  "StreamingMinRadius_studs": 128,
+  "StreamingMinRadius_vehicle_studs": 192,
+  "StreamingTargetRadius_studs": 1024,
+  "status": "research recommendation; confirm in VD-01 tests T04/T06"
+ },
+ "device_tiers": {
+  "low": {
+   "devices": "mobile < 3.5 GB RAM",
+   "draw_distance_studs": "200-500",
+   "design": "no gameplay-critical sightline beyond 200 studs; silhouettes via SLIM + Atmosphere"
+  },
+  "mid": {
+   "devices": "mobile >= 3.5 GB, low PCs",
+   "draw_distance_studs": 1024,
+   "design": "engagements up to 800 studs"
+  },
+  "high": {
+   "devices": "PC / console",
+   "draw_distance_studs": "1024 + SLIM horizon (~10x target)",
+   "design": "vistas, landmarks across the map"
+  }
+ },
+ "mesh_lods": {
+  "LOD0": "authored, used < 250 studs (RenderFidelity bands)",
+  "LOD1": "~40-50 % tris, separate MeshPart swapped by client LOD script only for hero assets; otherwise rely on RenderFidelity Automatic",
+  "LOD2": "~10-15 %, or SLIM composite",
+  "far": "SLIM on static Models (published place + Team Create required to test)",
+  "naming": "<Object>_LOD0/_LOD1/_LOD2, <Object>_COL for collision proxy"
+ },
+ "per_mesh": {
+  "max_tris": 20000,
+  "kit_piece_target_tris": 10000,
+  "hero_building_tris": 60000,
+  "hero_building_meshes": 8,
+  "standard_building_tris": 25000,
+  "prop_tris": 2000,
+  "texture_sets_hero": 4,
+  "texture_sets_standard": 2
+ },
+ "budget_tiers": {
+  "T5_core": {
+   "tris": 140000,
+   "draw_items": 120,
+   "baseparts": 1500,
+   "lights_shadowed": 4,
+   "lights_total": 60,
+   "unanchored_props": 20
+  },
+  "T4_urban": {
+   "tris": 110000,
+   "draw_items": 100,
+   "baseparts": 1200,
+   "lights_shadowed": 4,
+   "lights_total": 45,
+   "unanchored_props": 20
+  },
+  "T3_industrial": {
+   "tris": 90000,
+   "draw_items": 80,
+   "baseparts": 1000,
+   "lights_shadowed": 3,
+   "lights_total": 30,
+   "unanchored_props": 15
+  },
+  "T2_suburban": {
+   "tris": 70000,
+   "draw_items": 70,
+   "baseparts": 800,
+   "lights_shadowed": 2,
+   "lights_total": 25,
+   "unanchored_props": 15
+  },
+  "T1_rural": {
+   "tris": 40000,
+   "draw_items": 40,
+   "baseparts": 400,
+   "lights_shadowed": 2,
+   "lights_total": 10,
+   "unanchored_props": 8
+  },
+  "T0_wild": {
+   "tris": 25000,
+   "draw_items": 25,
+   "baseparts": 250,
+   "lights_shadowed": 1,
+   "lights_total": 4,
+   "unanchored_props": 4
+  }
+ },
+ "client_limits": {
+  "draw_calls_on_screen": 1000,
+  "tris_on_screen": 1000000,
+  "baseparts_in_dense_area": 40000,
+  "instances_in_dense_area": 90000,
+  "frame_ms_target_mobile_p50": 33.3,
+  "frame_ms_target_pc": 16.7
+ },
+ "server_limits": {
+  "workspace_instances_launch": 600000,
+  "memory_formula": "6.25 GiB + 100 MiB x players; keep < 50 %"
+ },
+ "textures": {
+  "default_px": 512,
+  "large_surface_px": 1024,
+  "small_prop_px": 256,
+  "max_px": 1024,
+  "no_4k": true
+ },
+ "place_file_mb_target": 70
+}

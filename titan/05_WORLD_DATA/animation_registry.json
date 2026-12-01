@@ -1,0 +1,182 @@
+{
+ "_meta": {
+  "file": "animation_registry.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres unless *_studs",
+  "canonical": true,
+  "generator": "tools/bootstrap_registries.py (one-shot)"
+ },
+ "animations": [
+  {
+   "id": "AN_DOOR_HINGE",
+   "objects": [
+    "doors",
+    "lockers",
+    "fridges",
+    "crates"
+   ],
+   "method": "TweenService on pivot CFrame",
+   "loop": false,
+   "authority": "client renders server state",
+   "blender": "no keyframes; pivots only"
+  },
+  {
+   "id": "AN_SLIDE",
+   "objects": [
+    "sliding doors",
+    "drawers",
+    "elevator doors",
+    "barn doors"
+   ],
+   "method": "TweenService translate",
+   "loop": false
+  },
+  {
+   "id": "AN_ELEVATOR_TRAVEL",
+   "objects": [
+    "elevator cars"
+   ],
+   "method": "server CFrame steps at 10 Hz + client interpolation; riders welded via platform velocity",
+   "loop": false,
+   "notes": "Avoid physics-driven cars (jitter); move with AlignPosition or CFrame + AssemblyLinearVelocity"
+  },
+  {
+   "id": "AN_ESCALATOR_STEPS",
+   "objects": [
+    "escalators"
+   ],
+   "method": "Texture.OffsetStudsV scroll",
+   "loop": true,
+   "authority": "client"
+  },
+  {
+   "id": "AN_CONVEYOR",
+   "objects": [
+    "conveyors"
+   ],
+   "method": "texture scroll + AssemblyLinearVelocity",
+   "loop": true
+  },
+  {
+   "id": "AN_TRAIN_RUN",
+   "objects": [
+    "metro",
+    "mainline",
+    "freight"
+   ],
+   "method": "server spline follow (CFrame) at 10 Hz, client smoothing; doors tween at stations",
+   "loop": true,
+   "schedule": "headway 120 s metro, 300 s mainline"
+  },
+  {
+   "id": "AN_CABLE_CAR",
+   "objects": [
+    "CC_HALDEN_SKYLINE",
+    "FN_HEIGHTS"
+   ],
+   "method": "server path follow",
+   "loop": true,
+   "cycle_s": 300
+  },
+  {
+   "id": "AN_FERRIS_WHEEL",
+   "objects": [
+    "LM_FERRIS_WHEEL"
+   ],
+   "method": "client rotation (abandoned: stopped; storm wind sway only)",
+   "loop": true
+  },
+  {
+   "id": "AN_CRANES",
+   "objects": [
+    "gantry",
+    "STS",
+    "tower cranes"
+   ],
+   "method": "HingeConstraint servo / prismatic; idle loops client-side",
+   "loop": true
+  },
+  {
+   "id": "AN_WIND_TURBINES",
+   "objects": [
+    "Ashfall wind pumps"
+   ],
+   "method": "client rotate",
+   "loop": true
+  },
+  {
+   "id": "AN_FLAGS_CLOTH",
+   "objects": [
+    "flags",
+    "shade cloth",
+    "laundry"
+   ],
+   "method": "skinned mesh with Bones + AnimationController, or texture flutter",
+   "loop": true,
+   "blender": "armature with 4-6 bones, exported in the GLB; keep under 8 bones"
+  },
+  {
+   "id": "AN_VEGETATION_SWAY",
+   "objects": [
+    "trees",
+    "bushes",
+    "crops"
+   ],
+   "method": "Roblox wind (GlobalWind) for terrain grass; trees: subtle client CFrame sway within 120 studs only",
+   "loop": true
+  },
+  {
+   "id": "AN_WATER_FLOW",
+   "objects": [
+    "rivers",
+    "spillway",
+    "falls"
+   ],
+   "method": "terrain water + GlobalWind, or scrolling texture planes; falls = beams + particles",
+   "loop": true
+  },
+  {
+   "id": "AN_SHIP_BOB",
+   "objects": [
+    "docked ships",
+    "boats"
+   ],
+   "method": "client sine bob (static collision stays anchored)",
+   "loop": true
+  },
+  {
+   "id": "AN_TRAFFIC_SIGNALS",
+   "objects": [
+    "traffic signals"
+   ],
+   "method": "client cycle from synced clock",
+   "loop": true
+  },
+  {
+   "id": "AN_MACHINERY_IDLE",
+   "objects": [
+    "presses",
+    "pumps"
+   ],
+   "method": "client loops within 150 studs",
+   "loop": true
+  },
+  {
+   "id": "AN_DESTRUCTION_STATES",
+   "objects": [
+    "breakable glass",
+    "doors",
+    "walls (designated)"
+   ],
+   "method": "state swap (pre-built meshes) + debris VFX; never replicated physics debris",
+   "authority": "server durability, BLACKLINE DestructionService",
+   "loop": false
+  }
+ ],
+ "rules": {
+  "server_tick_hz": 10,
+  "client_anim_radius_studs": 150,
+  "export": "Bone animations exported in GLB; everything else animated in Luau from pivots (Blender supplies pivots, not keyframes)"
+ }
+}

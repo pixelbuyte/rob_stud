@@ -1,0 +1,1362 @@
+{
+ "_meta": {
+  "file": "interior_catalog.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "templates": [
+  {
+   "id": "INT_HOUSE_GROUND",
+   "name": "House ground floor",
+   "rooms": [
+    [
+     "entry hall",
+     2.4,
+     4
+    ],
+    [
+     "living room",
+     5,
+     6
+    ],
+    [
+     "kitchen",
+     4,
+     4
+    ],
+    [
+     "dining",
+     3.6,
+     4
+    ],
+    [
+     "WC",
+     1.6,
+     2.4
+    ],
+    [
+     "utility",
+     2.4,
+     2.6
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LIVING",
+    "FS_KITCHEN",
+    "FS_DINING"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_LIGHT_SWITCH",
+    "IX_DRAWER",
+    "IX_FRIDGE"
+   ],
+   "lighting": "2700K ceiling lights + lamps",
+   "notes": ""
+  },
+  {
+   "id": "INT_HOUSE_UPPER",
+   "name": "House upper floor",
+   "rooms": [
+    [
+     "landing",
+     2.4,
+     3
+    ],
+    [
+     "bedroom",
+     3.6,
+     4
+    ],
+    [
+     "bedroom",
+     3,
+     3.6
+    ],
+    [
+     "bathroom",
+     2.4,
+     3
+    ],
+    [
+     "closet",
+     1.8,
+     2.4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_BEDROOM",
+    "FS_BATHROOM"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_LIGHT_SWITCH",
+    "IX_WINDOW_OPEN"
+   ],
+   "lighting": "2700K",
+   "notes": ""
+  },
+  {
+   "id": "INT_GARAGE",
+   "name": "Domestic garage",
+   "rooms": [
+    [
+     "garage",
+     6,
+     6
+    ]
+   ],
+   "furniture_sets": [
+    "FS_GARAGE_TOOLS"
+   ],
+   "interactions": [
+    "IX_GARAGE_DOOR",
+    "IX_LIGHT_SWITCH"
+   ],
+   "lighting": "fluorescent",
+   "notes": ""
+  },
+  {
+   "id": "INT_APT_1BR",
+   "name": "One-bedroom flat",
+   "rooms": [
+    [
+     "hall",
+     1.8,
+     3
+    ],
+    [
+     "living/kitchen",
+     5,
+     6
+    ],
+    [
+     "bedroom",
+     3.4,
+     3.6
+    ],
+    [
+     "bathroom",
+     2.2,
+     2.6
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LIVING",
+    "FS_KITCHENETTE",
+    "FS_BEDROOM",
+    "FS_BATHROOM"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_LIGHT_SWITCH",
+    "IX_WINDOW_OPEN"
+   ],
+   "lighting": "2700K",
+   "notes": ""
+  },
+  {
+   "id": "INT_APT_2BR",
+   "name": "Two-bedroom flat",
+   "rooms": [
+    [
+     "hall",
+     1.8,
+     4
+    ],
+    [
+     "living",
+     4.5,
+     5.5
+    ],
+    [
+     "kitchen",
+     3,
+     3.5
+    ],
+    [
+     "bedroom",
+     3.4,
+     3.8
+    ],
+    [
+     "bedroom",
+     3,
+     3.2
+    ],
+    [
+     "bathroom",
+     2.2,
+     2.8
+    ],
+    [
+     "balcony",
+     1.6,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LIVING",
+    "FS_KITCHEN",
+    "FS_BEDROOM",
+    "FS_BATHROOM",
+    "FS_BALCONY"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_LIGHT_SWITCH"
+   ],
+   "lighting": "2700K",
+   "notes": ""
+  },
+  {
+   "id": "INT_STAIR_CORE",
+   "name": "Stair + elevator core",
+   "rooms": [
+    [
+     "stair",
+     3,
+     6
+    ],
+    [
+     "lift lobby",
+     3,
+     3
+    ],
+    [
+     "riser cupboard",
+     1.2,
+     2
+    ]
+   ],
+   "furniture_sets": [
+    "FS_FIRE_EQUIP"
+   ],
+   "interactions": [
+    "IX_ELEVATOR",
+    "IX_DOOR_FIRE",
+    "IX_LIGHT_SWITCH"
+   ],
+   "lighting": "4000K + emergency",
+   "notes": "Core is a reusable kit module; floor count from the building."
+  },
+  {
+   "id": "INT_STAIR_CORE_NARROW",
+   "name": "Narrow stair (rowhouse)",
+   "rooms": [
+    [
+     "stair",
+     2.2,
+     5
+    ]
+   ],
+   "furniture_sets": [],
+   "interactions": [
+    "IX_DOOR_HINGED"
+   ],
+   "lighting": "2700K",
+   "notes": ""
+  },
+  {
+   "id": "INT_ATTIC",
+   "name": "Attic",
+   "rooms": [
+    [
+     "attic",
+     6,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_STORAGE_CLUTTER"
+   ],
+   "interactions": [
+    "IX_HATCH_LADDER",
+    "IX_ROOF_HATCH"
+   ],
+   "lighting": "bare bulbs",
+   "notes": ""
+  },
+  {
+   "id": "INT_LOBBY_SMALL",
+   "name": "Small lobby",
+   "rooms": [
+    [
+     "lobby",
+     5,
+     6
+    ],
+    [
+     "mail room",
+     2.4,
+     3
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LOBBY_SMALL"
+   ],
+   "interactions": [
+    "IX_DOOR_DOUBLE"
+   ],
+   "lighting": "3000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_LOBBY",
+   "name": "Lobby",
+   "rooms": [
+    [
+     "lobby",
+     10,
+     14
+    ],
+    [
+     "security desk",
+     3,
+     4
+    ],
+    [
+     "lift bank",
+     3,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LOBBY"
+   ],
+   "interactions": [
+    "IX_DOOR_REVOLVING",
+    "IX_ELEVATOR",
+    "IX_TURNSTILE"
+   ],
+   "lighting": "3500K",
+   "notes": ""
+  },
+  {
+   "id": "INT_LOBBY_GRAND",
+   "name": "Grand lobby / atrium",
+   "rooms": [
+    [
+     "atrium",
+     20,
+     30
+    ],
+    [
+     "lift bank",
+     4,
+     12
+    ],
+    [
+     "cafe",
+     8,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LOBBY",
+    "FS_CAFE"
+   ],
+   "interactions": [
+    "IX_DOOR_REVOLVING",
+    "IX_ELEVATOR",
+    "IX_ESCALATOR"
+   ],
+   "lighting": "3500K",
+   "notes": ""
+  },
+  {
+   "id": "INT_SKY_LOBBY",
+   "name": "Sky lobby",
+   "rooms": [
+    [
+     "sky lobby",
+     20,
+     20
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LOBBY"
+   ],
+   "interactions": [
+    "IX_ELEVATOR"
+   ],
+   "lighting": "3500K",
+   "notes": ""
+  },
+  {
+   "id": "INT_OFFICE_OPEN",
+   "name": "Open-plan office",
+   "rooms": [
+    [
+     "open office",
+     20,
+     24
+    ],
+    [
+     "meeting room",
+     4,
+     6
+    ],
+    [
+     "kitchenette",
+     3,
+     4
+    ],
+    [
+     "WC block",
+     4,
+     6
+    ]
+   ],
+   "furniture_sets": [
+    "FS_OFFICE_DESKS",
+    "FS_MEETING"
+   ],
+   "interactions": [
+    "IX_DOOR_GLASS",
+    "IX_LIGHT_ZONE",
+    "IX_TERMINAL",
+    "IX_BLINDS"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_OFFICE_CELLULAR",
+   "name": "Cellular offices",
+   "rooms": [
+    [
+     "corridor",
+     1.8,
+     20
+    ],
+    [
+     "office",
+     3.6,
+     4
+    ],
+    [
+     "office",
+     3.6,
+     4
+    ],
+    [
+     "office",
+     3.6,
+     4
+    ],
+    [
+     "records room",
+     4,
+     5
+    ]
+   ],
+   "furniture_sets": [
+    "FS_OFFICE_PRIVATE",
+    "FS_FILING"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_TERMINAL",
+    "IX_DRAWER"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_OFFICE_MEZZ",
+   "name": "Mezzanine office",
+   "rooms": [
+    [
+     "office",
+     6,
+     10
+    ]
+   ],
+   "furniture_sets": [
+    "FS_OFFICE_PRIVATE"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_TERMINAL"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_MECH_ROOM",
+   "name": "Mechanical room",
+   "rooms": [
+    [
+     "plant room",
+     8,
+     10
+    ]
+   ],
+   "furniture_sets": [
+    "FS_MECH_PLANT"
+   ],
+   "interactions": [
+    "IX_VALVE",
+    "IX_BREAKER_PANEL"
+   ],
+   "lighting": "fluorescent",
+   "notes": ""
+  },
+  {
+   "id": "INT_SHOP_SMALL",
+   "name": "Small shop",
+   "rooms": [
+    [
+     "sales floor",
+     6,
+     10
+    ],
+    [
+     "stock room",
+     3,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_RETAIL_SHELVES",
+    "FS_COUNTER"
+   ],
+   "interactions": [
+    "IX_DOOR_GLASS",
+    "IX_SHUTTER_ROLLER",
+    "IX_REGISTER"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_CAFE",
+   "name": "Cafe",
+   "rooms": [
+    [
+     "seating",
+     8,
+     10
+    ],
+    [
+     "counter",
+     3,
+     8
+    ],
+    [
+     "WC",
+     1.6,
+     2.4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_CAFE"
+   ],
+   "interactions": [
+    "IX_DOOR_GLASS",
+    "IX_COFFEE_MACHINE"
+   ],
+   "lighting": "2700K",
+   "notes": ""
+  },
+  {
+   "id": "INT_RESTAURANT",
+   "name": "Restaurant",
+   "rooms": [
+    [
+     "dining",
+     10,
+     14
+    ],
+    [
+     "kitchen",
+     6,
+     8
+    ],
+    [
+     "WC",
+     3,
+     4
+    ],
+    [
+     "cold store",
+     2.4,
+     3
+    ]
+   ],
+   "furniture_sets": [
+    "FS_DINING",
+    "FS_COMMERCIAL_KITCHEN"
+   ],
+   "interactions": [
+    "IX_DOOR_SWING",
+    "IX_FRIDGE",
+    "IX_LIGHT_SWITCH"
+   ],
+   "lighting": "2700K",
+   "notes": ""
+  },
+  {
+   "id": "INT_KITCHEN",
+   "name": "Commercial kitchen",
+   "rooms": [
+    [
+     "kitchen",
+     6,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_COMMERCIAL_KITCHEN"
+   ],
+   "interactions": [
+    "IX_DOOR_SWING"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_LAUNDROMAT",
+   "name": "Laundromat",
+   "rooms": [
+    [
+     "laundromat",
+     8,
+     12
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LAUNDRY"
+   ],
+   "interactions": [
+    "IX_WASHER"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_SUPERMARKET",
+   "name": "Supermarket floor",
+   "rooms": [
+    [
+     "sales floor",
+     40,
+     30
+    ],
+    [
+     "checkouts",
+     8,
+     30
+    ],
+    [
+     "office",
+     4,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_RETAIL_SHELVES",
+    "FS_CHECKOUT"
+   ],
+   "interactions": [
+    "IX_DOOR_SLIDING_AUTO",
+    "IX_FRIDGE"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_PARKING_DECK",
+   "name": "Parking deck",
+   "rooms": [
+    [
+     "deck",
+     30,
+     50
+    ],
+    [
+     "ramp",
+     7,
+     30
+    ],
+    [
+     "stair",
+     3,
+     6
+    ]
+   ],
+   "furniture_sets": [
+    "FS_PARKING"
+   ],
+   "interactions": [
+    "IX_BARRIER_ARM",
+    "IX_ELEVATOR"
+   ],
+   "lighting": "fluorescent strips",
+   "notes": ""
+  },
+  {
+   "id": "INT_AUDITORIUM",
+   "name": "Auditorium",
+   "rooms": [
+    [
+     "stalls",
+     24,
+     30
+    ],
+    [
+     "stage",
+     12,
+     24
+    ],
+    [
+     "balcony",
+     8,
+     24
+    ]
+   ],
+   "furniture_sets": [
+    "FS_THEATRE"
+   ],
+   "interactions": [
+    "IX_STAGE_LIGHTS",
+    "IX_CURTAIN"
+   ],
+   "lighting": "theatrical",
+   "notes": ""
+  },
+  {
+   "id": "INT_BACKSTAGE",
+   "name": "Backstage",
+   "rooms": [
+    [
+     "corridor",
+     2,
+     30
+    ],
+    [
+     "dressing room",
+     4,
+     5
+    ],
+    [
+     "fly gallery",
+     2,
+     20
+    ]
+   ],
+   "furniture_sets": [
+    "FS_BACKSTAGE"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_FLY_WINCH"
+   ],
+   "lighting": "work lights",
+   "notes": ""
+  },
+  {
+   "id": "INT_CLASSROOM_WING",
+   "name": "Classroom wing",
+   "rooms": [
+    [
+     "corridor",
+     2.4,
+     40
+    ],
+    [
+     "classroom",
+     8,
+     9
+    ],
+    [
+     "classroom",
+     8,
+     9
+    ],
+    [
+     "staff room",
+     6,
+     6
+    ]
+   ],
+   "furniture_sets": [
+    "FS_CLASSROOM",
+    "FS_LOCKERS"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_LOCKER",
+    "IX_PROJECTOR"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_GYM",
+   "name": "Gym hall",
+   "rooms": [
+    [
+     "gym",
+     18,
+     30
+    ],
+    [
+     "changing",
+     6,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_GYM"
+   ],
+   "interactions": [
+    "IX_DOOR_DOUBLE",
+    "IX_LOCKER"
+   ],
+   "lighting": "5000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_CAFETERIA",
+   "name": "Cafeteria",
+   "rooms": [
+    [
+     "cafeteria",
+     14,
+     18
+    ],
+    [
+     "kitchen",
+     6,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_CAFETERIA"
+   ],
+   "interactions": [
+    "IX_VENDING"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_HOLDING",
+   "name": "Holding cells",
+   "rooms": [
+    [
+     "cell",
+     2.4,
+     3
+    ],
+    [
+     "cell",
+     2.4,
+     3
+    ],
+    [
+     "corridor",
+     1.8,
+     10
+    ]
+   ],
+   "furniture_sets": [
+    "FS_CELL"
+   ],
+   "interactions": [
+    "IX_DOOR_BARRED"
+   ],
+   "lighting": "4000K",
+   "notes": "Decorative/explorable only, no trapping mechanics."
+  },
+  {
+   "id": "INT_GARAGE_BAY",
+   "name": "Vehicle bay",
+   "rooms": [
+    [
+     "bay",
+     8,
+     16
+    ]
+   ],
+   "furniture_sets": [
+    "FS_GARAGE_TOOLS"
+   ],
+   "interactions": [
+    "IX_GARAGE_DOOR_SECTIONAL"
+   ],
+   "lighting": "fluorescent",
+   "notes": ""
+  },
+  {
+   "id": "INT_DORM",
+   "name": "Crew dorm",
+   "rooms": [
+    [
+     "dorm",
+     6,
+     8
+    ],
+    [
+     "kitchen",
+     4,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_DORM"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED"
+   ],
+   "lighting": "3000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_LECTURE_HALL",
+   "name": "Lecture hall",
+   "rooms": [
+    [
+     "raked hall",
+     16,
+     20
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LECTURE"
+   ],
+   "interactions": [
+    "IX_PROJECTOR",
+    "IX_DOOR_DOUBLE"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_HOSPITAL_WARD",
+   "name": "Hospital ward",
+   "rooms": [
+    [
+     "corridor",
+     2.4,
+     40
+    ],
+    [
+     "ward",
+     6,
+     8
+    ],
+    [
+     "nurse station",
+     4,
+     6
+    ],
+    [
+     "store",
+     3,
+     3
+    ]
+   ],
+   "furniture_sets": [
+    "FS_WARD",
+    "FS_MEDICAL_CARTS"
+   ],
+   "interactions": [
+    "IX_DOOR_SLIDING_AUTO",
+    "IX_BED_CONTROLS",
+    "IX_TERMINAL"
+   ],
+   "lighting": "4000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_OPERATING",
+   "name": "Operating suite",
+   "rooms": [
+    [
+     "theatre",
+     7,
+     7
+    ],
+    [
+     "scrub",
+     3,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_OPERATING"
+   ],
+   "interactions": [
+    "IX_DOOR_SLIDING_AUTO",
+    "IX_SURGICAL_LIGHT"
+   ],
+   "lighting": "5000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_WAREHOUSE_FLOOR",
+   "name": "Warehouse floor",
+   "rooms": [
+    [
+     "floor",
+     30,
+     60
+    ]
+   ],
+   "furniture_sets": [
+    "FS_PALLET_RACKS",
+    "FS_FORKLIFT_AREA"
+   ],
+   "interactions": [
+    "IX_ROLLER_DOOR",
+    "IX_FORKLIFT",
+    "IX_CRATE_OPEN"
+   ],
+   "lighting": "high-bay LED",
+   "notes": ""
+  },
+  {
+   "id": "INT_LOADING_DOCK",
+   "name": "Loading dock",
+   "rooms": [
+    [
+     "dock",
+     8,
+     30
+    ]
+   ],
+   "furniture_sets": [
+    "FS_DOCK_LEVELERS"
+   ],
+   "interactions": [
+    "IX_ROLLER_DOOR",
+    "IX_DOCK_LEVELER"
+   ],
+   "lighting": "sodium",
+   "notes": ""
+  },
+  {
+   "id": "INT_FACTORY_LINE",
+   "name": "Assembly line",
+   "rooms": [
+    [
+     "hall",
+     40,
+     200
+    ],
+    [
+     "control booth",
+     6,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_ASSEMBLY_LINE",
+    "FS_MACHINERY"
+   ],
+   "interactions": [
+    "IX_CONVEYOR",
+    "IX_OVERHEAD_CRANE",
+    "IX_MACHINE_PANEL"
+   ],
+   "lighting": "high-bay",
+   "notes": ""
+  },
+  {
+   "id": "INT_CONTROL_ROOM",
+   "name": "Control room",
+   "rooms": [
+    [
+     "control room",
+     8,
+     10
+    ]
+   ],
+   "furniture_sets": [
+    "FS_CONTROL_DESKS"
+   ],
+   "interactions": [
+    "IX_TERMINAL",
+    "IX_BIG_SWITCH"
+   ],
+   "lighting": "4000K + screens",
+   "notes": ""
+  },
+  {
+   "id": "INT_CATWALK_RING",
+   "name": "Catwalk ring",
+   "rooms": [
+    [
+     "catwalk",
+     1.2,
+     200
+    ]
+   ],
+   "furniture_sets": [],
+   "interactions": [
+    "IX_LADDER"
+   ],
+   "lighting": "high-bay",
+   "notes": ""
+  },
+  {
+   "id": "INT_HANGAR_FLOOR",
+   "name": "Hangar floor",
+   "rooms": [
+    [
+     "hangar",
+     60,
+     70
+    ]
+   ],
+   "furniture_sets": [
+    "FS_AIRCRAFT_SERVICE"
+   ],
+   "interactions": [
+    "IX_HANGAR_DOOR",
+    "IX_TOW_TUG"
+   ],
+   "lighting": "high-bay",
+   "notes": ""
+  },
+  {
+   "id": "INT_BARN",
+   "name": "Barn",
+   "rooms": [
+    [
+     "threshing floor",
+     12,
+     20
+    ],
+    [
+     "loft",
+     10,
+     18
+    ]
+   ],
+   "furniture_sets": [
+    "FS_FARM"
+   ],
+   "interactions": [
+    "IX_BARN_DOOR",
+    "IX_LADDER"
+   ],
+   "lighting": "daylight",
+   "notes": ""
+  },
+  {
+   "id": "INT_ADOBE_ROOMS",
+   "name": "Adobe rooms",
+   "rooms": [
+    [
+     "room",
+     4,
+     5
+    ],
+    [
+     "room",
+     4,
+     5
+    ],
+    [
+     "kitchen",
+     3,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_ADOBE"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED"
+   ],
+   "lighting": "2400K",
+   "notes": ""
+  },
+  {
+   "id": "INT_COURTYARD",
+   "name": "Courtyard",
+   "rooms": [
+    [
+     "courtyard",
+     8,
+     8
+    ]
+   ],
+   "furniture_sets": [
+    "FS_COURTYARD_WELL"
+   ],
+   "interactions": [
+    "IX_WELL_PUMP"
+   ],
+   "lighting": "daylight",
+   "notes": ""
+  },
+  {
+   "id": "INT_CABIN",
+   "name": "Cabin",
+   "rooms": [
+    [
+     "main room",
+     5,
+     6
+    ],
+    [
+     "bunk room",
+     3,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_CABIN"
+   ],
+   "interactions": [
+    "IX_DOOR_HINGED",
+    "IX_STOVE"
+   ],
+   "lighting": "2200K",
+   "notes": ""
+  },
+  {
+   "id": "INT_ROOF_GARDEN",
+   "name": "Roof garden",
+   "rooms": [
+    [
+     "roof garden",
+     8,
+     12
+    ]
+   ],
+   "furniture_sets": [
+    "FS_ROOF_GARDEN"
+   ],
+   "interactions": [
+    "IX_ROOF_HATCH"
+   ],
+   "lighting": "string lights",
+   "notes": ""
+  },
+  {
+   "id": "INT_LAB",
+   "name": "Laboratory",
+   "rooms": [
+    [
+     "lab",
+     10,
+     14
+    ],
+    [
+     "office",
+     4,
+     4
+    ]
+   ],
+   "furniture_sets": [
+    "FS_LAB_BENCHES"
+   ],
+   "interactions": [
+    "IX_DOOR_SLIDING_AUTO",
+    "IX_TERMINAL",
+    "IX_FUME_HOOD"
+   ],
+   "lighting": "5000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_CLEAN_ROOM",
+   "name": "Clean room",
+   "rooms": [
+    [
+     "airlock",
+     3,
+     3
+    ],
+    [
+     "clean room",
+     10,
+     12
+    ]
+   ],
+   "furniture_sets": [
+    "FS_CLEAN_ROOM"
+   ],
+   "interactions": [
+    "IX_AIRLOCK"
+   ],
+   "lighting": "5000K",
+   "notes": ""
+  },
+  {
+   "id": "INT_ARCADE_HALL",
+   "name": "Arcade hall",
+   "rooms": [
+    [
+     "hall",
+     14,
+     20
+    ]
+   ],
+   "furniture_sets": [
+    "FS_ARCADE"
+   ],
+   "interactions": [
+    "IX_ARCADE_CABINET",
+    "IX_LIGHT_ZONE"
+   ],
+   "lighting": "colourful",
+   "notes": ""
+  },
+  {
+   "id": "INT_HOTEL_ROOMS",
+   "name": "Hotel room floor",
+   "rooms": [
+    [
+     "corridor",
+     2,
+     40
+    ],
+    [
+     "room",
+     4,
+     7
+    ],
+    [
+     "room",
+     4,
+     7
+    ],
+    [
+     "suite",
+     7,
+     9
+    ]
+   ],
+   "furniture_sets": [
+    "FS_HOTEL_ROOM"
+   ],
+   "interactions": [
+    "IX_DOOR_KEYCARD",
+    "IX_LIGHT_SWITCH"
+   ],
+   "lighting": "2700K",
+   "notes": ""
+  }
+ ],
+ "room_spec_format": "[purpose, width_m, depth_m]",
+ "rules": {
+  "min_room_m": [
+   2.4,
+   2.4
+  ],
+  "door_clearance_m": 0.6,
+  "furniture_keepout": "0.9 m clear path from every door to every other door in a room",
+  "camera": "ceilings >= 2.7 m so the Roblox follow camera does not clip in 3rd person"
+ }
+}

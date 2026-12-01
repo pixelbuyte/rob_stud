@@ -1,0 +1,3745 @@
+{
+ "_meta": {
+  "file": "district_manifest.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "units": "metres",
+  "axes": "+X east, +Y north, +Z up; Roblox (x*3.57, z*3.57, -y*3.57)",
+  "canonical": true,
+  "generator": "tools/bootstrap_world_data.py (one-shot)"
+ },
+ "districts": [
+  {
+   "id": "D01",
+   "code": "D01_CENTRAL",
+   "name": "Central Metropolis",
+   "theme": "downtown core",
+   "layer": "surface",
+   "rects": [
+    [
+     -400,
+     400,
+     -700,
+     400
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban_core",
+   "elevation": {
+    "base_m": 18,
+    "flatten": 0.95,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "Late-modern glass and stone towers on a 120 m block grid, podium retail, plazas, skybridges",
+    "heights_m": [
+     30,
+     320
+    ],
+    "materials": [
+     "MAT_GLASS_CURTAIN_BLUE",
+     "MAT_STONE_PALE",
+     "MAT_STEEL_BRUSHED"
+    ],
+    "silhouette": "Titan Spire (320 m) needle with a lit crown, stepped towers around Union Plaza"
+   },
+   "palette": [
+    "#2E3A46",
+    "#8FA3B5",
+    "#D9D2C5",
+    "#C89B5C",
+    "#F2EEE6"
+   ],
+   "atmosphere": "Busy, reflective, warm stone at street level, cool glass above",
+   "sound_zone": "downtown core",
+   "gameplay": {
+    "roles": [
+     "landmark hub",
+     "vertical combat",
+     "rooftop traversal",
+     "metro interchange"
+    ],
+    "notes": "Union Plaza is the world's social hub; rooftops linked by skybridges; underground mall below."
+   },
+   "building_quotas": {
+    "A_enterable": 20,
+    "B_partial": 30,
+    "C_roof_only": 20,
+    "D_backdrop": 40
+   },
+   "landmarks": [
+    "LM_TITAN_SPIRE",
+    "LM_UNION_PLAZA",
+    "LM_SKYBRIDGE_LOOP"
+   ],
+   "build_priority": 1,
+   "first_milestone": "D"
+  },
+  {
+   "id": "D02",
+   "code": "D02_FINANCIAL",
+   "name": "Financial District",
+   "theme": "banking towers",
+   "layer": "surface",
+   "rects": [
+    [
+     400,
+     1100,
+     -300,
+     500
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban_core",
+   "elevation": {
+    "base_m": 24,
+    "flatten": 0.95,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "Dark glass towers, granite bases, columned bank halls, corporate atriums",
+    "heights_m": [
+     40,
+     240
+    ],
+    "materials": [
+     "MAT_GLASS_CURTAIN_DARK",
+     "MAT_GRANITE_DARK",
+     "MAT_BRONZE"
+    ],
+    "silhouette": "Meridian Twin Towers joined by a sky lobby bridge at 150 m"
+   },
+   "palette": [
+    "#1F2428",
+    "#4A5560",
+    "#B08D57",
+    "#E6E1D8"
+   ],
+   "atmosphere": "Clean, cold, formal; few trees, many reflections",
+   "sound_zone": "banking towers",
+   "gameplay": {
+    "roles": [
+     "tall sightlines",
+     "atrium interiors",
+     "underground parking"
+    ],
+    "notes": "Bank vault interior (no loot traps)."
+   },
+   "building_quotas": {
+    "A_enterable": 10,
+    "B_partial": 20,
+    "C_roof_only": 15,
+    "D_backdrop": 25
+   },
+   "landmarks": [
+    "LM_MERIDIAN_TWINS",
+    "LM_EXCHANGE_HALL"
+   ],
+   "build_priority": 2,
+   "first_milestone": "F"
+  },
+  {
+   "id": "D03",
+   "code": "D03_OLD_TOWN",
+   "name": "Historical Old Town",
+   "theme": "old riverside town",
+   "layer": "surface",
+   "rects": [
+    [
+     -1150,
+     -400,
+     -1100,
+     -200
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 10,
+    "flatten": 0.85,
+    "roughness_m": 1.0
+   },
+   "architecture": {
+    "style": "3-5 storey masonry rowhouses, arcades, slate and clay roofs, cobbled lanes, stone quays",
+    "heights_m": [
+     9,
+     45
+    ],
+    "materials": [
+     "MAT_BRICK_OCHRE",
+     "MAT_PLASTER_CREAM",
+     "MAT_SLATE_ROOF",
+     "MAT_COBBLE"
+    ],
+    "silhouette": "Clock Hall tower (45 m) and the three-arch Old Stone Bridge over the Corran"
+   },
+   "palette": [
+    "#B5653A",
+    "#E3CFA3",
+    "#5C6670",
+    "#7A8C5A",
+    "#3D3A36"
+   ],
+   "atmosphere": "Warm lamplight, narrow lanes, river mist at dawn",
+   "sound_zone": "old riverside town",
+   "gameplay": {
+    "roles": [
+     "close-quarters lanes",
+     "dense enterable interiors",
+     "validation district"
+    ],
+    "notes": "VALIDATION DISTRICT VD-01 sits here (16_TESTING/VALIDATION_DISTRICT_SPEC.md)."
+   },
+   "building_quotas": {
+    "A_enterable": 28,
+    "B_partial": 20,
+    "C_roof_only": 10,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_CLOCK_HALL",
+    "LM_OLD_STONE_BRIDGE",
+    "LM_RIVER_QUAY_MARKET"
+   ],
+   "build_priority": 1,
+   "first_milestone": "C"
+  },
+  {
+   "id": "D04",
+   "code": "D04_LANTERN",
+   "name": "Lantern Quarter",
+   "theme": "East-Asian-inspired commercial quarter (original)",
+   "layer": "surface",
+   "rects": [
+    [
+     -400,
+     400,
+     -1100,
+     -700
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 12,
+    "flatten": 0.95,
+    "roughness_m": 0.5
+   },
+   "architecture": {
+    "style": "2-6 storey shophouses with arcades, layered signage, rooftop gardens, covered market lanes, a ceremonial gate; original designs, no real-world landmark copies",
+    "heights_m": [
+     8,
+     30
+    ],
+    "materials": [
+     "MAT_PLASTER_RED",
+     "MAT_TIMBER_LACQUER",
+     "MAT_TILE_ROOF_GREEN",
+     "MAT_PAPER_LANTERN"
+    ],
+    "silhouette": "Lantern Gate and the stepped roofs of the Night Market hall"
+   },
+   "palette": [
+    "#A8322D",
+    "#E0B04A",
+    "#2F5D50",
+    "#F4E6C8",
+    "#1E1A18"
+   ],
+   "atmosphere": "Dense, lantern-lit at night, steam and rain glow",
+   "sound_zone": "East-Asian-inspired commercial quarter (original)",
+   "gameplay": {
+    "roles": [
+     "market lanes",
+     "rooftop hopping",
+     "night ambience"
+    ],
+    "notes": "Signage light is warm, not neon overload."
+   },
+   "building_quotas": {
+    "A_enterable": 24,
+    "B_partial": 16,
+    "C_roof_only": 6,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_LANTERN_GATE",
+    "LM_NIGHT_MARKET"
+   ],
+   "build_priority": 2,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D05",
+   "code": "D05_SUBURBS",
+   "name": "Residential Suburbs",
+   "theme": "suburban neighbourhoods",
+   "layer": "surface",
+   "rects": [
+    [
+     -3600,
+     -2000,
+     -1000,
+     800
+    ],
+    [
+     -2000,
+     -1300,
+     100,
+     800
+    ]
+   ],
+   "depth_m": null,
+   "biome": "suburban",
+   "density_class": "suburban",
+   "elevation": {
+    "base_m": 25,
+    "flatten": 0.6,
+    "roughness_m": 3.0
+   },
+   "architecture": {
+    "style": "Detached 1-2 storey houses with garages and yards on curving streets, a school, strip mall, courts",
+    "heights_m": [
+     4,
+     12
+    ],
+    "materials": [
+     "MAT_SIDING_PAINTED",
+     "MAT_BRICK_RED",
+     "MAT_ASPHALT_SHINGLE"
+    ],
+    "silhouette": "Water tower and Westgate School gym"
+   },
+   "palette": [
+    "#C9B79C",
+    "#7D8F69",
+    "#A65E46",
+    "#E8E4DA",
+    "#4F6D7A"
+   ],
+   "atmosphere": "Quiet, leafy, sprinklers, dogs barking",
+   "sound_zone": "suburban neighbourhoods",
+   "gameplay": {
+    "roles": [
+     "house-to-house",
+     "backyard flanks",
+     "vehicle chases on loops"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 30,
+    "B_partial": 40,
+    "C_roof_only": 10,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_WESTGATE_SCHOOL",
+    "LM_WATER_TOWER_WEST",
+    "LM_COMMUNITY_CENTER"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D06",
+   "code": "D06_HIGHRISE",
+   "name": "Northgate Heights",
+   "theme": "high-rise apartment district",
+   "layer": "surface",
+   "rects": [
+    [
+     -400,
+     400,
+     400,
+     1000
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 32,
+    "flatten": 0.9,
+    "roughness_m": 0.6
+   },
+   "architecture": {
+    "style": "Concrete and brick slab towers (12-30 floors) around courtyards, balconies, basketball courts",
+    "heights_m": [
+     36,
+     100
+    ],
+    "materials": [
+     "MAT_CONCRETE_PAINTED",
+     "MAT_BRICK_BROWN",
+     "MAT_METAL_RAILING"
+    ],
+    "silhouette": "Five courtyard towers with rooftop water tanks"
+   },
+   "palette": [
+    "#8A8F94",
+    "#B98A64",
+    "#D8D3C8",
+    "#3E6B7E"
+   ],
+   "atmosphere": "Laundry lines, echoing courtyards, stairwell lights",
+   "sound_zone": "high-rise apartment district",
+   "gameplay": {
+    "roles": [
+     "stairwell climbs",
+     "balcony sightlines",
+     "elevator interactions"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 8,
+    "B_partial": 12,
+    "C_roof_only": 10,
+    "D_backdrop": 10
+   },
+   "landmarks": [
+    "LM_HEIGHTS_COURTS"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D07",
+   "code": "D07_IRONWORKS",
+   "name": "Ironworks Industrial Zone",
+   "theme": "heavy industry",
+   "layer": "surface",
+   "rects": [
+    [
+     1100,
+     1700,
+     -1650,
+     -300
+    ],
+    [
+     1700,
+     3200,
+     -2000,
+     -300
+    ]
+   ],
+   "depth_m": null,
+   "biome": "industrial",
+   "density_class": "industrial",
+   "elevation": {
+    "base_m": 8,
+    "flatten": 0.9,
+    "roughness_m": 0.5
+   },
+   "architecture": {
+    "style": "Steel-frame factory halls, sawtooth roofs, conveyors, pipe racks, gantry cranes, catwalks, loading docks",
+    "heights_m": [
+     8,
+     120
+    ],
+    "materials": [
+     "MAT_CORRUGATED_STEEL",
+     "MAT_CONCRETE_RAW",
+     "MAT_RUST",
+     "MAT_SAFETY_YELLOW"
+    ],
+    "silhouette": "Four Foundry Stacks (120 m) visible from the bay"
+   },
+   "palette": [
+    "#6B5B4E",
+    "#A35A2C",
+    "#D9B23A",
+    "#4A4F55",
+    "#9AA0A6"
+   ],
+   "atmosphere": "Steam vents, rumbling machinery, sodium lamps",
+   "sound_zone": "heavy industry",
+   "gameplay": {
+    "roles": [
+     "long halls",
+     "catwalk verticality",
+     "machinery interactions",
+     "crane operation"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 12,
+    "B_partial": 10,
+    "C_roof_only": 10,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_FOUNDRY_STACKS",
+    "LM_ASSEMBLY_HALL_7",
+    "LM_GANTRY_CRANE_YARD"
+   ],
+   "build_priority": 2,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D08",
+   "code": "D08_AIRPORT",
+   "name": "Frontier International Airport",
+   "theme": "airport (active cargo side, derelict Terminal 1)",
+   "layer": "surface",
+   "rects": [
+    [
+     2650,
+     3950,
+     -3450,
+     -2000
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "industrial",
+   "elevation": {
+    "base_m": 6,
+    "flatten": 0.97,
+    "roughness_m": 0.3
+   },
+   "architecture": {
+    "style": "Curved-roof terminal, derelict 1970s Terminal 1, hangars, control tower, parking structure, runways",
+    "heights_m": [
+     6,
+     62
+    ],
+    "materials": [
+     "MAT_CONCRETE_PANEL",
+     "MAT_GLASS_CURTAIN_GREEN",
+     "MAT_ASPHALT_RUNWAY"
+    ],
+    "silhouette": "Control tower (62 m) and the wave roof of Terminal 2"
+   },
+   "palette": [
+    "#C7C9C6",
+    "#5E6B73",
+    "#E2A23B",
+    "#2B2F33"
+   ],
+   "atmosphere": "Wind, distant jet whine (ambient), runway lights",
+   "sound_zone": "airport (active cargo side, derelict Terminal 1)",
+   "gameplay": {
+    "roles": [
+     "aircraft interiors",
+     "hangar fights",
+     "runway vehicle sprints",
+     "helipads"
+    ],
+    "notes": "Runway 09/27 2,600 m x 45 m along y=-2700; crosswind runway 14/32 1,500 m."
+   },
+   "building_quotas": {
+    "A_enterable": 6,
+    "B_partial": 4,
+    "C_roof_only": 4,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_CONTROL_TOWER",
+    "LM_TERMINAL_1_DERELICT",
+    "LM_HANGAR_3",
+    "LM_RUNWAY_09_27"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D09",
+   "code": "D09_HARBOR",
+   "name": "Aster Shipping Harbor",
+   "theme": "working harbor",
+   "layer": "surface",
+   "rects": [
+    [
+     900,
+     1700,
+     -2500,
+     -1650
+    ]
+   ],
+   "depth_m": null,
+   "biome": "coastal",
+   "density_class": "industrial",
+   "elevation": {
+    "base_m": 3,
+    "flatten": 0.95,
+    "roughness_m": 0.3
+   },
+   "architecture": {
+    "style": "Brick waterfront warehouses, harbour master office, finger piers, dry dock, fish market",
+    "heights_m": [
+     6,
+     40
+    ],
+    "materials": [
+     "MAT_BRICK_RED",
+     "MAT_TIMBER_WET",
+     "MAT_CONCRETE_QUAY"
+    ],
+    "silhouette": "Docked cargo ship MV Halcyon Drift and two quay cranes"
+   },
+   "palette": [
+    "#7A3B2E",
+    "#2F4A5A",
+    "#D6C9A8",
+    "#E05A2B"
+   ],
+   "atmosphere": "Gulls, horns, rope creak, wet quays",
+   "sound_zone": "working harbor",
+   "gameplay": {
+    "roles": [
+     "ship interiors",
+     "pier fights",
+     "boat launches"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 10,
+    "B_partial": 8,
+    "C_roof_only": 6,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_HALCYON_DRIFT",
+    "LM_HARBOR_MASTER",
+    "LM_DRY_DOCK"
+   ],
+   "build_priority": 2,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D10",
+   "code": "D10_CONTAINER",
+   "name": "Eastport Container Terminal",
+   "theme": "container port",
+   "layer": "surface",
+   "rects": [
+    [
+     1700,
+     2650,
+     -3150,
+     -2000
+    ]
+   ],
+   "depth_m": null,
+   "biome": "coastal",
+   "density_class": "industrial",
+   "elevation": {
+    "base_m": 3,
+    "flatten": 0.97,
+    "roughness_m": 0.3
+   },
+   "architecture": {
+    "style": "Stacked container maze, ship-to-shore cranes, straddle carriers, reefer racks, customs shed",
+    "heights_m": [
+     3,
+     75
+    ],
+    "materials": [
+     "MAT_CONTAINER_PAINTED",
+     "MAT_CONCRETE_QUAY",
+     "MAT_STEEL_PAINTED_BLUE"
+    ],
+    "silhouette": "Five blue STS cranes (75 m) at the quay"
+   },
+   "palette": [
+    "#2E5E8C",
+    "#C0392B",
+    "#E6A532",
+    "#7F8C8D",
+    "#2C3E50"
+   ],
+   "atmosphere": "Metallic clangs, beeping reversing trucks",
+   "sound_zone": "container port",
+   "gameplay": {
+    "roles": [
+     "procedural container maze",
+     "crane climbing",
+     "openable containers"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 4,
+    "B_partial": 6,
+    "C_roof_only": 4,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_STS_CRANES",
+    "LM_CUSTOMS_SHED"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D11",
+   "code": "D11_WATERFRONT",
+   "name": "Aster Waterfront",
+   "theme": "luxury waterfront",
+   "layer": "surface",
+   "rects": [
+    [
+     -700,
+     950,
+     -1650,
+     -1100
+    ]
+   ],
+   "depth_m": null,
+   "biome": "coastal",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 4,
+    "flatten": 0.9,
+    "roughness_m": 0.3
+   },
+   "architecture": {
+    "style": "Glassy residential towers with stepped terraces, marina, boardwalk, yacht club, hotel",
+    "heights_m": [
+     12,
+     140
+    ],
+    "materials": [
+     "MAT_GLASS_CLEAR",
+     "MAT_STONE_WHITE",
+     "MAT_TEAK_DECK"
+    ],
+    "silhouette": "Aster Crown Hotel sail-shaped tower"
+   },
+   "palette": [
+    "#F4F1EA",
+    "#2B6F8F",
+    "#C8A26B",
+    "#9CC7C8"
+   ],
+   "atmosphere": "Sea breeze, sunset glow, yacht halyards",
+   "sound_zone": "luxury waterfront",
+   "gameplay": {
+    "roles": [
+     "boats",
+     "marina",
+     "luxury interiors"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 10,
+    "B_partial": 8,
+    "C_roof_only": 4,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_ASTER_CROWN_HOTEL",
+    "LM_MARINA"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D12",
+   "code": "D12_RESORT",
+   "name": "Sunreach Beach Resort",
+   "theme": "beach resort",
+   "layer": "surface",
+   "rects": [
+    [
+     -3950,
+     -2750,
+     -2100,
+     -1300
+    ]
+   ],
+   "depth_m": null,
+   "biome": "coastal",
+   "density_class": "suburban",
+   "elevation": {
+    "base_m": 4,
+    "flatten": 0.6,
+    "roughness_m": 2.0
+   },
+   "architecture": {
+    "style": "Low white resort blocks, palm courtyards, pools, beach club, pier",
+    "heights_m": [
+     4,
+     28
+    ],
+    "materials": [
+     "MAT_STUCCO_WHITE",
+     "MAT_TERRACOTTA_ROOF",
+     "MAT_TEAK_DECK"
+    ],
+    "silhouette": "Sunreach Pier with a domed pavilion"
+   },
+   "palette": [
+    "#F7F3E8",
+    "#E7B07A",
+    "#2AA0A8",
+    "#4E8B3A"
+   ],
+   "atmosphere": "Surf, pool chatter, golden hour",
+   "sound_zone": "beach resort",
+   "gameplay": {
+    "roles": [
+     "open beaches",
+     "pool areas",
+     "boats"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 8,
+    "B_partial": 6,
+    "C_roof_only": 4,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_SUNREACH_HOTEL",
+    "LM_SUNREACH_PIER"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D13",
+   "code": "D13_KESTREL",
+   "name": "Kestrel Island",
+   "theme": "island settlement + decommissioned naval station",
+   "layer": "surface",
+   "rects": [
+    [
+     -1000,
+     0,
+     -3950,
+     -3100
+    ]
+   ],
+   "depth_m": null,
+   "biome": "coastal",
+   "density_class": "rural",
+   "elevation": {
+    "base_m": 8,
+    "flatten": 0.0,
+    "roughness_m": 6.0
+   },
+   "architecture": {
+    "style": "Fishing cottages on a harbour, an old naval fort turned research outpost, radio mast",
+    "heights_m": [
+     4,
+     55
+    ],
+    "materials": [
+     "MAT_STONE_GREY",
+     "MAT_TIMBER_PAINTED",
+     "MAT_CONCRETE_WEATHERED"
+    ],
+    "silhouette": "Kestrel Fort bastions and the radio mast"
+   },
+   "palette": [
+    "#6E7B7F",
+    "#C2B59B",
+    "#2F5D73",
+    "#B23A2E"
+   ],
+   "atmosphere": "Wind, foghorn, waves on rocks",
+   "sound_zone": "island settlement + decommissioned naval station",
+   "gameplay": {
+    "roles": [
+     "isolated objective",
+     "boat/causeway approach",
+     "fort sublevel"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 8,
+    "B_partial": 6,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_KESTREL_FORT"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D14",
+   "code": "D14_HALDEN_VILLAGE",
+   "name": "Halden Village",
+   "theme": "alpine lakeside village",
+   "layer": "surface",
+   "rects": [
+    [
+     600,
+     1600,
+     2900,
+     3650
+    ]
+   ],
+   "depth_m": null,
+   "biome": "alpine",
+   "density_class": "rural",
+   "elevation": {
+    "base_m": 365,
+    "flatten": 0.55,
+    "roughness_m": 6.0
+   },
+   "architecture": {
+    "style": "Timber-and-stone chalets, steep roofs, chapel, inn, cable car base station, lake jetty",
+    "heights_m": [
+     5,
+     30
+    ],
+    "materials": [
+     "MAT_TIMBER_DARK",
+     "MAT_STONE_FIELD",
+     "MAT_SLATE_ROOF"
+    ],
+    "silhouette": "Chapel spire and the Halden Skyline cable car pylons crossing the lake"
+   },
+   "palette": [
+    "#5B4636",
+    "#D8D2C4",
+    "#3F5E4A",
+    "#A33A2B",
+    "#EDEFF2"
+   ],
+   "atmosphere": "Cow bells, wind chimes, crisp air, snow in winter",
+   "sound_zone": "alpine lakeside village",
+   "gameplay": {
+    "roles": [
+     "cable car",
+     "village CQB",
+     "lake swimming"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 14,
+    "B_partial": 8,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_HALDEN_CHAPEL",
+    "LM_CABLECAR_BASE"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D15",
+   "code": "D15_VARR_HIGHLANDS",
+   "name": "Varr Highlands",
+   "theme": "snow-covered mountains",
+   "layer": "surface",
+   "rects": [
+    [
+     -4000,
+     -1500,
+     2400,
+     4000
+    ],
+    [
+     -1500,
+     600,
+     3650,
+     4000
+    ]
+   ],
+   "depth_m": null,
+   "biome": "alpine",
+   "density_class": "wild",
+   "elevation": {
+    "base_m": 600,
+    "flatten": 0.0,
+    "roughness_m": 70.0
+   },
+   "architecture": {
+    "style": "Granite peaks, snowfields, mountain huts, observation station, avalanche galleries",
+    "heights_m": [
+     3,
+     25
+    ],
+    "materials": [
+     "MAT_ROCK_GRANITE",
+     "MAT_SNOW",
+     "MAT_TIMBER_DARK"
+    ],
+    "silhouette": "Mount Varr (1,180 m) and the Northwall observation station"
+   },
+   "palette": [
+    "#F2F5F7",
+    "#8C949B",
+    "#3E4A52",
+    "#2E5E3E"
+   ],
+   "atmosphere": "Howling wind, crunching snow, thin echoes",
+   "sound_zone": "snow-covered mountains",
+   "gameplay": {
+    "roles": [
+     "long-range sightlines",
+     "hiking routes",
+     "caves",
+     "cable car summit"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 3,
+    "B_partial": 2,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_MOUNT_VARR",
+    "LM_NORTHWALL_STATION",
+    "LM_VARR_FALLS",
+    "LM_VARR_PASS_TUNNEL"
+   ],
+   "build_priority": 5,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D16",
+   "code": "D16_GREYWOOD",
+   "name": "Greywood Forest",
+   "theme": "dense forest",
+   "layer": "surface",
+   "rects": [
+    [
+     -4000,
+     -1700,
+     800,
+     2400
+    ]
+   ],
+   "depth_m": null,
+   "biome": "forest",
+   "density_class": "wild",
+   "elevation": {
+    "base_m": 150,
+    "flatten": 0.0,
+    "roughness_m": 20.0
+   },
+   "architecture": {
+    "style": "Conifer and mixed forest, ranger tower, cabins, logging camp, trails",
+    "heights_m": [
+     3,
+     28
+    ],
+    "materials": [
+     "MAT_TIMBER_LOG",
+     "MAT_FOREST_FLOOR",
+     "MAT_ROCK_MOSSY"
+    ],
+    "silhouette": "Greywood fire lookout tower on the ridge"
+   },
+   "palette": [
+    "#2F4A2E",
+    "#5C7A3A",
+    "#6B4E31",
+    "#A9B3A0"
+   ],
+   "atmosphere": "Birdsong, creaking trunks, filtered light, fog in hollows",
+   "sound_zone": "dense forest",
+   "gameplay": {
+    "roles": [
+     "stealth",
+     "trail exploration",
+     "cave entrances"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 6,
+    "B_partial": 4,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_GREYWOOD_LOOKOUT",
+    "LM_LOGGING_CAMP"
+   ],
+   "build_priority": 5,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D17",
+   "code": "D17_CORRAN_FIELDS",
+   "name": "Corran Fields",
+   "theme": "rural farmland",
+   "layer": "surface",
+   "rects": [
+    [
+     1900,
+     3950,
+     1200,
+     2700
+    ]
+   ],
+   "depth_m": null,
+   "biome": "farmland",
+   "density_class": "rural",
+   "elevation": {
+    "base_m": 145,
+    "flatten": 0.5,
+    "roughness_m": 4.0
+   },
+   "architecture": {
+    "style": "Patchwork fields, farmhouses, barns, grain silos, windbreak tree lines, irrigation canal",
+    "heights_m": [
+     4,
+     34
+    ],
+    "materials": [
+     "MAT_TIMBER_PAINTED",
+     "MAT_CORRUGATED_STEEL",
+     "MAT_CROP_FIELD"
+    ],
+    "silhouette": "Corran Co-op grain silos (34 m)"
+   },
+   "palette": [
+    "#C9A64B",
+    "#6F8B3D",
+    "#A3442E",
+    "#E9DFC7"
+   ],
+   "atmosphere": "Tractor hum, crickets, open sky",
+   "sound_zone": "rural farmland",
+   "gameplay": {
+    "roles": [
+     "open-field vehicle play",
+     "barn interiors",
+     "long sightlines"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 10,
+    "B_partial": 8,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_GRAIN_SILOS"
+   ],
+   "build_priority": 5,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D18",
+   "code": "D18_ASHFALL",
+   "name": "Ashfall Flats",
+   "theme": "desert settlement on the eastern plateau",
+   "layer": "surface",
+   "rects": [
+    [
+     3200,
+     3950,
+     -2000,
+     1200
+    ]
+   ],
+   "depth_m": null,
+   "biome": "desert",
+   "density_class": "rural",
+   "elevation": {
+    "base_m": 195,
+    "flatten": 0.45,
+    "roughness_m": 10.0
+   },
+   "architecture": {
+    "style": "Sandstone and adobe compounds, a caravan market, solar array, water tower, wind pumps",
+    "heights_m": [
+     3,
+     22
+    ],
+    "materials": [
+     "MAT_ADOBE",
+     "MAT_SANDSTONE",
+     "MAT_SHADE_CLOTH"
+    ],
+    "silhouette": "Ashfall water tower and the solar field"
+   },
+   "palette": [
+    "#D8B07A",
+    "#A86B3C",
+    "#6E8A99",
+    "#F1E3C6"
+   ],
+   "atmosphere": "Dry wind, dust devils, heat shimmer",
+   "sound_zone": "desert settlement on the eastern plateau",
+   "gameplay": {
+    "roles": [
+     "compound fights",
+     "dust storms (weather)",
+     "escarpment climbs"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 12,
+    "B_partial": 8,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_ASHFALL_WATER_TOWER",
+    "LM_SOLAR_FIELD",
+    "LM_CARAVAN_MARKET"
+   ],
+   "build_priority": 5,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D19",
+   "code": "D19_HALDEN_DAM",
+   "name": "Halden Dam",
+   "theme": "hydroelectric dam",
+   "layer": "surface",
+   "rects": [
+    [
+     -500,
+     300,
+     2300,
+     2700
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "industrial",
+   "elevation": {
+    "base_m": 190,
+    "flatten": 0.0,
+    "roughness_m": 4.0
+   },
+   "architecture": {
+    "style": "Concrete arch-gravity dam 640 m long, 100 m high, spillway, turbine hall, switchyard",
+    "heights_m": [
+     10,
+     102
+    ],
+    "materials": [
+     "MAT_CONCRETE_DAM",
+     "MAT_STEEL_PAINTED_GREEN"
+    ],
+    "silhouette": "Dam wall with spillway chute and crest road"
+   },
+   "palette": [
+    "#B8B5AC",
+    "#4C6B5E",
+    "#E0C45C"
+   ],
+   "atmosphere": "Roaring water, transformer hum",
+   "sound_zone": "hydroelectric dam",
+   "gameplay": {
+    "roles": [
+     "crest crossing",
+     "turbine hall interior",
+     "spillway gates",
+     "inspection galleries"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 3,
+    "B_partial": 2,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_HALDEN_DAM",
+    "LM_TURBINE_HALL"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D20",
+   "code": "D20_UNION_CENTRAL",
+   "name": "Union Central Railway Hub",
+   "theme": "railway station and yards",
+   "layer": "surface",
+   "rects": [
+    [
+     -500,
+     1100,
+     1000,
+     1500
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 42,
+    "flatten": 0.95,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "Grand stone station hall with an iron-and-glass train shed, freight yards, signal boxes",
+    "heights_m": [
+     8,
+     48
+    ],
+    "materials": [
+     "MAT_STONE_PALE",
+     "MAT_IRON_PAINTED",
+     "MAT_GLASS_SHED"
+    ],
+    "silhouette": "Station clock tower and arched train shed"
+   },
+   "palette": [
+    "#D8CBB0",
+    "#3B4C5A",
+    "#8C2F2F",
+    "#E5E0D4"
+   ],
+   "atmosphere": "Announcements, rolling stock, pigeons",
+   "sound_zone": "railway station and yards",
+   "gameplay": {
+    "roles": [
+     "train boarding",
+     "yard fights between wagons",
+     "metro depot below"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 4,
+    "B_partial": 4,
+    "C_roof_only": 2,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_UNION_CENTRAL_STATION",
+    "LM_SIGNAL_BOX"
+   ],
+   "build_priority": 2,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D21",
+   "code": "D21_METRO",
+   "name": "Underground Metro Network",
+   "theme": "subway",
+   "layer": "underground",
+   "rects": [
+    [
+     -2700,
+     3200,
+     -2600,
+     1300
+    ]
+   ],
+   "depth_m": [
+    -5.5,
+    -24
+   ],
+   "biome": "urban",
+   "density_class": "underground",
+   "elevation": {
+    "base_m": -16,
+    "flatten": 0.0,
+    "roughness_m": 0.0
+   },
+   "architecture": {
+    "style": "Tiled platforms, ribbed tunnels, mezzanines, maintenance bays",
+    "materials": [
+     "MAT_TILE_METRO",
+     "MAT_CONCRETE_TUNNEL"
+    ]
+   },
+   "palette": [
+    "#E8E2D0",
+    "#2F6E8F",
+    "#B23A2E",
+    "#3C8A3C"
+   ],
+   "atmosphere": "Tunnel wind, rail screech, PA chimes",
+   "sound_zone": "subway",
+   "gameplay": {
+    "roles": [
+     "fast travel by train",
+     "tunnel flanks"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 0,
+    "B_partial": 0,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_UNION_PLAZA_INTERCHANGE",
+    "LM_METRO_DEPOT"
+   ],
+   "build_priority": 2,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D22",
+   "code": "D22_CONCOURSE",
+   "name": "Concourse Below",
+   "theme": "underground shopping complex",
+   "layer": "underground",
+   "rects": [
+    [
+     -300,
+     300,
+     -500,
+     100
+    ]
+   ],
+   "depth_m": [
+    -5.5,
+    -11
+   ],
+   "biome": "urban",
+   "density_class": "underground",
+   "elevation": {
+    "base_m": -5.5,
+    "flatten": 0.0,
+    "roughness_m": 0.0
+   },
+   "architecture": {
+    "style": "Two-level mall under Union Plaza with a skylit atrium, food court, transit links",
+    "materials": [
+     "MAT_TERRAZZO",
+     "MAT_GLASS_SHOPFRONT",
+     "MAT_STEEL_BRUSHED"
+    ]
+   },
+   "palette": [
+    "#EDE7DC",
+    "#C79A4B",
+    "#2C3E50"
+   ],
+   "atmosphere": "Escalator hum, muzak",
+   "sound_zone": "underground shopping complex",
+   "gameplay": {
+    "roles": [
+     "indoor commerce hub",
+     "metro access"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 1,
+    "B_partial": 0,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_CONCOURSE_ATRIUM"
+   ],
+   "build_priority": 2,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D23",
+   "code": "D23_STADIUM",
+   "name": "Titan Arena Stadium",
+   "theme": "sports stadium",
+   "layer": "surface",
+   "rects": [
+    [
+     -2000,
+     -1300,
+     -1450,
+     -760
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 8,
+    "flatten": 0.95,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "Bowl stadium with a cantilevered roof ring, concourses, locker rooms, broadcast gantry",
+    "heights_m": [
+     10,
+     48
+    ],
+    "materials": [
+     "MAT_CONCRETE_PRECAST",
+     "MAT_MEMBRANE_ROOF",
+     "MAT_SEATING_RED"
+    ],
+    "silhouette": "Roof ring with four light masts"
+   },
+   "palette": [
+    "#C0392B",
+    "#ECF0F1",
+    "#34495E",
+    "#27AE60"
+   ],
+   "atmosphere": "Echoing bowl, PA",
+   "sound_zone": "sports stadium",
+   "gameplay": {
+    "roles": [
+     "arena-within-world event space"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 1,
+    "B_partial": 4,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_TITAN_ARENA"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D24",
+   "code": "D24_WONDERPIER",
+   "name": "Wonderpier Park",
+   "theme": "abandoned amusement park",
+   "layer": "surface",
+   "rects": [
+    [
+     -2750,
+     -2000,
+     -1700,
+     -1000
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 6,
+    "flatten": 0.85,
+    "roughness_m": 1.5
+   },
+   "architecture": {
+    "style": "Rusting rides, ferris wheel, wooden coaster, funhouse, arcade halls; overgrown",
+    "heights_m": [
+     3,
+     80
+    ],
+    "materials": [
+     "MAT_PAINT_PEELING",
+     "MAT_RUST",
+     "MAT_TIMBER_WEATHERED"
+    ],
+    "silhouette": "80 m ferris wheel and the coaster lift hill"
+   },
+   "palette": [
+    "#D35454",
+    "#F2C14E",
+    "#4AA3A2",
+    "#6D5D4B"
+   ],
+   "atmosphere": "Creaking metal, wind through gondolas",
+   "sound_zone": "abandoned amusement park",
+   "gameplay": {
+    "roles": [
+     "playground verticality",
+     "funhouse interiors"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 6,
+    "B_partial": 8,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_FERRIS_WHEEL",
+    "LM_TIMBER_COASTER",
+    "LM_FUNHOUSE"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D25",
+   "code": "D25_MEDICAL",
+   "name": "St. Corran Medical Campus",
+   "theme": "hospital campus",
+   "layer": "surface",
+   "rects": [
+    [
+     1100,
+     1700,
+     -300,
+     400
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 26,
+    "flatten": 0.95,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "White and glass hospital towers, emergency bay, rooftop helipad, parking deck, research wing",
+    "heights_m": [
+     10,
+     70
+    ],
+    "materials": [
+     "MAT_PANEL_WHITE",
+     "MAT_GLASS_CLEAR",
+     "MAT_LINO_HOSPITAL"
+    ],
+    "silhouette": "Main tower with the rooftop helipad H-marker"
+   },
+   "palette": [
+    "#F5F7F8",
+    "#5FA8D3",
+    "#2E7D32",
+    "#B0BEC5"
+   ],
+   "atmosphere": "Sterile hum, quiet corridors",
+   "sound_zone": "hospital campus",
+   "gameplay": {
+    "roles": [
+     "long corridors",
+     "helipad",
+     "parking deck"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 4,
+    "B_partial": 4,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_MEDICAL_TOWER_HELIPAD"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D26",
+   "code": "D26_HELIX",
+   "name": "Helix Research Campus",
+   "theme": "futuristic research campus",
+   "layer": "surface",
+   "rects": [
+    [
+     1900,
+     3200,
+     -300,
+     1200
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "suburban",
+   "elevation": {
+    "base_m": 90,
+    "flatten": 0.7,
+    "roughness_m": 4.0
+   },
+   "architecture": {
+    "style": "Curved white labs, timber-and-glass pavilions, a research dome, landscaped terraces, test track",
+    "heights_m": [
+     6,
+     55
+    ],
+    "materials": [
+     "MAT_PANEL_WHITE",
+     "MAT_GLASS_CLEAR",
+     "MAT_TIMBER_LIGHT"
+    ],
+    "silhouette": "Helix Dome (geodesic, 55 m)"
+   },
+   "palette": [
+    "#F2F4F5",
+    "#4FB3BF",
+    "#A7C957",
+    "#2D3142"
+   ],
+   "atmosphere": "Clean, quiet, soft hum, fountains",
+   "sound_zone": "futuristic research campus",
+   "gameplay": {
+    "roles": [
+     "lab interiors",
+     "sublevel",
+     "elevated metro terminus"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 6,
+    "B_partial": 4,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_HELIX_DOME",
+    "LM_HELIX_SUBLEVEL"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D27",
+   "code": "D27_UNIVERSITY",
+   "name": "University District",
+   "theme": "university campus",
+   "layer": "surface",
+   "rects": [
+    [
+     -1150,
+     -400,
+     -200,
+     900
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 22,
+    "flatten": 0.85,
+    "roughness_m": 1.0
+   },
+   "architecture": {
+    "style": "Brick and stone halls around quads, library, science block, student housing, riverside boathouse",
+    "heights_m": [
+     8,
+     40
+    ],
+    "materials": [
+     "MAT_BRICK_RED",
+     "MAT_STONE_PALE",
+     "MAT_COPPER_ROOF_GREEN"
+    ],
+    "silhouette": "Library dome and bell tower"
+   },
+   "palette": [
+    "#8E3B2F",
+    "#D9CBB0",
+    "#4B7F52",
+    "#6A8CA6"
+   ],
+   "atmosphere": "Bells, chatter, leaves",
+   "sound_zone": "university campus",
+   "gameplay": {
+    "roles": [
+     "quad crossings",
+     "library interior"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 10,
+    "B_partial": 8,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_UNIVERSITY_LIBRARY",
+    "LM_BOATHOUSE"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D28",
+   "code": "D28_REDCUT",
+   "name": "Redcut Quarry",
+   "theme": "mining quarry",
+   "layer": "surface",
+   "rects": [
+    [
+     2700,
+     3950,
+     2700,
+     3950
+    ]
+   ],
+   "depth_m": null,
+   "biome": "desert",
+   "density_class": "industrial",
+   "elevation": {
+    "base_m": 260,
+    "flatten": 0.0,
+    "roughness_m": 20.0
+   },
+   "architecture": {
+    "style": "Terraced open pit, crusher plant, conveyors, haul roads, rusted excavator, flooded lower bench",
+    "heights_m": [
+     4,
+     40
+    ],
+    "materials": [
+     "MAT_ROCK_RED",
+     "MAT_RUST",
+     "MAT_CORRUGATED_STEEL"
+    ],
+    "silhouette": "Crusher tower and conveyor bridge over the pit"
+   },
+   "palette": [
+    "#A0522D",
+    "#D2A679",
+    "#5C5552",
+    "#E3B23C"
+   ],
+   "atmosphere": "Gravel crunch, wind in the pit",
+   "sound_zone": "mining quarry",
+   "gameplay": {
+    "roles": [
+     "bench verticality",
+     "machinery"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 3,
+    "B_partial": 3,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_QUARRY_PIT",
+    "LM_CRUSHER_PLANT"
+   ],
+   "build_priority": 5,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D29",
+   "code": "D29_BRACKWATER",
+   "name": "Brackwater",
+   "theme": "flooded neighbourhood",
+   "layer": "surface",
+   "rects": [
+    [
+     -2000,
+     -950,
+     -3000,
+     -1450
+    ]
+   ],
+   "depth_m": null,
+   "biome": "coastal",
+   "density_class": "suburban",
+   "elevation": {
+    "base_m": 1.0,
+    "flatten": 0.8,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "Half-submerged 2-3 storey houses and shops, boardwalk rescue routes, levee breach, lighthouse point",
+    "heights_m": [
+     4,
+     30
+    ],
+    "materials": [
+     "MAT_SIDING_WATERDAMAGED",
+     "MAT_BRICK_WET",
+     "MAT_TIMBER_WET"
+    ],
+    "silhouette": "Point Lumen lighthouse and a tilted church spire"
+   },
+   "palette": [
+    "#4E5D5A",
+    "#8A9A8E",
+    "#B89F7A",
+    "#2E4D5C"
+   ],
+   "atmosphere": "Dripping, lapping water, gulls, eerie calm",
+   "sound_zone": "flooded neighbourhood",
+   "gameplay": {
+    "roles": [
+     "wading/swimming routes",
+     "rooftop island hopping",
+     "boats in streets"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 16,
+    "B_partial": 20,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_POINT_LUMEN",
+    "LM_TILTED_CHURCH",
+    "LM_LEVEE_BREACH"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D30",
+   "code": "D30_MERIDIAN_YARDS",
+   "name": "Meridian Yards",
+   "theme": "major construction zone",
+   "layer": "surface",
+   "rects": [
+    [
+     400,
+     1100,
+     500,
+     1000
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 36,
+    "flatten": 0.9,
+    "roughness_m": 0.6
+   },
+   "architecture": {
+    "style": "Unfinished 40-floor tower skeleton, tower cranes, scaffolding, site offices, excavated basement",
+    "heights_m": [
+     4,
+     160
+    ],
+    "materials": [
+     "MAT_CONCRETE_RAW",
+     "MAT_SCAFFOLD",
+     "MAT_SAFETY_YELLOW"
+    ],
+    "silhouette": "Skeleton tower with two tower cranes"
+   },
+   "palette": [
+    "#9DA3A6",
+    "#F1C40F",
+    "#E67E22",
+    "#2C3E50"
+   ],
+   "atmosphere": "Clanking, wind through rebar",
+   "sound_zone": "major construction zone",
+   "gameplay": {
+    "roles": [
+     "open-frame verticality",
+     "crane rides"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 4,
+    "B_partial": 4,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_SKELETON_TOWER",
+    "LM_TOWER_CRANES"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D31",
+   "code": "D31_CAVERNS",
+   "name": "Greywood Caverns",
+   "theme": "underground caverns",
+   "layer": "underground",
+   "rects": [
+    [
+     -2800,
+     -2000,
+     1700,
+     2500
+    ]
+   ],
+   "depth_m": [
+    -10,
+    -90
+   ],
+   "biome": "urban",
+   "density_class": "underground",
+   "elevation": {
+    "base_m": 80,
+    "flatten": 0.0,
+    "roughness_m": 0.0
+   },
+   "architecture": {
+    "style": "Limestone caverns, an underground river, crystal grotto, old mine galleries",
+    "materials": [
+     "MAT_ROCK_LIMESTONE",
+     "MAT_CRYSTAL_EMISSIVE",
+     "MAT_TIMBER_MINE"
+    ]
+   },
+   "palette": [
+    "#5A5148",
+    "#2E6F86",
+    "#9AD1D4"
+   ],
+   "atmosphere": "Dripping, deep reverb",
+   "sound_zone": "underground caverns",
+   "gameplay": {
+    "roles": [
+     "exploration",
+     "hidden rooms"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 0,
+    "B_partial": 0,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_CRYSTAL_GROTTO",
+    "LM_OLD_MINE_ADIT"
+   ],
+   "build_priority": 5,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D32",
+   "code": "D32_CORRAN_HEIGHTS",
+   "name": "Corran Heights",
+   "theme": "hillside neighbourhood",
+   "layer": "surface",
+   "rects": [
+    [
+     -1700,
+     -500,
+     1100,
+     1900
+    ]
+   ],
+   "depth_m": null,
+   "biome": "suburban",
+   "density_class": "suburban",
+   "elevation": {
+    "base_m": 100,
+    "flatten": 0.0,
+    "roughness_m": 8.0
+   },
+   "architecture": {
+    "style": "Terraced houses on switchback streets, stair alleys, funicular, hilltop water tower, overlook cafe",
+    "heights_m": [
+     5,
+     20
+    ],
+    "materials": [
+     "MAT_STUCCO_COLOURED",
+     "MAT_TERRACOTTA_ROOF",
+     "MAT_STONE_RETAINING"
+    ],
+    "silhouette": "Funicular track and hilltop water tower above the city"
+   },
+   "palette": [
+    "#E2725B",
+    "#F4D35E",
+    "#5BA8A0",
+    "#EAE2D6",
+    "#6B4E3D"
+   ],
+   "atmosphere": "Breezy, city hum below",
+   "sound_zone": "hillside neighbourhood",
+   "gameplay": {
+    "roles": [
+     "elevation advantage",
+     "stair alleys",
+     "funicular"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 18,
+    "B_partial": 14,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_HEIGHTS_FUNICULAR",
+    "LM_HILLTOP_WATER_TOWER"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D33",
+   "code": "D33_GALLERIA",
+   "name": "Westgate Galleria",
+   "theme": "massive shopping center",
+   "layer": "surface",
+   "rects": [
+    [
+     -2000,
+     -1300,
+     -760,
+     100
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban",
+   "elevation": {
+    "base_m": 14,
+    "flatten": 0.95,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "Three-level mall with a glass barrel-vault arcade, anchor stores, parking decks, cinema",
+    "heights_m": [
+     12,
+     36
+    ],
+    "materials": [
+     "MAT_PANEL_METAL",
+     "MAT_GLASS_CLEAR",
+     "MAT_TERRAZZO"
+    ],
+    "silhouette": "Glass barrel vault and the Galleria pylon sign"
+   },
+   "palette": [
+    "#E9E4DA",
+    "#D17A22",
+    "#2C5F7C",
+    "#6C757D"
+   ],
+   "atmosphere": "Indoor reverb, escalator hum",
+   "sound_zone": "massive shopping center",
+   "gameplay": {
+    "roles": [
+     "huge indoor space",
+     "parking decks",
+     "metro station"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 1,
+    "B_partial": 6,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_GALLERIA_VAULT"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D34",
+   "code": "D34_STARLIGHT_ROW",
+   "name": "Starlight Row",
+   "theme": "downtown entertainment district",
+   "layer": "surface",
+   "rects": [
+    [
+     400,
+     1100,
+     -1100,
+     -300
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "urban_core",
+   "elevation": {
+    "base_m": 14,
+    "flatten": 0.95,
+    "roughness_m": 0.4
+   },
+   "architecture": {
+    "style": "Theatres, music halls, restaurants, hotel, arcade, rooftop bars, covered promenade; signage lit warm/white",
+    "heights_m": [
+     10,
+     90
+    ],
+    "materials": [
+     "MAT_TERRACOTTA_FACADE",
+     "MAT_GLASS_CLEAR",
+     "MAT_MARQUEE_LIGHTS"
+    ],
+    "silhouette": "Starlight Theatre marquee and the Prism Hotel"
+   },
+   "palette": [
+    "#2B2D42",
+    "#EF233C",
+    "#F7B538",
+    "#EDF2F4"
+   ],
+   "atmosphere": "Music spill, crowds, warm marquees (restrained neon)",
+   "sound_zone": "downtown entertainment district",
+   "gameplay": {
+    "roles": [
+     "night ambience",
+     "theatre interiors",
+     "rooftop bars"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 16,
+    "B_partial": 12,
+    "C_roof_only": 6,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_STARLIGHT_THEATRE",
+    "LM_PRISM_HOTEL"
+   ],
+   "build_priority": 3,
+   "first_milestone": "G"
+  },
+  {
+   "id": "D35",
+   "code": "D35_NE_STACK",
+   "name": "Northeast Stack",
+   "theme": "highway interchange",
+   "layer": "surface",
+   "rects": [
+    [
+     1100,
+     1900,
+     400,
+     1200
+    ]
+   ],
+   "depth_m": null,
+   "biome": "urban",
+   "density_class": "infrastructure",
+   "elevation": {
+    "base_m": 50,
+    "flatten": 0.8,
+    "roughness_m": 2.0
+   },
+   "architecture": {
+    "style": "Four-level stack interchange, ramps, sound walls, a truck stop and gas station",
+    "heights_m": [
+     0,
+     32
+    ],
+    "materials": [
+     "MAT_CONCRETE_BRIDGE",
+     "MAT_ASPHALT",
+     "MAT_SIGN_GREEN"
+    ],
+    "silhouette": "Curving four-level ramps"
+   },
+   "palette": [
+    "#9EA3A8",
+    "#2E7D32",
+    "#F5F5F5",
+    "#FFB300"
+   ],
+   "atmosphere": "Traffic roar",
+   "sound_zone": "highway interchange",
+   "gameplay": {
+    "roles": [
+     "vehicle hub",
+     "under-ramp fights"
+    ]
+   },
+   "building_quotas": {
+    "A_enterable": 2,
+    "B_partial": 2,
+    "C_roof_only": 0,
+    "D_backdrop": 0
+   },
+   "landmarks": [
+    "LM_NE_STACK",
+    "LM_TRUCK_STOP"
+   ],
+   "build_priority": 4,
+   "first_milestone": "G"
+  }
+ ],
+ "connector_zone_policy": "Unassigned surface land is listed by derive_world.py as connector zones. Each gets at least one purpose: road corridor, viewpoint, gas station, trail, campsite, radio relay or farm track.",
+ "landmarks": [
+  {
+   "id": "LM_TITAN_SPIRE",
+   "name": "Titan Spire",
+   "district": "D01",
+   "pos_m": [
+    120,
+    -150,
+    18
+   ],
+   "dims_m": [
+    58,
+    58,
+    320
+   ],
+   "bearing_deg": 0,
+   "type": "skyscraper",
+   "access_tier": "B",
+   "notes": "Lobby, sky lobby at 160 m, observation deck at 300 m reachable by express elevator; other floors sealed."
+  },
+  {
+   "id": "LM_UNION_PLAZA",
+   "name": "Union Plaza",
+   "district": "D01",
+   "pos_m": [
+    0,
+    -250,
+    18
+   ],
+   "dims_m": [
+    160,
+    110,
+    0
+   ],
+   "bearing_deg": 0,
+   "type": "plaza",
+   "access_tier": "A",
+   "notes": "Fountains, metro entrances x4, skylights of the Concourse Below atrium."
+  },
+  {
+   "id": "LM_SKYBRIDGE_LOOP",
+   "name": "Skybridge Loop",
+   "district": "D01",
+   "pos_m": [
+    0,
+    0,
+    58
+   ],
+   "dims_m": [
+    420,
+    300,
+    4
+   ],
+   "bearing_deg": 0,
+   "type": "skybridges",
+   "access_tier": "A",
+   "notes": "Six skybridges at 40 m connecting podium roofs around Union Plaza."
+  },
+  {
+   "id": "LM_MERIDIAN_TWINS",
+   "name": "Meridian Twin Towers",
+   "district": "D02",
+   "pos_m": [
+    760,
+    150,
+    24
+   ],
+   "dims_m": [
+    110,
+    46,
+    240
+   ],
+   "bearing_deg": 0,
+   "type": "twin towers",
+   "access_tier": "B",
+   "notes": "Two 46x46 m towers 64 m apart, sky lobby bridge at 150 m."
+  },
+  {
+   "id": "LM_EXCHANGE_HALL",
+   "name": "Frontier Exchange Hall",
+   "district": "D02",
+   "pos_m": [
+    600,
+    -150,
+    24
+   ],
+   "dims_m": [
+    70,
+    50,
+    28
+   ],
+   "bearing_deg": 0,
+   "type": "civic hall",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CLOCK_HALL",
+   "name": "Clock Hall",
+   "district": "D03",
+   "pos_m": [
+    -750,
+    -650,
+    10
+   ],
+   "dims_m": [
+    34,
+    24,
+    45
+   ],
+   "bearing_deg": 0,
+   "type": "civic hall + tower",
+   "access_tier": "A",
+   "notes": "Council chamber, archive basement, stair to the clock room and belfry balcony."
+  },
+  {
+   "id": "LM_OLD_STONE_BRIDGE",
+   "name": "Old Stone Bridge",
+   "district": "D03",
+   "pos_m": [
+    -930,
+    -500,
+    10
+   ],
+   "dims_m": [
+    12,
+    70,
+    14
+   ],
+   "bearing_deg": 90,
+   "type": "pedestrian bridge",
+   "access_tier": "A",
+   "notes": "Three masonry arches over the Corran."
+  },
+  {
+   "id": "LM_RIVER_QUAY_MARKET",
+   "name": "River Quay Market",
+   "district": "D03",
+   "pos_m": [
+    -850,
+    -820,
+    8
+   ],
+   "dims_m": [
+    90,
+    18,
+    7
+   ],
+   "bearing_deg": 0,
+   "type": "covered market",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_LANTERN_GATE",
+   "name": "Lantern Gate",
+   "district": "D04",
+   "pos_m": [
+    0,
+    -705,
+    12
+   ],
+   "dims_m": [
+    24,
+    6,
+    16
+   ],
+   "bearing_deg": 180,
+   "type": "ceremonial gate",
+   "access_tier": "C",
+   "notes": ""
+  },
+  {
+   "id": "LM_NIGHT_MARKET",
+   "name": "Night Market Hall",
+   "district": "D04",
+   "pos_m": [
+    -150,
+    -900,
+    12
+   ],
+   "dims_m": [
+    80,
+    40,
+    14
+   ],
+   "bearing_deg": 0,
+   "type": "market hall",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_WESTGATE_SCHOOL",
+   "name": "Westgate School",
+   "district": "D05",
+   "pos_m": [
+    -2600,
+    300,
+    30
+   ],
+   "dims_m": [
+    90,
+    60,
+    12
+   ],
+   "bearing_deg": 0,
+   "type": "school",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_WATER_TOWER_WEST",
+   "name": "Westgate Water Tower",
+   "district": "D05",
+   "pos_m": [
+    -3100,
+    500,
+    44
+   ],
+   "dims_m": [
+    14,
+    14,
+    42
+   ],
+   "bearing_deg": 0,
+   "type": "water tower",
+   "access_tier": "C",
+   "notes": ""
+  },
+  {
+   "id": "LM_COMMUNITY_CENTER",
+   "name": "Westgate Community Center",
+   "district": "D05",
+   "pos_m": [
+    -2400,
+    -300,
+    20
+   ],
+   "dims_m": [
+    50,
+    40,
+    10
+   ],
+   "bearing_deg": 0,
+   "type": "community center",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_HEIGHTS_COURTS",
+   "name": "Northgate Courts",
+   "district": "D06",
+   "pos_m": [
+    0,
+    700,
+    32
+   ],
+   "dims_m": [
+    220,
+    160,
+    100
+   ],
+   "bearing_deg": 0,
+   "type": "tower cluster",
+   "access_tier": "A",
+   "notes": "Five 30-floor towers, two fully enterable stair cores per tower, sports courts in the courtyard."
+  },
+  {
+   "id": "LM_FOUNDRY_STACKS",
+   "name": "Foundry Stacks",
+   "district": "D07",
+   "pos_m": [
+    2400,
+    -1100,
+    8
+   ],
+   "dims_m": [
+    60,
+    20,
+    120
+   ],
+   "bearing_deg": 90,
+   "type": "chimneys",
+   "access_tier": "C",
+   "notes": "Four 120 m stacks with service ladders and a top platform."
+  },
+  {
+   "id": "LM_ASSEMBLY_HALL_7",
+   "name": "Assembly Hall 7",
+   "district": "D07",
+   "pos_m": [
+    2000,
+    -700,
+    8
+   ],
+   "dims_m": [
+    220,
+    90,
+    24
+   ],
+   "bearing_deg": 90,
+   "type": "factory hall",
+   "access_tier": "A",
+   "notes": "Moving assembly line, overhead crane, control booth, catwalk ring."
+  },
+  {
+   "id": "LM_GANTRY_CRANE_YARD",
+   "name": "Gantry Crane Yard",
+   "district": "D07",
+   "pos_m": [
+    2700,
+    -1600,
+    8
+   ],
+   "dims_m": [
+    160,
+    60,
+    30
+   ],
+   "bearing_deg": 90,
+   "type": "gantry cranes",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CONTROL_TOWER",
+   "name": "Frontier Control Tower",
+   "district": "D08",
+   "pos_m": [
+    3000,
+    -2250,
+    6
+   ],
+   "dims_m": [
+    16,
+    16,
+    62
+   ],
+   "bearing_deg": 0,
+   "type": "control tower",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_TERMINAL_1_DERELICT",
+   "name": "Terminal 1 (derelict)",
+   "district": "D08",
+   "pos_m": [
+    3200,
+    -2150,
+    6
+   ],
+   "dims_m": [
+    260,
+    70,
+    18
+   ],
+   "bearing_deg": 90,
+   "type": "terminal",
+   "access_tier": "A",
+   "notes": "Abandoned check-in hall, baggage tunnels, collapsed jet bridges."
+  },
+  {
+   "id": "LM_HANGAR_3",
+   "name": "Hangar 3",
+   "district": "D08",
+   "pos_m": [
+    3700,
+    -2300,
+    6
+   ],
+   "dims_m": [
+    90,
+    70,
+    26
+   ],
+   "bearing_deg": 0,
+   "type": "hangar",
+   "access_tier": "A",
+   "notes": "Houses an enterable airliner."
+  },
+  {
+   "id": "LM_RUNWAY_09_27",
+   "name": "Runway 09/27",
+   "district": "D08",
+   "pos_m": [
+    3300,
+    -2700,
+    6
+   ],
+   "dims_m": [
+    2600,
+    45,
+    0
+   ],
+   "bearing_deg": 90,
+   "type": "runway",
+   "access_tier": "A",
+   "notes": "Runway extends 2,600 m: x 2700..3950 is in-world; the rest continues onto reclaimed land to x 3950 (shortened in-world to 1,250 m)."
+  },
+  {
+   "id": "LM_HALCYON_DRIFT",
+   "name": "MV Halcyon Drift",
+   "district": "D09",
+   "pos_m": [
+    1080,
+    -2050,
+    0
+   ],
+   "dims_m": [
+    28,
+    190,
+    42
+   ],
+   "bearing_deg": 180,
+   "type": "cargo ship",
+   "access_tier": "A",
+   "notes": "Docked bulk carrier: bridge, crew decks, engine room, holds."
+  },
+  {
+   "id": "LM_HARBOR_MASTER",
+   "name": "Harbour Master Office",
+   "district": "D09",
+   "pos_m": [
+    1250,
+    -1750,
+    3
+   ],
+   "dims_m": [
+    30,
+    20,
+    22
+   ],
+   "bearing_deg": 0,
+   "type": "office",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_DRY_DOCK",
+   "name": "Aster Dry Dock",
+   "district": "D09",
+   "pos_m": [
+    1450,
+    -2350,
+    -8
+   ],
+   "dims_m": [
+    220,
+    40,
+    12
+   ],
+   "bearing_deg": 0,
+   "type": "dry dock",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_STS_CRANES",
+   "name": "Eastport STS Cranes",
+   "district": "D10",
+   "pos_m": [
+    2100,
+    -3080,
+    3
+   ],
+   "dims_m": [
+    400,
+    30,
+    75
+   ],
+   "bearing_deg": 90,
+   "type": "quay cranes",
+   "access_tier": "A",
+   "notes": "Five ship-to-shore cranes, climbable stairs to the operator cab."
+  },
+  {
+   "id": "LM_CUSTOMS_SHED",
+   "name": "Customs Shed",
+   "district": "D10",
+   "pos_m": [
+    2400,
+    -2200,
+    3
+   ],
+   "dims_m": [
+    80,
+    40,
+    12
+   ],
+   "bearing_deg": 0,
+   "type": "shed",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_ASTER_CROWN_HOTEL",
+   "name": "Aster Crown Hotel",
+   "district": "D11",
+   "pos_m": [
+    350,
+    -1450,
+    4
+   ],
+   "dims_m": [
+    50,
+    40,
+    140
+   ],
+   "bearing_deg": 160,
+   "type": "hotel tower",
+   "access_tier": "B",
+   "notes": ""
+  },
+  {
+   "id": "LM_MARINA",
+   "name": "Aster Marina",
+   "district": "D11",
+   "pos_m": [
+    -300,
+    -1620,
+    0
+   ],
+   "dims_m": [
+    400,
+    120,
+    0
+   ],
+   "bearing_deg": 0,
+   "type": "marina",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_SUNREACH_HOTEL",
+   "name": "Sunreach Hotel",
+   "district": "D12",
+   "pos_m": [
+    -3300,
+    -1650,
+    4
+   ],
+   "dims_m": [
+    140,
+    40,
+    28
+   ],
+   "bearing_deg": 160,
+   "type": "resort hotel",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_SUNREACH_PIER",
+   "name": "Sunreach Pier",
+   "district": "D12",
+   "pos_m": [
+    -3200,
+    -2060,
+    2
+   ],
+   "dims_m": [
+    12,
+    320,
+    14
+   ],
+   "bearing_deg": 180,
+   "type": "pier",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_KESTREL_FORT",
+   "name": "Kestrel Fort",
+   "district": "D13",
+   "pos_m": [
+    -450,
+    -3550,
+    30
+   ],
+   "dims_m": [
+    140,
+    120,
+    18
+   ],
+   "bearing_deg": 0,
+   "type": "fort",
+   "access_tier": "A",
+   "notes": "Bastions + sublevel bunker (no traps)."
+  },
+  {
+   "id": "LM_KESTREL_CAUSEWAY",
+   "name": "Kestrel Causeway",
+   "district": "CONNECTOR",
+   "pos_m": [
+    -1030,
+    -3110,
+    2
+   ],
+   "dims_m": [
+    10,
+    290,
+    3
+   ],
+   "bearing_deg": 145,
+   "type": "causeway bridge",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_HALDEN_CHAPEL",
+   "name": "Halden Chapel",
+   "district": "D14",
+   "pos_m": [
+    1050,
+    3250,
+    372
+   ],
+   "dims_m": [
+    16,
+    30,
+    34
+   ],
+   "bearing_deg": 0,
+   "type": "chapel",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CABLECAR_BASE",
+   "name": "Halden Skyline base station",
+   "district": "D14",
+   "pos_m": [
+    900,
+    3200,
+    365
+   ],
+   "dims_m": [
+    30,
+    20,
+    16
+   ],
+   "bearing_deg": 300,
+   "type": "cable car station",
+   "access_tier": "A",
+   "notes": "Aerial tram to Northwall Station across the reservoir (1.66 km)."
+  },
+  {
+   "id": "LM_MOUNT_VARR",
+   "name": "Mount Varr summit",
+   "district": "D15",
+   "pos_m": [
+    -2900,
+    3500,
+    1180
+   ],
+   "dims_m": [
+    40,
+    40,
+    0
+   ],
+   "bearing_deg": 0,
+   "type": "summit",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_NORTHWALL_STATION",
+   "name": "Northwall Observation Station",
+   "district": "D15",
+   "pos_m": [
+    -600,
+    3850,
+    760
+   ],
+   "dims_m": [
+    40,
+    24,
+    14
+   ],
+   "bearing_deg": 180,
+   "type": "observation station",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_VARR_FALLS",
+   "name": "Varr Falls",
+   "district": "D15",
+   "pos_m": [
+    -1800,
+    2900,
+    380
+   ],
+   "dims_m": [
+    14,
+    10,
+    42
+   ],
+   "bearing_deg": 90,
+   "type": "waterfall",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_VARR_PASS_TUNNEL",
+   "name": "Varr Pass Tunnel",
+   "district": "D15",
+   "pos_m": [
+    -3550,
+    3550,
+    640
+   ],
+   "dims_m": [
+    12,
+    900,
+    8
+   ],
+   "bearing_deg": 350,
+   "type": "road tunnel",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_GREYWOOD_LOOKOUT",
+   "name": "Greywood fire lookout",
+   "district": "D16",
+   "pos_m": [
+    -3000,
+    2000,
+    380
+   ],
+   "dims_m": [
+    6,
+    6,
+    28
+   ],
+   "bearing_deg": 0,
+   "type": "lookout tower",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_LOGGING_CAMP",
+   "name": "Logging camp",
+   "district": "D16",
+   "pos_m": [
+    -2600,
+    1100,
+    190
+   ],
+   "dims_m": [
+    120,
+    80,
+    10
+   ],
+   "bearing_deg": 0,
+   "type": "camp",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_GRAIN_SILOS",
+   "name": "Corran Co-op silos",
+   "district": "D17",
+   "pos_m": [
+    2800,
+    1900,
+    152
+   ],
+   "dims_m": [
+    40,
+    20,
+    34
+   ],
+   "bearing_deg": 0,
+   "type": "silos",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CANAL_LOCK",
+   "name": "Canal lock and sluice",
+   "district": "CONNECTOR",
+   "pos_m": [
+    1500,
+    2100,
+    175
+   ],
+   "dims_m": [
+    30,
+    12,
+    6
+   ],
+   "bearing_deg": 75,
+   "type": "lock",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_ASHFALL_WATER_TOWER",
+   "name": "Ashfall water tower",
+   "district": "D18",
+   "pos_m": [
+    3620,
+    -300,
+    198
+   ],
+   "dims_m": [
+    10,
+    10,
+    26
+   ],
+   "bearing_deg": 0,
+   "type": "water tower",
+   "access_tier": "C",
+   "notes": ""
+  },
+  {
+   "id": "LM_SOLAR_FIELD",
+   "name": "Ashfall solar field",
+   "district": "D18",
+   "pos_m": [
+    3700,
+    700,
+    215
+   ],
+   "dims_m": [
+    300,
+    200,
+    4
+   ],
+   "bearing_deg": 0,
+   "type": "solar array",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CARAVAN_MARKET",
+   "name": "Caravan market",
+   "district": "D18",
+   "pos_m": [
+    3550,
+    -500,
+    205
+   ],
+   "dims_m": [
+    90,
+    60,
+    8
+   ],
+   "bearing_deg": 0,
+   "type": "market compound",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_HALDEN_DAM",
+   "name": "Halden Dam",
+   "district": "D19",
+   "pos_m": [
+    -100,
+    2560,
+    190
+   ],
+   "dims_m": [
+    640,
+    30,
+    102
+   ],
+   "bearing_deg": 90,
+   "type": "dam",
+   "access_tier": "A",
+   "notes": "Crest road at 292 m; inspection galleries inside; spillway at the centre."
+  },
+  {
+   "id": "LM_TURBINE_HALL",
+   "name": "Turbine hall",
+   "district": "D19",
+   "pos_m": [
+    -100,
+    2420,
+    190
+   ],
+   "dims_m": [
+    120,
+    40,
+    30
+   ],
+   "bearing_deg": 90,
+   "type": "power hall",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_UNION_CENTRAL_STATION",
+   "name": "Union Central Station",
+   "district": "D20",
+   "pos_m": [
+    0,
+    1250,
+    42
+   ],
+   "dims_m": [
+    180,
+    90,
+    48
+   ],
+   "bearing_deg": 0,
+   "type": "station",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_SIGNAL_BOX",
+   "name": "Signal box",
+   "district": "D20",
+   "pos_m": [
+    700,
+    1300,
+    42
+   ],
+   "dims_m": [
+    12,
+    8,
+    10
+   ],
+   "bearing_deg": 0,
+   "type": "signal box",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_UNION_PLAZA_INTERCHANGE",
+   "name": "Union Plaza metro interchange",
+   "district": "D21",
+   "pos_m": [
+    0,
+    -150,
+    2
+   ],
+   "dims_m": [
+    140,
+    40,
+    0
+   ],
+   "bearing_deg": 0,
+   "type": "metro station",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_METRO_DEPOT",
+   "name": "Metro depot",
+   "district": "D21",
+   "pos_m": [
+    300,
+    1250,
+    26
+   ],
+   "dims_m": [
+    260,
+    60,
+    8
+   ],
+   "bearing_deg": 90,
+   "type": "depot",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CONCOURSE_ATRIUM",
+   "name": "Concourse Below atrium",
+   "district": "D22",
+   "pos_m": [
+    0,
+    -250,
+    7
+   ],
+   "dims_m": [
+    60,
+    40,
+    11
+   ],
+   "bearing_deg": 0,
+   "type": "mall atrium",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_TITAN_ARENA",
+   "name": "Titan Arena",
+   "district": "D23",
+   "pos_m": [
+    -1650,
+    -1100,
+    8
+   ],
+   "dims_m": [
+    260,
+    220,
+    48
+   ],
+   "bearing_deg": 0,
+   "type": "stadium",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_FERRIS_WHEEL",
+   "name": "Wonderpier wheel",
+   "district": "D24",
+   "pos_m": [
+    -2400,
+    -1450,
+    6
+   ],
+   "dims_m": [
+    80,
+    12,
+    80
+   ],
+   "bearing_deg": 90,
+   "type": "ferris wheel",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_TIMBER_COASTER",
+   "name": "Timber coaster",
+   "district": "D24",
+   "pos_m": [
+    -2550,
+    -1200,
+    6
+   ],
+   "dims_m": [
+    200,
+    120,
+    34
+   ],
+   "bearing_deg": 0,
+   "type": "roller coaster",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_FUNHOUSE",
+   "name": "Funhouse",
+   "district": "D24",
+   "pos_m": [
+    -2250,
+    -1150,
+    6
+   ],
+   "dims_m": [
+    40,
+    30,
+    14
+   ],
+   "bearing_deg": 0,
+   "type": "funhouse",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_MEDICAL_TOWER_HELIPAD",
+   "name": "St. Corran main tower",
+   "district": "D25",
+   "pos_m": [
+    1400,
+    50,
+    26
+   ],
+   "dims_m": [
+    60,
+    40,
+    70
+   ],
+   "bearing_deg": 0,
+   "type": "hospital tower",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_HELIX_DOME",
+   "name": "Helix Dome",
+   "district": "D26",
+   "pos_m": [
+    2600,
+    700,
+    95
+   ],
+   "dims_m": [
+    70,
+    70,
+    55
+   ],
+   "bearing_deg": 0,
+   "type": "dome lab",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_HELIX_SUBLEVEL",
+   "name": "Helix sublevel",
+   "district": "D26",
+   "pos_m": [
+    2600,
+    650,
+    75
+   ],
+   "dims_m": [
+    120,
+    60,
+    6
+   ],
+   "bearing_deg": 0,
+   "type": "underground lab",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_UNIVERSITY_LIBRARY",
+   "name": "University library",
+   "district": "D27",
+   "pos_m": [
+    -780,
+    450,
+    22
+   ],
+   "dims_m": [
+    60,
+    60,
+    40
+   ],
+   "bearing_deg": 0,
+   "type": "library",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_BOATHOUSE",
+   "name": "Boathouse",
+   "district": "D27",
+   "pos_m": [
+    -930,
+    150,
+    20
+   ],
+   "dims_m": [
+    30,
+    14,
+    8
+   ],
+   "bearing_deg": 90,
+   "type": "boathouse",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_QUARRY_PIT",
+   "name": "Redcut pit",
+   "district": "D28",
+   "pos_m": [
+    3350,
+    3350,
+    170
+   ],
+   "dims_m": [
+    500,
+    500,
+    130
+   ],
+   "bearing_deg": 0,
+   "type": "open pit",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CRUSHER_PLANT",
+   "name": "Crusher plant",
+   "district": "D28",
+   "pos_m": [
+    2950,
+    3050,
+    300
+   ],
+   "dims_m": [
+    60,
+    40,
+    40
+   ],
+   "bearing_deg": 0,
+   "type": "plant",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_POINT_LUMEN",
+   "name": "Point Lumen lighthouse",
+   "district": "D29",
+   "pos_m": [
+    -1180,
+    -2950,
+    14
+   ],
+   "dims_m": [
+    10,
+    10,
+    32
+   ],
+   "bearing_deg": 0,
+   "type": "lighthouse",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_TILTED_CHURCH",
+   "name": "Tilted church",
+   "district": "D29",
+   "pos_m": [
+    -1550,
+    -1900,
+    1
+   ],
+   "dims_m": [
+    20,
+    36,
+    28
+   ],
+   "bearing_deg": 0,
+   "type": "church",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_LEVEE_BREACH",
+   "name": "Levee breach",
+   "district": "D29",
+   "pos_m": [
+    -1300,
+    -1650,
+    2
+   ],
+   "dims_m": [
+    60,
+    20,
+    4
+   ],
+   "bearing_deg": 30,
+   "type": "levee",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_SKELETON_TOWER",
+   "name": "Meridian skeleton tower",
+   "district": "D30",
+   "pos_m": [
+    750,
+    750,
+    36
+   ],
+   "dims_m": [
+    50,
+    50,
+    160
+   ],
+   "bearing_deg": 0,
+   "type": "unfinished tower",
+   "access_tier": "A",
+   "notes": "Open floor plates, stair core complete to floor 40, temporary hoist."
+  },
+  {
+   "id": "LM_TOWER_CRANES",
+   "name": "Tower cranes",
+   "district": "D30",
+   "pos_m": [
+    700,
+    800,
+    36
+   ],
+   "dims_m": [
+    70,
+    6,
+    190
+   ],
+   "bearing_deg": 45,
+   "type": "tower cranes",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_CRYSTAL_GROTTO",
+   "name": "Crystal grotto",
+   "district": "D31",
+   "pos_m": [
+    -2400,
+    2100,
+    140
+   ],
+   "dims_m": [
+    80,
+    60,
+    25
+   ],
+   "bearing_deg": 0,
+   "type": "cavern",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_OLD_MINE_ADIT",
+   "name": "Old mine adit",
+   "district": "D31",
+   "pos_m": [
+    -2750,
+    2450,
+    520
+   ],
+   "dims_m": [
+    4,
+    300,
+    3
+   ],
+   "bearing_deg": 120,
+   "type": "mine",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_HEIGHTS_FUNICULAR",
+   "name": "Heights funicular",
+   "district": "D32",
+   "pos_m": [
+    -800,
+    1300,
+    70
+   ],
+   "dims_m": [
+    4,
+    600,
+    0
+   ],
+   "bearing_deg": 330,
+   "type": "funicular",
+   "access_tier": "A",
+   "notes": "Two-car funicular from Northline Avenue (-750, 1050) to the hilltop (-1100, 1650)."
+  },
+  {
+   "id": "LM_HILLTOP_WATER_TOWER",
+   "name": "Hilltop water tower",
+   "district": "D32",
+   "pos_m": [
+    -1200,
+    1750,
+    165
+   ],
+   "dims_m": [
+    12,
+    12,
+    30
+   ],
+   "bearing_deg": 0,
+   "type": "water tower",
+   "access_tier": "C",
+   "notes": ""
+  },
+  {
+   "id": "LM_GALLERIA_VAULT",
+   "name": "Westgate Galleria",
+   "district": "D33",
+   "pos_m": [
+    -1650,
+    -350,
+    14
+   ],
+   "dims_m": [
+    360,
+    140,
+    36
+   ],
+   "bearing_deg": 90,
+   "type": "mall",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_STARLIGHT_THEATRE",
+   "name": "Starlight Theatre",
+   "district": "D34",
+   "pos_m": [
+    700,
+    -650,
+    14
+   ],
+   "dims_m": [
+    60,
+    80,
+    30
+   ],
+   "bearing_deg": 0,
+   "type": "theatre",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_PRISM_HOTEL",
+   "name": "Prism Hotel",
+   "district": "D34",
+   "pos_m": [
+    950,
+    -900,
+    14
+   ],
+   "dims_m": [
+    40,
+    40,
+    90
+   ],
+   "bearing_deg": 0,
+   "type": "hotel tower",
+   "access_tier": "B",
+   "notes": ""
+  },
+  {
+   "id": "LM_NE_STACK",
+   "name": "Northeast Stack",
+   "district": "D35",
+   "pos_m": [
+    1500,
+    800,
+    50
+   ],
+   "dims_m": [
+    600,
+    600,
+    32
+   ],
+   "bearing_deg": 0,
+   "type": "interchange",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_TRUCK_STOP",
+   "name": "Stack truck stop",
+   "district": "D35",
+   "pos_m": [
+    1750,
+    1050,
+    50
+   ],
+   "dims_m": [
+    80,
+    50,
+    8
+   ],
+   "bearing_deg": 0,
+   "type": "gas station",
+   "access_tier": "A",
+   "notes": ""
+  },
+  {
+   "id": "LM_ASTER_BAY_BRIDGE",
+   "name": "Aster Bay Bridge",
+   "district": "CONNECTOR",
+   "pos_m": [
+    25,
+    -2830,
+    62
+   ],
+   "dims_m": [
+    2035,
+    32,
+    160
+   ],
+   "bearing_deg": 93,
+   "type": "suspension bridge",
+   "access_tier": "A",
+   "notes": "Main span 900 m between towers at x=-425 and x=475; deck 62 m above sea; tower tops 160 m."
+  },
+  {
+   "id": "LM_CORRAN_VIADUCT",
+   "name": "Corran Viaduct",
+   "district": "CONNECTOR",
+   "pos_m": [
+    -830,
+    1220,
+    75
+   ],
+   "dims_m": [
+    420,
+    14,
+    40
+   ],
+   "bearing_deg": 80,
+   "type": "rail viaduct",
+   "access_tier": "A",
+   "notes": ""
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "size": 513,
+ "spacing_m": 15.625,
+ "min_m": -40,
+ "max_m": 1255.8362023859195,
+ "row0": "north (y=+4000)",
+ "col0": "west (x=-4000)",
+ "encoding": "uint16 LE, z = min + v/65535*(max-min)"
+}

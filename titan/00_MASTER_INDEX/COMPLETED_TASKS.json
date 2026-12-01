@@ -1,0 +1,10 @@
+{"updated": "2026-12-01", "completed": [
+ {"id": "T-A01", "title": "Folder layout + shared memory files", "date": "2026-12-01", "evidence": "00_MASTER_INDEX/"},
+ {"id": "T-A02", "title": "Roblox large-world research", "date": "2026-12-01", "evidence": "01_RESEARCH/ROBLOX_LARGE_WORLD_CONSTRAINTS.md"},
+ {"id": "T-A03", "title": "BLACKLINE reuse audit", "date": "2026-12-01", "evidence": "01_RESEARCH/BLACKLINE_REUSE_AUDIT.md"},
+ {"id": "T-A04", "title": "Game world-design research", "date": "2026-12-01", "evidence": "03_GAME_ANALYSIS/GAME_WORLD_DESIGN_LESSONS.md"},
+ {"id": "T-A05", "title": "Blender pipeline + legal assets research, PoC export", "date": "2026-12-01", "evidence": "01_RESEARCH/BLENDER_PIPELINE_RESEARCH.md, 19_EXPORTS/poc/"},
+ {"id": "T-B01", "title": "Locked world layout + world data v1.0", "date": "2026-12-01", "evidence": "05_WORLD_DATA/, derived/validation_report.json"},
+ {"id": "T-B02", "title": "Code-drawn technical maps", "date": "2026-12-01", "evidence": "06_VISUAL_REFERENCES/**/TITAN_*_CODE_001.*"},
+ {"id": "T-B03", "title": "Higgsfield image set (32.50 credits)", "date": "2026-12-01", "evidence": "06_VISUAL_REFERENCES/IMAGE_MANIFEST.json"},
+ {"id": "T-B04", "title": "Specs + handoff + VD-01 spec", "date": "2026-12-01", "evidence": "04_, 12_, 14_, 15_, 16_, 18_"}]}

@@ -1,0 +1,113 @@
+{
+ "_meta": {
+  "file": "export_config.json",
+  "version": "1.0.0",
+  "date": "2026-12-01",
+  "canonical": true,
+  "source": "01_RESEARCH/BLENDER_PIPELINE_RESEARCH.md s.13-17 (Blender 5.2.0 LTS, glTF exporter 5.2.39), ROBLOX_LARGE_WORLD_CONSTRAINTS.md s.9-10, BLACKLINE_REUSE_AUDIT.md s.3"
+ },
+ "blender": {
+  "version": "5.2.0 LTS",
+  "exe": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
+  "headless": "blender --background --python-exit-code 1 --factory-startup --python <script.py> -- <args>",
+  "docs": "https://docs.blender.org/api/5.2/ (NOT /current, which is 5.3 and has renamed exporter options)",
+  "api_notes": [
+   "Build exporter kwargs by filtering against bpy.ops.export_scene.gltf.get_rna_type().properties.keys()",
+   "GN modifier inputs: mod.properties.inputs.<id>.value in 5.2 (not mod['Socket_2'])",
+   "Material.use_nodes deprecated since 5.0; legacy Action API and BGL removed"
+  ]
+ },
+ "units": {
+  "authoring": "metres (1 BU = 1 m), Z up, front faces -Y, origin bottom-centre",
+  "export_scale": 3.57,
+  "export_units": "studs (GLB coordinates already multiplied by 3.57)",
+  "how": "export script duplicates the object(s) into a temp scene, applies scale 3.57 (transform_apply), exports, discards; sources stay in metres"
+ },
+ "axes": {
+  "gltf": "export_yup=True (glTF convention)",
+  "roblox_import_mapping": "Blender (x,y,z) -> Roblox (-x, z, y) per docs/blackline/ASSET_CONTRACT.md:37 (180 deg about vertical vs the naive mapping)",
+  "fix": "The Luau placer multiplies each template pivot by CFrame.Angles(0, math.pi, 0) once (module-level constant IMPORT_TURN). Never fix by hand in Studio.",
+  "verify": "Studio test S01 imports the asymmetric probe TITAN_AxisProbe.glb (arrow pointing -Y with an 'N' notch) and records the result in 16_TESTING."
+ },
+ "gltf_options": {
+  "export_format": "GLB",
+  "use_selection": true,
+  "export_apply": true,
+  "export_yup": true,
+  "export_texcoords": true,
+  "export_normals": true,
+  "export_tangents": false,
+  "export_materials": "EXPORT",
+  "export_image_format": "AUTO",
+  "export_image_add_webp": false,
+  "export_draco_mesh_compression_enable": false,
+  "export_meshopt_compression_enable": false,
+  "export_extras": true,
+  "export_cameras": false,
+  "export_lights": false,
+  "export_animations": false,
+  "export_gpu_instances": false,
+  "export_gn_mesh": false,
+  "export_vertex_color": "NONE",
+  "collision_proxy_materials": "PLACEHOLDER"
+ },
+ "granularity": {
+  "rule": "One GLB per kit module / unique asset; NEVER a whole chunk or district (breaks Roblox instancing, hits 20k cap).",
+  "placements": "Chunk exports are DATA: 05_WORLD_DATA/generated/placements_<chunk>.json rows {id, asset, pos_m, rot_deg, scale, flags} converted to Luau by tools; Studio clones uploaded templates.",
+  "unique_geometry": "Terrain tiles, bridges, landmark shells: one GLB per object, split under 20k tris per mesh, <= 2048 studs per axis, chunk-local origin."
+ },
+ "limits": {
+  "max_tris_per_mesh": 20000,
+  "max_part_size_studs": 2048,
+  "materials_per_mesh": 1,
+  "texture_px": {
+   "default": 512,
+   "large": 1024,
+   "small": 256,
+   "never": 4096
+  },
+  "image_formats": [
+   "png",
+   "jpg"
+  ],
+  "watertight": "no n-gons, no non-manifold edges (validated by 19_validate_world.py)"
+ },
+ "naming": {
+  "file": "<ASSET_ID>.glb e.g. AS_MASONRY_OLD_WALL_WINDOW_2M.glb",
+  "object": "<ASSET_ID without AS_>[_LOD1|_LOD2|_COL]",
+  "collection": "COL_<CHUNK or KIT>_<GROUP>",
+  "material": "M_<MATERIAL>",
+  "blend": "09_BLENDER_PROJECTS/chunks/CH_Ccc_Rrr.blend, 09_BLENDER_PROJECTS/kits/KIT_<FAMILY>.blend",
+  "roblox": "ServerStorage.TitanTemplates.<category>.<ASSET_ID> (Package), Workspace.TitanWorld.Chunks.CH_Ccc_Rrr.<entity id>"
+ },
+ "collision_export": {
+  "preferred": "proxy box dimensions as extras/JSON -> native anchored Parts in Studio",
+  "mesh_proxies": "<Object>_COL with PLACEHOLDER material, Box/Hull fidelity set by the placer"
+ },
+ "upload": {
+  "preferred": "Open Cloud asset upload (20 MB per file) once the Studio MCP folder permission is approved (main session)",
+  "fallback": "Studio 3D Importer in batches of <= 21 files (BLACKLINE practice; ~24-file stall reported in owner memory)",
+  "registry": "titan/07_ASSET_DATABASE/roblox_asset_ids.json (asset id -> rbxassetid, version) written after each upload"
+ },
+ "other_engines": {
+  "unreal_5": {
+   "format": "FBX or glTF per asset; or USD for chunks",
+   "scale": "cm: export metres x100 or set FBX unit scale",
+   "collision": "UCX_<name> proxies",
+   "streaming": "World Partition, HLOD from our LOD2 + chunk grid"
+  },
+  "unity": {
+   "format": "FBX/glTF (glTFast)",
+   "scale": "metres 1:1",
+   "collision": "MeshCollider proxies / primitive colliders",
+   "streaming": "Addressables + additive scenes per chunk"
+  },
+  "godot": {
+   "format": "glTF 2.0 native",
+   "scale": "metres 1:1",
+   "collision": "-col/-colonly suffixes on import",
+   "streaming": "per-chunk scenes loaded by a custom streamer"
+  },
+  "note": "Documented for future portability only (DECISIONS D-008). Blender sources in metres make these exports scale 1:1 except Unreal."
+ }
+}

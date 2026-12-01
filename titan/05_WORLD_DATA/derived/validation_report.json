@@ -1,0 +1,86 @@
+{
+ "generated": "2026-12-01 14:24",
+ "runtime_s": 115.0,
+ "heightmap_range_m": [
+  -40,
+  1255.8
+ ],
+ "checks": [
+  {
+   "check": "surface districts do not overlap",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "35 districts with unique ids",
+   "result": "PASS",
+   "detail": "35 districts"
+  },
+  {
+   "check": "landmarks lie inside their district",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "landmark ids unique",
+   "result": "PASS",
+   "detail": "79 landmarks"
+  },
+  {
+   "check": "at least 30 major points of interest",
+   "result": "PASS",
+   "detail": "79"
+  },
+  {
+   "check": "district landmark references resolve",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "land landmarks are not in the sea",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "roads inside world bounds",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "metro stations lie under their host district",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "metro stations sit on their line polylines",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "urban district centres on land below 200 m",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "dam abutments above reservoir surface (285 m)",
+   "result": "PASS",
+   "detail": "west 317.5, east 319.6"
+  },
+  {
+   "check": "connector zones listed (no unexplained empty land)",
+   "result": "PASS",
+   "detail": "10 zones, 10.30 km2"
+  },
+  {
+   "check": "256 chunks derived",
+   "result": "PASS",
+   "detail": "{\"T0_wild\": 85, \"T1_rural\": 31, \"T3_industrial\": 47, \"T2_suburban\": 45, \"T4_urban\": 33, \"T5_core\": 15}"
+  },
+  {
+   "check": "urban-core landmarks inside the 8,000-stud precision core",
+   "result": "PASS",
+   "detail": ""
+  }
+ ],
+ "summary": "15/15 PASS"
+}
