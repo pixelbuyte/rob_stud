@@ -75,7 +75,7 @@ After the first map is fun, add blaster skins, tracer colors, and victory animat
 
 ## Working notes for Claude (how this repo is laid out)
 
-- Rojo owns exactly three containers: `ReplicatedStorage.CrosswireShared` (`src/shared`), `ServerScriptService.CrosswireServer` (`src/server`), and `StarterPlayer.StarterPlayerScripts.CrosswireClient` (`src/client`). The map (`Workspace.FloodlineStation`), lighting, and imported kit meshes (`ServerStorage.CrosswireKit`) are Studio-owned and survive a sync.
+- Rojo owns four containers: `ReplicatedStorage.CrosswireShared` (`src/shared`), `ReplicatedFirst.BlacklineFirst` (`src/first`: landscape lock + loading screen), `ServerScriptService.CrosswireServer` (`src/server`), and `StarterPlayer.StarterPlayerScripts.CrosswireClient` (`src/client`). The map (`Workspace.FloodlineStation`), lighting, and imported kit meshes (`ServerStorage.CrosswireKit`) are Studio-owned and survive a sync.
 - One server Script (`src/server/init.server.luau`) and one LocalScript (`src/client/init.client.luau`); everything else is a ModuleScript with a two-phase `init()` / `start()` lifecycle.
 - All tuning numbers live in `src/shared/Config.luau`. Replicated match, Core, and switch state live as attributes on `ReplicatedStorage.CrosswireState` (see `src/shared/State.luau`). Remotes are declared once in `src/shared/Net.luau`.
 - Graybox generator: `src/server/Map/FloodlineGraybox.luau`. The server builds it at runtime when `Workspace.FloodlineStation` is missing. Bake it into a place from the command bar with `require(game.ServerScriptService.CrosswireServer.Map.FloodlineGraybox).build(workspace, { replace = true })`.

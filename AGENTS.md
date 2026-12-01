@@ -12,6 +12,7 @@ BLACKLINE is the competitive Roblox FPS this repository is turning into. The ful
 | Weapons (firearms) | "BLACKLINE · Guns" | `blackline/blender/weapons/`, `blackline/assets/weapons/` | `src/`, Studio, git |
 | Gear (melee + gadgets) | "BLACKLINE · Melee + gadgets" | `blackline/blender/gear/`, `blackline/assets/melee/`, `blackline/assets/gadgets/` | `src/`, Studio, git |
 | Destruction kit (Blender) | "BLACKLINE · Destruction kit" | `blackline/blender/destruction/`, `blackline/assets/destruction/`, `blackline/blender/vfx/`, `blackline/assets/vfx/`, `blackline/blender/hq/`, `blackline/assets/hq/` | `src/`, Studio, git |
+| Titan open world (research, world data, images) | "Project Titan" and its sub-sessions | `titan/` | `src/`, other lane folders, Studio, git |
 | Animation (Blender) | "BLACKLINE · Guns" (for now) | `blackline/blender/anim/`, `blackline/assets/anim/` (main wrote `r15_dims.json` there from Studio) | `src/`, Studio, git |
 | Environment services (Luau) | "BLACKLINE · Environment services (Luau)" | `src/server/Environment/`, `src/client/Environment/`, `src/shared/Environment/` | blackline asset folders (read only), other `src/` files, Studio, git |
 
