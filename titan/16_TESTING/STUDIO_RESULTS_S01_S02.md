@@ -37,3 +37,21 @@ settling for 2 s.
 - **Not covered:** moving-camera smoothness while scoped (ADS sway, fast turns) and physics contact jitter on
   moving assemblies (vehicles, trains) far from origin. Test those when vehicles exist. D-009's fallback
   (origin shifting) isn't needed for standing combat at 8 x 8 km.
+
+## S01b: axis probe (TITAN_AxisProbe.glb, GemMap preset, Insert Using Scene Position), 2026-12-01
+**Result: matches the contract mapping (-x, z, y) exactly. The naive mapping is ruled out.**
+- Root imported as a Model named `TITAN_AxisProbe`, so `scene.name` = asset id works.
+- Each named part came in as its own child Model, with the names kept.
+
+| Part | Measured centre (studs) | Contract prediction | Naive prediction |
+|---|---|---|---|
+| PROBE_POST_PLUS_X (red) | X -6.43, Y 6.07, Z 0.00 | X -6.43 | X +6.43 |
+| PROBE_ARROW_MINUS_Y (blue) | centre Z -2.86, Z range -5.00..-0.71 (tip -5.00) | centre -2.86, tip -5.00 | tip +5.00 |
+| PROBE_NUB_PLUS_Y (green) | X +4.28, Z +4.28 | (+4.28, +4.28) | (-4.28, -4.28) |
+| PROBE_BASE | 14.28 x 0.71 x 7.14 at the origin | | |
+
+So Blender +X (east) lands at Roblox -X, and Blender -Y (front) lands at Roblox -Z, which is Roblox's
+forward (LookVector) direction. Model fronts therefore face Roblox forward with no extra turn. World data
+in Roblox coordinates (x*3.57, z*3.57, -y*3.57) and module meshes (-x, z, y) differ by a mirror in X.
+Account for this in the placement code: place module instances with a 180-degree yaw, or keep it in the
+exporter.

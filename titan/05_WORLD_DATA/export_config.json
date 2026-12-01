@@ -14,7 +14,8 @@
   "api_notes": [
    "Build exporter kwargs by filtering against bpy.ops.export_scene.gltf.get_rna_type().properties.keys()",
    "GN modifier inputs: mod.properties.inputs.<id>.value in 5.2 (not mod['Socket_2'])",
-   "Material.use_nodes deprecated since 5.0; legacy Action API and BGL removed"
+   "Material.use_nodes deprecated since 5.0; legacy Action API and BGL removed",
+   "Objects created with bpy.data + collection.objects.link are not in view_layer.objects until view_layer.update(); selection-based export otherwise writes an empty GLB (hit in poc_axis_probe_export.py)"
   ]
  },
  "units": {
@@ -42,14 +43,15 @@
   "export_image_add_webp": false,
   "export_draco_mesh_compression_enable": false,
   "export_meshopt_compression_enable": false,
-  "export_extras": true,
+  "export_extras": false,
   "export_cameras": false,
   "export_lights": false,
   "export_animations": false,
   "export_gpu_instances": false,
   "export_gn_mesh": false,
   "export_vertex_color": "NONE",
-  "collision_proxy_materials": "PLACEHOLDER"
+  "collision_proxy_materials": "PLACEHOLDER",
+  "scene_name": "<ASSET_ID> (bpy.context.scene.name)"
  },
  "granularity": {
   "rule": "One GLB per kit module / unique asset; NEVER a whole chunk or district (breaks Roblox instancing, hits 20k cap).",
@@ -109,5 +111,13 @@
    "streaming": "per-chunk scenes loaded by a custom streamer"
   },
   "note": "Documented for future portability only (DECISIONS D-008). Blender sources in metres make these exports scale 1:1 except Unreal."
+ },
+ "studio_findings_2026_12_01": {
+  "source": "16_TESTING/STUDIO_RESULTS_S01_S02.md",
+  "scale": "GLB values in studs import 1:1 (14.280 x 11.424 x 0.714 measured) - 3.57 studs/m confirmed",
+  "pivot": "bottom-centre preserved",
+  "gltf_extras": "LOST on import (only RBX_ReimportId attribute). Metadata comes from placement JSON or a post-import tagging script.",
+  "root_name": "Root Model takes the glTF scene name: set bpy.context.scene.name = <ASSET_ID> before export",
+  "orientation": "pending S01b with 19_EXPORTS/poc/TITAN_AxisProbe.glb"
  }
 }

@@ -21,5 +21,9 @@ The main BLACKLINE session commits and runs Studio.
 
 **Images:** Higgsfield, hard cap 50 credits for the set; spent 32.50 (see `06_VISUAL_REFERENCES/IMAGE_MANIFEST.json`).
 
+**Git (main session commits; `0c708d7` was the first):** large AI PNGs are gitignored and stay on disk; for each new
+large PNG also write a 2048 px JPG copy into a `_git/` subfolder next to it; small PNGs that must be tracked need a
+`!path` line in `.gitignore`. Tell the main session when a batch is ready to commit.
+
 **Regenerate derived files:** `py 05_WORLD_DATA/tools/derive_world.py` (~2 min), `py 05_WORLD_DATA/tools/draw_maps.py`,
 `py 05_WORLD_DATA/tools/label_satellite.py`, `py 05_WORLD_DATA/tools/gen_docs.py` (run from `05_WORLD_DATA/tools`).

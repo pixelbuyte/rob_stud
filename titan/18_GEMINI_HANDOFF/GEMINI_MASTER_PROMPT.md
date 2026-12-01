@@ -28,6 +28,9 @@ Do not claim to have read files you did not open.
   --python-exit-code 1 --python <script> -- <args>`. Cite Blender API 5.2 docs, not /current (5.3 renamed options).
 - **Roblox limits:** <= 20,000 tris per mesh, <= 2,048 studs per part axis, 1 material per exported mesh, textures
   512 default / 1024 max, PNG/JPG, one GLB per unique asset (never a whole chunk), placements as JSON data.
+- **Studio-verified export rules (D-016):** GLB coordinates in studs import 1:1; set `bpy.context.scene.name =
+  <ASSET_ID>` before export (it becomes the Roblox root name); glTF extras are dropped, so all metadata goes in the
+  placement JSON; call `view_layer.update()` and assert the selection before a selection-based export (KI-011).
 - **Budgets:** per 125 m cell by tier in `lod_config.json`; hero building <= 60k tris, standard <= 25k, prop <= 2k.
 - **Content rules:** no traps, mobs, automated enemies; no copies of real landmarks, brands or existing game maps;
   no empty decorative shells within 60 m of streets (tier rules in `building_catalog.json`).

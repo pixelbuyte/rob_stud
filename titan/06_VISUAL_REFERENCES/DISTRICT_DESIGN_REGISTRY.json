@@ -1,6 +1,6 @@
 {
  "_meta": {
-  "generated": "2026-12-01 14:57",
+  "generated": "2026-12-01 15:16",
   "source": "district_manifest.json + derived stats + IMAGE_MANIFEST.json",
   "purpose": "One record per district: visual identity + where its references live (owner directive 3 s.21)"
  },

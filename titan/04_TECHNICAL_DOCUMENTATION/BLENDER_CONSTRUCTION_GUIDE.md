@@ -21,7 +21,11 @@ same scripts). Read `00_MASTER_INDEX/PROJECT_STATE.md` and `DECISIONS.md` first.
    copy, append a line to `17_DEVELOPMENT_LOGS/BUILD_LOG.md` (date, script, args, result, counts, tris), and update
    `00_MASTER_INDEX/PROJECT_STATE.md`.
 8. **Never claim** a render, export or test that did not run. Record failures honestly in `KNOWN_ISSUES.md`.
-9. **API version:** cite `https://docs.blender.org/api/5.2/`. Build glTF kwargs by filtering against
+9. **Studio-verified export rules (D-016, 2026-12-01):** studs-in-GLB import 1:1; `bpy.context.scene.name = <ASSET_ID>`
+   before export (becomes the Roblox root name); no glTF extras (dropped on import) - metadata lives in placement
+   JSON; after creating objects through `bpy.data`, call `view_layer.update()` and assert the selection count before a
+   `use_selection=True` export, or the GLB is silently empty (KI-011).
+10. **API version:** cite `https://docs.blender.org/api/5.2/`. Build glTF kwargs by filtering against
    `bpy.ops.export_scene.gltf.get_rna_type().properties.keys()` (5.3 renamed options). GN modifier inputs in 5.2:
    `mod.properties.inputs.<id>.value`.
 

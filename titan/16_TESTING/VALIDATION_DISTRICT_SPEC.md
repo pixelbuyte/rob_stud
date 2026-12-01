@@ -64,6 +64,9 @@ dims + LOD1/2; 11. validate (`19_validate_world.py`); 12. export GLBs + `placeme
 | Id | Test | Pass |
 |---|---|---|
 | S01 | Import `19_EXPORTS/poc/TITAN_Wall_4x3p2_Door.glb` + an asymmetric axis probe | wall = 14.28 x 11.42 x 0.71 studs; door opening 3.57 x 7.85 studs; orientation matches IMPORT_TURN rule; record the importer metre factor (resolves KI-002) |
+| S01 result | **Done 2026-12-01** (`STUDIO_RESULTS_S01_S02.md`): size PASS 1:1, pivot bottom-centre, extras lost, root = scene name; orientation undetermined | — |
+| S01b | Import `19_EXPORTS/poc/TITAN_AxisProbe.glb` (GemMap preset) | report red post / blue arrow tip / green nub positions vs the predictions in `08_BLENDER_SCRIPTS/poc/poc_axis_probe_export.py` |
+| S02 result | **PASS 2026-12-01**: zero drift standing/aiming at 540 / 8,003 / 14,262 / 19,726 studs; scoped fast turns + vehicles deferred | — |
 | S02 | Precision probes: R15 + BLACKLINE rifle scope + wall kit at PROBE_0/8K/EDGE/CORNER (536 / 8,000 / 14,244 / 19,690 studs) | no visible jitter scoped at 8,000; document behaviour at edge/corner (decides D-009 fallback) |
 | S03 | Terrain size: fill one 2,048-stud square with Expanded Terrain at VD-01 relief | place-file delta and memory recorded; extrapolate x196 vs 100 MB |
 | S04 | Terrain vs MeshPart ground A/B on VD-01 | memory, draw calls, frame time on low-end Android + iPhone |

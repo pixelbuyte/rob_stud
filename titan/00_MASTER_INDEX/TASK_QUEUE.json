@@ -1,15 +1,105 @@
-{"updated": "2026-12-01", "tasks": [
- {"id": "T-S01", "title": "Studio import test of PoC wall + asymmetric axis probe", "owner": "main session", "milestone": "C", "status": "todo", "ref": "16_TESTING/VALIDATION_DISTRICT_SPEC.md S01"},
- {"id": "T-S02", "title": "Precision probes at 536 / 8000 / 14244 / 19690 studs, scoped", "owner": "main session", "milestone": "C", "status": "todo", "ref": "S02"},
- {"id": "T-C01", "title": "Write + run 00_initialize_project.py and 01_validate_environment.py", "owner": "builder", "milestone": "C", "status": "todo"},
- {"id": "T-C02", "title": "Asymmetric axis probe GLB for S01", "owner": "builder", "milestone": "C", "status": "todo"},
- {"id": "T-C03", "title": "KIT_MASONRY_OLD (9 modules + floors/roofs), validated + exported", "owner": "builder", "milestone": "C", "status": "todo"},
- {"id": "T-C04", "title": "VD-01 terrain, river, quays, streets (CH_C06_R08 / CH_C06_R09)", "owner": "builder", "milestone": "C", "status": "todo"},
- {"id": "T-C05", "title": "VD-01 buildings VD_B01-B22 + Clock Hall + bridge + market", "owner": "builder", "milestone": "C", "status": "todo"},
- {"id": "T-C06", "title": "VD-01 tier-A interiors, station, sewer, interaction prep", "owner": "builder", "milestone": "C", "status": "todo"},
- {"id": "T-C07", "title": "VD-01 collision, LOD, validation, export, renders, submission", "owner": "builder", "milestone": "C", "status": "todo"},
- {"id": "T-S03-S13", "title": "Studio tests S03-S13 on VD-01", "owner": "main session", "milestone": "C", "status": "todo"},
- {"id": "T-R01", "title": "Converter spec: world JSON -> Luau TitanShared modules", "owner": "titan + main", "milestone": "H", "status": "todo"},
- {"id": "T-IMG-01", "title": "Per-district visual packages from Blender renders (zero credits)", "owner": "builder", "milestone": "D-G", "status": "todo"},
- {"id": "T-IMG-02", "title": "VD-01 night/rain mood variants from renders (Higgsfield, <= 5 credits)", "owner": "titan", "milestone": "D", "status": "todo"},
- {"id": "T-RES-01", "title": "Re-fetch unverified game sources (KI-009); Expanded Terrain client status", "owner": "titan", "milestone": "A", "status": "todo"}]}
+{
+ "updated": "2026-12-01 (after S01/S02)",
+ "tasks": [
+  {
+   "id": "T-S01",
+   "title": "Studio import test of PoC wall + asymmetric axis probe (S01b: import 19_EXPORTS/poc/TITAN_AxisProbe.glb)",
+   "owner": "main session",
+   "milestone": "C",
+   "status": "partly done: scale/pivot/extras/name answered; orientation needs S01b",
+   "ref": "16_TESTING/VALIDATION_DISTRICT_SPEC.md S01"
+  },
+  {
+   "id": "T-S02",
+   "title": "Precision probes at 536 / 8000 / 14244 / 19690 studs, scoped",
+   "owner": "main session",
+   "milestone": "C",
+   "status": "done (PASS standing/aiming to 19,726 studs); moving-vehicle + scoped fast-turn checks deferred to vehicles",
+   "ref": "S02"
+  },
+  {
+   "id": "T-C01",
+   "title": "Write + run 00_initialize_project.py and 01_validate_environment.py",
+   "owner": "builder",
+   "milestone": "C",
+   "status": "todo"
+  },
+  {
+   "id": "T-C02",
+   "title": "Asymmetric axis probe GLB for S01",
+   "owner": "builder",
+   "milestone": "C",
+   "status": "done: 19_EXPORTS/poc/TITAN_AxisProbe.glb"
+  },
+  {
+   "id": "T-C03",
+   "title": "KIT_MASONRY_OLD (9 modules + floors/roofs), validated + exported",
+   "owner": "builder",
+   "milestone": "C",
+   "status": "todo"
+  },
+  {
+   "id": "T-C04",
+   "title": "VD-01 terrain, river, quays, streets (CH_C06_R08 / CH_C06_R09)",
+   "owner": "builder",
+   "milestone": "C",
+   "status": "todo"
+  },
+  {
+   "id": "T-C05",
+   "title": "VD-01 buildings VD_B01-B22 + Clock Hall + bridge + market",
+   "owner": "builder",
+   "milestone": "C",
+   "status": "todo"
+  },
+  {
+   "id": "T-C06",
+   "title": "VD-01 tier-A interiors, station, sewer, interaction prep",
+   "owner": "builder",
+   "milestone": "C",
+   "status": "todo"
+  },
+  {
+   "id": "T-C07",
+   "title": "VD-01 collision, LOD, validation, export, renders, submission",
+   "owner": "builder",
+   "milestone": "C",
+   "status": "todo"
+  },
+  {
+   "id": "T-S03-S13",
+   "title": "Studio tests S03-S13 on VD-01",
+   "owner": "main session",
+   "milestone": "C",
+   "status": "todo"
+  },
+  {
+   "id": "T-R01",
+   "title": "Converter spec: world JSON -> Luau TitanShared modules",
+   "owner": "titan + main",
+   "milestone": "H",
+   "status": "todo"
+  },
+  {
+   "id": "T-IMG-01",
+   "title": "Per-district visual packages from Blender renders (zero credits)",
+   "owner": "builder",
+   "milestone": "D-G",
+   "status": "todo"
+  },
+  {
+   "id": "T-IMG-02",
+   "title": "VD-01 night/rain mood variants from renders (Higgsfield, <= 5 credits)",
+   "owner": "titan",
+   "milestone": "D",
+   "status": "todo"
+  },
+  {
+   "id": "T-RES-01",
+   "title": "Re-fetch unverified game sources (KI-009); Expanded Terrain client status",
+   "owner": "titan",
+   "milestone": "A",
+   "status": "todo"
+  }
+ ]
+}

@@ -116,6 +116,18 @@ Each decision: id, date, decision, reason, consequences, status. Never delete an
   (`TITAN_GAMEPLAY_CODE_001` map); the whole map is for free roam / exploration. Play areas can be separate reserved
   servers loading only their chunks.
 
+## D-016 (2026-12-01) Studio S01/S02 results applied (`16_TESTING/STUDIO_RESULTS_S01_S02.md`)
+- **Scale confirmed:** GLBs written in studs import 1:1 (PoC wall measured 14.280 x 11.424 x 0.714). D-001 stands;
+  KI-002 closed. Pivot (bottom-centre) preserved.
+- **Metadata never travels in glTF extras** (they are dropped; only `RBX_ReimportId` survives). All entity/asset
+  metadata comes from the placement JSON, applied by the Luau placer or a post-import tagging script.
+  `export_extras` is now False in `export_config.json`.
+- **Root naming:** the imported root Model takes the glTF scene name, so every export sets
+  `bpy.context.scene.name = <ASSET_ID>`.
+- **Precision:** standing and aiming showed zero drift out to 19,726 studs (map corner). D-009's scale fallback is not
+  needed for on-foot combat; re-test with scoped fast turns and moving vehicles once vehicles exist.
+- **Orientation:** still open (symmetric PoC). Asymmetric probe `19_EXPORTS/poc/TITAN_AxisProbe.glb` sent for S01b.
+
 ## D-015 (2026-12-01) Terrain: decide by measurement, MeshPart ground is the default for cities
 - Research s.3/s.10.7: voxel terrain over 64 km2 risks the 100 MB place cap (a ~7,000-stud island added ~20 MB in one
   report). Default plan until the VD-01 test: **urban ground = MeshPart road/pavement kit on a thin terrain base**;

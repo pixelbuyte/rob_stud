@@ -1,6 +1,6 @@
 # TITAN district breakdown (generated)
 
-Generated 2026-12-01 14:57 by `05_WORLD_DATA/tools/gen_docs.py` from `district_manifest.json`, `derived/district_stats.json`, `world_chunks.json`, `underground_network.json`, `transportation_network.json`. Do not edit by hand. Coordinates: metres (x east, y north, z up); studs = Roblox (X, Y, Z) with Z = -north.
+Generated 2026-12-01 15:16 by `05_WORLD_DATA/tools/gen_docs.py` from `district_manifest.json`, `derived/district_stats.json`, `world_chunks.json`, `underground_network.json`, `transportation_network.json`. Do not edit by hand. Coordinates: metres (x east, y north, z up); studs = Roblox (X, Y, Z) with Z = -north.
 
 ## D01 Central Metropolis  (D01_CENTRAL)
 

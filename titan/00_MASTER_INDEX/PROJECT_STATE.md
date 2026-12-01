@@ -28,7 +28,14 @@ in Blender beyond one proof-of-concept wall; nothing imported into Roblox.
 - `titan_lib/titan_world.py` + `derive_world.py` + `draw_maps.py` + `gen_docs.py` + `label_satellite.py`: ran on host
   Python 3.14 on 2026-12-01.
 - `08_BLENDER_SCRIPTS/poc/poc_modular_wall_export.py`: ran in Blender 5.2.0 LTS headless; output
-  `19_EXPORTS/poc/TITAN_Wall_4x3p2_Door.glb` (44 tris, 3,620 B, 0 non-manifold, 0 n-gons). Not yet imported to Studio.
+  `19_EXPORTS/poc/TITAN_Wall_4x3p2_Door.glb` (44 tris, 3,620 B, 0 non-manifold, 0 n-gons).
+- **Studio S01 (main session):** wall imported at 14.280 x 11.424 x 0.714 studs (1:1, 3.57 studs/m confirmed), pivot
+  bottom-centre; glTF extras dropped; root takes the glTF scene name. Orientation not determinable (symmetric).
+- **Studio S02 (main session):** zero drift standing/aiming at 540 / 8,003 / 14,262 / 19,726 studs. Report:
+  `16_TESTING/STUDIO_RESULTS_S01_S02.md`. Applied as D-016.
+- `08_BLENDER_SCRIPTS/poc/poc_axis_probe_export.py`: ran in Blender 5.2.0 LTS headless (after a selection fix, KI-011);
+  output `19_EXPORTS/poc/TITAN_AxisProbe.glb` (5,596 B, scene `TITAN_AxisProbe`, 4 named parts). Awaiting S01b import.
+- Repo: `titan/` committed by the main session in `0c708d7` (large AI PNGs gitignored; 2048 px JPG copies in `_git/`).
 
 ## Not done / unverified
 See `KNOWN_ISSUES.md` (KI-001..KI-008) and `TASK_QUEUE.json`.
