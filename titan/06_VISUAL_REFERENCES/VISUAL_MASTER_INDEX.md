@@ -1,6 +1,6 @@
 # VISUAL MASTER INDEX
 
-Generated 2026-12-01 15:16 by `05_WORLD_DATA/tools/gen_docs.py`. Higgsfield spend for this set: **32.5 credits** (cap 50; balance 225.22 -> 192.72).
+Generated 2026-12-01 15:21 by `05_WORLD_DATA/tools/gen_docs.py`. Higgsfield spend for this set: **32.5 credits** (cap 50; balance 225.22 -> 192.72).
 
 **Rule:** the world data and the code-drawn maps are authoritative. AI images show look and feel; where they disagree with the data, the data wins (review notes say where).
 

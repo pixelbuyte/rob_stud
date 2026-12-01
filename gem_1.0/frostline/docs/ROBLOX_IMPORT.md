@@ -56,5 +56,7 @@ walk up stairs, and take screenshots matching `renders/qc_eye.png`.
 
 ## Axis note
 
-Blender (x, y, z) Z-up → GLB/Roblox (x, z, −y). A Blender Z rotation of θ degrees equals a Roblox Y rotation of θ degrees
-(`CFrame.Angles(0, math.rad(θ), 0)`). Kit fronts face Blender −Y, which is Roblox **+Z**.
+Blender (x, y, z) Z-up → GLB (x, z, −y). Studio's importer (GemMap preset) then turns the scene 180°, so an imported mesh
+vertex lands at Roblox (−x, z, y) (confirmed with an axis probe on 2026-12-01; see `titan/16_TESTING/STUDIO_RESULTS_S01_S02.md`).
+A Blender Z rotation of θ degrees equals a Roblox Y rotation of θ degrees (`CFrame.Angles(0, math.rad(θ), 0)`). Kit fronts
+face Blender −Y, which after import is Roblox **−Z** (the LookVector direction).

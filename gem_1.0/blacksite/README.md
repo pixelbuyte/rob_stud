@@ -62,8 +62,10 @@ UVs and bounds against the layout):
 
 ## Kit conventions (Roblox contract)
 
-- **Units and axes.** 1 Blender unit = 1 stud and +Z is up. GLBs are written +Y up, so Blender (x, y, z) becomes
-  Roblox (x, z, -y). A Blender Z rotation of θ is `CFrame.Angles(0, math.rad(θ), 0)` in Roblox.
+- **Units and axes.** 1 Blender unit = 1 stud and +Z is up. GLBs are written +Y up, and Studio's importer (GemMap preset) turns the
+  scene 180°, so a mesh vertex at Blender (x, y, z) lands at Roblox (-x, z, y) (confirmed with an axis probe on 2026-12-01;
+  see `titan/16_TESTING/STUDIO_RESULTS_S01_S02.md`). World placements written as (x, z, -y) therefore need a 180° yaw on
+  each instance. A Blender Z rotation of θ is `CFrame.Angles(0, math.rad(θ), 0)` in Roblox.
 - **Origins.** The origin is at the bottom centre. Front/exterior is -Y. Some modules say otherwise in `docs/KIT.md`:
   - `eave`: roof pieces; z = 0 is the eave line, placed at z = 22.
   - `top`: slabs and hanging fixtures; z = 0 is the top or the hang point.

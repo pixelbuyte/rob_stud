@@ -12,7 +12,8 @@
   "to_roblox": "X = x*3.57; Y = z*3.57; Z = -y*3.57",
   "from_roblox": "x = X/3.57; y = -Z/3.57; z = Y/3.57",
   "blender": "1 BU = 1 m, X east, Y north, Z up (no conversion inside Blender)",
-  "gltf_export": "Exporter writes Y-up; the export script scales by 3.57 so GLB units are studs"
+  "gltf_export": "Exporter writes Y-up; the export script scales by 3.57 so GLB units are studs",
+  "orientation": "Assets are authored front -Y. facing_deg / bearing_deg = compass bearing (0 N, 90 E, clockwise) the front faces. Roblox yaw = -rad(facing_deg) applied to the imported template (import turn included; D-017, verified S01b)."
  },
  "survey_benchmarks": [
   {

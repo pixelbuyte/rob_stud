@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-01 15:16",
+ "generated": "2026-12-01 15:21",
  "root": "rob_stud/titan",
  "count": 195,
  "files": [
@@ -26,21 +26,21 @@
   },
   {
    "path": "00_MASTER_INDEX/DECISIONS.md",
-   "bytes": 11313,
+   "bytes": 12835,
    "ext": ".md",
    "generated": false,
    "ai_image": false
   },
   {
    "path": "00_MASTER_INDEX/FILE_MANIFEST.json",
-   "bytes": 24989,
+   "bytes": 33219,
    "ext": ".json",
    "generated": true,
    "ai_image": false
   },
   {
    "path": "00_MASTER_INDEX/KNOWN_ISSUES.md",
-   "bytes": 2446,
+   "bytes": 2325,
    "ext": ".md",
    "generated": false,
    "ai_image": false
@@ -54,7 +54,7 @@
   },
   {
    "path": "00_MASTER_INDEX/NEXT_ACTIONS.md",
-   "bytes": 1416,
+   "bytes": 1074,
    "ext": ".md",
    "generated": false,
    "ai_image": false
@@ -75,7 +75,7 @@
   },
   {
    "path": "00_MASTER_INDEX/PROJECT_STATE.md",
-   "bytes": 3471,
+   "bytes": 3798,
    "ext": ".md",
    "generated": false,
    "ai_image": false
@@ -96,7 +96,7 @@
   },
   {
    "path": "00_MASTER_INDEX/TASK_QUEUE.json",
-   "bytes": 2822,
+   "bytes": 2817,
    "ext": ".json",
    "generated": false,
    "ai_image": false
@@ -201,7 +201,7 @@
   },
   {
    "path": "04_TECHNICAL_DOCUMENTATION/ROBLOX_INTEGRATION_GUIDE.md",
-   "bytes": 7176,
+   "bytes": 7494,
    "ext": ".md",
    "generated": false,
    "ai_image": false
@@ -306,7 +306,7 @@
   },
   {
    "path": "05_WORLD_DATA/export_config.json",
-   "bytes": 6056,
+   "bytes": 6073,
    "ext": ".json",
    "generated": false,
    "ai_image": false
@@ -432,7 +432,7 @@
   },
   {
    "path": "05_WORLD_DATA/world_coordinates.json",
-   "bytes": 3198,
+   "bytes": 3441,
    "ext": ".json",
    "generated": false,
    "ai_image": false
@@ -1209,7 +1209,7 @@
   },
   {
    "path": "08_BLENDER_SCRIPTS/titan_lib/titan_world.py",
-   "bytes": 13839,
+   "bytes": 15434,
    "ext": ".py",
    "generated": false,
    "ai_image": false
@@ -1237,21 +1237,21 @@
   },
   {
    "path": "16_TESTING/STUDIO_RESULTS_S01_S02.md",
-   "bytes": 2815,
+   "bytes": 4015,
    "ext": ".md",
    "generated": false,
    "ai_image": false
   },
   {
    "path": "16_TESTING/VALIDATION_DISTRICT_SPEC.md",
-   "bytes": 6940,
+   "bytes": 7132,
    "ext": ".md",
    "generated": false,
    "ai_image": false
   },
   {
    "path": "17_DEVELOPMENT_LOGS/BUILD_LOG.md",
-   "bytes": 2184,
+   "bytes": 2592,
    "ext": ".md",
    "generated": false,
    "ai_image": false
@@ -1272,7 +1272,7 @@
   },
   {
    "path": "18_GEMINI_HANDOFF/GEMINI_MASTER_PROMPT.md",
-   "bytes": 4581,
+   "bytes": 4855,
    "ext": ".md",
    "generated": false,
    "ai_image": false

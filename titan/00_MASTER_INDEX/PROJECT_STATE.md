@@ -34,7 +34,10 @@ in Blender beyond one proof-of-concept wall; nothing imported into Roblox.
 - **Studio S02 (main session):** zero drift standing/aiming at 540 / 8,003 / 14,262 / 19,726 studs. Report:
   `16_TESTING/STUDIO_RESULTS_S01_S02.md`. Applied as D-016.
 - `08_BLENDER_SCRIPTS/poc/poc_axis_probe_export.py`: ran in Blender 5.2.0 LTS headless (after a selection fix, KI-011);
-  output `19_EXPORTS/poc/TITAN_AxisProbe.glb` (5,596 B, scene `TITAN_AxisProbe`, 4 named parts). Awaiting S01b import.
+  output `19_EXPORTS/poc/TITAN_AxisProbe.glb` (5,596 B, scene `TITAN_AxisProbe`, 4 named parts).
+- **Studio S01b (main session):** probe landed exactly per contract `(-x, z, y)`; root Model = scene name. Applied as
+  D-017; `titan_world.roblox_yaw()` / `roblox_pivot()` added and self-tested (max error 5.6e-16 over all facings).
+- Repo commits by the main session: `0c708d7` (first titan/ commit), `a26c4a0` (S01/S02 follow-ups + probe script).
 - Repo: `titan/` committed by the main session in `0c708d7` (large AI PNGs gitignored; 2048 px JPG copies in `_git/`).
 
 ## Not done / unverified

@@ -31,6 +31,9 @@ Do not claim to have read files you did not open.
 - **Studio-verified export rules (D-016):** GLB coordinates in studs import 1:1; set `bpy.context.scene.name =
   <ASSET_ID>` before export (it becomes the Roblox root name); glTF extras are dropped, so all metadata goes in the
   placement JSON; call `view_layer.update()` and assert the selection before a selection-based export (KI-011).
+- **Orientation (D-017, verified S01b):** never pre-rotate exports. Placement rows carry `facing_deg` (compass bearing
+  of the asset's -Y front); Roblox yaw = `titan_world.roblox_yaw(facing_deg)` = -rad(facing_deg), which already
+  includes the importer's 180-degree turn.
 - **Budgets:** per 125 m cell by tier in `lod_config.json`; hero building <= 60k tris, standard <= 25k, prop <= 2k.
 - **Content rules:** no traps, mobs, automated enemies; no copies of real landmarks, brands or existing game maps;
   no empty decorative shells within 60 m of streets (tier rules in `building_catalog.json`).

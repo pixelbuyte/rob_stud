@@ -128,6 +128,23 @@ Each decision: id, date, decision, reason, consequences, status. Never delete an
   needed for on-foot combat; re-test with scoped fast turns and moving vehicles once vehicles exist.
 - **Orientation:** still open (symmetric PoC). Asymmetric probe `19_EXPORTS/poc/TITAN_AxisProbe.glb` sent for S01b.
 
+## D-017 (2026-12-01) Orientation: the placer owns the import turn; one yaw rule
+- **Evidence (S01b, `16_TESTING/STUDIO_RESULTS_S01_S02.md`):** `TITAN_AxisProbe.glb` imported exactly per the
+  BLACKLINE contract `(-x, z, y)` (red post X -6.43, arrow tip Z -5.00, green nub +4.28/+4.28); root Model named
+  `TITAN_AxisProbe`, parts as named child Models. KI-001 closed.
+- **Relationship:** world data maps `(x, y, z) -> (x, z, -y)`, meshes import as `(-x, z, y)`. They differ by negating
+  X and Z = a **180-degree yaw** (a proper rotation, not a mirror: handedness and normals are unaffected).
+- **Decision: fix it in the placement code, not the exporter.** Assets stay authored to the BLACKLINE contract (front
+  -Y, bottom-centre, no pre-rotation), so TITAN exports and reused BLACKLINE kits (door_wood, crate_wood, ...)
+  behave identically.
+- **Rule:** every placement row carries `facing_deg` = compass bearing (0 north, 90 east, clockwise) the asset's
+  authored front (-Y) should face. The Luau placer sets
+  `pivot = CFrame.new(x*3.57, z*3.57, -y*3.57) * CFrame.Angles(0, -math.rad(facing_deg), 0)`.
+  The 180-degree import turn is already inside this formula (verified numerically for every 15 degrees; error < 1e-15).
+  Helper: `titan_world.roblox_yaw(facing_deg)` and `titan_world.roblox_pivot(x, y, z, facing_deg)`.
+- Landmark `bearing_deg` in `district_manifest.json` means the same thing (facing of the main front).
+- Supersedes the `IMPORT_TURN` constant suggested in D-011 / ROBLOX_INTEGRATION_GUIDE s.4.
+
 ## D-015 (2026-12-01) Terrain: decide by measurement, MeshPart ground is the default for cities
 - Research s.3/s.10.7: voxel terrain over 64 km2 risks the 100 MB place cap (a ~7,000-stud island added ~20 MB in one
   report). Default plan until the VD-01 test: **urban ground = MeshPart road/pavement kit on a thin terrain base**;

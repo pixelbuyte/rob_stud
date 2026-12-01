@@ -46,8 +46,11 @@ Every number marked [TI] is a research recommendation to confirm in the VD-01 te
 ## 4. Coordinates and import
 
 - World metres -> studs: `X = x*3.57, Y = z*3.57, Z = -y*3.57` (`titan_world.to_roblox`).
-- Importer turns geometry 180 degrees about the vertical (BLACKLINE contract `(-x, z, y)`). The placer applies
-  `IMPORT_TURN = CFrame.Angles(0, math.pi, 0)` once per template. **Verify with test S01 before mass placement.**
+- Meshes import per the BLACKLINE contract `(-x, z, y)` (verified S01b), i.e. a 180-degree yaw relative to the world
+  mapping. **Placer rule (D-017):** each placement row has `facing_deg` (compass bearing the asset's authored -Y front
+  faces); pivot = `CFrame.new(x*3.57, z*3.57, -y*3.57) * CFrame.Angles(0, -math.rad(facing_deg), 0)`. That formula
+  already contains the import turn; do not add another. Same rule for reused BLACKLINE kits.
+- Imported GLB root = the glTF scene name (= asset id); each mesh object arrives as a named child.
 - Chunk-local meshes: templates are placed by CFrame; never bake world positions into vertices (precision).
 - Upload: Open Cloud (preferred, needs the Studio MCP folder permission) or the 3D Importer in batches <= 21.
   Record every asset id in `titan/07_ASSET_DATABASE/roblox_asset_ids.json` (TITAN asks; main session writes or sends ids).

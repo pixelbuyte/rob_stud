@@ -27,8 +27,8 @@
  "axes": {
   "gltf": "export_yup=True (glTF convention)",
   "roblox_import_mapping": "Blender (x,y,z) -> Roblox (-x, z, y) per docs/blackline/ASSET_CONTRACT.md:37 (180 deg about vertical vs the naive mapping)",
-  "fix": "The Luau placer multiplies each template pivot by CFrame.Angles(0, math.pi, 0) once (module-level constant IMPORT_TURN). Never fix by hand in Studio.",
-  "verify": "Studio test S01 imports the asymmetric probe TITAN_AxisProbe.glb (arrow pointing -Y with an 'N' notch) and records the result in 16_TESTING."
+  "fix": "Placer rule (D-017): pivot = CFrame.new(x*3.57, z*3.57, -y*3.57) * CFrame.Angles(0, -math.rad(facing_deg), 0); the import turn is inside this formula. Exporter does NOT pre-rotate.",
+  "verify": "DONE S01b 2026-12-01: TITAN_AxisProbe.glb landed exactly per (-x, z, y)."
  },
  "gltf_options": {
   "export_format": "GLB",
@@ -55,7 +55,7 @@
  },
  "granularity": {
   "rule": "One GLB per kit module / unique asset; NEVER a whole chunk or district (breaks Roblox instancing, hits 20k cap).",
-  "placements": "Chunk exports are DATA: 05_WORLD_DATA/generated/placements_<chunk>.json rows {id, asset, pos_m, rot_deg, scale, flags} converted to Luau by tools; Studio clones uploaded templates.",
+  "placements": "Chunk exports are DATA: 05_WORLD_DATA/generated/placements_<chunk>.json rows {id, asset, pos_m:[x,y,z], facing_deg, scale, flags}; facing_deg = compass bearing of the asset's authored -Y front (D-017)",
   "unique_geometry": "Terrain tiles, bridges, landmark shells: one GLB per object, split under 20k tris per mesh, <= 2048 studs per axis, chunk-local origin."
  },
  "limits": {
@@ -118,6 +118,6 @@
   "pivot": "bottom-centre preserved",
   "gltf_extras": "LOST on import (only RBX_ReimportId attribute). Metadata comes from placement JSON or a post-import tagging script.",
   "root_name": "Root Model takes the glTF scene name: set bpy.context.scene.name = <ASSET_ID> before export",
-  "orientation": "pending S01b with 19_EXPORTS/poc/TITAN_AxisProbe.glb"
+  "orientation": "S01b: matches contract (-x, z, y); root Model = scene name; parts = named child Models"
  }
 }

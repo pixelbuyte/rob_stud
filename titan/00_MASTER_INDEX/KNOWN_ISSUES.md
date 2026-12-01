@@ -2,7 +2,7 @@
 
 | Id | Issue | Impact | How to resolve | Owner |
 |---|---|---|---|---|
-| KI-001 | Importer axis: BLACKLINE contract says Blender (x,y,z) -> Roblox (-x,z,y) (a 180 degree turn); gem docs say (x,z,-y). PoC wall was symmetric (S01 inconclusive). | Every placed asset could face backwards | **S01b:** import `19_EXPORTS/poc/TITAN_AxisProbe.glb`; predictions in the script header (red post X = -6.43 under the contract, +6.43 naive) | main session (Studio) |
+| KI-001 | **RESOLVED 2026-12-01 (S01b):** import follows the contract `(-x, z, y)`; the gem docs' `(x, z, -y)` is wrong for meshes. Placer rule `yaw = -rad(facing_deg)` (D-017) | — | gem READMEs should be corrected by the main session | main session (docs) |
 | KI-002 | **RESOLVED 2026-12-01 (S01):** studs-in-GLB import 1:1; 3.57 studs/m confirmed | — | D-016 | — |
 | KI-003 | **Mostly resolved (S02):** zero drift standing/aiming to 19,726 studs. Open: scoped fast turns and moving vehicles far from origin | Vehicles / ADS feel at the edges | Re-test when vehicles exist | main session |
 | KI-004 | Voxel terrain over 64 km2 may exceed the 100 MB place cap | Terrain approach | S03/S04 measurements (D-015) | main session |

@@ -6,7 +6,7 @@
    "title": "Studio import test of PoC wall + asymmetric axis probe (S01b: import 19_EXPORTS/poc/TITAN_AxisProbe.glb)",
    "owner": "main session",
    "milestone": "C",
-   "status": "partly done: scale/pivot/extras/name answered; orientation needs S01b",
+   "status": "done: S01 + S01b (orientation = contract (-x,z,y)); D-016, D-017",
    "ref": "16_TESTING/VALIDATION_DISTRICT_SPEC.md S01"
   },
   {

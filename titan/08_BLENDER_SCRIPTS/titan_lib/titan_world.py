@@ -49,6 +49,42 @@ def from_roblox(X: float, Y: float, Z: float) -> tuple[float, float, float]:
     return (X / STUDS_PER_M, -Z / STUDS_PER_M, Y / STUDS_PER_M)
 
 
+def roblox_yaw(facing_deg: float) -> float:
+    """Yaw (radians, about Roblox +Y) for an imported template whose authored front is Blender -Y, so that the
+    front faces compass bearing `facing_deg` (0 north, 90 east, clockwise). Includes the importer's 180-degree turn
+    (contract (-x, z, y), verified in Studio S01b). DECISIONS D-017."""
+    return -math.radians(facing_deg)
+
+
+def roblox_pivot(x: float, y: float, z: float, facing_deg: float) -> dict:
+    """Placement pivot as plain numbers for a Luau converter:
+    CFrame.new(pos[1], pos[2], pos[3]) * CFrame.Angles(0, yaw, 0)."""
+    return {"pos": list(to_roblox(x, y, z)), "yaw": roblox_yaw(facing_deg)}
+
+
+def _imported_local(p):
+    """Where a Blender-local point (studs) lands in the imported template's local frame: (-x, z, y)."""
+    return (-p[0], p[2], p[1])
+
+
+def _rot_y(v, t):
+    x, y, z = v
+    return (x * math.cos(t) + z * math.sin(t), y, -x * math.sin(t) + z * math.cos(t))
+
+
+def self_test_orientation() -> float:
+    """Max error of the yaw rule vs the world mapping for all facings (should be ~1e-15)."""
+    worst = 0.0
+    for facing in range(0, 360, 15):
+        r = math.radians(facing - 180)  # clockwise rotation from the authored pose (front = south)
+        for p in [(1, 0, 0), (0, -1, 0), (0, 0, 1), (0.3, -0.7, 0.2)]:
+            a = _rot_y(_imported_local(p), roblox_yaw(facing))
+            px, py = p[0] * math.cos(-r) - p[1] * math.sin(-r), p[0] * math.sin(-r) + p[1] * math.cos(-r)
+            b = (px, p[2], -py)
+            worst = max(worst, max(abs(i - j) for i, j in zip(a, b)))
+    return worst
+
+
 def chunk_of(x: float, y: float) -> tuple[int, int]:
     col = int(math.floor((x + HALF) / CHUNK))
     row = int(math.floor((HALF - y) / CHUNK))
