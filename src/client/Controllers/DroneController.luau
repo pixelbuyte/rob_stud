@@ -11,6 +11,8 @@
 --     writes Correct + CorrectSeq when it had to clamp, and the client snaps there. Prediction
 --     uses the radius and map bounds the server publishes on the drone, and the same sweep rule,
 --     so an honest pilot rarely gets corrected.
+--   * it fights: mouse 1 / pad R1 / the touch FIRE button shoots its gun (held = automatic);
+--     mouse 2 / F / pad L1 / the touch NADE button drops a grenade where it looks.
 -- EXIT (button, G, pad B), an empty battery, the drone being shot down, or the pilot dying all
 -- restore the on-foot camera and controls. Dying goes through the normal respawn.
 
@@ -27,6 +29,8 @@ local Gadgets = require(Shared.Weapons.Gadgets)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
 local EffectsController = require(script.Parent.EffectsController)
+local TeamUtil = require(Shared.Util.TeamUtil)
+local Sfx = require(script.Parent.Parent.Util.Sfx)
 
 local player = Players.LocalPlayer
 
@@ -180,6 +184,67 @@ end
 
 local exit: (reason: string) -> ()
 
+-- Drone weapons. The server owns ammo, timing and hits (GadgetSystem DroneFire); the pilot draws
+-- their own tracer straight away and everyone else gets it from the server.
+local gunClock = 0
+local grenadeClock = 0
+
+function DroneController.ammo(): (number, number)
+	local model = drone
+	if model == nil then
+		return 0, 0
+	end
+	local bullets = model:GetAttribute("Ammo")
+	local grenades = model:GetAttribute("Grenades")
+	return (if typeof(bullets) == "number" then bullets else 0), (if typeof(grenades) == "number" then grenades else 0)
+end
+
+local function aimRay(model: Model): (Vector3, Vector3)
+	local camera = workspace.CurrentCamera
+	local look = if camera then camera.CFrame.LookVector else model:GetPivot().LookVector
+	return position, look
+end
+
+local function fireGun(model: Model)
+	local bullets = DroneController.ammo()
+	if bullets <= 0 then
+		return
+	end
+	local origin, look = aimRay(model)
+	Net.event("DroneFire"):FireServer("gun", look)
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	local list: { Instance } = { model, EffectsController.folder() }
+	if player.Character then
+		table.insert(list, player.Character)
+	end
+	rayParams.FilterDescendantsInstances = list
+	local range = if def and def.gunRange then def.gunRange else 220
+	local result = workspace:Raycast(origin, look * range, rayParams)
+	local hitPos = if result then result.Position else origin + look * range
+	local color = TeamUtil.color(model:GetAttribute("Team") :: string?)
+	EffectsController.tracer(origin + look * 0.8 - Vector3.new(0, 0.25, 0), hitPos, color)
+	if result then
+		EffectsController.impact(hitPos, color)
+	end
+	Sfx.play("Fire", origin, 0.45)
+end
+
+local function fireGrenade()
+	local model = drone
+	if model == nil then
+		return
+	end
+	local _, grenades = DroneController.ammo()
+	local interval = if def and def.grenadeInterval then def.grenadeInterval else 1
+	if grenades <= 0 or os.clock() - grenadeClock < interval then
+		return
+	end
+	grenadeClock = os.clock()
+	local _, look = aimRay(model)
+	Net.event("DroneFire"):FireServer("grenade", look)
+end
+
 local function step(dt: number)
 	local model = drone
 	if model == nil then
@@ -271,6 +336,12 @@ local function step(dt: number)
 	model:PivotTo(pose)
 	camera.CFrame = pose * CFrame.new(eyeOffset) * CFrame.Angles(pitch, 0, 0)
 	camera.FieldOfView = Config.Controls.DroneFov
+
+	gunClock -= dt
+	if InputController.droneFiring() and gunClock <= 0 then
+		gunClock = 1 / (if def and def.gunRate then def.gunRate else 7)
+		fireGun(model)
+	end
 
 	sendClock += dt
 	if sendClock >= SEND_INTERVAL then
@@ -426,6 +497,7 @@ function DroneController.start()
 	InputController.DroneExitRequested:Connect(function()
 		exit("exit")
 	end)
+	InputController.DroneGrenadeRequested:Connect(fireGrenade)
 
 	-- Touch look: drags that start on the right of the screen and aren't on a button.
 	UserInputService.TouchStarted:Connect(function(input, processed)

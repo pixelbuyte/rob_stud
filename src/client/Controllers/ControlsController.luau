@@ -1663,10 +1663,20 @@ local function buildDrone(gui: ScreenGui)
 	refs.down = makeButton(cluster, "Down", D, Vector2.new(182, 158), { "down" }, "DOWN", false, function(input)
 		InputController.setTouchClimb(-1, input)
 	end)
-	refs.exit = makeButton(cluster, "Exit", C.ButtonSize, Vector2.new(92, 186), { "exit" }, "EXIT", false, function()
+	refs.droneFire = makeButton(cluster, "DroneFire", C.FireSize, Vector2.new(92, 110), { "fire" }, "FIRE", true, function(input)
+		InputController.setTouchDroneFire(input)
+	end)
+	refs.droneNade = makeButton(cluster, "DroneNade", D, Vector2.new(104, 204), { "grenade" }, "NADE", false, function()
+		InputController.DroneGrenadeRequested:Fire()
+	end)
+	refs.exit = makeButton(cluster, "Exit", C.ButtonSize, Vector2.new(24, 214), { "exit" }, "EXIT", false, function()
 		DroneController.exit()
 	end)
-	refs.droneHints = text(layer, "Hints", "WASD move    SPACE up    CTRL down    MOUSE look    G exit", UDim2.fromOffset(520, 16), UDim2.new(0.5, 0, 1, -22), Vector2.new(0.5, 1), WHITE, FONT)
+	-- Bullets and grenades left this flight.
+	refs.droneAmmo = text(header, "Ammo", "40  |  2", UDim2.fromOffset(80, 14), UDim2.new(1, -8, 0, 6), Vector2.new(1, 0), WHITE, FONT_HEAVY)
+	refs.droneAmmo.TextXAlignment = Enum.TextXAlignment.Right
+	refs.droneAmmo.ZIndex = 3
+	refs.droneHints = text(layer, "Hints", "WASD move    SPACE up    CTRL down    MOUSE look    LMB shoot    RMB/F grenade    G exit", UDim2.fromOffset(720, 16), UDim2.new(0.5, 0, 1, -22), Vector2.new(0.5, 1), WHITE, FONT)
 end
 
 -- Rebuilds the desktop hint lines from the equipped gadgets (Equipped_Gadget1/2).
@@ -1683,7 +1693,7 @@ local function refreshHints()
 	refs.hints.Text = hint
 	local droneSlot = Gadgets.slotOf(player, "recon_drone")
 	local exitKey = if droneSlot then Gadgets.SlotKeys[droneSlot].label else "G"
-	refs.droneHints.Text = "WASD move    SPACE up    CTRL down    MOUSE look    " .. exitKey .. " exit"
+	refs.droneHints.Text = "WASD move    SPACE up    CTRL down    MOUSE look    LMB shoot    RMB/F grenade    " .. exitKey .. " exit"
 end
 
 -- Per frame: quickbar, ammo, power -----------------------------------------------------------------
@@ -1972,6 +1982,9 @@ local function update()
 		refs.batteryFill.BackgroundColor3 = if battery <= 0.25 then RED else ORANGE
 		refs.batteryText.Text = string.format("%d%%", math.floor(battery * 100 + 0.5))
 		refs.recDot.BackgroundTransparency = if os.clock() % 1 < 0.6 then 0 else 0.8
+		local bullets, grenades = DroneController.ammo()
+		refs.droneAmmo.Text = string.format("%d  |  %d", bullets, grenades)
+		refs.droneAmmo.TextColor3 = if bullets <= 0 then RED else WHITE
 	end
 
 	if touch then
@@ -2008,6 +2021,12 @@ local function update()
 		local meleeEntry = entries.Melee
 		melee.root.Visible = matchOnly
 		melee.available = alive and matchOnly and meleeEntry ~= nil and meleeEntry.id ~= nil
+		local droneBullets, droneGrenades = DroneController.ammo()
+		local droneFire: Button = refs.droneFire
+		droneFire.available = droneBullets > 0
+		droneFire.active = InputController.droneFiring()
+		local droneNade: Button = refs.droneNade
+		droneNade.available = droneGrenades > 0
 		refs.up.active = InputController.droneVertical() > 0
 		refs.down.active = InputController.droneVertical() < 0
 	end

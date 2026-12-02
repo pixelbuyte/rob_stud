@@ -45,6 +45,7 @@ InputController.PowerRequested = Signal.new() -- () key E, pad D-pad down, the t
 InputController.InspectRequested = Signal.new()
 InputController.GadgetRequested = Signal.new() -- (gadgetId: string)
 InputController.DroneExitRequested = Signal.new()
+InputController.DroneGrenadeRequested = Signal.new() -- mouse 2 / F / pad L1 / touch GRENADE while piloting
 InputController.ModeChanged = Signal.new() -- (mode: Mode)
 
 local player = Players.LocalPlayer
@@ -77,6 +78,9 @@ local keyUp = false
 local keyDown = false
 local padUp = false
 local padDown = false
+local mouseDroneFire = false
+local padDroneFire = false
+local touchDroneFire: InputObject? = nil
 local touchUp: InputObject? = nil
 local touchDown: InputObject? = nil
 
@@ -219,9 +223,26 @@ function InputController.clear()
 	keyDown = false
 	padUp = false
 	padDown = false
+	mouseDroneFire = false
+	padDroneFire = false
+	touchDroneFire = nil
 	touchUp = nil
 	touchDown = nil
 	refreshAim()
+end
+
+-- True while the pilot holds the drone gun's trigger (mouse 1, pad R1, the touch FIRE button).
+function InputController.droneFiring(): boolean
+	if mode ~= "Drone" then
+		return false
+	end
+	return mouseDroneFire or padDroneFire or live(touchDroneFire)
+end
+
+function InputController.setTouchDroneFire(input: InputObject?)
+	if mode == "Drone" then
+		touchDroneFire = input
+	end
 end
 
 function InputController.setMode(newMode: Mode)
@@ -424,6 +445,18 @@ local function droneBegan(input: InputObject, processed: boolean)
 	if processed then
 		return -- chat, the Roblox menu or a selected GUI already took it
 	end
+	local kind = input.UserInputType
+	if kind == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.ButtonR1 then
+		if kind == Enum.UserInputType.MouseButton1 then
+			mouseDroneFire = true
+		else
+			padDroneFire = true
+		end
+		return
+	elseif kind == Enum.UserInputType.MouseButton2 or key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonL1 then
+		InputController.DroneGrenadeRequested:Fire()
+		return
+	end
 	if key == Enum.KeyCode.Space then
 		keyUp = true
 	elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.C then
@@ -543,8 +576,12 @@ function InputController.init()
 	UserInputService.InputEnded:Connect(function(input)
 		local kind = input.UserInputType
 		local key = input.KeyCode
+		if key == Enum.KeyCode.ButtonR1 then
+			padDroneFire = false
+		end
 		if kind == Enum.UserInputType.MouseButton1 then
 			mouseFire = false
+			mouseDroneFire = false
 		elseif kind == Enum.UserInputType.MouseButton2 then
 			mouseAim = false
 			refreshAim()
@@ -565,6 +602,9 @@ function InputController.init()
 	end)
 	UserInputService.TouchEnded:Connect(function(input)
 		touchFires[input] = nil
+		if input == touchDroneFire then
+			touchDroneFire = nil
+		end
 		if input == touchUp then
 			touchUp = nil
 		end

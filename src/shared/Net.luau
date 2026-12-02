@@ -17,6 +17,7 @@
 --   VoteCast(arenaId: string)   [post-match map vote; one live vote per player, changeable]
 --   LoadoutSelect(slot: "Primary" | "Secondary" | "Melee", weaponId: string)
 --   GadgetUse(gadgetId: string, look: Vector3)   [using the drone again while it flies recalls it]
+--   DroneFire(kind: "gun" | "grenade", direction: Vector3)   [the pilot fires from their drone]
 --   DroneControl(position: Vector3, yaw: number, pitch: number)   [unreliable, ~20 Hz; the pilot's predicted pose]
 -- Server -> Client
 --   WeaponState({ equipped, ack, equipIn, armed, gadget, weapons = { [slot] = { id, ammo, reserve, reload } } })
@@ -38,6 +39,7 @@ export type EventName =
 	| "WeaponEquip"
 	| "WeaponState"
 	| "GadgetUse"
+	| "DroneFire"
 	| "VoteCast"
 	| "MeleeAbility"
 	| "PowerFx"
@@ -72,6 +74,7 @@ local EVENTS: { EventName } = {
 	"WeaponEquip",
 	"WeaponState",
 	"GadgetUse",
+	"DroneFire",
 	"VoteCast",
 	"MeleeAbility",
 	"PowerFx",

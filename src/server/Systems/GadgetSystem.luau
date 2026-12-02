@@ -9,6 +9,11 @@
 --     cone around where its camera looks, within scanRadius and in line of sight: a marked
 --     character gets SpottedUntil (server time) and SpottedTeam, and clients outline it for that
 --     team. Shots damage the drone through WeaponSystem's world-hit handlers.
+--     The pilot can also fight from it (DroneFire): a hitscan gun (gunRate, gunAmmo per flight) and
+--     grenades (grenades per flight) that fly on a ballistic arc and burst on impact or after
+--     grenadeFuse. Both start at the server's drone position; damage goes through
+--     WeaponSystem.damage (kill credit, friendly fire and confirms follow the gun rules), and the
+--     pilot takes half of their own grenade. Ammo / Grenades are published on the drone model.
 --   Breaching Charge: raycast from the head to a wall within placeRange, mounted by its Mount
 --     socket with its back to the wall. It arms for armSeconds, then breaches through the
 --     Environment hook (destructible walls, glass, doors). It does no player damage.
@@ -39,6 +44,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.CrosswireShared
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
@@ -101,6 +107,12 @@ type DroneState = {
 	boundsMax: Vector3,
 	controlCount: number,
 	controlWindow: number,
+	ammo: number, -- drone gun bullets left this flight
+	grenades: number, -- drone grenades left this flight
+	lastGun: number, -- os.clock() of the last accepted bullet
+	lastGrenade: number,
+	fireCount: number,
+	fireWindow: number,
 }
 local drones: { [Player]: DroneState } = {}
 
@@ -374,8 +386,16 @@ local function deployDrone(player: Player, character: Model, head: BasePart, def
 		boundsMax = boundsMax,
 		controlCount = 0,
 		controlWindow = os.clock(),
+		ammo = def.gunAmmo or 0,
+		grenades = def.grenades or 0,
+		lastGun = 0,
+		lastGrenade = 0,
+		fireCount = 0,
+		fireWindow = os.clock(),
 	}
 	drones[player] = state
+	model:SetAttribute("Ammo", state.ammo)
+	model:SetAttribute("Grenades", state.grenades)
 
 	-- Battery, health and scanning; the pose itself comes from the pilot (onDroneControl).
 	task.spawn(function()
@@ -1097,12 +1117,285 @@ local function droneHit(instance: Instance, amount: number): boolean
 	return true
 end
 
+-- Drone weapons ---------------------------------------------------------------------------------
+
+local GRENADE_SELF_SCALE = 0.5
+
+-- What a drone bullet or grenade can hit: everything except cosmetics, runtime objects, the pilot,
+-- the drone itself, teammates (unless friendly fire is on) and friendly drones.
+local function droneShotParams(player: Player, model: Model, team: string): RaycastParams
+	local exclude: { Instance } = { MapSystem.refs.cosmetic, MapSystem.runtime, model }
+	if player.Character then
+		table.insert(exclude, player.Character)
+	end
+	if not Config.Blaster.FriendlyFire then
+		for _, other in Players:GetPlayers() do
+			if other.Character and TeamUtil.teamOf(other) == team then
+				table.insert(exclude, other.Character)
+			end
+		end
+		for _, npcFolder in { MapSystem.dummies, MapSystem.bots } do
+			for _, npc in npcFolder:GetChildren() do
+				if npc:GetAttribute("CrosswireTeam") == team then
+					table.insert(exclude, npc)
+				end
+			end
+		end
+	end
+	for _, other in CollectionService:GetTagged(GadgetSystem.DRONE_TAG) do
+		if other:GetAttribute("Team") == team then
+			table.insert(exclude, other)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	params.IgnoreWater = true
+	return params
+end
+
+-- First hit along a ray, skipping the bodies of eliminated combatants.
+local function castLiving(origin: Vector3, path: Vector3, params: RaycastParams): RaycastResult?
+	for _ = 1, 4 do
+		local result = workspace:Raycast(origin, path, params)
+		if result == nil then
+			return nil
+		end
+		local model = TeamUtil.resolveCharacter(result.Instance)
+		local humanoid = if model then model:FindFirstChildOfClass("Humanoid") else nil
+		if model and humanoid and humanoid.Health <= 0 then
+			params:AddToFilter(model)
+		else
+			return result
+		end
+	end
+	return nil
+end
+
+local function droneGun(player: Player, state: DroneState, direction: Vector3, team: string)
+	local def = state.def
+	local t = os.clock()
+	if state.ammo <= 0 or t - state.lastGun < (1 / (def.gunRate or 7)) * 0.8 then
+		return
+	end
+	state.lastGun = t
+	state.ammo -= 1
+	state.model:SetAttribute("Ammo", state.ammo)
+	local origin = state.position
+	local range = def.gunRange or 220
+	local params = droneShotParams(player, state.model, team)
+	local result = castLiving(origin, direction * range, params)
+	local hitPos = if result then result.Position else origin + direction * range
+	if result then
+		local damage = def.gunDamage or 12
+		local character = TeamUtil.resolveCharacter(result.Instance)
+		if character then
+			if result.Instance.Name == "Head" then
+				damage *= def.gunHeadMultiplier or 1.5
+			end
+			WeaponSystem.damage(player, character, damage, "drone_gun", origin)
+		elseif droneHit(result.Instance, damage) or decoyHit(result.Instance) then
+			Net.event("HitConfirm"):FireClient(player, "Hit")
+		else
+			local hook = WeaponSystem.environmentHook()
+			if hook and result.Instance:IsA("BasePart") then
+				hook(result.Instance, damage, result.Position, result.Normal, player)
+			end
+		end
+	end
+	-- Everyone else sees the tracer; the pilot drew their own already.
+	local fx = Net.unreliable("ShotFx")
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			fx:FireClient(other, state.model, origin, hitPos, team, "drone_gun")
+		end
+	end
+end
+
+local function grenadeBurst(player: Player, state: DroneState, centre: Vector3, team: string)
+	local def = state.def
+	local radius = def.grenadeRadius or 11
+	local damage = def.grenadeDamage or 85
+	local minFalloff = def.grenadeMinFalloff or 0.25
+	local los = MapSystem.geometryParams()
+	los:AddToFilter(folder)
+	local function amountAt(point: Vector3): number?
+		local offset = point - centre
+		local distance = offset.Magnitude
+		if distance > radius then
+			return nil
+		end
+		if distance > 0.05 and workspace:Raycast(centre, offset, los) then
+			return nil -- behind cover
+		end
+		return damage * math.max(minFalloff, 1 - distance / radius)
+	end
+	local victims: { Model } = {}
+	for _, c in MapSystem.combatants() do
+		table.insert(victims, c.model)
+	end
+	for _, dummy in MapSystem.dummies:GetChildren() do
+		if dummy:IsA("Model") then
+			table.insert(victims, dummy)
+		end
+	end
+	for _, victim in victims do
+		local humanoid = victim:FindFirstChildOfClass("Humanoid")
+		local torso = victim:FindFirstChild("UpperTorso") or victim:FindFirstChild("Torso") or victim:FindFirstChild("HumanoidRootPart")
+		if humanoid and humanoid.Health > 0 and torso and torso:IsA("BasePart") then
+			local amount = amountAt(torso.Position)
+			if amount then
+				if victim == player.Character then
+					WeaponSystem.hazardDamage(victim, amount * GRENADE_SELF_SCALE, "drone_grenade", centre, player)
+				else
+					WeaponSystem.damage(player, victim, amount, "drone_grenade", centre)
+				end
+			end
+		end
+	end
+	-- Enemy drones in the blast.
+	for _, other in CollectionService:GetTagged(GadgetSystem.DRONE_TAG) do
+		if other:IsA("Model") and other ~= state.model and other:GetAttribute("Team") ~= team then
+			local amount = amountAt(other:GetPivot().Position)
+			local health = other:GetAttribute("Health")
+			if amount and typeof(health) == "number" then
+				other:SetAttribute("Health", health - amount)
+			end
+		end
+	end
+	-- Destructible walls, glass and doors.
+	local hook = WeaponSystem.environmentHook()
+	if hook then
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Exclude
+		overlap.FilterDescendantsInstances = { folder, MapSystem.refs.cosmetic, MapSystem.runtime }
+		for _, part in workspace:GetPartBoundsInRadius(centre, radius * 0.6, overlap) do
+			if TeamUtil.resolveCharacter(part) == nil then
+				local toPart = part.Position - centre
+				hook(part, def.grenadeBreach or 200, centre, if toPart.Magnitude > 0.05 then -toPart.Unit else Vector3.yAxis, player)
+			end
+		end
+	end
+	-- Visual and sound only: no pressure, no joints broken.
+	local blast = Instance.new("Explosion")
+	blast.BlastPressure = 0
+	blast.BlastRadius = radius
+	blast.DestroyJointRadiusPercent = 0
+	blast.ExplosionType = Enum.ExplosionType.NoCraters
+	blast.Position = centre
+	blast.Parent = folder
+end
+
+local function droneGrenade(player: Player, state: DroneState, direction: Vector3, team: string)
+	local def = state.def
+	local t = os.clock()
+	if state.grenades <= 0 or t - state.lastGrenade < (def.grenadeInterval or 1) * 0.9 then
+		return
+	end
+	state.lastGrenade = t
+	state.grenades -= 1
+	state.model:SetAttribute("Grenades", state.grenades)
+	local params = droneShotParams(player, state.model, team)
+	params:AddToFilter(folder)
+	local ball = Instance.new("Part")
+	ball.Name = "DroneGrenade"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.one * 0.7
+	ball.Material = Enum.Material.Neon
+	ball.Color = Color3.fromRGB(255, 122, 26)
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.CanTouch = false
+	ball.CastShadow = false
+	local position = state.position + direction * 1.2
+	local velocity = direction * (def.grenadeSpeed or 60)
+	ball.CFrame = CFrame.new(position)
+	ball.Parent = folder
+	local fuseAt = os.clock() + (def.grenadeFuse or 2.5)
+	local gravity = Vector3.new(0, -workspace.Gravity, 0)
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.Heartbeat:Connect(function(dt: number)
+		if ball.Parent == nil then
+			if connection then
+				connection:Disconnect()
+			end
+			return
+		end
+		local burstAt: Vector3? = nil
+		local step = velocity * dt + gravity * (0.5 * dt * dt)
+		local result = castLiving(position, step, params)
+		if result then
+			burstAt = result.Position + result.Normal * 0.3
+		else
+			position += step
+			velocity += gravity * dt
+			ball.CFrame = CFrame.new(position)
+			if os.clock() >= fuseAt or position.Y < -200 then
+				burstAt = position
+			end
+		end
+		if burstAt then
+			if connection then
+				connection:Disconnect()
+			end
+			ball:Destroy()
+			grenadeBurst(player, state, burstAt, team)
+		end
+	end)
+end
+
+local function onDroneFire(player: Player, kind: any, direction: any)
+	local state = drones[player]
+	if state == nil or state.model.Parent == nil then
+		return
+	end
+	local t = os.clock()
+	if t - state.fireWindow > 1 then
+		state.fireWindow = t
+		state.fireCount = 0
+	end
+	state.fireCount += 1
+	if state.fireCount > 20 then
+		return
+	end
+	if (kind ~= "gun" and kind ~= "grenade") or not Validate.finiteVector3(direction) then
+		return
+	end
+	local dir = direction :: Vector3
+	if dir.Magnitude < 0.5 or dir.Magnitude > 1.5 then
+		return
+	end
+	dir = dir.Unit
+	local health = state.model:GetAttribute("Health")
+	if (typeof(health) == "number" and health <= 0) or state.model:GetAttribute("Destroyed") then
+		return
+	end
+	if aliveCharacter(player) == nil or not inMatch(player) then
+		return
+	end
+	if not State.isCombatLive() and not RunService:IsStudio() then
+		return
+	end
+	local team = TeamUtil.teamOf(player)
+	if team == nil then
+		return
+	end
+	breakGhost(player)
+	if kind == "gun" then
+		droneGun(player, state, dir, team)
+	else
+		droneGrenade(player, state, dir, team)
+	end
+end
+
 function GadgetSystem.init()
 	folder = Instance.new("Folder")
 	folder.Name = "BlacklineGadgets"
 	folder.Parent = workspace
 	Net.event("GadgetUse").OnServerEvent:Connect(onUse)
 	Net.unreliable("DroneControl").OnServerEvent:Connect(onDroneControl)
+	Net.event("DroneFire").OnServerEvent:Connect(onDroneFire)
 	WeaponSystem.addWorldHandler(function(instance: Instance, amount: number): boolean
 		return droneHit(instance, amount)
 	end)

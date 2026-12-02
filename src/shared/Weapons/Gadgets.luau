@@ -35,6 +35,20 @@ export type Def = {
 	scanInterval: number?,
 	markSeconds: number?,
 	health: number?,
+	-- Drone weapons (the pilot fires from the drone; every number is per flight)
+	gunDamage: number?, -- per bullet (x gunHeadMultiplier on a head)
+	gunHeadMultiplier: number?,
+	gunRate: number?, -- bullets per second
+	gunRange: number?,
+	gunAmmo: number?, -- bullets per flight
+	grenades: number?, -- grenades per flight
+	grenadeInterval: number?, -- seconds between grenades
+	grenadeSpeed: number?, -- launch speed, studs per second
+	grenadeFuse: number?, -- seconds before it bursts in the air if it hits nothing
+	grenadeDamage: number?, -- at the centre; linear falloff to grenadeMinFalloff at the edge
+	grenadeRadius: number?,
+	grenadeMinFalloff: number?,
+	grenadeBreach: number?, -- damage to destructible walls, glass and doors in the radius
 	-- Breaching charge
 	placeRange: number?,
 	armSeconds: number?,
@@ -87,6 +101,19 @@ local defs: { [string]: Def } = {
 		scanInterval = 1.5,
 		markSeconds = 2.2,
 		health = 40,
+		gunDamage = 12,
+		gunHeadMultiplier = 1.5,
+		gunRate = 7,
+		gunRange = 220,
+		gunAmmo = 40,
+		grenades = 2,
+		grenadeInterval = 1.0,
+		grenadeSpeed = 60,
+		grenadeFuse = 2.5,
+		grenadeDamage = 85,
+		grenadeRadius = 11,
+		grenadeMinFalloff = 0.25,
+		grenadeBreach = 200,
 	},
 	breach_charge = {
 		id = "breach_charge",
