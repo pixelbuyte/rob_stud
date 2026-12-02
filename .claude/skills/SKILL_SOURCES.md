@@ -1,0 +1,69 @@
+# Installed skill packs (reviewed 2026-12-02 by the main session)
+
+- blender-skills (arjun988, MIT, v1.3.0 @904f095): 94 Blender skills + references/. See BLENDER_SKILLS_SOURCE.txt.
+- cc-blender-skill (RobLe3, MIT): 30 skills
+  - animation-quality-gate
+  - atlas-uv-fitting
+  - blender-animation
+  - blender-cameras
+  - blender-export
+  - blender-lighting
+  - blender-materials
+  - blender-modeling
+  - blender-pro-workflow
+  - blender-rendering
+  - blender-skill-harmonizer
+  - blender-uv-texturing
+  - closed-surface-uv-coverage
+  - contour-to-mesh
+  - fit-repair-optimizer
+  - landmark-fit-repair
+  - mascot-logo-reconstruction
+  - multiview-constraint-solver
+  - multiview-fit-loop
+  - orbital-hud-motion
+  - orthographic-registration
+  - quality-refinement-autoloop
+  - reference-analysis-validator
+  - reference-look-calibration
+  - reference-to-3d
+  - source-part-segmentation
+  - text-to-blender
+  - texture-driven-mesh-fitting
+  - texture-state-animation
+  - wireframe-to-3d
+- roblox-brain (TabooHarmony, MIT): 23 skills
+  - roblox-architecture
+  - roblox-data
+  - roblox-luau
+  - roblox-networking
+  - roblox-performance
+  - roblox-security
+  - roblox-analytics
+  - roblox-growth
+  - roblox-monetization
+  - roblox-animation-vfx
+  - roblox-audio
+  - roblox-building
+  - roblox-camera
+  - roblox-input
+  - roblox-npc-ai
+  - roblox-physics
+  - roblox-text
+  - roblox-ui
+  - roblox-cloud
+  - roblox-debugging
+  - roblox-publish-checklist
+  - roblox-studio-mcp
+  - roblox-tooling
+- awesome-gamedev-agent-skills Roblox set (gamedev-skills, Apache-2.0): 8 skills
+  - roblox-characters
+  - roblox-datastores
+  - gd-roblox-luau (was roblox-luau)
+  - gd-roblox-networking (was roblox-networking)
+  - gd-roblox-physics (was roblox-physics)
+  - roblox-simulator-economy
+  - roblox-studio-workflow
+  - gd-roblox-ui (was roblox-ui)
+
+Review: Markdown checked for prompt-injection text; bundled .py/.luau helpers checked for network, subprocess, file deletion, eval/exec (none found). Not installed: kevinbadi/blender-skills and brockmartin/roblox-game-skill (no license file). Renamed on clash with a prefix (ccb-, rb-, gd-) so every skill name is unique.
