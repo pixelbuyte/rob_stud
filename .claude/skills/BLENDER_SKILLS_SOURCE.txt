@@ -1,0 +1,2 @@
+Source: https://github.com/arjun988/blender-skills @ 904f095 (v1.3.0, MIT). Installed 2026-12-02 for BLACKLINE/Titan.
+Reviewed: Markdown only, no scripts or hooks. The repo .mcp.json (uvx blender-mcp) was NOT installed; use the Blender MCP already connected.

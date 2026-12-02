@@ -1,0 +1,284 @@
+{
+  "generatedAt": "2026-12-02T21:41:48.935Z",
+  "git": {
+    "commits": 26,
+    "head": "736272c",
+    "headSubject": "Recon Drone weapons: hitscan gun and grenades for the pilot",
+    "firstCommit": "2026-11-28",
+    "uncommittedFiles": 68
+  },
+  "code": {
+    "luauFiles": 140,
+    "luauLines": 52094,
+    "generatedRigDataFiles": 23
+  },
+  "content": {
+    "firearms": 9,
+    "melee": 7,
+    "categories": {
+      "Rifle": 3,
+      "Shotgun": 1,
+      "Marksman": 2,
+      "Sidearm": 3,
+      "Melee": 3
+    },
+    "gadgets": [
+      "recon_drone",
+      "breach_charge",
+      "decoy_projector",
+      "ghost_module",
+      "field_medkit"
+    ],
+    "meleePowers": [
+      "kinetic_pulse",
+      "glacial_slam",
+      "shadow_dash",
+      "magma_eruption"
+    ],
+    "arenas": [
+      "Floodline",
+      "Blacksite",
+      "Frostline",
+      "District09",
+      "CanalWard"
+    ]
+  },
+  "assets": {
+    "trackers": 45,
+    "averageCompletion": 76,
+    "byStep": {
+      "9/12": 42,
+      "10/12": 3
+    },
+    "list": [
+      {
+        "asset": "destruction/barrel_explosive",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/ceiling_lamp",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/crate_wood",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/desk_office",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/door_wood",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/fuse_box",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/gas_cylinder",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/jersey_barrier",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/light_switch",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/metal_shelving",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/office_chair",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/test_room_shell",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/wall_brick",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/wall_concrete",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/wall_plaster",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "destruction/window_glass",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "gadgets/breach_charge",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "gadgets/decoy_projector",
+        "done": 10,
+        "total": 12
+      },
+      {
+        "asset": "gadgets/field_medkit",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "gadgets/flashbang",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "gadgets/ghost_module",
+        "done": 10,
+        "total": 12
+      },
+      {
+        "asset": "gadgets/recon_drone",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "gadgets/smoke_grenade",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "hq/armory_rack",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "hq/command_table",
+        "done": 10,
+        "total": 12
+      },
+      {
+        "asset": "hq/credit_chip",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "hq/locker_bank",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "hq/supply_crate",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "hq/supply_kiosk",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "melee/crimson_fang",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "melee/frost_axe",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "melee/obsidian_blade",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "melee/phantom_karambit",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "melee/raven_blade",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "melee/shadow_tanto",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "melee/tactical_baton",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/ar47_vandal",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/dmr14_hunter",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/m45_enforcer",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/p9_sidekick",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/r90_striker",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/sg12_breaker",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/sr7_longshot",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/titan12",
+        "done": 9,
+        "total": 12
+      },
+      {
+        "asset": "weapons/vx9_specter",
+        "done": 9,
+        "total": 12
+      }
+    ]
+  },
+  "skills": {
+    "count": 94
+  }
+}

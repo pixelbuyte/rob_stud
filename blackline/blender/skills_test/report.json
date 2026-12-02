@@ -1,0 +1,75 @@
+{
+  "asset": "SM_Bike_H01",
+  "skills_used": [
+    "blender-director",
+    "vehicle-artist",
+    "hard-surface",
+    "materials",
+    "lookdev",
+    "qa-review"
+  ],
+  "engine": "BLENDER_EEVEE",
+  "triangles_total": 34752,
+  "triangle_budget": 60000,
+  "within_budget": true,
+  "objects": 46,
+  "lowest_point_z": 0.0,
+  "grounded": true,
+  "wheels_separate": true,
+  "materials": [
+    "M_Accent_Red",
+    "M_Armor_Gunmetal",
+    "M_Cable_Black",
+    "M_Cable_Red",
+    "M_Chrome",
+    "M_Frame_Dark",
+    "M_Light_Red",
+    "M_Light_Teal",
+    "M_Seat_Leather",
+    "M_Tyre_Rubber"
+  ],
+  "unapplied_scale": [
+    "SM_Bike_Wheel_F_Tyre",
+    "SM_Bike_Wheel_F_Rim",
+    "SM_Bike_Wheel_R_Tyre",
+    "SM_Bike_Wheel_R_Rim"
+  ],
+  "heaviest": [
+    {
+      "name": "SM_Greeble_Tooth_F",
+      "tris": 4320,
+      "material": "M_Chrome",
+      "scale_applied": true
+    },
+    {
+      "name": "SM_Greeble_Tooth_R",
+      "tris": 4320,
+      "material": "M_Chrome",
+      "scale_applied": true
+    },
+    {
+      "name": "SM_Bike_Wheel_F_Tyre",
+      "tris": 2048,
+      "material": "M_Tyre_Rubber",
+      "scale_applied": false
+    },
+    {
+      "name": "SM_Bike_Wheel_F_Rim",
+      "tris": 2048,
+      "material": "M_Frame_Dark",
+      "scale_applied": false
+    },
+    {
+      "name": "SM_Bike_Wheel_R_Tyre",
+      "tris": 2048,
+      "material": "M_Tyre_Rubber",
+      "scale_applied": false
+    },
+    {
+      "name": "SM_Bike_Wheel_R_Rim",
+      "tris": 2048,
+      "material": "M_Frame_Dark",
+      "scale_applied": false
+    }
+  ]
+}

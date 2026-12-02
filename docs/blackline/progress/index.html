@@ -1,0 +1,235 @@
+<title>BLACKLINE Build Status</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: briefing sheet — status header, area gauges, then done / left / how-built in a two-column grid that stacks on phones. Single dark look by choice (the game's own HUD palette). */
+:root {
+  --bg: #0d0f12;
+  --panel: #14181d;
+  --line: #262c34;
+  --fg: #e6e9ee;
+  --dim: #8b94a1;
+  --accent: #ff6a1a;      /* hazard orange, the drone FIRE button */
+  --teal: #2fc6b8;        /* team teal */
+  --good: #3ccf7a;
+  --warn: #f2b33d;
+  --bad: #ef5a5a;
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: 0.01em; }
+h2 { font-size: 1.25rem; text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 10px; }
+h2::before { content: ""; width: 10px; height: 10px; background: var(--accent); transform: rotate(45deg); flex: none; }
+p { margin: 0; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); }
+
+/* header */
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.head h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; margin-top: 6px; }
+.head p { color: var(--dim); max-width: 62ch; margin-top: 10px; }
+.dial { display: grid; place-items: center; width: 168px; aspect-ratio: 1; max-width: 100%; position: relative; }
+.dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.dial .num { position: absolute; text-align: center; }
+.dial .num b { font-family: var(--display); font-size: 2.6rem; display: block; line-height: 1; }
+.dial .num span { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* stat strip */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.stat { background: var(--panel); padding: 14px 16px; }
+.stat b { font-family: var(--display); font-size: 1.6rem; display: block; line-height: 1.1; }
+.stat span { font-size: 12.5px; color: var(--dim); }
+
+/* gauges */
+.gauges { display: grid; gap: 14px; }
+.g { display: grid; grid-template-columns: 210px minmax(0, 1fr) 52px; gap: 14px; align-items: center; }
+.g .name { font-weight: 600; }
+.g .why { grid-column: 2 / 4; font-size: 13px; color: var(--dim); margin-top: -8px; }
+.bar { height: 10px; background: #1d232a; position: relative; overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--c, var(--accent)); }
+.bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--bg) calc(10% - 1px) 10%); }
+.g .pct { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* panels */
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--line); padding: 20px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+ul.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.list li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; }
+ul.list li::before { content: ""; width: 8px; height: 8px; margin-top: 8px; background: var(--dot, var(--good)); }
+ul.left li { --dot: var(--warn); }
+ul.left li.big { --dot: var(--bad); }
+li b { font-weight: 600; }
+
+/* milestones table */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); background: var(--panel); }
+tr:last-child td { border-bottom: 0; }
+.pill { font-family: var(--mono); font-size: 11px; padding: 2px 8px; white-space: nowrap; border: 1px solid currentColor; }
+.p-done { color: var(--good); } .p-mostly { color: var(--teal); } .p-part { color: var(--warn); } .p-no { color: var(--bad); }
+
+/* pipeline */
+.pipe { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; counter-reset: s; }
+.step { background: var(--panel); border: 1px solid var(--line); padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.step h3 { font-size: 1rem; }
+.step h3::before { counter-increment: s; content: counter(s) " "; color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.step p { font-size: 13px; color: var(--dim); }
+code { font-family: var(--mono); font-size: 12.5px; background: #1d232a; padding: 1px 5px; word-break: break-word; }
+
+.note { border-left: 3px solid var(--teal); padding: 12px 16px; background: var(--panel); color: var(--dim); font-size: 14px; }
+footer { font-size: 12.5px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (max-width: 860px) {
+  .pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .head { grid-template-columns: 1fr; }
+  .dial { width: 140px; }
+  .cols { grid-template-columns: 1fr; }
+  .g { grid-template-columns: minmax(0, 1fr) 48px; }
+  .g .bar { grid-column: 1 / 3; grid-row: 2; }
+  .g .why { grid-column: 1 / 3; margin-top: -4px; }
+  .pipe { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar i { animation: fill 900ms cubic-bezier(.2,.7,.2,1) both; transform-origin: left; }
+  @keyframes fill { from { transform: scaleX(0.02); } to { transform: scaleX(1); } }
+}
+</style>
+
+<div class="wrap">
+
+  <header class="head">
+    <div>
+      <div class="eyebrow">Build status · 2 December 2026</div>
+      <h1>BLACKLINE</h1>
+      <p>A competitive Roblox FPS, rebuilt from the CROSSWIRE arena prototype starting 28 November 2026. The core match loop works and is live on Roblox. Most of the long-term systems in the brief (more modes, gunsmith, crafting, missions, seasons, Robux store) are not started yet.</p>
+    </div>
+    <div class="dial" aria-label="About 40 percent complete">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#1d232a" stroke-width="10"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#ff6a1a" stroke-width="10" stroke-dasharray="130.7 326.7"/>
+      </svg>
+      <div class="num"><b>~40%</b><span>of full brief</span></div>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="Key numbers">
+    <div class="stat"><b class="mono">9 / 24</b><span>firearms built</span></div>
+    <div class="stat"><b class="mono">7 + 4</b><span>melee weapons + melee powers</span></div>
+    <div class="stat"><b class="mono">5</b><span>playable gadgets</span></div>
+    <div class="stat"><b class="mono">5 + HQ</b><span>maps, plus the lobby</span></div>
+    <div class="stat"><b class="mono">~52k</b><span>lines of Luau in 140 files</span></div>
+    <div class="stat"><b class="mono">45</b><span>Blender assets with trackers</span></div>
+    <div class="stat"><b class="mono">26</b><span>commits in 5 days</span></div>
+  </section>
+
+  <section style="display:grid;gap:18px">
+    <h2>Progress by area</h2>
+    <div class="gauges">
+      <div class="g"><span class="name">Gameplay core</span><div class="bar"><i style="width:70%;--c:var(--good)"></i></div><span class="pct">70%</span>
+        <p class="why">Server-checked shooting, switching, health and medkit, bots, spawns and team deathmatch all work. Missing: slide, lag compensation, 8+ player test.</p></div>
+      <div class="g"><span class="name">Mobile &amp; UI</span><div class="bar"><i style="width:65%;--c:var(--good)"></i></div><span class="pct">65%</span>
+        <p class="why">Full menu flow, custom touch controls, landscape lock, loading screen. Missing: tutorial, social, gunsmith and crafting screens, real-phone test.</p></div>
+      <div class="g"><span class="name">Maps &amp; art</span><div class="bar"><i style="width:55%;--c:var(--teal)"></i></div><span class="pct">55%</span>
+        <p class="why">5 arenas and the HQ, 45 Blender assets, breakable walls and doors on 3 maps. Visual polish and the full interactive-object list still to do.</p></div>
+      <div class="g"><span class="name">Weapons</span><div class="bar"><i style="width:40%;--c:var(--teal)"></i></div><span class="pct">40%</span>
+        <p class="why">The weapon system is done; 9 of 24 guns exist. No attachments, gunsmith or weapon mastery. Sounds are placeholders.</p></div>
+      <div class="g"><span class="name">Progression &amp; economy</span><div class="bar"><i style="width:35%;--c:var(--warn)"></i></div><span class="pct">35%</span>
+        <p class="why">Levels 1–100, XP, Credits, daily streak, shop with cart, career and leaderboards. No crafting, missions, prestige, seasons or Robux items.</p></div>
+      <div class="g"><span class="name">Game modes</span><div class="bar"><i style="width:25%;--c:var(--warn)"></i></div><span class="pct">25%</span>
+        <p class="why">Team deathmatch and the Core capture mode. Free-for-all, Domination, Hardpoint and Gun Game not started.</p></div>
+      <div class="g"><span class="name">Polish, audio, animation</span><div class="bar"><i style="width:20%;--c:var(--bad)"></i></div><span class="pct">20%</span>
+        <p class="why">Procedural first-person and third-person weapon handling is good. No original audio, no hand-made animations, no graphics presets.</p></div>
+      <div class="g"><span class="name">Launch readiness</span><div class="bar"><i style="width:10%;--c:var(--bad)"></i></div><span class="pct">10%</span>
+        <p class="why">Published for testing. No load, exploit or save-data testing yet, no automated tests, no release checklist.</p></div>
+    </div>
+    <p class="note">The percentages are estimates against everything the BLACKLINE brief asks for, not against a first release. A smaller "launchable v1" (TDM + 3 maps + current guns + shop) is much closer than 40%.</p>
+  </section>
+
+  <section class="cols">
+    <div class="panel">
+      <h2>What's done</h2>
+      <ul class="list">
+        <li><span><b>Full player flow:</b> opening → HQ lobby → queue → map vote → briefing → match → results.</span></li>
+        <li><span><b>Weapons:</b> AR-47, R-90, SG-12, DMR-14, Titan-12, VX-9, SR-7, P-9, M-45, with first-person rig, recoil, reload, aim and inspect.</span></li>
+        <li><span><b>Melee:</b> 7 blades and batons, plus 4 melee powers (Kinetic Pulse, Glacial Slam, Shadow Dash, Magma Eruption).</span></li>
+        <li><span><b>Gadgets:</b> Recon Drone, Breaching Charge, Decoy Projector, Ghost Module, Field Medkit.</span></li>
+        <li><span><b>New today:</b> the Recon Drone can shoot (40 rounds) and drop grenades (2 per flight); enemies can still shoot it down.</span></li>
+        <li><span><b>Maps:</b> Blacksite, District 09, Frostline, Canal Ward, Floodline, plus the HQ.</span></li>
+        <li><span><b>Destruction:</b> breakable walls, glass, doors, explosive barrels and props, kept in sync for everyone.</span></li>
+        <li><span><b>Bots</b> fill empty team slots, with skill levels.</span></li>
+        <li><span><b>Progression:</b> levels, XP, Credits, daily streak, shop with cart, loadouts, career and leaderboards.</span></li>
+        <li><span><b>Phone controls:</b> joystick, FIRE pad, hex buttons, hotbar, landscape lock, loading screen.</span></li>
+        <li><span><b>Health:</b> regen after 5 s, Field Medkit.</span></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>What's left</h2>
+      <ul class="list left">
+        <li class="big"><span><b>15 more guns</b> (MK-16, MP-7, M96 Widow, HMG-60…) and the <b>gunsmith / attachments</b>.</span></li>
+        <li class="big"><span><b>Four more modes:</b> Free-for-all, Domination, Hardpoint, Gun Game.</span></li>
+        <li class="big"><span><b>Original audio and animations</b> (uploads are owner-only).</span></li>
+        <li><span><b>Meta systems:</b> missions, weapon mastery, prestige, crafting, seasons, ranked.</span></li>
+        <li><span><b>Store:</b> outfits, emotes, bundles, Robux items (product IDs are owner-only).</span></li>
+        <li><span><b>Social:</b> parties, invites, profiles, report and mute.</span></li>
+        <li><span><b>Settings:</b> graphics presets, key rebinding, colour-blind options, HUD editing.</span></li>
+        <li><span><b>Tests:</b> 8+ players, save data across rejoin, real phone, controller menus.</span></li>
+        <li><span><b>Release prep:</b> tutorial, profiling, exploit checks, checklist, updated docs.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:18px">
+    <h2>Milestones</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Milestone</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>M1 · Playable multiplayer TDM with real weapons</td><td><span class="pill p-done">Done</span></td><td>Two-player test passed; first public build on 29 Nov.</td></tr>
+          <tr><td>M2 · Interactive test room and destruction</td><td><span class="pill p-mostly">Mostly done</span></td><td>Self-test 23/23; on 3 maps. Two-client prompt and late-join test still open.</td></tr>
+          <tr><td>Phase 1 · Foundation</td><td><span class="pill p-mostly">Mostly done</span></td><td>Missing tutorial; save data not verified across rejoin.</td></tr>
+          <tr><td>Phase 2 · First playable match</td><td><span class="pill p-mostly">Mostly done</span></td><td>Tested with 2 players, not a full 8.</td></tr>
+          <tr><td>Phase 3 · Multiplayer content</td><td><span class="pill p-part">Partial</span></td><td>Maps and voting done; modes and 15 guns to go.</td></tr>
+          <tr><td>Phase 4 · Progression and customization</td><td><span class="pill p-part">Partial</span></td><td>Levels, inventory, loadouts done; gunsmith, mastery, crafting, missions not.</td></tr>
+          <tr><td>Phase 5 · Commercial systems</td><td><span class="pill p-part">Early</span></td><td>Credits shop and some cosmetics; no Robux products.</td></tr>
+          <tr><td>Phase 6 · Polish</td><td><span class="pill p-part">Early</span></td><td>Audio, animation, graphics presets outstanding.</td></tr>
+          <tr><td>Phase 7 · Release preparation</td><td><span class="pill p-no">Not started</span></td><td>Key art and icon exist.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:18px">
+    <h2>How it's made</h2>
+    <div class="pipe">
+      <div class="step"><h3>Brief and specs</h3><p>The BLACKLINE brief plus specs for flow, equipment and health. A multi-agent workflow built the player flow from <code>FLOW_SPEC.md</code>.</p></div>
+      <div class="step"><h3>Blender models</h3><p>Python generators build every gun, blade, gadget and wall piece in Blender 5.2, then render previews. 1 unit = 1 stud.</p></div>
+      <div class="step"><h3>Rig data</h3><p><code>rig2luau</code> turns each model's sockets and hinges into Luau so the game can animate parts like slides, rotors and doors.</p></div>
+      <div class="step"><h3>Luau code</h3><p>Server-authoritative systems (shots, ammo, damage, scores) with client controllers for input, camera, HUD and effects. Synced into Studio with <code>sync.mjs</code>.</p></div>
+      <div class="step"><h3>Studio test and publish</h3><p>Claude drives Studio through its MCP connection: solo matches with bots, screenshots, the phone emulator, then publish on your go-ahead.</p></div>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <h3>Parallel sessions</h3>
+        <p class="dim">The work is split into lanes: Main (integration, the only one using git and Studio), Guns, Melee + gadgets, Destruction kit, Environment services, and Project Titan (open-world research). Each lane writes only to its own folders; Main reviews and commits.</p>
+      </div>
+      <div class="panel">
+        <h3>Every asset has a 12-step tracker</h3>
+        <p class="dim">Reference → blockout → geometry → detail → UVs → materials → optimisation → animation prep → render → Roblox import → shop → gameplay test. Most assets are at step 10–11 of 12.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Sources: repo docs (DEVELOPMENT.md, TASKS.md, BRIEF.md, asset trackers), the code in <code>src/</code> and git history, as of commit <span class="mono">736272c</span>. Published to Roblox again today with the drone weapons. Project Titan is tracked separately; its session is preparing its own progress page.
+  </footer>
+</div>
