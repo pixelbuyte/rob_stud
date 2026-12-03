@@ -215,7 +215,7 @@ local function cameraModeFor(view: View): CameraController.Mode
 	if view == "Opening" then
 		return "Opening"
 	elseif view == "Match" then
-		return if InputController.mode() == "Drone" then "Drone" else "Match"
+		return if InputController.mode() ~= "Foot" then "Drone" else "Match" -- drone and bike drive the camera
 	end
 	return "HQ"
 end

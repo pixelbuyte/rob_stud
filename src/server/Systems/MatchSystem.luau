@@ -38,6 +38,7 @@ local Types = require(Shared.Types)
 local ArenaSystem = require(script.Parent.ArenaSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 local GadgetSystem = require(script.Parent.GadgetSystem)
+local VehicleSystem = require(script.Parent.VehicleSystem)
 local Environment = require(script.Parent.Parent.Environment.Environment)
 local BotSystem = require(script.Parent.BotSystem)
 local CoreSystem = require(script.Parent.CoreSystem)
@@ -160,6 +161,7 @@ local function resetWorld()
 	SwitchSystem.reset(defaultShutter()) -- cancels pending switch changes right away
 	CoreSystem.reset()
 	GadgetSystem.reset()
+	VehicleSystem.reset()
 	Environment.reset()
 end
 
@@ -181,6 +183,7 @@ local function setupArena(arenaId: string): ArenaSystem.Arena
 	CoreSystem.setEnabled(arena.mode == "Core")
 	resetWorld()
 	PropSystem.populate(arena)
+	task.spawn(VehicleSystem.populate, arena) -- one NIGHTSHIFT bike per team near its spawn (never blocks the match)
 	-- Map-specific interactions (Environment lane): breakable partitions, loading doors, glass.
 	-- No-op for arenas without a Maps/<id> data module; Environment.reset() removes them again.
 	local placed, placeError = pcall(Environment.placeForArena, arena.id, arena.model)

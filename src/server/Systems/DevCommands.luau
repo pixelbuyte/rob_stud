@@ -28,6 +28,8 @@
 --   /cwring [glacial_slam|kinetic_pulse]  enemy dummies just inside, on and just outside the power's
 --                      ring from your current impact point, plus one inside the ring behind a wall
 --   /cwrecharge        clears every melee power cooldown and windup
+--   /cwbike            ride your team's NIGHTSHIFT bike (spawns one in front if none is free); again to get off
+--   /cwhurt [n]        hazard damage to yourself (default 20): armor, regen and damage HUD tests
 --   /cwcap <n|off>     team picker capacity per team (1 lets two clients race for the last spot)
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
@@ -58,6 +60,7 @@ local DataService = require(script.Parent.DataService)
 local LoadoutSystem = require(script.Parent.LoadoutSystem)
 local MeleeAbilitySystem = require(script.Parent.MeleeAbilitySystem)
 local TeamSystem = require(script.Parent.TeamSystem)
+local VehicleSystem = require(script.Parent.VehicleSystem)
 local Registry = require(Shared.Weapons.Registry)
 local Powers = require(Shared.Weapons.Powers)
 local Progression = require(Shared.Progression)
@@ -377,6 +380,23 @@ local handlers: { [string]: Handler } = {
 		end)
 		local level, into, need = Progression.levelProgress(profile.xp)
 		return string.format("XP %d: Level %d -> %d at %d / %d (unlocks: %s)", profile.xp, levelBefore, level, into, need, tostring(target:GetAttribute("Unlocks")))
+	end,
+	bike = function(player, args)
+		return if player then VehicleSystem.devRide(player, string.lower(args[2] or "") == "here") else "no player"
+	end,
+	hurt = function(player, args)
+		-- Hazard damage to yourself (no kill credit): tests armor, regen and the damage HUD.
+		local character = if player then player.Character else nil
+		local amount = math.clamp(tonumber(args[2] or "") or 20, 1, 500)
+		if character == nil then
+			return "No character"
+		end
+		local before = character:FindFirstChildOfClass("Humanoid")
+		local hp0 = if before then before.Health else 0
+		local armor0 = character:GetAttribute("Armor")
+		local pivot = character:GetPivot()
+		WeaponSystem.hazardDamage(character, amount, "dev_hurt", pivot.Position + pivot.LookVector * 4)
+		return string.format("hurt %d: health %d -> %d, armor %s -> %s", amount, hp0, if before then before.Health else 0, tostring(armor0), tostring(character:GetAttribute("Armor")))
 	end,
 	recharge = function()
 		MeleeAbilitySystem.reset()

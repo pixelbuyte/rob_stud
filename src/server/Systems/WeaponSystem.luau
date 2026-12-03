@@ -430,6 +430,20 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 		confirm(shooter, "Shielded")
 		return false
 	end
+	-- NIGHTSHIFT rider armor (VehicleSystem sets "Armor" while riding) soaks damage before health.
+	local armor = character:GetAttribute("Armor")
+	if typeof(armor) == "number" and armor > 0 then
+		local absorbed = math.min(armor, amount)
+		character:SetAttribute("Armor", armor - absorbed)
+		amount -= absorbed
+		if amount <= 0 then
+			if victim then
+				Net.event("Damaged"):FireClient(victim, origin)
+			end
+			confirm(shooter, "Hit")
+			return true
+		end
+	end
 	local before = humanoid.Health
 	humanoid:TakeDamage(amount)
 	local dealt = before - math.max(humanoid.Health, 0)

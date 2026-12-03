@@ -1960,12 +1960,12 @@ local function update()
 	refs.quick.Visible = onFoot
 	refs.ammo.Visible = onFoot
 	refs.sprintHolder.Visible = onFoot and touch
-	refs.droneLayer.Visible = not onFoot
+	refs.droneLayer.Visible = mode == "Drone" -- the NIGHTSHIFT draws its own layer (BikeController)
 	refs.joy.Visible = touch
 	refs.cluster.Visible = touch and onFoot
 	refs.droneCluster.Visible = touch
 	refs.droneHints.Visible = not touch
-	HudController.setDroneMode(not onFoot)
+	HudController.setDroneMode(mode == "Drone")
 
 	local entries = readQuickbar()
 	local active = activeSlot(entries)

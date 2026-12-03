@@ -15,7 +15,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const mcp = await new StudioMcp().init();
 let studio;
-const run = (datamodel_type, code, timeoutMs = 60000) => mcp.call('execute_luau', { studio_id: studio.id, datamodel_type, code }, timeoutMs);
+const run = async (datamodel_type, code, timeoutMs = 60000) => {
+  // Studio's MCP bridge sometimes drops a call while play mode settles; retry those.
+  for (let attempt = 1; ; attempt++) {
+    try { return await mcp.call('execute_luau', { studio_id: studio.id, datamodel_type, code }, timeoutMs); }
+    catch (e) { if (attempt >= 4 || !/not reachable|No OnInvoke/.test(e.message)) throw e; await sleep(2500); }
+  }
+};
 const checks = [];
 const check = (name, ok, detail) => { checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
 
@@ -26,7 +32,7 @@ try {
   if (!studio) throw new Error('No Studio connected. Open the place and enable the MCP server.');
   console.log(`studio ${studio.name} (${studio.mode})`);
 
-  if (studio.mode === 'Edit') {
+  if (studio.mode !== 'Play') {
     await mcp.call('start_stop_play', { studio_id: studio.id, is_start: true }, 120000).catch(() => {});
     await sleep(8000);
   }
@@ -64,7 +70,7 @@ try {
     for _, b in workspace.CrosswireBots:GetChildren() do
       local bh = b:FindFirstChildOfClass("Humanoid")
       if b:GetAttribute("CrosswireTeam") ~= myTeam and bh and bh.Health > 0 and not enemy then enemy = b
-      else b.HumanoidRootPart.Anchored = true b:PivotTo(CFrame.new(math.random(-90, 90), -500, math.random(-90, 90))) end
+      else b.HumanoidRootPart.Anchored = true b:PivotTo(CFrame.new(math.random(-90, 90), -150, math.random(-90, 90))) end
     end
     _G.__pt = { enemy = enemy, hp = {}, fires = 0 }
     workspace:SetAttribute("PtEnemy", nil)

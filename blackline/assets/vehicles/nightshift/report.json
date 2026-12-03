@@ -1,0 +1,61 @@
+{
+  "asset": "nightshift",
+  "skills": [
+    "blender-director",
+    "vehicle-artist",
+    "hard-surface",
+    "materials",
+    "lookdev",
+    "qa-review"
+  ],
+  "bike_triangles": 14644,
+  "armor_triangles": 1140,
+  "budget": 25000,
+  "within_budget": true,
+  "grounded": true,
+  "lowest_z": -0.0,
+  "separate_systems": {
+    "SM_Nightshift_Wheel_F": true,
+    "SM_Nightshift_Wheel_R": true,
+    "SM_Nightshift_Pod_L": true,
+    "SM_Nightshift_Pod_R": true,
+    "SM_Nightshift_Glass_Canopy": true,
+    "SM_Nightshift_Light_Tail": true
+  },
+  "materials": [
+    "M_Black_Padding",
+    "M_Brushed_DarkMetal",
+    "M_Graphite_Composite",
+    "M_Headlight",
+    "M_Orange_Accent",
+    "M_Smoked_Canopy",
+    "M_TeamLight",
+    "M_Tyre"
+  ],
+  "heaviest": [
+    [
+      "SM_Nightshift_Wheel_F_Tyre",
+      1792
+    ],
+    [
+      "SM_Nightshift_Wheel_R_Tyre",
+      1792
+    ],
+    [
+      "SM_Nightshift_Wheel_F_Rim",
+      1280
+    ],
+    [
+      "SM_Nightshift_Wheel_R_Rim",
+      1280
+    ],
+    [
+      "SM_Nightshift_Light_Ring_F_L",
+      1152
+    ],
+    [
+      "SM_Nightshift_Light_Ring_F_R",
+      1152
+    ]
+  ]
+}

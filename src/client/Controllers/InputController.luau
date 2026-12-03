@@ -35,7 +35,7 @@ local Config = require(Shared.Config)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local Signal = require(Shared.Util.Signal)
 
-export type Mode = "Foot" | "Drone"
+export type Mode = "Foot" | "Drone" | "Bike"
 
 local InputController = {}
 InputController.ReloadRequested = Signal.new()
@@ -45,6 +45,7 @@ InputController.PowerRequested = Signal.new() -- () key E, pad D-pad down, the t
 InputController.InspectRequested = Signal.new()
 InputController.GadgetRequested = Signal.new() -- (gadgetId: string)
 InputController.DroneExitRequested = Signal.new()
+InputController.VehicleExitRequested = Signal.new() -- F / pad B / touch EXIT while riding the NIGHTSHIFT
 InputController.DroneGrenadeRequested = Signal.new() -- mouse 2 / F / pad L1 / touch GRENADE while piloting
 InputController.ModeChanged = Signal.new() -- (mode: Mode)
 
@@ -232,15 +233,16 @@ function InputController.clear()
 end
 
 -- True while the pilot holds the drone gun's trigger (mouse 1, pad R1, the touch FIRE button).
+-- The NIGHTSHIFT rider uses the same trigger for the side gun pods.
 function InputController.droneFiring(): boolean
-	if mode ~= "Drone" then
+	if mode ~= "Drone" and mode ~= "Bike" then
 		return false
 	end
 	return mouseDroneFire or padDroneFire or live(touchDroneFire)
 end
 
 function InputController.setTouchDroneFire(input: InputObject?)
-	if mode == "Drone" then
+	if mode == "Drone" or mode == "Bike" then
 		touchDroneFire = input
 	end
 end
@@ -268,7 +270,7 @@ end
 
 -- Touch joystick (ControlsController). Pushing it to the forward edge sprints, like most mobile shooters.
 function InputController.setStick(value: Vector2)
-	stick = if mode == "Foot" or mode == "Drone" then value else Vector2.zero
+	stick = if mode == "Foot" or mode == "Drone" or mode == "Bike" then value else Vector2.zero
 	-- Going straight (mostly forward, pushed most of the way) starts a sprint after a short hold.
 	local forward = mode == "Foot" and value.Magnitude > 0.8 and value.Y < -0.75
 	if forward then
@@ -475,6 +477,22 @@ local function droneBegan(input: InputObject, processed: boolean)
 	end
 end
 
+-- Riding the NIGHTSHIFT: mouse 1 / pad R1 fire the side pods, F / pad B get off.
+local function bikeBegan(input: InputObject, processed: boolean)
+	if processed then
+		return
+	end
+	local kind = input.UserInputType
+	local key = input.KeyCode
+	if kind == Enum.UserInputType.MouseButton1 then
+		mouseDroneFire = true
+	elseif key == Enum.KeyCode.ButtonR1 then
+		padDroneFire = true
+	elseif key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonB then
+		InputController.VehicleExitRequested:Fire()
+	end
+end
+
 local function footBegan(input: InputObject, processed: boolean)
 	local kind = input.UserInputType
 	local key = input.KeyCode
@@ -569,6 +587,8 @@ function InputController.init()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if mode == "Drone" then
 			droneBegan(input, processed)
+		elseif mode == "Bike" then
+			bikeBegan(input, processed)
 		else
 			footBegan(input, processed)
 		end

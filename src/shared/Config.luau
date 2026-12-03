@@ -533,6 +533,7 @@ Config.Hazards = {
 	KillerNames = { -- kill feed name when nobody gets the credit
 		barrel_explosive = "Explosive barrel",
 		barrel_fire = "Fire",
+		bike_explosion = "NIGHTSHIFT wreck",
 	} :: { [string]: string },
 	DefaultKillerName = "Hazard",
 	DevBoomDistance = 10, -- /cwboom: studs in front of the player (radius 14, so about 20 damage at the root)
