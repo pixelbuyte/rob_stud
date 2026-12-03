@@ -1057,14 +1057,18 @@ local function buildAmmo(gui: ScreenGui)
 	refs.ammoWide.ZIndex = 3
 	refs.weaponName = text(ammo, "Weapon", "", UDim2.fromOffset(116, 11), UDim2.new(1, -4, 0, -3), Vector2.new(1, 1), ORANGE, FONT_HEAVY)
 	refs.weaponName.TextXAlignment = Enum.TextXAlignment.Right
+	-- Reload wait bar under the gun's ammo count: fills while a reload runs, then the magazine is full again.
 	local reloadTrack: Frame = new("Frame", {
-		Size = UDim2.new(1, -16, 0, 3),
-		Position = UDim2.new(0.5, 0, 1, -4),
+		Name = "ReloadBar",
+		Size = UDim2.new(1, -16, 0, 5),
+		Position = UDim2.new(0.5, 0, 1, -3),
 		AnchorPoint = Vector2.new(0.5, 1),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Color3.fromRGB(20, 21, 24),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, ammo)
-	refs.reloadFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4 }, reloadTrack)
+	refs.reloadFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = ORANGE, BorderSizePixel = 0, ZIndex = 4 }, reloadTrack)
 end
 
 -- Power diamond ---------------------------------------------------------------------------------
@@ -1852,7 +1856,7 @@ local function updateAmmo(entries: { [string]: QuickEntry }, active: string)
 		count.Text = tostring(math.max(0, math.floor(ammo)))
 		count.TextColor3 = if magazine > 0 and ammo <= math.floor(magazine / 4) then Config.Colors.Warning else WHITE
 		local rest = if entry and entry.reserve then entry.reserve else magazine
-		reserve.Text = "/ " .. tostring(math.max(0, math.floor(rest)))
+		reserve.Text = if Registry.unlimitedReserve() then "/ ∞" else "/ " .. tostring(math.max(0, math.floor(rest)))
 		refs.reloadFill.Size = UDim2.fromScale(reload or 0, 1)
 	end
 	local name = if entry and entry.name ~= "" then entry.name elseif def then shortName(def) else ""

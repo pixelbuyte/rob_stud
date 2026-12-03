@@ -65,6 +65,14 @@ Config.Arenas = {
 -- Shared combat rules. Per-weapon numbers (damage, rpm, magazine, spread, recoil, ADS) live in
 -- Weapons/Registry.luau. Bots still pace their fire with ShotsPerSecond / MagazineSize /
 -- ReloadSeconds below, which mirror their weapon (Registry.BotWeapon, the AR-47 Vandal).
+-- Owner rule (2026-12-03): every firearm holds MagazineSize rounds and reloads never run out; the
+-- reload bar under the ammo counter shows the wait. Set UnlimitedReserve = false / MagazineSize = nil
+-- to return to the per-weapon magazines and carried reserves in Weapons/Registry.
+Config.Ammo = {
+	MagazineSize = 64 :: number?,
+	UnlimitedReserve = true,
+}
+
 Config.Blaster = {
 	MaxHealth = 100,
 	Damage = 21,

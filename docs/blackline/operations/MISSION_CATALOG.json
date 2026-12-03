@@ -1,0 +1,502 @@
+[
+  {
+    "id": "BL-01",
+    "title": "Relay Runner",
+    "objective": "Carry the signal flag from its pedestal to your team drop.",
+    "event": "flag_delivered",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 140,
+    "launch": true
+  },
+  {
+    "id": "BL-02",
+    "title": "Spotter",
+    "objective": "Tag an opponent with a drone and have your squad earn the assist.",
+    "event": "drone_assist",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 140,
+    "launch": true
+  },
+  {
+    "id": "BL-03",
+    "title": "Getaway Run",
+    "objective": "Claim the marked mission car and park it at a friendly garage.",
+    "event": "vehicle_delivered",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 140,
+    "launch": true
+  },
+  {
+    "id": "BL-04",
+    "title": "Two Doors In",
+    "objective": "Enter the marked room from its side entrance and extract its case.",
+    "event": "case_extracted_side_route",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 140,
+    "launch": false
+  },
+  {
+    "id": "BL-05",
+    "title": "First Stand",
+    "objective": "Hold the relay for 30 cumulative seconds during a live match.",
+    "event": "relay_hold_seconds",
+    "target": 30,
+    "mode": "Relay",
+    "credits": 140,
+    "launch": true
+  },
+  {
+    "id": "BL-06",
+    "title": "Pull Them Out",
+    "objective": "Return your dropped team flag to its home pedestal.",
+    "event": "own_flag_returned",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 180,
+    "launch": false
+  },
+  {
+    "id": "BL-07",
+    "title": "Passenger Seat",
+    "objective": "Finish a marked vehicle delivery with a squadmate aboard.",
+    "event": "vehicle_delivered_with_passenger",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 180,
+    "launch": true
+  },
+  {
+    "id": "BL-08",
+    "title": "Cold Delivery",
+    "objective": "Carry a dispatch case to a marked drop without being downed during the carry.",
+    "event": "case_extracted_undowned",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 180,
+    "launch": true
+  },
+  {
+    "id": "BL-09",
+    "title": "Switch It On",
+    "objective": "Activate two fictional control terminals in the same round.",
+    "event": "distinct_terminals_same_round",
+    "target": 2,
+    "mode": "Relay",
+    "credits": 180,
+    "launch": true
+  },
+  {
+    "id": "BL-10",
+    "title": "First Paycheck",
+    "objective": "Finish one match with an objective contribution on any map.",
+    "event": "match_completed_with_objective",
+    "target": 1,
+    "mode": "Any",
+    "credits": 180,
+    "launch": true
+  },
+  {
+    "id": "BL-11",
+    "title": "Garage Swap",
+    "objective": "Drop a mission car at a checkpoint, switch to a second marked car, and finish the handoff.",
+    "event": "vehicle_swap_route_completed",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-12",
+    "title": "Counter-Signal",
+    "objective": "Interrupt an opponent\u2019s relay capture and finish the capture for your team.",
+    "event": "relay_intercept_and_capture",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-13",
+    "title": "Delivery Window",
+    "objective": "Bring the marked case to the drop while the extraction window is open.",
+    "event": "case_extracted_in_window",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-14",
+    "title": "Two Maps, Two Wins",
+    "objective": "Win on two different existing maps.",
+    "event": "distinct_map_wins",
+    "target": 2,
+    "mode": "Any",
+    "credits": 220,
+    "launch": true
+  },
+  {
+    "id": "BL-15",
+    "title": "Drone Courier",
+    "objective": "Carry a case through a checkpoint a teammate has marked with their drone.",
+    "event": "case_passed_drone_checkpoint",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-16",
+    "title": "High Ground Handoff",
+    "objective": "Deliver the case to an upstairs drop in an eligible building.",
+    "event": "case_extracted_upper_floor",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-17",
+    "title": "On the Clock",
+    "objective": "Complete a vehicle delivery before the mission timer expires.",
+    "event": "vehicle_delivered_timed",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-18",
+    "title": "Back on the Board",
+    "objective": "Recover a neutral flag dropped by another player and finish the delivery.",
+    "event": "dropped_neutral_flag_delivered",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-19",
+    "title": "Wingman",
+    "objective": "Earn credited drone assists on three distinct opponents across matches.",
+    "event": "distinct_drone_assisted_targets",
+    "target": 3,
+    "mode": "Relay",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-20",
+    "title": "Spare Keys",
+    "objective": "Recover a marked key token and use it to claim the mission car before delivery.",
+    "event": "vehicle_delivered_after_key_token",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 220,
+    "launch": false
+  },
+  {
+    "id": "BL-21",
+    "title": "Relay Pair",
+    "objective": "Capture two different relay points in the same round.",
+    "event": "distinct_relays_same_round",
+    "target": 2,
+    "mode": "Relay",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-22",
+    "title": "Second Driver",
+    "objective": "Take over a squadmate\u2019s unfinished delivery car and finish the route.",
+    "event": "vehicle_delivered_after_driver_swap",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-23",
+    "title": "Door Duty",
+    "objective": "Keep the courier drop clear long enough for a teammate to complete the deposit.",
+    "event": "courier_escort_credited",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-24",
+    "title": "Full Circuit",
+    "objective": "Finish an objective-bearing match on each of the three launch maps.",
+    "event": "distinct_maps_with_objective",
+    "target": 3,
+    "mode": "Any",
+    "credits": 260,
+    "launch": true
+  },
+  {
+    "id": "BL-25",
+    "title": "Choke Point",
+    "objective": "Prevent an opposing flag deposit, recover the dropped flag, and send it home.",
+    "event": "flag_deposit_intercept_and_return",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-26",
+    "title": "Decoy Dispatch",
+    "objective": "Check two marked cases and deliver the valid mission case.",
+    "event": "correct_case_delivered_after_search",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-27",
+    "title": "Convoy Cover",
+    "objective": "Escort the marked car through two gates while another player drives.",
+    "event": "vehicle_escort_gates_same_run",
+    "target": 2,
+    "mode": "Getaway",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-28",
+    "title": "Remote Eyes",
+    "objective": "Use a drone to mark an opponent near a relay shortly before your team captures it.",
+    "event": "drone_capture_support",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 260,
+    "launch": true
+  },
+  {
+    "id": "BL-29",
+    "title": "Alley Route",
+    "objective": "Deliver the marked vehicle through the side-route gates in order.",
+    "event": "vehicle_delivery_side_gate_route",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-30",
+    "title": "Comeback Call",
+    "objective": "Win a round after your team was behind at the halfway checkpoint.",
+    "event": "comeback_round_win",
+    "target": 1,
+    "mode": "Any",
+    "credits": 260,
+    "launch": false
+  },
+  {
+    "id": "BL-31",
+    "title": "Clean Handoff",
+    "objective": "Pass the case to a squadmate at an authorized handoff point and have them finish the drop.",
+    "event": "case_passed_and_delivered",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-32",
+    "title": "All Clear",
+    "objective": "Hold a relay uninterrupted for 45 seconds once your team captures it.",
+    "event": "relay_uninterrupted_hold_seconds",
+    "target": 45,
+    "mode": "Relay",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-33",
+    "title": "Motor Pool",
+    "objective": "Deliver two different mission-car types across separate jobs.",
+    "event": "distinct_vehicle_types_delivered",
+    "target": 2,
+    "mode": "Getaway",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-34",
+    "title": "Outside Line",
+    "objective": "Carry a flag through both outer-route checkpoint gates and deliver it.",
+    "event": "flag_delivered_outer_route",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-35",
+    "title": "Change of Address",
+    "objective": "Redirect a live package to the alternate drop after the primary drop closes.",
+    "event": "case_extracted_alternate_after_close",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-36",
+    "title": "Recovery Crew",
+    "objective": "Retrieve a mission car left by a downed teammate and finish the delivery.",
+    "event": "abandoned_vehicle_recovered_and_delivered",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-37",
+    "title": "Traffic Control",
+    "objective": "Activate a marked checkpoint gate while your teammate is delivering the car through it.",
+    "event": "vehicle_gate_support",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-38",
+    "title": "The Handoff Chain",
+    "objective": "Have three different teammates carry the same case in one successful delivery.",
+    "event": "case_delivered_three_carrier_chain",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-39",
+    "title": "Deny & Deliver",
+    "objective": "Return your own flag and deliver the neutral signal flag in the same round.",
+    "event": "flag_return_and_delivery_same_round",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-40",
+    "title": "Map Specialist",
+    "objective": "Complete two different objective types on your chosen map across matches.",
+    "event": "distinct_objective_types_chosen_map",
+    "target": 2,
+    "mode": "Any",
+    "credits": 320,
+    "launch": false
+  },
+  {
+    "id": "BL-41",
+    "title": "Split Crew",
+    "objective": "Activate two separated control points within the same short window as a squad.",
+    "event": "sync_terminal_pair_completed",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-42",
+    "title": "Switchback",
+    "objective": "Drive through a route that switches from the primary garage to the alternate garage mid-job.",
+    "event": "vehicle_delivered_after_destination_switch",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-43",
+    "title": "Eyes and Wheels",
+    "objective": "Use a drone mark to reveal the valid vehicle delivery gate and complete the delivery.",
+    "event": "vehicle_delivered_after_drone_gate_reveal",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-44",
+    "title": "Hard Carry",
+    "objective": "Deliver a case after recovering it from two drops in a single match.",
+    "event": "case_delivered_after_two_recoveries",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-45",
+    "title": "Full Shift",
+    "objective": "Win one Relay, one Getaway, and one Courier match.",
+    "event": "distinct_mode_wins",
+    "target": 3,
+    "mode": "Any",
+    "credits": 400,
+    "launch": true
+  },
+  {
+    "id": "BL-46",
+    "title": "Evidence Run",
+    "objective": "Unlock two fictional terminals, recover the case, and extract it in one round.",
+    "event": "terminal_case_chain_completed",
+    "target": 1,
+    "mode": "Courier",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-47",
+    "title": "Flag Relay",
+    "objective": "Three squadmates carry the same flag in succession before the team scores.",
+    "event": "flag_delivered_three_carrier_chain",
+    "target": 1,
+    "mode": "Relay",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-48",
+    "title": "Double Delivery",
+    "objective": "Have your team deliver two different marked cars within one round.",
+    "event": "two_distinct_cars_delivered_same_round",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-49",
+    "title": "No Driver Left",
+    "objective": "Finish a pickup route with a waiting squadmate and deliver the mission car with them aboard.",
+    "event": "vehicle_delivered_after_rally_pickup",
+    "target": 1,
+    "mode": "Getaway",
+    "credits": 400,
+    "launch": false
+  },
+  {
+    "id": "BL-50",
+    "title": "One Last Job",
+    "objective": "Over three matches, finish a flag delivery, a car delivery, and a case extraction.",
+    "event": "three_mode_finale_completed",
+    "target": 1,
+    "mode": "Any",
+    "credits": 650,
+    "launch": false
+  }
+]

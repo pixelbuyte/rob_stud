@@ -275,7 +275,9 @@ local function startReload(player: Player, state: PlayerState, held: Held)
 		if states[player] == state and held.reloadToken == token then
 			local moved = math.clamp(def.magazine - held.ammo, 0, held.reserve)
 			held.ammo += moved
-			held.reserve -= moved
+			if not Registry.unlimitedReserve() then
+				held.reserve -= moved
+			end
 			held.reloadEndsAt = 0
 			sendState(player, state)
 		end

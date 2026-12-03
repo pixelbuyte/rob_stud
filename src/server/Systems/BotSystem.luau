@@ -7,6 +7,8 @@
 -- shield, 5 s respawn, and they fire through WeaponSystem.npcFire with the same cadence,
 -- magazine and reload. They never run a match on their own (Config.Bots.MinHumans).
 --
+-- Team deathmatch uses the tactical brain (tacticalStep: Sniper / Ambusher / Flanker / Assault roles,
+-- hesitation, cover and peeking); the Core brain below runs on Core-mode maps.
 -- Brain (10 Hz per bot):
 --   perceive  nearest enemy in sight (line of sight against map geometry, a forward cone
 --             beyond close range, a reaction delay before the first shot, aim error)
@@ -77,6 +79,24 @@ type Bot = {
 	lastPos: Vector3,
 	lastMoveCheck: number,
 	stuck: number,
+	-- tactics (team deathmatch)
+	tactic: string, -- "Assault" | "Sniper" | "Ambusher" | "Flanker"
+	tacticState: string, -- "Move" | "Ambush" | "Fight" | "Cover" | "Peek"
+	stateUntil: number,
+	hesitation: number, -- extra reaction on each new target (random per target)
+	cover: Vector3?,
+	peek: Vector3?,
+	coverExpires: number,
+	nextCoverSearch: number,
+	post: Vector3?, -- sniper overwatch / ambush spot
+	postUntil: number,
+	flankSide: number,
+	pauseAt: number,
+	pauseUntil: number,
+	lastHealth: number,
+	lastHitAt: number,
+	lastSeenAt: number,
+	lastThreat: Vector3?,
 }
 
 local BotSystem = {}
@@ -296,6 +316,14 @@ local function spawnBot(bot: Bot)
 	bot.goal = nil
 	bot.computing = false
 	bot.holdPoint = nil
+	-- A new life: new post, no cover, full health, unhurried.
+	bot.post = nil
+	bot.cover = nil
+	bot.peek = nil
+	bot.tacticState = "Move"
+	bot.lastHealth = 100
+	bot.lastHitAt = 0
+	bot.lastThreat = nil
 	bot.stuck = 0
 	bot.lastPos = root.Position
 	bot.lastMoveCheck = os.clock()
@@ -388,7 +416,7 @@ local function acquireTarget(bot: Bot): (Model?, Vector3?)
 		if point then
 			local toward = point - head.Position
 			local distance = toward.Magnitude
-			if distance <= skill().SightRange and distance > 0.1 and not hiddenByCloak(enemy, distance) then
+			if distance <= skill().SightRange * (if bot.tactic == "Sniper" then 1.5 else 1) and distance > 0.1 and not hiddenByCloak(enemy, distance) then
 				local inView = distance < 28 or root.CFrame.LookVector:Dot(toward.Unit) > cone
 				-- keep the current target unless someone is much closer
 				local score = if enemy == bot.target then distance * 0.6 else distance
@@ -408,7 +436,7 @@ local function jitter(direction: Vector3, degrees: number): Vector3
 	return (frame * CFrame.Angles(r * math.cos(theta), r * math.sin(theta), 0)).LookVector
 end
 
-local function shoot(bot: Bot, aimPoint: Vector3, errorDegrees: number, now: number): Instance?
+local function shoot(bot: Bot, aimPoint: Vector3, errorDegrees: number, now: number, single: boolean?): Instance?
 	local head, root = bot.head :: BasePart, bot.root :: BasePart
 	if now < bot.reloadUntil or now < bot.nextShot or bot.model == nil then
 		return nil
@@ -420,7 +448,9 @@ local function shoot(bot: Bot, aimPoint: Vector3, errorDegrees: number, now: num
 	end
 	bot.ammo -= 1
 	bot.burstLeft -= 1
-	if bot.burstLeft <= 0 then
+	if single then
+		bot.nextShot = now + 0.9 + math.random() * 0.5 -- sniper: aimed single shots
+	elseif bot.burstLeft <= 0 then
 		bot.burstLeft = math.random(4, 8)
 		bot.nextShot = now + math.random(25, 50) / 100
 	else
@@ -658,6 +688,271 @@ local function checkStuck(bot: Bot, now: number, wantsToMove: boolean)
 	end
 end
 
+
+----------------------------------------------------------------------------------------
+-- Tactics (team deathmatch): roles, hesitation, cover and peeking
+----------------------------------------------------------------------------------------
+-- Sniper    picks a high overwatch spot on its own half, holds still, slow accurate single shots,
+--           sees further.
+-- Ambusher  waits on a route point (10-22 s, then moves on); holds fire until an enemy is close or
+--           looking away, or it gets shot.
+-- Flanker   circles out to the side of the nearest enemy before closing in.
+-- Assault   pushes, but stops to look around now and then.
+-- Everyone hesitates a random moment on a new target ("plotting"), fights from cover at range
+-- (hide, peek, burst, hide again) and falls back to cover when hurt.
+
+local TACTIC_ORDER = { "Assault", "Sniper", "Ambusher", "Flanker" }
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function faceToward(bot: Bot, point: Vector3)
+	local root = bot.root :: BasePart
+	local dir = flat(point - root.Position)
+	if dir.Magnitude > 0.1 then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+	end
+end
+
+local function groundBelow(point: Vector3): Vector3?
+	local hit = workspace:Raycast(point + Vector3.new(0, 8, 0), Vector3.new(0, -24, 0), geometry())
+	return if hit then hit.Position + Vector3.new(0, 3, 0) else nil
+end
+
+-- A hiding spot near the bot that the threat can't see, with a side step that can see the threat.
+local function findCover(bot: Bot, threat: Vector3): (Vector3?, Vector3?)
+	local root = bot.root :: BasePart
+	local bestCover, bestPeek, bestDistance = nil, nil, math.huge
+	for _ = 1, 12 do
+		local angle = math.random() * 2 * math.pi
+		local distance = math.random(5, 16)
+		local stand = groundBelow(root.Position + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance))
+		if stand and math.abs(stand.Y - root.Position.Y) < 6 and not clearLine(stand + Vector3.new(0, 1.5, 0), threat) then
+			local toward = flat(threat - stand)
+			if toward.Magnitude > 1 then
+				local side = Vector3.new(-toward.Unit.Z, 0, toward.Unit.X)
+				for _, s in { 1, -1 } do
+					local peek = stand + side * s * 3.5
+					if clearLine(peek + Vector3.new(0, 1.5, 0), threat) and distance < bestDistance then
+						bestCover, bestPeek, bestDistance = stand, peek, distance
+					end
+				end
+			end
+		end
+	end
+	return bestCover, bestPeek
+end
+
+-- A high spot on the bot's own half with a long view toward the enemy side.
+local function overwatchPoint(bot: Bot): Vector3?
+	local own = ArenaSystem.spawnPoints(bot.team)
+	local enemy = ArenaSystem.spawnPoints(if bot.team == "Teal" then "Amber" else "Teal")
+	if #own == 0 or #enemy == 0 then
+		return nil
+	end
+	local from = own[1].Position
+	local to = enemy[1].Position
+	local best, bestScore = nil, -math.huge
+	for _ = 1, 16 do
+		local t = 0.15 + math.random() * 0.3
+		local lateral = flat(to - from)
+		local side = if lateral.Magnitude > 1 then Vector3.new(-lateral.Unit.Z, 0, lateral.Unit.X) else Vector3.xAxis
+		local probe = from:Lerp(to, t) + side * math.random(-30, 30)
+		local hit = workspace:Raycast(probe + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0), geometry())
+		if hit then
+			local stand = hit.Position + Vector3.new(0, 3, 0)
+			local view = if clearLine(stand + Vector3.new(0, 1.5, 0), from:Lerp(to, 0.6) + Vector3.new(0, 3, 0)) then 25 else 0
+			local score = stand.Y + view + math.random() * 4
+			if score > bestScore then
+				best, bestScore = stand, score
+			end
+		end
+	end
+	return best
+end
+
+local function ambushPoint(bot: Bot): Vector3?
+	local own = ArenaSystem.spawnPoints(bot.team)
+	local enemy = ArenaSystem.spawnPoints(if bot.team == "Teal" then "Amber" else "Teal")
+	if #own == 0 or #enemy == 0 then
+		return nil
+	end
+	local from, to = own[math.random(1, #own)].Position, enemy[math.random(1, #enemy)].Position
+	local lateral = flat(to - from)
+	local side = if lateral.Magnitude > 1 then Vector3.new(-lateral.Unit.Z, 0, lateral.Unit.X) else Vector3.xAxis
+	return groundBelow(from:Lerp(to, 0.35 + math.random() * 0.3) + side * math.random(-20, 20))
+end
+
+-- Facing away or busy: true when the enemy is not looking at the bot.
+local function enemyLooksAway(enemy: Model, botPos: Vector3): boolean
+	local root = enemy:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return true
+	end
+	local toward = flat(botPos - root.Position)
+	return toward.Magnitude < 0.1 or root.CFrame.LookVector:Dot(toward.Unit) < 0.35
+end
+
+local function tacticalStep(bot: Bot, target: Model?, aimPoint: Vector3?, now: number)
+	local root, humanoid = bot.root :: BasePart, bot.humanoid :: Humanoid
+	-- Hurt detection.
+	if humanoid.Health < bot.lastHealth - 0.5 then
+		bot.lastHitAt = now
+	end
+	bot.lastHealth = humanoid.Health
+
+	if target and aimPoint then
+		bot.lastSeenAt = now
+		bot.lastThreat = aimPoint
+		local distance = (aimPoint - root.Position).Magnitude
+		local reacted = now - bot.targetSince >= skill().ReactionSeconds + bot.hesitation
+		local hurtRecently = now - bot.lastHitAt < 2.5
+		local errorDegrees = skill().AimErrorDegrees * (0.7 + math.min(distance, 120) / 120)
+
+		if bot.tactic == "Sniper" then
+			humanoid.AutoRotate = false
+			faceToward(bot, aimPoint)
+			humanoid:MoveTo(root.Position)
+			if reacted then
+				shoot(bot, aimPoint, errorDegrees * 0.45, now, true)
+			end
+			return
+		end
+
+		if bot.tactic == "Ambusher" and bot.tacticState == "Ambush" and not hurtRecently then
+			-- Stay hidden and still until the enemy walks in close or turns away.
+			humanoid.AutoRotate = false
+			faceToward(bot, aimPoint)
+			humanoid:MoveTo(root.Position)
+			if distance > 40 and not enemyLooksAway(target, root.Position) then
+				return
+			end
+			bot.tacticState = "Fight"
+		end
+
+		-- Close: fight it out with the old strafe.
+		if distance <= 24 then
+			humanoid.AutoRotate = false
+			strafe(bot, aimPoint, now)
+			if reacted then
+				shoot(bot, aimPoint, errorDegrees, now)
+			end
+			checkStuck(bot, now, false)
+			return
+		end
+
+		-- Range: cover -> peek -> cover. Find cover on a new fight, when hurt, or when it went stale.
+		if bot.cover == nil or now > bot.coverExpires or (hurtRecently and bot.tacticState ~= "Cover") then
+			if now >= bot.nextCoverSearch then
+				bot.nextCoverSearch = now + 1.5
+				bot.cover, bot.peek = findCover(bot, aimPoint)
+				bot.coverExpires = now + math.random(8, 14)
+				bot.tacticState = "Cover"
+				bot.stateUntil = now + (if hurtRecently then 2.5 else 0.6 + math.random() * 1.4)
+			end
+		end
+		local cover, peek = bot.cover, bot.peek
+		if cover and peek then
+			if bot.tacticState == "Cover" then
+				if (flat(cover - root.Position)).Magnitude > 2.5 then
+					humanoid.AutoRotate = true
+					follow(bot, cover, now)
+					if reacted and math.random() < 0.35 then
+						shoot(bot, aimPoint, errorDegrees * 1.4, now) -- covering fire on the move
+					end
+				else
+					humanoid.AutoRotate = false
+					faceToward(bot, aimPoint)
+					humanoid:MoveTo(cover)
+					if now >= bot.stateUntil then
+						bot.tacticState = "Peek"
+						bot.stateUntil = now + 0.9 + math.random() * 1.3
+					end
+				end
+			else -- Peek
+				humanoid.AutoRotate = false
+				faceToward(bot, aimPoint)
+				humanoid:MoveTo(peek)
+				if reacted then
+					shoot(bot, aimPoint, errorDegrees, now)
+				end
+				if now >= bot.stateUntil then
+					bot.tacticState = "Cover"
+					bot.stateUntil = now + 0.7 + math.random() * 1.6
+				end
+			end
+			checkStuck(bot, now, false)
+			return
+		end
+		-- No cover around: strafe and shoot.
+		humanoid.AutoRotate = false
+		strafe(bot, aimPoint, now)
+		if reacted then
+			shoot(bot, aimPoint, errorDegrees, now)
+		end
+		return
+	end
+
+	-- No enemy in sight. Recently lost one: check the last place it was seen.
+	bot.cover = nil
+	humanoid.AutoRotate = true
+	local goal: Vector3? = nil
+	if bot.tactic == "Sniper" then
+		if bot.post == nil then
+			bot.post = overwatchPoint(bot)
+		end
+		goal = bot.post
+		if goal and (flat(goal - root.Position)).Magnitude < 3 then
+			-- On the post: sweep the view slowly.
+			humanoid.AutoRotate = false
+			root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(math.sin(now * 0.6) * 1.2), 0)
+			humanoid:MoveTo(root.Position)
+			return
+		end
+	elseif bot.tactic == "Ambusher" then
+		if bot.post == nil or now > bot.postUntil then
+			bot.post = ambushPoint(bot)
+			bot.postUntil = now + math.random(10, 22)
+		end
+		goal = bot.post
+		if goal and (flat(goal - root.Position)).Magnitude < 3 then
+			bot.tacticState = "Ambush"
+			humanoid:MoveTo(root.Position)
+			return
+		end
+	elseif bot.lastThreat and now - bot.lastSeenAt < 4 then
+		goal = bot.lastThreat
+	elseif bot.tactic == "Flanker" then
+		local hunt = huntGoal(bot, now)
+		if hunt then
+			local toward = flat(hunt - root.Position)
+			if toward.Magnitude > 35 then
+				local side = Vector3.new(-toward.Unit.Z, 0, toward.Unit.X) * bot.flankSide
+				goal = hunt + side * 28
+			else
+				goal = hunt
+			end
+		end
+	else -- Assault
+		if now >= bot.pauseAt then
+			bot.pauseUntil = now + 0.8 + math.random() * 1.4
+			bot.pauseAt = bot.pauseUntil + math.random(6, 13)
+		end
+		if now < bot.pauseUntil then
+			humanoid.AutoRotate = false
+			root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(4), 0) -- looking around
+			humanoid:MoveTo(root.Position)
+			return
+		end
+		goal = huntGoal(bot, now)
+	end
+	if goal then
+		follow(bot, goal, now)
+	end
+	checkStuck(bot, now, goal ~= nil and (goal - root.Position).Magnitude > 5)
+end
+
 local function step(bot: Bot)
 	local root, humanoid = bot.root, bot.humanoid
 	if root == nil or humanoid == nil or humanoid.Health <= 0 then
@@ -677,6 +972,7 @@ local function step(bot: Bot)
 	if target ~= bot.target then
 		bot.target = target
 		bot.targetSince = now
+		bot.hesitation = 0.2 + math.random() * 0.8 -- size the enemy up before opening fire
 	end
 	local info = CoreSystem.info()
 	local carrying = info.carrierModel ~= nil and info.carrierModel == bot.model
@@ -700,6 +996,11 @@ local function step(bot: Bot)
 		end
 	end
 	-- [/MeleeAbilitySystem]
+
+	if not ArenaSystem.isCoreMode() then
+		tacticalStep(bot, target, aimPoint, now)
+		return
+	end
 
 	local usedSwitch = (not carrying) and maybeUseSwitch(bot, now)
 
@@ -793,6 +1094,19 @@ local function addBot(team: Types.TeamName)
 		lastPos = Vector3.zero,
 		lastMoveCheck = 0,
 		stuck = 0,
+		tactic = TACTIC_ORDER[(#teamBots % #TACTIC_ORDER) + 1],
+		tacticState = "Move",
+		stateUntil = 0,
+		hesitation = 0.5,
+		coverExpires = 0,
+		nextCoverSearch = 0,
+		postUntil = 0,
+		flankSide = if math.random() < 0.5 then -1 else 1,
+		pauseAt = os.clock() + math.random(4, 10),
+		pauseUntil = 0,
+		lastHealth = 100,
+		lastHitAt = 0,
+		lastSeenAt = 0,
 	}
 	table.insert(bots, bot)
 	spawnBot(bot)

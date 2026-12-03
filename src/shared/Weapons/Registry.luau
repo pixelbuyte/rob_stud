@@ -546,6 +546,19 @@ for _, spec in MELEE_SPECS do
 	defs[spec.id] = meleeDef(spec)
 end
 
+-- Config.Ammo overrides (owner rule): one magazine size for every firearm.
+do
+	local Config = require(script.Parent.Parent.Config)
+	local size = Config.Ammo and Config.Ammo.MagazineSize
+	if size then
+		for _, def in defs do
+			if def.magazine > 0 then
+				def.magazine = size
+			end
+		end
+	end
+end
+
 Registry.SLOTS = { "Primary", "Secondary", "Melee" } :: { Slot }
 -- Quickbar order: keys 1-4.
 Registry.HAND_SLOTS = { "Primary", "Secondary", "Melee", "Gadget" } :: { HandSlot }
@@ -635,10 +648,19 @@ function Registry.isHandSlot(value: any): boolean
 	return Registry.isSlot(value) or value == "Gadget"
 end
 
+-- True while reloads never run out (Config.Ammo.UnlimitedReserve).
+function Registry.unlimitedReserve(): boolean
+	local Config = require(script.Parent.Parent.Config)
+	return Config.Ammo ~= nil and Config.Ammo.UnlimitedReserve == true
+end
+
 -- Rounds carried besides the magazine (melee: 0).
 function Registry.reserveOf(def: Def): number
 	if def.magazine <= 0 then
 		return 0
+	end
+	if Registry.unlimitedReserve() then
+		return 9999 -- never spent (WeaponSystem skips the subtraction); the HUD shows it as infinite
 	end
 	return def.reserve or def.magazine * DEFAULT_RESERVE_MAGAZINES
 end
