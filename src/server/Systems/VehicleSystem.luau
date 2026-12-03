@@ -37,6 +37,7 @@ local ArenaSystem = require(script.Parent.ArenaSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
+local ReviveSystem = require(script.Parent.ReviveSystem)
 
 local VehicleSystem = {}
 
@@ -769,6 +770,9 @@ function VehicleSystem.init()
 	end)
 	TeamSystem.CharacterDied:Connect(function(player: Player)
 		dismount(player, "died")
+	end)
+	ReviveSystem.Downed:Connect(function(player: Player)
+		dismount(player, "downed")
 	end)
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function()

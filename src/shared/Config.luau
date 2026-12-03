@@ -49,6 +49,16 @@ Config.Maps = {
 } :: { [string]: { DisplayName: string, Description: string, Objective: string, Thumbnail: string } }
 
 -- Shop (Credits only; never Robux) and daily supplies.
+-- Starter Pack (PurchaseSystem). ProductId 0 = not on sale yet: the owner creates the developer product
+-- in Creator Hub, confirms the price, and puts its id here. DisplayRobux is only what the shop shows
+-- until the real price loads from MarketplaceService.
+Config.StarterPack = {
+	ProductId = 0,
+	DisplayRobux = 99,
+	Credits = 2500,
+	Items = { "tracer_gold", "tracer_violet", "charm_starter_crest" },
+}
+
 Config.Shop = {
 	DailyCredits = 150,
 	DailyCooldownHours = 20,
@@ -68,6 +78,16 @@ Config.Arenas = {
 -- Owner rule (2026-12-03): every firearm holds MagazineSize rounds and reloads never run out; the
 -- reload bar under the ammo counter shows the wait. Set UnlimitedReserve = false / MagazineSize = nil
 -- to return to the per-weapon magazines and carried reserves in Weapons/Registry.
+-- Revival (ReviveSystem): a lethal hit downs a player while a teammate is up; a teammate holds E to
+-- revive them, another hit or the bleed-out finishes them. Bots die as before.
+Config.Revive = {
+	Enabled = true,
+	BleedOutSeconds = 15,
+	ReviveHoldSeconds = 3,
+	ReviveHealth = 35,
+	CrawlSpeedFactor = 0.3,
+}
+
 Config.Ammo = {
 	MagazineSize = 64 :: number?,
 	UnlimitedReserve = true,

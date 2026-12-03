@@ -131,6 +131,12 @@ function WeaponSystem.setEnvironmentHook(hook: EnvironmentHook?)
 	environmentHook = hook
 end
 
+-- Revival hook (ReviveSystem): (character, victimPlayer) -> true when a lethal hit downed them instead.
+local downHook: ((Model, Player?) -> boolean)? = nil
+function WeaponSystem.setDownHook(hook: ((Model, Player?) -> boolean)?)
+	downHook = hook
+end
+
 function WeaponSystem.environmentHook(): EnvironmentHook?
 	return environmentHook
 end
@@ -291,7 +297,8 @@ local function aliveCharacter(player: Player): (Model?, Humanoid?, BasePart?)
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local head = character:FindFirstChild("Head")
-	if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+	-- A downed player (ReviveSystem) can't shoot, reload or swing.
+	if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not character:GetAttribute("Downed") then
 		return character, humanoid, head
 	end
 	return nil, nil, nil
@@ -432,6 +439,13 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 		confirm(shooter, "Shielded")
 		return false
 	end
+	-- A downed player (ReviveSystem) is finished by any hit; their elimination was credited at the down.
+	if character:GetAttribute("Downed") then
+		character:SetAttribute("Downed", nil)
+		humanoid.Health = 0
+		confirm(shooter, "Eliminated")
+		return true
+	end
 	-- NIGHTSHIFT rider armor (VehicleSystem sets "Armor" while riding) soaks damage before health.
 	local armor = character:GetAttribute("Armor")
 	if typeof(armor) == "number" and armor > 0 then
@@ -447,7 +461,11 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 		end
 	end
 	local before = humanoid.Health
-	humanoid:TakeDamage(amount)
+	-- Lethal on a player with a teammate up: down them instead (the elimination still counts now).
+	local downed = before - amount <= 0 and downHook ~= nil and downHook(character, victim)
+	if not downed then
+		humanoid:TakeDamage(amount)
+	end
 	local dealt = before - math.max(humanoid.Health, 0)
 	local attacker: (Player | Model)? = if shooter then shooter else attackerModel
 	if dealt > 0 then
@@ -456,7 +474,7 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 	if victim then
 		Net.event("Damaged"):FireClient(victim, origin)
 	end
-	if humanoid.Health <= 0 then
+	if humanoid.Health <= 0 or downed then
 		confirm(shooter, "Eliminated")
 		local victimName = if victim then victim.DisplayName else character.Name
 		Net.event("KillFeed"):FireAllClients(shooterName, shooterTeam, victimName, victimTeam or "")

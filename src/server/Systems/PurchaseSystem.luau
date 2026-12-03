@@ -1,0 +1,88 @@
+--!strict
+-- BLACKLINE Robux purchases: the game's only MarketplaceService.ProcessReceipt.
+-- Today it sells one product, the Starter Pack (Config.StarterPack). While its ProductId is 0 the
+-- product does not exist and nothing can be bought (the shop shows "Coming soon"): the OWNER creates
+-- the developer product in Creator Hub, confirms the price, and puts the id in Config.StarterPack.
+--
+-- Grant rules (receipt idempotency):
+--   * a receipt is granted only into a loaded, saving profile (volatile / not loaded -> NotProcessedYet,
+--     Roblox retries later);
+--   * profile.receipts[PurchaseId] marks a grant; a receipt seen again is never granted twice;
+--   * PurchaseGranted is returned only after DataService.saveNow succeeds, so a failed save is retried
+--     by Roblox without granting again.
+-- Known limit before going live: DataService has no cross-server session lock (see its header).
+--
+-- Player attribute StarterPackOwned (true once any Starter Pack receipt is in the profile).
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.CrosswireShared
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local DataService = require(script.Parent.DataService)
+
+local PurchaseSystem = {}
+
+local PACK = Config.StarterPack
+
+local function packOwned(profile: any): boolean
+	if PACK.ProductId == 0 then
+		return false
+	end
+	for _, productId in profile.receipts do
+		if productId == PACK.ProductId then
+			return true
+		end
+	end
+	return false
+end
+
+local function grantStarterPack(profile: any)
+	profile.credits += PACK.Credits
+	for _, id in PACK.Items do
+		profile.owned[id] = true
+	end
+end
+
+local function processReceipt(info: any): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	if player == nil then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local profile = DataService.get(player)
+	if profile == nil or DataService.isVolatile(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local purchaseId = tostring(info.PurchaseId)
+	if profile.receipts[purchaseId] == nil then
+		if info.ProductId ~= PACK.ProductId or PACK.ProductId == 0 then
+			warn("[Blackline] receipt for an unknown product " .. tostring(info.ProductId))
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		DataService.update(player, function(p)
+			p.receipts[purchaseId] = info.ProductId
+			grantStarterPack(p)
+		end)
+		player:SetAttribute("StarterPackOwned", true)
+		Net.event("FlowNotice"):FireClient(player, "Purchase", "Starter Pack added: +" .. PACK.Credits .. " Credits and 3 cosmetics")
+	end
+	-- Granted (now or earlier): confirm only once the profile holding the grant is stored.
+	if DataService.saveNow(player) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+function PurchaseSystem.init()
+	MarketplaceService.ProcessReceipt = processReceipt
+	DataService.Changed:Connect(function(player: Player, profile: any)
+		local owned = packOwned(profile)
+		if player:GetAttribute("StarterPackOwned") ~= owned then
+			player:SetAttribute("StarterPackOwned", owned)
+		end
+	end)
+end
+
+return PurchaseSystem

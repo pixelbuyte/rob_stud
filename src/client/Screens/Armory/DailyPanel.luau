@@ -169,6 +169,18 @@ function DailyPanel.new(parent: Instance, size: Vector2, position: UDim2): Panel
 		cards[index] = { root = card, footer = footer, footerLabel = footerLabel, lock = lock, check = check, title = title }
 	end
 
+	-- Starter Pack offer (Robux, Armory/StarterPack) in the corner of the supplies panel.
+	local packButton = Kit.button(root, "STARTER PACK", {
+		name = "StarterPackButton",
+		size = UDim2.fromOffset(150, 40),
+		position = UDim2.new(1, -8, 1, -8),
+		anchor = Vector2.new(1, 1),
+		textSize = 12,
+	})
+	packButton.Activated:Connect(function()
+		require(script.Parent.StarterPack).open()
+	end)
+
 	local claim = Kit.button(root, "CLAIM", {
 		name = "Claim",
 		variant = "primary",

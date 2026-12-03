@@ -81,6 +81,7 @@ export type Profile = {
 	dailyStreak: number,
 	rewarded: { [string]: number },
 	stats: Stats,
+	receipts: { [string]: number }, -- Robux PurchaseId -> ProductId (PurchaseSystem: grant once)
 }
 
 local DataService = {}
@@ -96,7 +97,7 @@ local RETRY_BASE_SECONDS = 1 -- 1, 2, 4 ... between attempts
 local SAVE_DEBOUNCE = 8 -- seconds; DataStores allow one write per key every 6 s
 local AUTOSAVE_SECONDS = 120
 local CLOSE_TIMEOUT = 25
-local MAX_OWNED = 500 -- sanity bound when reconciling stored data
+local MAX_OWNED = 5000 -- sanity bound when reconciling stored data (high: paid items must never drop)
 local MAX_REWARDED = 200
 
 type Record = {
@@ -190,6 +191,7 @@ local function defaultProfile(): Profile
 		dailyStreak = 0,
 		rewarded = {},
 		stats = defaultStats(),
+		receipts = {},
 	}
 end
 
@@ -265,6 +267,15 @@ local function reconcile(raw: any): Profile
 		end
 	end
 
+	-- Purchase receipts are never trimmed: they are what stops a paid grant from repeating.
+	if typeof(raw.receipts) == "table" then
+		for key, value in raw.receipts do
+			if typeof(key) == "string" and #key <= 64 and typeof(value) == "number" then
+				profile.receipts[key] = value
+			end
+		end
+	end
+
 	if typeof(raw.rewarded) == "table" then
 		local n = 0
 		for key, value in raw.rewarded do
@@ -319,6 +330,7 @@ local function snapshot(profile: Profile): { [string]: any }
 		dailyStreak = profile.dailyStreak,
 		rewarded = table.clone(profile.rewarded),
 		stats = table.clone(profile.stats),
+		receipts = table.clone(profile.receipts),
 	}
 end
 
@@ -586,6 +598,25 @@ function DataService.ready(player: Player): Profile?
 	end
 	table.insert(list :: { thread }, coroutine.running())
 	return coroutine.yield()
+end
+
+-- Saves the profile now and waits for the write (purchases). True when the stored value is current.
+function DataService.saveNow(player: Player): boolean
+	local record = records[player]
+	if record == nil then
+		return false
+	end
+	if not persistent(record) then
+		return true -- Studio / no API access: the in-memory profile is the record
+	end
+	record.dirty = true
+	for _ = 1, 20 do
+		if not record.saving then
+			break
+		end
+		task.wait(0.25)
+	end
+	return save(record)
 end
 
 function DataService.update(player: Player, fn: (Profile) -> ()): boolean

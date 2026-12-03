@@ -233,7 +233,8 @@ local function aliveCharacter(player: Player): (Model?, BasePart?)
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local head = if character then character:FindFirstChild("Head") else nil
-	if character and humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+	-- Downed players (ReviveSystem) can't use gadgets, and a flying drone ends.
+	if character and humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not character:GetAttribute("Downed") then
 		return character, head
 	end
 	return nil, nil

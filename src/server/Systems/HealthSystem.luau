@@ -272,7 +272,9 @@ local function stepRegen(t: Tracked, at: number, dt: number)
 	local humanoid = t.humanoid
 	local maxHealth = humanoid.MaxHealth
 	local readyAt = t.lastHitAt + REGEN_DELAY
-	if at < readyAt or humanoid.Health >= maxHealth then
+	-- No recovery while downed (ReviveSystem): only a teammate brings them back.
+	local model = humanoid.Parent
+	if at < readyAt or humanoid.Health >= maxHealth or (model and model:GetAttribute("Downed")) then
 		setRegen(t, false)
 		return
 	end

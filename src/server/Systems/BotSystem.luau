@@ -44,6 +44,7 @@ local ArenaSystem = require(script.Parent.ArenaSystem)
 local CoreSystem = require(script.Parent.CoreSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
+local ReviveSystem = require(script.Parent.ReviveSystem)
 
 type Bot = {
 	name: string,
@@ -97,6 +98,7 @@ type Bot = {
 	lastHitAt: number,
 	lastSeenAt: number,
 	lastThreat: Vector3?,
+	reviveSince: number?,
 }
 
 local BotSystem = {}
@@ -894,9 +896,31 @@ local function tacticalStep(bot: Bot, target: Model?, aimPoint: Vector3?, now: n
 		return
 	end
 
-	-- No enemy in sight. Recently lost one: check the last place it was seen.
+	-- No enemy in sight. A downed teammate nearby comes first: go over and revive them.
 	bot.cover = nil
 	humanoid.AutoRotate = true
+	for _, other in Players:GetPlayers() do
+		local c = other.Character
+		local r = c and c:FindFirstChild("HumanoidRootPart")
+		if c and r and r:IsA("BasePart") and c:GetAttribute("Downed") and TeamUtil.teamOf(other) == bot.team then
+			local distance = (r.Position - root.Position).Magnitude
+			if distance < 70 then
+				if distance > 6 then
+					bot.reviveSince = nil
+					follow(bot, r.Position, now)
+				else
+					humanoid:MoveTo(root.Position)
+					bot.reviveSince = bot.reviveSince or now
+					if now - bot.reviveSince >= Config.Revive.ReviveHoldSeconds then
+						bot.reviveSince = nil
+						ReviveSystem.botRevive(c, bot.model :: Model)
+					end
+				end
+				return
+			end
+		end
+	end
+	-- Recently lost an enemy: check the last place it was seen.
 	local goal: Vector3? = nil
 	if bot.tactic == "Sniper" then
 		if bot.post == nil then

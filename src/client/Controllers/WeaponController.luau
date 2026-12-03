@@ -577,6 +577,10 @@ local function fire(def: Def, slot: Slot)
 end
 
 local function tryFire(def: Def, slot: Slot, pressed: boolean)
+	local me = player.Character
+	if me and me:GetAttribute("Downed") then
+		return -- downed (ReviveSystem): the server refuses shots, so don't draw them either
+	end
 	local t = os.clock()
 	if t < equipReadyAt or (reloadEndsAt[slot] or 0) > t then
 		return
