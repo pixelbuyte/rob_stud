@@ -26,12 +26,13 @@ import gear_lib as gl  # noqa: E402
 
 ASSETS = ["shadow_tanto", "recon_drone", "breach_charge", "phantom_karambit", "decoy_projector", "ghost_module",
           "smoke_grenade", "flashbang", "raven_blade", "frost_axe", "tactical_baton", "obsidian_blade",
-          "crimson_fang", "field_medkit"]
+          "crimson_fang", "field_medkit", "tactical_tablet", "objective_case"]
 MODULES = {"shadow_tanto": "gear_tanto", "recon_drone": "gear_drone", "breach_charge": "gear_charge",
            "phantom_karambit": "gear_karambit", "decoy_projector": "gear_decoy", "ghost_module": "gear_ghost",
            "smoke_grenade": "gear_throwables:SMOKE", "flashbang": "gear_throwables:FLASH",
            "raven_blade": "gear_raven", "frost_axe": "gear_frost_axe", "tactical_baton": "gear_baton",
-           "obsidian_blade": "gear_obsidian", "crimson_fang": "gear_fang", "field_medkit": "gear_medkit"}  # module[:SPEC attribute]
+           "obsidian_blade": "gear_obsidian", "crimson_fang": "gear_fang", "field_medkit": "gear_medkit",
+           "tactical_tablet": "gear_tablet", "objective_case": "gear_case"}  # module[:SPEC attribute]
 
 
 def parse():
@@ -250,9 +251,10 @@ def renders(asset, spec, args):
         gl.tile_images(paths, rdir / "skin_strip.png", cols=min(4, len(paths)))
         node.image = asset.base_img
         scene.render.resolution_x, scene.render.resolution_y = 1280, 720
-    # --- comparison with the sheet's final panel
-    ref = gl.REF_DIR / spec["reference"]
-    gl.gkr.compare(ref, shots["hero"], rdir / "compare_hero.png", height=600, crop=spec.get("ref_crop"))
+    # --- comparison with the sheet's final panel (only when the sheet is in docs/blackline/reference)
+    if spec.get("reference") and (gl.REF_DIR / spec["reference"]).exists():
+        gl.gkr.compare(gl.REF_DIR / spec["reference"], shots["hero"], rdir / "compare_hero.png", height=600,
+                       crop=spec.get("ref_crop"))
 
     # --- inventory icon (every asset)
     render_icon(asset, spec, scene, rc)
@@ -290,7 +292,38 @@ def build_one(asset_id, args):
     if not args.no_export:
         glb = asset.export()
         asset.verify(glb)
+        write_report(asset, spec, rig)
     gl.log(f"{asset_id} done in {time.time() - t0:.0f}s")
+
+
+def write_report(asset, spec, rig):
+    """<id>/report.json (qa-review): tris vs budget, origin check, object split, materials. Written only after the
+    GLB re-import check passed, so every number here was confirmed against the exported file."""
+    import json
+    parts = rig["parts"]
+    moving = {n: p["pivot"] for n, p in parts.items() if any(abs(v) > 1e-6 for v in p["pivot"]) or n in
+              spec.get("rig_moves", {}) or n in spec.get("display_pose", {})}
+    rdir = asset.out / "renders"
+    report = {
+        "asset": asset.id,
+        "skills_used": ["prop-artist", "hard-surface", "materials", "qa-review"],
+        "engine": "CYCLES (CPU)",
+        "triangles_total": rig["trisTotal"],
+        "triangle_budget": spec["budget"],
+        "within_budget": rig["trisTotal"] <= spec["budget"],
+        "objects": [{"name": n, "tris": p["tris"], "material": p["material"], "pivot": p["pivot"]} for n, p in parts.items()],
+        "object_split": {"static": [n for n in parts if n not in moving], "separate_pivot": moving},
+        "materials": sorted({p["material"] for p in parts.values()}),
+        "origin_check": {"origin_is_grip": rig["sockets"].get("Grip") == [0.0, 0.0, 0.0],
+                         "body_pivot": parts["Body"]["pivot"], "glb_reimport_verified": True},
+        "lowest_point_z": rig["bboxMin"][2],
+        "grounded": "n/a: handheld item, origin at the Grip per ASSET_CONTRACT; lowest_point_z is relative to it",
+        "size_xyz": [round(b - a, 3) for a, b in zip(rig["bboxMin"], rig["bboxMax"])],
+        "sockets": rig["sockets"],
+        "renders": sorted(p.name for p in rdir.glob("*.png")),
+    }
+    (asset.out / "report.json").write_text(json.dumps(report, indent=2), newline="\n")
+    gl.log(f"report.json: {rig['trisTotal']}/{spec['budget']} tris, objects {list(parts)}")
 
 
 def main():

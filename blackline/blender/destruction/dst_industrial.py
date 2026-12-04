@@ -134,7 +134,7 @@ def chunk(g, rng, centre, size, region):
     g.hull(pts, region)
 
 
-def render_states(mod, spacing, centre_z, extent, extra=None, cam_dist=2.4, front_ortho=None, lead=None):
+def render_states(mod, spacing, centre_z, extent, extra=None, cam_dist=2.4, front_ortho=None, lead=None, lift=0.0):
     """Hero lineup + front ortho with collision + an optional extra shot (callback)."""
     st = L.Stage(mod)
     n = len(mod.states)
@@ -143,15 +143,15 @@ def render_states(mod, spacing, centre_z, extent, extra=None, cam_dist=2.4, fron
     st.floor(0.0)
     for k, s in enumerate(mod.states):
         for p in s["parts"]:
-            st.place(p, (k * spacing, 0, 0))
+            st.place(p, (k * spacing, 0, lift))
         for p in (lead or []):
-            st.place(p, (k * spacing, 0, 0))
+            st.place(p, (k * spacing, 0, lift))
     span = spacing * (n - 1) + extent
     cam = st.label_cam("Cam_Hero", (cx - span * 0.35, -span * cam_dist * 0.55, centre_z + span * 0.3),
                        (cx, 0, centre_z * 0.8), lens=32)
     st.render(cam, "01_states_hero.png")
     for k, s in enumerate(mod.states):
-        st.collision(s["collision"] + mod.static_collision, (k * spacing, -0.02, 0))
+        st.collision(s["collision"] + mod.static_collision, (k * spacing, -0.02, lift))
     cam = st.label_cam("Cam_Front", (cx, -60, centre_z), (cx, 0, centre_z), ortho=front_ortho or span * 1.05)
     st.render(cam, "02_states_front_collision.png")
     if extra:

@@ -1,0 +1,119 @@
+{
+  "id": "objective_case",
+  "displayName": "Objective Case",
+  "category": "gadgets",
+  "kind": "objective_case",
+  "contract": 1,
+  "trisTotal": 1476,
+  "bboxMin": [
+    -0.536,
+    -0.176,
+    -0.729
+  ],
+  "bboxMax": [
+    0.536,
+    0.176,
+    0.034
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.536,
+        -0.07,
+        -0.729
+      ],
+      "bboxMax": [
+        0.536,
+        0.176,
+        0.034
+      ],
+      "tris": 824,
+      "material": "M_Case_Main"
+    },
+    "Lid": {
+      "pivot": [
+        0.0,
+        -0.004,
+        -0.709
+      ],
+      "bboxMin": [
+        -0.536,
+        -0.176,
+        -0.729
+      ],
+      "bboxMax": [
+        0.536,
+        0.0148,
+        -0.069
+      ],
+      "tris": 652,
+      "material": "M_Case_Main"
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Handle": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Back": [
+      0.0,
+      0.18,
+      -0.333
+    ],
+    "Core": [
+      0.0,
+      0.0,
+      -0.395
+    ]
+  },
+  "palette": {
+    "primary": [
+      42,
+      44,
+      47
+    ],
+    "secondary": [
+      26,
+      27,
+      29
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/objective_case_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  ],
+  "notes": "Objective Case, fictional prop, exterior only. Body (back half, handle, latches) + Lid (front half, origin on the bottom hinge line, opens +95 deg about local X). Origin = Grip = Handle = centre of the carry bar. Core = case centre. One material.",
+  "lid": {
+    "part": "Lid",
+    "axis": "X",
+    "openAngle": 95.0,
+    "note": "hinge along the bottom edge; positive opens the lid forward and down"
+  },
+  "carry": {
+    "socket": "Handle",
+    "mode": "Courier"
+  }
+}

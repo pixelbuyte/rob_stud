@@ -1,0 +1,96 @@
+{
+  "asset": "objective_case",
+  "skills_used": [
+    "prop-artist",
+    "hard-surface",
+    "materials",
+    "qa-review"
+  ],
+  "engine": "CYCLES (CPU)",
+  "triangles_total": 1476,
+  "triangle_budget": 2500,
+  "within_budget": true,
+  "objects": [
+    {
+      "name": "Body",
+      "tris": 824,
+      "material": "M_Case_Main",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Lid",
+      "tris": 652,
+      "material": "M_Case_Main",
+      "pivot": [
+        0.0,
+        -0.004,
+        -0.709
+      ]
+    }
+  ],
+  "object_split": {
+    "static": [
+      "Body"
+    ],
+    "separate_pivot": {
+      "Lid": [
+        0.0,
+        -0.004,
+        -0.709
+      ]
+    }
+  },
+  "materials": [
+    "M_Case_Main"
+  ],
+  "origin_check": {
+    "origin_is_grip": true,
+    "body_pivot": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "glb_reimport_verified": true
+  },
+  "lowest_point_z": -0.729,
+  "grounded": "n/a: handheld item, origin at the Grip per ASSET_CONTRACT; lowest_point_z is relative to it",
+  "size_xyz": [
+    1.072,
+    0.352,
+    0.763
+  ],
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Handle": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Back": [
+      0.0,
+      0.18,
+      -0.333
+    ],
+    "Core": [
+      0.0,
+      0.0,
+      -0.395
+    ]
+  },
+  "renders": [
+    "hero.png",
+    "icon.png",
+    "rigcheck_hands.png",
+    "rigcheck_moved.png",
+    "side_ortho.png",
+    "top_ortho.png"
+  ]
+}

@@ -19,7 +19,8 @@ import dst_lib as L  # noqa: E402
 
 MODULES = ["wall_concrete", "wall_brick", "wall_plaster", "window_glass", "door_wood", "office_chair", "desk_office", "crate_wood",
            "light_switch", "ceiling_lamp", "test_room_shell",
-           "barrel_explosive", "gas_cylinder", "fuse_box", "metal_shelving", "jersey_barrier"]
+           "barrel_explosive", "gas_cylinder", "fuse_box", "metal_shelving", "jersey_barrier",
+           "barrier_cover", "security_camera"]
 
 
 def load(mid):
@@ -41,6 +42,8 @@ def load(mid):
         "fuse_box": "dst_industrial",
         "metal_shelving": "dst_industrial",
         "jersey_barrier": "dst_industrial",
+        "barrier_cover": "dst_cover",
+        "security_camera": "dst_cover",
     }[mid]
     m = importlib.import_module(name)
     return m
@@ -59,6 +62,8 @@ REF_NOTES = {
     "fuse_box": "env_interaction_test_room.png ELECTRICAL PANEL: grey wall cabinet, hinged door with warning triangle, breaker rows, sparks when damaged.",
     "metal_shelving": "map_district_warehouse.png racking: blue perforated uprights, orange beams, galvanised decks, cardboard boxes.",
     "jersey_barrier": "brief map cover (District 09, Blacksite): concrete jersey profile, hazard band, lifting loops; chip and break states.",
+    "barrier_cover": "user production sheet, Destructible Cover (Modular): grey concrete jersey block, worn orange diagonal hazard band, intact / damaged / destroyed, 2-6 chunks, anchored then dynamic debris.",
+    "security_camera": "user production sheet, Security Camera: dark grey box housing with sun shade on a wall arm, black dome below, lens and LED, pans.",
     "window_glass": "env_interaction_test_room.png (right): dark steel frame, large single pane, jagged remnants "
                     "after shattering, shards on the floor.",
     "door_wood": "env_interaction_test_room.png (left): dark stained panelled wooden door in a wooden frame with "
@@ -88,6 +93,8 @@ RENDER_COMPARE = {  # written after looking at the renders next to the sheet
     "fuse_box": "Vs sheet: panel, door and breakers read; the sheet's panel is wider with exposed wiring only once damaged, matched by Destroyed.",
     "metal_shelving": "Vs warehouse sheet: blue/orange racking and boxes match; shelving is lighter-duty than pallet racking by request.",
     "jersey_barrier": "Vs brief: standard jersey profile and hazard band; Broken leaves two offset halves with rebar, still usable as cover.",
+    "barrier_cover": "Vs sheet: same block form and orange band; ours adds modular joint pins and lifting loops; Destroyed leaves a jagged 0.7-stud stub with rebar instead of loose blocks (the loose blocks are the dynamic debris).",
+    "security_camera": "Vs sheet: box housing, shade, dome and wall arm match; LED is a socket (the game adds the blinking Neon dot).",
     "window_glass": "Vs sheet: dark frame + jagged remnants match; the sheet's frame is heavier and its shards larger. "
                     "Cracked is a texture swap (same pane geometry).",
     "door_wood": "Vs sheet: stained panelled door with lever and casing matches; the sheet's door is more weathered. "

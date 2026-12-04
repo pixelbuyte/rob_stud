@@ -1,0 +1,358 @@
+{
+ "id": "security_camera",
+ "displayName": "Security Camera",
+ "category": "destruction",
+ "kind": "electrical",
+ "contract": 1,
+ "origin": "centre of the back plate on the wall surface; head states pivot on the pan joint",
+ "materialCategory": "metal",
+ "trisTotal": 974,
+ "trisPerState": {
+  "State0_Intact": 546,
+  "State1_Broken": 604
+ },
+ "bboxMin": [
+  -0.2572,
+  -1.4105,
+  -0.57
+ ],
+ "bboxMax": [
+  0.4341,
+  0.0,
+  0.3587
+ ],
+ "parts": {
+  "Mount": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -0.25,
+    -0.7069,
+    -0.31
+   ],
+   "bboxMax": [
+    0.25,
+    0.0,
+    0.31
+   ],
+   "tris": 212,
+   "material": "M_security_camera",
+   "showIn": [],
+   "role": "static"
+  },
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    -0.62,
+    0.0
+   ],
+   "bboxMin": [
+    -0.24,
+    -1.37,
+    -0.57
+   ],
+   "bboxMax": [
+    0.24,
+    -0.47,
+    0.0
+   ],
+   "tris": 334,
+   "material": "M_security_camera",
+   "showIn": [
+    0
+   ],
+   "role": "moving",
+   "attach": "Head"
+  },
+  "State1_Broken": {
+   "pivot": [
+    0.0,
+    -0.62,
+    0.0
+   ],
+   "bboxMin": [
+    -0.2572,
+    -1.4105,
+    -0.5698
+   ],
+   "bboxMax": [
+    0.4341,
+    -0.4523,
+    0.3587
+   ],
+   "tris": 392,
+   "material": "M_security_camera",
+   "showIn": [
+    1
+   ],
+   "role": "moving",
+   "attach": "Head"
+  },
+  "Debris_01": {
+   "pivot": [
+    -0.062,
+    -0.82,
+    -0.4531
+   ],
+   "bboxMin": [
+    -0.0959,
+    -0.83,
+    -0.5041
+   ],
+   "bboxMax": [
+    -0.0214,
+    -0.81,
+    -0.3879
+   ],
+   "tris": 12,
+   "material": "M_security_camera",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    -0.0804,
+    -0.82,
+    -0.4574
+   ],
+   "bboxMin": [
+    -0.1168,
+    -0.83,
+    -0.5121
+   ],
+   "bboxMax": [
+    -0.0398,
+    -0.81,
+    -0.3877
+   ],
+   "tris": 12,
+   "material": "M_security_camera",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_03": {
+   "pivot": [
+    -0.057,
+    -0.82,
+    -0.4459
+   ],
+   "bboxMin": [
+    -0.0983,
+    -0.83,
+    -0.4897
+   ],
+   "bboxMax": [
+    -0.0157,
+    -0.81,
+    -0.3935
+   ],
+   "tris": 12,
+   "material": "M_security_camera",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "PanPivot": [
+   0.0,
+   -0.62,
+   0.0
+  ],
+  "Lens": [
+   0.0,
+   -1.36,
+   -0.24
+  ],
+  "LED": [
+   0.13,
+   -1.31,
+   -0.14
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "Mount",
+    "State0_Intact"
+   ],
+   "durability": 25,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      -0.3,
+      0.05
+     ],
+     "size": [
+      0.5,
+      0.6,
+      0.62
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -0.92,
+      -0.27
+     ],
+     "size": [
+      0.5,
+      0.95,
+      0.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Head",
+     "collide": false,
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "sparks"
+  },
+  {
+   "name": "State1_Broken",
+   "index": 1,
+   "label": "Broken",
+   "parts": [
+    "Mount",
+    "State1_Broken"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      -0.3,
+      0.05
+     ],
+     "size": [
+      0.5,
+      0.6,
+      0.62
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_01",
+    "Debris_02",
+    "Debris_03"
+   ],
+   "effect": "sparks"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    -0.062,
+    -0.82,
+    -0.4531
+   ],
+   "size": [
+    0.0745,
+    0.02,
+    0.1162
+   ],
+   "tris": 12,
+   "mass": 0.0
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    -0.0804,
+    -0.82,
+    -0.4574
+   ],
+   "size": [
+    0.077,
+    0.02,
+    0.1243
+   ],
+   "tris": 12,
+   "mass": 0.0
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    -0.057,
+    -0.82,
+    -0.4459
+   ],
+   "size": [
+    0.0826,
+    0.02,
+    0.0962
+   ],
+   "tris": 12,
+   "mass": 0.0
+  }
+ ],
+ "staticCollision": [],
+ "maxDurability": 25,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 9202,
+ "sourceHash": "a15da4354db03d6d",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  0.5,
+  1.4,
+  1.0
+ ],
+ "pan": {
+  "part": "State0_Intact",
+  "pivot": [
+   0.0,
+   -0.62,
+   0.0
+  ],
+  "axis": [
+   0,
+   0,
+   1
+  ],
+  "minAngle": -60,
+  "maxAngle": 60,
+  "degreesPerSecond": 25,
+  "pauseSeconds": 1.5,
+  "note": "sweep the head about PanPivot; stops when Broken"
+ },
+ "led": {
+  "socket": "LED",
+  "color": [
+   255,
+   40,
+   40
+  ],
+  "blinkSeconds": 1.0,
+  "offWhen": "State1_Broken"
+ }
+}

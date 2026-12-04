@@ -1,0 +1,91 @@
+{
+  "asset": "tactical_tablet",
+  "skills_used": [
+    "prop-artist",
+    "hard-surface",
+    "materials",
+    "qa-review"
+  ],
+  "engine": "CYCLES (CPU)",
+  "triangles_total": 2224,
+  "triangle_budget": 3200,
+  "within_budget": true,
+  "objects": [
+    {
+      "name": "Body",
+      "tris": 2196,
+      "material": "M_Tablet_Main",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Screen",
+      "tris": 28,
+      "material": "M_Tablet_Screen",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "object_split": {
+    "static": [
+      "Body",
+      "Screen"
+    ],
+    "separate_pivot": {}
+  },
+  "materials": [
+    "M_Tablet_Main",
+    "M_Tablet_Screen"
+  ],
+  "origin_check": {
+    "origin_is_grip": true,
+    "body_pivot": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "glb_reimport_verified": true
+  },
+  "lowest_point_z": -0.36,
+  "grounded": "n/a: handheld item, origin at the Grip per ASSET_CONTRACT; lowest_point_z is relative to it",
+  "size_xyz": [
+    1.223,
+    0.124,
+    0.75
+  ],
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Grip_R": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Grip_L": [
+      1.15,
+      0.0,
+      0.0
+    ],
+    "Screen": [
+      0.575,
+      0.049,
+      0.0
+    ]
+  },
+  "renders": [
+    "hero.png",
+    "icon.png",
+    "rigcheck_hands.png",
+    "side_ortho.png",
+    "top_ortho.png"
+  ]
+}

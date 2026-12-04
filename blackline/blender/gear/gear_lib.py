@@ -237,8 +237,8 @@ class Part:
         bm = bmesh.new()
         vs = [bm.verts.new(p) for p in pts]
         res = bmesh.ops.convex_hull(bm, input=vs)
-        bmesh.ops.delete(bm, geom=[g for g in res.get("geom_interior", []) + res.get("geom_unused", [])
-                                   if isinstance(g, bmesh.types.BMVert)], context="VERTS")
+        drop = {g for g in res.get("geom_interior", []) + res.get("geom_unused", []) if isinstance(g, bmesh.types.BMVert)}
+        bmesh.ops.delete(bm, geom=list(drop), context="VERTS")   # a vert can be listed as both interior and unused
         bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts[:], edges=bm.edges[:])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         self.merge(bm, region, matrix)
@@ -793,7 +793,7 @@ class Asset:
         if not t.exists():
             txt = TRACKER_TEMPLATE.read_text(encoding="utf-8")
             txt = (txt.replace("<Display Name>", self.spec["displayName"]).replace("<id>", self.id)
-                   .replace("<file>", self.spec["reference"]).replace("<weapons | gear | destruction>", "gear")
+                   .replace("<file>", str(self.spec.get("reference") or "none (sheet supplied outside the repo)")).replace("<weapons | gear | destruction>", "gear")
                    .replace("<n>", f"{self.spec['budget']:,}"))
             t.write_text(txt, encoding="utf-8")
 

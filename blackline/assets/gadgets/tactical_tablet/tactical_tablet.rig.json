@@ -1,0 +1,128 @@
+{
+  "id": "tactical_tablet",
+  "displayName": "Tactical Tablet",
+  "category": "gadgets",
+  "kind": "tablet",
+  "contract": 1,
+  "trisTotal": 2224,
+  "bboxMin": [
+    -0.0364,
+    -0.061,
+    -0.36
+  ],
+  "bboxMax": [
+    1.1864,
+    0.063,
+    0.39
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.0364,
+        -0.061,
+        -0.36
+      ],
+      "bboxMax": [
+        1.1864,
+        0.063,
+        0.39
+      ],
+      "tris": 2196,
+      "material": "M_Tablet_Main"
+    },
+    "Screen": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        0.175,
+        0.045,
+        -0.26
+      ],
+      "bboxMax": [
+        0.975,
+        0.049,
+        0.26
+      ],
+      "tris": 28,
+      "material": "M_Tablet_Screen",
+      "glowColor": [
+        255,
+        138,
+        42
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Grip_R": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Grip_L": [
+      1.15,
+      0.0,
+      0.0
+    ],
+    "Screen": [
+      0.575,
+      0.049,
+      0.0
+    ]
+  },
+  "palette": {
+    "primary": [
+      42,
+      44,
+      47
+    ],
+    "secondary": [
+      22,
+      23,
+      25
+    ],
+    "accent": [
+      255,
+      122,
+      26
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/tactical_tablet_standard.png",
+      "glowColor": [
+        255,
+        138,
+        42
+      ]
+    }
+  ],
+  "notes": "Rugged tablet, fictional prop. Body + Screen (two materials). Origin = Grip = Grip_R (right-hand side grip, -X); Grip_L = left-hand grip (+X). The screen faces the holder (+Y); Screen socket = centre of the screen surface. Screen has its own emissive tactical-map texture.",
+  "screen": {
+    "part": "Screen",
+    "socket": "Screen",
+    "faces": [
+      0,
+      1,
+      0
+    ],
+    "note": "the screen faces the holder (+Y); animation idle/tap/swipe drive the screen UI"
+  },
+  "hold": {
+    "right": "Grip_R",
+    "left": "Grip_L"
+  }
+}

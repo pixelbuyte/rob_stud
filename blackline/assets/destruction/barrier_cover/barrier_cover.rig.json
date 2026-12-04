@@ -1,0 +1,473 @@
+{
+ "id": "barrier_cover",
+ "displayName": "Destructible Cover (Modular)",
+ "category": "destruction",
+ "kind": "cover",
+ "contract": 1,
+ "origin": "bottom-centre on floor",
+ "materialCategory": "concrete",
+ "trisTotal": 4028,
+ "trisPerState": {
+  "State0_Intact": 1456,
+  "State1_Damaged": 1872,
+  "State2_Destroyed": 646
+ },
+ "bboxMin": [
+  -2.89,
+  -1.6945,
+  0.0
+ ],
+ "bboxMax": [
+  2.89,
+  1.5414,
+  2.645
+ ],
+ "parts": {
+  "State0_Intact": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.89,
+    -0.8615,
+    0.0
+   ],
+   "bboxMax": [
+    2.89,
+    0.8645,
+    2.645
+   ],
+   "tris": 1456,
+   "material": "M_barrier_cover",
+   "showIn": [
+    0
+   ],
+   "role": "state"
+  },
+  "State1_Damaged": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.89,
+    -0.8626,
+    0.0
+   ],
+   "bboxMax": [
+    2.89,
+    0.8648,
+    2.645
+   ],
+   "tris": 1872,
+   "material": "M_barrier_cover",
+   "showIn": [
+    1
+   ],
+   "role": "state"
+  },
+  "State2_Destroyed": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -2.89,
+    -1.6945,
+    0.0
+   ],
+   "bboxMax": [
+    2.89,
+    1.5414,
+    1.5894
+   ],
+   "tris": 646,
+   "material": "M_barrier_cover",
+   "showIn": [
+    2
+   ],
+   "role": "state"
+  },
+  "Debris_01": {
+   "pivot": [
+    -2.132,
+    0.1708,
+    1.151
+   ],
+   "bboxMin": [
+    -2.4504,
+    -0.0905,
+    0.9008
+   ],
+   "bboxMax": [
+    -1.9032,
+    0.3589,
+    1.4128
+   ],
+   "tris": 10,
+   "material": "M_barrier_cover",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_02": {
+   "pivot": [
+    -1.0685,
+    -0.1942,
+    1.496
+   ],
+   "bboxMin": [
+    -1.3784,
+    -0.3687,
+    1.1966
+   ],
+   "bboxMax": [
+    -0.7774,
+    -0.0672,
+    1.6774
+   ],
+   "tris": 12,
+   "material": "M_barrier_cover",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_03": {
+   "pivot": [
+    0.0549,
+    0.1937,
+    1.241
+   ],
+   "bboxMin": [
+    -0.1941,
+    -0.1582,
+    0.9534
+   ],
+   "bboxMax": [
+    0.2667,
+    0.5414,
+    1.5066
+   ],
+   "tris": 12,
+   "material": "M_barrier_cover",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_04": {
+   "pivot": [
+    1.2429,
+    0.2017,
+    1.464
+   ],
+   "bboxMin": [
+    0.9693,
+    -0.0164,
+    1.1517
+   ],
+   "bboxMax": [
+    1.4646,
+    0.503,
+    1.6877
+   ],
+   "tris": 10,
+   "material": "M_barrier_cover",
+   "showIn": [],
+   "role": "debris"
+  },
+  "Debris_05": {
+   "pivot": [
+    2.1151,
+    0.1952,
+    1.3959
+   ],
+   "bboxMin": [
+    1.8966,
+    -0.2486,
+    1.2431
+   ],
+   "bboxMax": [
+    2.3497,
+    0.4225,
+    1.6681
+   ],
+   "tris": 10,
+   "material": "M_barrier_cover",
+   "showIn": [],
+   "role": "debris"
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   1.2
+  ],
+  "JointL": [
+   -2.89,
+   0.0,
+   1.2
+  ],
+  "JointR": [
+   2.89,
+   0.0,
+   1.2
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Intact",
+   "index": 0,
+   "label": "Intact",
+   "parts": [
+    "State0_Intact"
+   ],
+   "durability": 320,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.4
+     ],
+     "size": [
+      5.5,
+      1.68,
+      0.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.6
+     ],
+     "size": [
+      5.5,
+      0.9,
+      1.6
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "dust_small"
+  },
+  {
+   "name": "State1_Damaged",
+   "index": 1,
+   "label": "Damaged",
+   "parts": [
+    "State1_Damaged"
+   ],
+   "durability": 420,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.4
+     ],
+     "size": [
+      5.5,
+      1.68,
+      0.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.6
+     ],
+     "size": [
+      5.5,
+      0.9,
+      1.6
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_01",
+    "Debris_02"
+   ],
+   "effect": "dust"
+  },
+  {
+   "name": "State2_Destroyed",
+   "index": 2,
+   "label": "Destroyed",
+   "parts": [
+    "State2_Destroyed"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.35
+     ],
+     "size": [
+      5.5,
+      1.68,
+      0.7
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Concrete"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [
+    "Debris_03",
+    "Debris_04",
+    "Debris_05"
+   ],
+   "effect": "dust_large"
+  }
+ ],
+ "debris": [
+  {
+   "name": "Debris_01",
+   "offset": [
+    -2.132,
+    0.1708,
+    1.151
+   ],
+   "size": [
+    0.5472,
+    0.4494,
+    0.512
+   ],
+   "tris": 10,
+   "mass": 0.076
+  },
+  {
+   "name": "Debris_02",
+   "offset": [
+    -1.0685,
+    -0.1942,
+    1.496
+   ],
+   "size": [
+    0.601,
+    0.3016,
+    0.4808
+   ],
+   "tris": 12,
+   "mass": 0.052
+  },
+  {
+   "name": "Debris_03",
+   "offset": [
+    0.0549,
+    0.1937,
+    1.241
+   ],
+   "size": [
+    0.4608,
+    0.6996,
+    0.5532
+   ],
+   "tris": 12,
+   "mass": 0.107
+  },
+  {
+   "name": "Debris_04",
+   "offset": [
+    1.2429,
+    0.2017,
+    1.464
+   ],
+   "size": [
+    0.4953,
+    0.5194,
+    0.536
+   ],
+   "tris": 10,
+   "mass": 0.083
+  },
+  {
+   "name": "Debris_05",
+   "offset": [
+    2.1151,
+    0.1952,
+    1.3959
+   ],
+   "size": [
+    0.4531,
+    0.6711,
+    0.425
+   ],
+   "tris": 10,
+   "mass": 0.078
+  }
+ ],
+ "staticCollision": [],
+ "maxDurability": 740,
+ "fullDestructionAllowed": true,
+ "resetState": "State0_Intact",
+ "seed": 9101,
+ "sourceHash": "4131e32a2b9d651d",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "size": [
+  5.5,
+  1.68,
+  2.4
+ ],
+ "cover": {
+  "height": 2.4,
+  "destroyedHeight": 0.7
+ },
+ "physics": {
+  "anchored": true,
+  "onDestroy": "spawn every Debris_NN listed by the state as dynamic parts (server-owned, CanCollide on, cleaned up after ~8 s)",
+  "chunkMassPerStud3": 0.6
+ },
+ "modular": {
+  "length": 5.5,
+  "joints": [
+   "JointL",
+   "JointR"
+  ],
+  "note": "place end to end every 5.5 studs; the pins interlock"
+ }
+}
