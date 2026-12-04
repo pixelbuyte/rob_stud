@@ -1,0 +1,93 @@
+{
+  "id": "ar47_vandal_obsidian",
+  "weapon": "ar47_vandal",
+  "skin": "obsidian",
+  "displayName": "Obsidian",
+  "collection": "Obsidian Protocol",
+  "rarity": "Elite",
+  "cosmeticOnly": true,
+  "description": "near-black graphite and charcoal; orange only on the accent stripes and glow",
+  "colorMap": "ar47_vandal/skins/ar47_vandal_obsidian.png",
+  "normalMap": "ar47_vandal/textures/ar47_vandal_normal.png",
+  "ormMap": "ar47_vandal/textures/ar47_vandal_orm.png",
+  "glowColor": [
+    255,
+    122,
+    0
+  ],
+  "parts": {
+    "Body": {
+      "color": [
+        13,
+        15,
+        18
+      ],
+      "material": "SmoothPlastic"
+    },
+    "Mag": {
+      "color": [
+        13,
+        15,
+        18
+      ],
+      "material": "SmoothPlastic"
+    },
+    "Bolt": {
+      "color": [
+        44,
+        46,
+        50
+      ],
+      "material": "Metal"
+    },
+    "Trigger": {
+      "color": [
+        44,
+        46,
+        50
+      ],
+      "material": "Metal"
+    },
+    "Glow": {
+      "color": [
+        255,
+        122,
+        0
+      ],
+      "material": "Neon",
+      "pattern": "emissive strips; Neon, coloured from glowColor"
+    }
+  },
+  "palette": {
+    "frame": [
+      13,
+      15,
+      18
+    ],
+    "panel": [
+      27,
+      30,
+      35
+    ],
+    "red": [
+      36,
+      38,
+      43
+    ],
+    "plate": [
+      50,
+      55,
+      62
+    ],
+    "steel": [
+      44,
+      46,
+      50
+    ]
+  },
+  "qcRenders": [
+    "skins/renders/ar47_vandal_obsidian_side.png",
+    "skins/renders/ar47_vandal_obsidian_hero.png"
+  ],
+  "notes": "Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours Body, Mag, Bolt and Trigger together) and the Glow colour change. parts[].color is the dominant tint, for a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material name. No stat changes."
+}

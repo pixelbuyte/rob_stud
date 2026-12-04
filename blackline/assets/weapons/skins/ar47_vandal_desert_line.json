@@ -1,0 +1,93 @@
+{
+  "id": "ar47_vandal_desert_line",
+  "weapon": "ar47_vandal",
+  "skin": "desert_line",
+  "displayName": "Desert Line",
+  "collection": "Desert Line",
+  "rarity": "Tactical",
+  "cosmeticOnly": true,
+  "description": "matte desert tan with olive cover and charcoal hardware",
+  "colorMap": "ar47_vandal/skins/ar47_vandal_desert_line.png",
+  "normalMap": "ar47_vandal/textures/ar47_vandal_normal.png",
+  "ormMap": "ar47_vandal/textures/ar47_vandal_orm.png",
+  "glowColor": [
+    255,
+    176,
+    64
+  ],
+  "parts": {
+    "Body": {
+      "color": [
+        194,
+        176,
+        138
+      ],
+      "material": "Plastic"
+    },
+    "Mag": {
+      "color": [
+        194,
+        176,
+        138
+      ],
+      "material": "Plastic"
+    },
+    "Bolt": {
+      "color": [
+        50,
+        55,
+        62
+      ],
+      "material": "Metal"
+    },
+    "Trigger": {
+      "color": [
+        50,
+        55,
+        62
+      ],
+      "material": "Metal"
+    },
+    "Glow": {
+      "color": [
+        255,
+        176,
+        64
+      ],
+      "material": "Neon",
+      "pattern": "emissive strips; Neon, coloured from glowColor"
+    }
+  },
+  "palette": {
+    "frame": [
+      194,
+      176,
+      138
+    ],
+    "panel": [
+      170,
+      152,
+      116
+    ],
+    "red": [
+      85,
+      97,
+      74
+    ],
+    "plate": [
+      27,
+      30,
+      35
+    ],
+    "steel": [
+      50,
+      55,
+      62
+    ]
+  },
+  "qcRenders": [
+    "skins/renders/ar47_vandal_desert_line_side.png",
+    "skins/renders/ar47_vandal_desert_line_hero.png"
+  ],
+  "notes": "Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours Body, Mag, Bolt and Trigger together) and the Glow colour change. parts[].color is the dominant tint, for a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material name. No stat changes."
+}

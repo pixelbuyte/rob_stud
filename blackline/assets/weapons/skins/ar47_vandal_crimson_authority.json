@@ -1,0 +1,93 @@
+{
+  "id": "ar47_vandal_crimson_authority",
+  "weapon": "ar47_vandal",
+  "skin": "crimson_authority",
+  "displayName": "Crimson Authority",
+  "collection": "Crimson Authority",
+  "rarity": "Premium",
+  "cosmeticOnly": true,
+  "description": "graphite with a crimson cover, red accents and a gold marking plate",
+  "colorMap": "ar47_vandal/skins/ar47_vandal_crimson_authority.png",
+  "normalMap": "ar47_vandal/textures/ar47_vandal_normal.png",
+  "ormMap": "ar47_vandal/textures/ar47_vandal_orm.png",
+  "glowColor": [
+    255,
+    48,
+    48
+  ],
+  "parts": {
+    "Body": {
+      "color": [
+        13,
+        15,
+        18
+      ],
+      "material": "SmoothPlastic"
+    },
+    "Mag": {
+      "color": [
+        13,
+        15,
+        18
+      ],
+      "material": "SmoothPlastic"
+    },
+    "Bolt": {
+      "color": [
+        44,
+        46,
+        50
+      ],
+      "material": "Metal"
+    },
+    "Trigger": {
+      "color": [
+        44,
+        46,
+        50
+      ],
+      "material": "Metal"
+    },
+    "Glow": {
+      "color": [
+        255,
+        48,
+        48
+      ],
+      "material": "Neon",
+      "pattern": "emissive strips; Neon, coloured from glowColor"
+    }
+  },
+  "palette": {
+    "frame": [
+      13,
+      15,
+      18
+    ],
+    "panel": [
+      27,
+      30,
+      35
+    ],
+    "red": [
+      150,
+      18,
+      28
+    ],
+    "plate": [
+      196,
+      160,
+      72
+    ],
+    "steel": [
+      44,
+      46,
+      50
+    ]
+  },
+  "qcRenders": [
+    "skins/renders/ar47_vandal_crimson_authority_side.png",
+    "skins/renders/ar47_vandal_crimson_authority_hero.png"
+  ],
+  "notes": "Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours Body, Mag, Bolt and Trigger together) and the Glow colour change. parts[].color is the dominant tint, for a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material name. No stat changes."
+}
