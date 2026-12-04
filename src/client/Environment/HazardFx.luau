@@ -22,9 +22,18 @@ local HazardFx = {}
 
 local spawnChunk: SpawnChunk? = nil
 local effectDistance = 400
+local rateScale = 1 -- min(1, particleScale): Medium / Low thin the jets, High / Ultra keep the authored rate
+local lowFx = false -- Low / mobile: no fire lights, fires and jets culled beyond effectDistance
+local JET_RATE = 90
+local watched: { [Model]: boolean } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
+end
+
+local function inRange(pos: Vector3): boolean
+	local cam = Workspace.CurrentCamera
+	return not cam or (cam.CFrame.Position - pos).Magnitude <= effectDistance
 end
 
 local function anchorAt(model: Model, name: string, pos: Vector3, look: Vector3?): Attachment?
@@ -69,13 +78,16 @@ local function updateFire(model: Model)
 		f.Heat = 12
 		f.Color = Color3.fromRGB(255, 140, 40)
 		f.SecondaryColor = Color3.fromRGB(255, 60, 20)
+		f.Enabled = not lowFx or inRange(att.WorldPosition)
 		f.Parent = att
-		local light = Instance.new("PointLight")
-		light.Name = "FireLight"
-		light.Color = Color3.fromRGB(255, 150, 60)
-		light.Range = 16
-		light.Brightness = 2
-		light.Parent = att
+		if not lowFx then
+			local light = Instance.new("PointLight")
+			light.Name = "FireLight"
+			light.Color = Color3.fromRGB(255, 150, 60)
+			light.Range = 16
+			light.Brightness = 2
+			light.Parent = att
+		end
 		task.delay(math.max(0, until_ - now()), function()
 			updateFire(model)
 		end)
@@ -112,9 +124,10 @@ local function updateVent(model: Model)
 		p.Speed = NumberRange.new(v.vent.jetLength * 5, v.vent.jetLength * 7)
 		p.Lifetime = NumberRange.new(0.18, 0.3)
 		p.SpreadAngle = Vector2.new(8, 8)
-		p.Rate = 90
+		p.Rate = JET_RATE * rateScale
 		p.Drag = 3
 		p.LightEmission = 0.1
+		p.Enabled = not lowFx or inRange(att.WorldPosition)
 		p.Parent = att
 		task.delay(math.max(0, at + secs - now()), function()
 			updateVent(model)
@@ -128,6 +141,7 @@ local function watch(model: Instance)
 	if not model:IsA("Model") then
 		return
 	end
+	watched[model] = true
 	for _, a in { "Burning", "BurnUntil" } do
 		model:GetAttributeChangedSignal(a):Connect(function()
 			updateFire(model)
@@ -191,8 +205,62 @@ function HazardFx.detach(payload: any)
 	SurfaceImpact.sparks(root.CFrame * kit.valve.vent.position)
 end
 
-function HazardFx.setEffectDistance(d: number)
-	effectDistance = d
+-- Called a few times a second (EnvClient): Low culls running fires / jets by camera distance; every tier keeps the
+-- jet rate in step with the quality preset. Only hazards with a live effect do any work.
+function HazardFx.step()
+	for model in watched do
+		local root = model.Parent and model.PrimaryPart
+		if not root then
+			if not model.Parent then
+				watched[model] = nil
+			end
+			continue
+		end
+		local fa = root:FindFirstChild("HazardFire")
+		local fire = fa and fa:FindFirstChild("Fire") :: Fire?
+		if fire then
+			fire.Enabled = not lowFx or inRange((fa :: Attachment).WorldPosition)
+			local l = (fa :: Attachment):FindFirstChild("FireLight")
+			if l and lowFx then
+				l:Destroy()
+			end
+		end
+		local va = root:FindFirstChild("HazardVent")
+		local jet = va and va:FindFirstChild("Jet") :: ParticleEmitter?
+		if jet then
+			jet.Enabled = not lowFx or inRange((va :: Attachment).WorldPosition)
+			jet.Rate = JET_RATE * rateScale
+		end
+	end
+end
+
+function HazardFx.setQuality(q: EnvConfig.QualityPreset)
+	effectDistance = q.effectDistance * 1.5 -- explosions are big events: visible a bit further than impacts
+	rateScale = math.min(1, q.particleScale)
+	lowFx = q.lowFx == true
+	HazardFx.step()
+end
+
+-- for EnvDev / profiling: live hazard effects on this client
+function HazardFx.counts(): { fires: number, lights: number, jets: number, jetRate: number }
+	local c = { fires = 0, lights = 0, jets = 0, jetRate = 0 }
+	for model in watched do
+		local root = model.PrimaryPart
+		local fa = root and root:FindFirstChild("HazardFire")
+		if fa and fa:FindFirstChild("Fire") then
+			c.fires += 1
+		end
+		if fa and fa:FindFirstChild("FireLight") then
+			c.lights += 1
+		end
+		local va = root and root:FindFirstChild("HazardVent")
+		local jet = va and va:FindFirstChild("Jet") :: ParticleEmitter?
+		if jet then
+			c.jets += 1
+			c.jetRate = jet.Rate
+		end
+	end
+	return c
 end
 
 function HazardFx.start(spawn: SpawnChunk)

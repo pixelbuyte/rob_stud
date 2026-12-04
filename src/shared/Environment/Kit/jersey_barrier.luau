@@ -82,5 +82,5 @@ return {
 	sockets = {
 		Center = Vector3.new(0, 1.15, 0),
 	},
-	cover = { height = 2.3 },
+	cover = { height = 2.3, destroyedHeight = 0 },
 }

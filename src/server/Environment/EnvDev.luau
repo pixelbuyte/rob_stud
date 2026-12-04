@@ -267,13 +267,17 @@ function EnvDev.mapTest(arenaId: string?, arenaModel: Model?, keep: boolean?): b
 		local MapPlacer = require(script.Parent.MapPlacer)
 		local folder = Environment.placeForArena(id, model)
 		local want = MapPlacer.expected(id)
-		local walls, rolling, windows, hinged = 0, 0, 0, 0
+		local walls, rolling, windows, hinged, covers, cameras = 0, 0, 0, 0, 0, 0
 		for _, d in (if folder then folder:GetDescendants() else {}) do
 			if d:IsA("Model") then
 				local kit = EnvKit.get((d:GetAttribute("KitId") :: string?) or "")
 				local registered = kit ~= nil and d.PrimaryPart ~= nil
 					and DestructionService.entryForPart(d.PrimaryPart :: BasePart) ~= nil
-				if kit and registered and kit.kind == "wall" then
+				if kit and registered and kit.cover then
+					covers += 1
+				elseif kit and registered and kit.pan and CollectionService:HasTag(d, EnvConfig.Tags.Camera) then
+					cameras += 1
+				elseif kit and registered and kit.kind == "wall" then
 					walls += 1
 				elseif kit and registered and kit.id == "window_glass" then
 					windows += 1
@@ -285,10 +289,10 @@ function EnvDev.mapTest(arenaId: string?, arenaModel: Model?, keep: boolean?): b
 			end
 		end
 		local placedOk = folder ~= nil and walls == want.walls and rolling == want.rollingDoors
-			and windows == want.windows and hinged == want.hingedDoors
-		print(("[EnvDev] %s  live placement: walls %d/%d, windows %d/%d, hinged doors %d/%d, loading doors %d/%d registered")
+			and windows == want.windows and hinged == want.hingedDoors and covers == want.covers and cameras == want.cameras
+		print(("[EnvDev] %s  live placement: walls %d/%d, windows %d/%d, hinged doors %d/%d, loading doors %d/%d, cover %d/%d, cameras %d/%d registered")
 			:format(if placedOk then "PASS" else "FAIL", walls, want.walls, windows, want.windows, hinged, want.hingedDoors,
-				rolling, want.rollingDoors))
+				rolling, want.rollingDoors, covers, want.covers, cameras, want.cameras))
 		ok = ok and placedOk
 		if not keep then
 			MapPlacer.clear()
@@ -513,6 +517,49 @@ function EnvDev.selfTest(): (boolean, { { name: string, ok: boolean, detail: str
 		local j = Environment.build("jersey_barrier", base * CFrame.new(200, 0, 0), { parent = area }) :: Model
 		check("jersey barrier is tagged cover with its height", CollectionService:HasTag(j, EnvConfig.Tags.Cover)
 			and j:GetAttribute("CoverHeight") ~= nil)
+	end
+	if EnvKit.get("barrier_cover") then
+		local kit = EnvKit.get("barrier_cover") :: any
+		local bc = Environment.build("barrier_cover", base * CFrame.new(215, 0, 0), { parent = area }) :: Model
+		local e = DestructionService.entryForPart(bc.PrimaryPart :: BasePart)
+		local h0 = bc:GetAttribute("CoverHeight")
+		if e then
+			DestructionService.setState(e, #kit.states, nil, nil, true)
+		end
+		check("barrier is cover and drops to a low lip when destroyed", CollectionService:HasTag(bc, EnvConfig.Tags.Cover)
+			and h0 == kit.cover.height and bc:GetAttribute("CoverHeight") == kit.cover.destroyedHeight,
+			("%s -> %s"):format(tostring(h0), tostring(bc:GetAttribute("CoverHeight"))))
+	else
+		check("barrier_cover kit present", false, "run rig_to_luau.mjs")
+	end
+	if EnvKit.get("security_camera") then
+		local kit = EnvKit.get("security_camera") :: any
+		local cam = Environment.build("security_camera", base * CFrame.new(230, 6, 0), { parent = area }) :: Model
+		local pivot = cam:FindFirstChild("PanPivot") :: BasePart
+		local head: BasePart? = nil
+		for _, b in (cam :: any).Collision:GetChildren() do
+			if b:GetAttribute("PanOffset") ~= nil then
+				head = b
+			end
+		end
+		task.wait(0.25)
+		local onSweep = false
+		if head and pivot then
+			local deg = EnvKit.panAngle(kit.pan, workspace:GetServerTimeNow() + ((cam:GetAttribute("PanPhase") :: number?) or 0))
+			local want = EnvKit.panPose(pivot.CFrame, kit.pan.axis, deg, head:GetAttribute("PanOffset") :: CFrame)
+			onSweep = (want.Position - head.Position).Magnitude < 0.2 -- one 0.1 s tick behind at most (25 deg/s, 0.6 stud arm)
+		end
+		check("camera head hit box follows the pan sweep", head ~= nil and onSweep)
+		if head then
+			Environment.applyDamage(head, 30, head.Position, Vector3.zAxis)
+		end
+		check("one rifle hit breaks the camera and freezes its head",
+			cam:GetAttribute("State") == kit.pan.stopState and type(cam:GetAttribute("PanFrozen")) == "number"
+				and head ~= nil and head.CanQuery == false, tostring(cam:GetAttribute("State")))
+		Environment.reset()
+		check("reset restores the camera's sweep", cam:GetAttribute("State") == 1 and cam:GetAttribute("PanFrozen") == nil)
+	else
+		check("security_camera kit present", false, "run rig_to_luau.mjs")
 	end
 	if HazardService.count() > 0 then
 		Environment.reset()

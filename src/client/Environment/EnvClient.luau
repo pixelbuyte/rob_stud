@@ -7,6 +7,7 @@
 --     final leaf when the swing ends.
 --   * lamp flicker (Flicker attribute) and alarm beacons (Active / Emergency attributes)
 --   * industrial hazards (HazardFx): explosions, barrel fires, gas-cylinder vent jets, valve debris
+--   * security cameras (CameraFx): head sweep and blinking LED
 --   * quality presets (Low / Medium / High / Ultra): only cosmetic budgets change; collision is identical everywhere
 --   * interaction key: ProximityPrompts created by the server are re-keyed locally (EnvClient.setInteractKey)
 --   * SurfaceImpact for bullet impacts: call EnvClient.impact(part, pos, normal) from the weapon effects code.
@@ -22,6 +23,7 @@ local EnvKit = require(Env.EnvKit)
 local EnvNet = require(Env.EnvNet)
 local SurfaceImpact = require(script.Parent.SurfaceImpact)
 local HazardFx = require(script.Parent.HazardFx)
+local CameraFx = require(script.Parent.CameraFx)
 
 local T = EnvConfig.Tags
 local LATE_JOIN_GRACE = 1.5
@@ -251,8 +253,12 @@ local function stepRolls()
 end
 
 -- ------------------------------------------------------------------------------------------------ lamps / alarms
-local flicker: { [Model]: Light } = {}
-local alarms: { [Model]: { light: PointLight, part: BasePart? } } = {}
+local flicker: { [Model]: { light: Light, base: number } } = {}
+type Alarm = { light: PointLight, part: BasePart? }
+local alarms: { [Model]: Alarm } = {} -- every alarm (state applied on attribute change)
+local pulsing: { [Model]: Alarm } = {} -- only Active alarms: the beacon pulse is the one per-frame write
+local FLICKER_STEP = 1 / 15
+local flickerAcc = 0
 
 local function lampLight(model: Model): Light?
 	local root = model.PrimaryPart
@@ -267,14 +273,17 @@ local function watchLamp(model: Instance)
 	local function upd()
 		if model:GetAttribute("Flicker") == true and model:GetAttribute("Broken") ~= true then
 			local l = lampLight(model)
-			if l then
-				flicker[model] = l
+			if l and not flicker[model] then
+				if l:GetAttribute("BaseBrightness") == nil then
+					l:SetAttribute("BaseBrightness", l.Brightness)
+				end
+				flicker[model] = { light = l, base = l:GetAttribute("BaseBrightness") :: number }
 			end
 		else
-			local l = flicker[model]
+			local f = flicker[model]
 			flicker[model] = nil
-			if l then
-				l.Brightness = (l:GetAttribute("BaseBrightness") :: number?) or l.Brightness
+			if f then
+				f.light.Brightness = f.base
 			end
 		end
 	end
@@ -300,53 +309,62 @@ local function watchAlarm(model: Instance)
 		light.Enabled = false
 		light.Parent = root
 	end
-	alarms[model] = { light = light :: PointLight, part = model:FindFirstChild("Beacon", true) :: BasePart? }
-end
-
-local function stepLights(dt: number)
-	for model, l in flicker do
-		if not model.Parent then
-			flicker[model] = nil
-			continue
-		end
-		if l:GetAttribute("BaseBrightness") == nil then
-			l:SetAttribute("BaseBrightness", l.Brightness)
-		end
-		local base = l:GetAttribute("BaseBrightness") :: number
-		l.Brightness = if math.random() < 0.12 then base * 0.05 else base * (0.75 + math.random() * 0.25)
-	end
-	local t = os.clock()
-	for model, a in alarms do
-		if not model.Parent then
-			alarms[model] = nil
-			continue
-		end
+	local a: Alarm = { light = light :: PointLight, part = model:FindFirstChild("Beacon", true) :: BasePart? }
+	alarms[model] = a
+	local function upd()
 		local active = model:GetAttribute("Active") == true
 		local emergency = model:GetAttribute("Emergency") == true
 		a.light.Enabled = active or emergency
-		if active then
-			a.light.Brightness = EnvConfig.Electrical.EmergencyBrightness * (0.4 + 0.6 * math.abs(math.sin(t * 5)))
-		elseif emergency then
+		if emergency and not active then
 			a.light.Brightness = EnvConfig.Electrical.EmergencyBrightness * 0.6
 		end
 		if a.part then
 			a.part.Material = if active or emergency then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
+		pulsing[model] = if active then a else nil
 	end
-	local _ = dt
+	model:GetAttributeChangedSignal("Active"):Connect(upd)
+	model:GetAttributeChangedSignal("Emergency"):Connect(upd)
+	model.Destroying:Connect(function()
+		alarms[model] = nil
+		pulsing[model] = nil
+	end)
+	upd()
+end
+
+local function stepLights(dt: number)
+	flickerAcc += dt
+	if flickerAcc >= FLICKER_STEP then
+		flickerAcc = 0
+		for model, f in flicker do
+			if not model.Parent then
+				flicker[model] = nil
+				continue
+			end
+			f.light.Brightness = if math.random() < 0.12 then f.base * 0.05 else f.base * (0.75 + math.random() * 0.25)
+		end
+	end
+	local t = os.clock()
+	for model, a in pulsing do
+		if not model.Parent then
+			pulsing[model] = nil
+			continue
+		end
+		a.light.Brightness = EnvConfig.Electrical.EmergencyBrightness * (0.4 + 0.6 * math.abs(math.sin(t * 5)))
+	end
 end
 
 -- ------------------------------------------------------------------------------------------------ prompts
 local function rekey(p: Instance)
-	if p:IsA("ProximityPrompt") and p:GetAttribute("EnvPrompt") then
+	if p:IsA("ProximityPrompt") then
 		p.KeyboardKeyCode = interactKey
 	end
 end
 
 function EnvClient.setInteractKey(key: Enum.KeyCode)
 	interactKey = key
-	for _, d in Workspace:GetDescendants() do
-		rekey(d)
+	for _, p in CollectionService:GetTagged(T.Prompt) do
+		rekey(p)
 	end
 end
 
@@ -358,7 +376,8 @@ function EnvClient.setQuality(name: string)
 	end
 	quality = q
 	SurfaceImpact.setQuality(q)
-	HazardFx.setEffectDistance(q.effectDistance * 1.5)
+	HazardFx.setQuality(q)
+	CameraFx.setQuality(q)
 	while #debris > q.debrisMax do
 		dropOldest()
 	end
@@ -370,6 +389,25 @@ end
 
 function EnvClient.debrisCount(): number
 	return #debris
+end
+
+-- for EnvDev / profiling: per-frame light work on this client
+function EnvClient.lightCounts(): { alarms: number, pulsing: number, flickering: number }
+	local c = { alarms = 0, pulsing = 0, flickering = 0 }
+	for _ in alarms do
+		c.alarms += 1
+	end
+	for _ in pulsing do
+		c.pulsing += 1
+	end
+	for _ in flicker do
+		c.flickering += 1
+	end
+	return c
+end
+
+function EnvClient.hazardCounts()
+	return HazardFx.counts()
 end
 
 function EnvClient.init()
@@ -419,12 +457,17 @@ function EnvClient.start()
 		CollectionService:GetInstanceAddedSignal(tag):Connect(fn)
 	end
 	HazardFx.start(spawnChunk)
-	Workspace.DescendantAdded:Connect(rekey)
+	CameraFx.start()
+	for _, p in CollectionService:GetTagged(T.Prompt) do
+		rekey(p)
+	end
+	CollectionService:GetInstanceAddedSignal(T.Prompt):Connect(rekey)
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt)
 		stepSwings()
 		stepRolls()
 		stepLights(dt)
+		CameraFx.step(dt)
 		acc += dt
 		if acc > 0.25 then
 			acc = 0
@@ -437,6 +480,7 @@ function EnvClient.start()
 				end
 			end
 			SurfaceImpact.step()
+			HazardFx.step()
 		end
 	end)
 end

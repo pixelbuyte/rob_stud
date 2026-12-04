@@ -179,13 +179,23 @@ function MapPlacer.place(arenaId: string, arena: Model, build: BuildFn): Folder?
 end
 
 -- What a full placement of this arena should register (EnvDev.mapTest compares the live counts with this).
-function MapPlacer.expected(arenaId: string): { walls: number, windows: number, hingedDoors: number, rollingDoors: number }
+function MapPlacer.expected(arenaId: string): { walls: number, windows: number, hingedDoors: number, rollingDoors: number,
+	covers: number, cameras: number }
 	local data = mapData(arenaId)
-	local e = { walls = 0, windows = 0, hingedDoors = 0, rollingDoors = 0 }
+	local e = { walls = 0, windows = 0, hingedDoors = 0, rollingDoors = 0, covers = 0, cameras = 0 }
 	if not data then
 		return e
 	end
-	e.walls = #(data.destructibles or {})
+	for _, p in data.destructibles or {} do
+		local kit = EnvKit.get(p.kit)
+		if kit and kit.cover then
+			e.covers += 1
+		elseif kit and kit.pan then
+			e.cameras += 1
+		elseif kit and kit.kind == "wall" then
+			e.walls += 1
+		end
+	end
 	e.rollingDoors = #(data.rollingDoors or {})
 	e.hingedDoors = #(data.doorways or {})
 	for _, g in data.glazing or {} do
@@ -204,7 +214,8 @@ function MapPlacer.clear()
 end
 
 -- ------------------------------------------------------------------------------------------------ validation
-type Box = { name: string, cf: CFrame, size: Vector3, joins: string? } -- joins: id of a placement it may touch
+-- joins: id of a placement it may touch; clearance: spawn-pad clearance for this box (cover keeps bike pads clear)
+type Box = { name: string, cf: CFrame, size: Vector3, joins: string?, clearance: number? }
 
 local function corners(b: Box): (Vector3, Vector3)
 	local h = b.size / 2
@@ -241,7 +252,8 @@ function MapPlacer.footprints(arenaId: string, o: CFrame?): { Box }
 			local s0 = kit.states[1]
 			if s0 and #s0.collision > 0 then
 				local b = s0.collision[1]
-				table.insert(out, { name = p.id, cf = base * placeCF(p.pos, p.rotY) * b.cf, size = b.size })
+				table.insert(out, { name = p.id, cf = base * placeCF(p.pos, p.rotY) * b.cf, size = b.size,
+					clearance = if kit.cover then data.coverSpawnClearance else nil })
 			else
 				table.insert(out, { name = p.id, cf = base * placeCF(p.pos, p.rotY) * CFrame.new((lo + hi) / 2), size = hi - lo })
 			end
@@ -354,12 +366,13 @@ function MapPlacer.validate(arenaId: string, arena: Model?): { { name: string, o
 		for _, pad in pads do
 			local pb: Box = { name = pad:GetFullName(), cf = pad.CFrame, size = pad.Size + Vector3.new(0, 8, 0) }
 			for _, b in boxes do
-				if overlap(b, pb, data.spawnClearance or 6) then
+				if overlap(b, pb, b.clearance or data.spawnClearance or 6) then
 					table.insert(near, b.name .. "~" .. pad.Name)
 				end
 			end
 		end
-		check(("nothing within %d studs of a spawn pad"):format(data.spawnClearance or 6), #near == 0, table.concat(near, ", "))
+		check(("nothing within %d studs of a spawn pad (cover: %d, for the bike pads)"):format(data.spawnClearance or 6,
+			data.coverSpawnClearance or data.spawnClearance or 6), #near == 0, table.concat(near, ", "))
 	end
 	local _ = Workspace
 	return results

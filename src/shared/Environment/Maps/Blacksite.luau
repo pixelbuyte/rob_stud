@@ -42,6 +42,7 @@ return {
 	boundsMin = Vector3.new(-160, -2, -144),
 	boundsMax = Vector3.new(160, 60, 144),
 	spawnClearance = 8, -- studs kept clear around every SpawnLocation in <Arena>.Spawns
+	coverSpawnClearance = 24, -- barriers: bikes spawn up to ~20 studs from a team spawn
 
 	destructibles = {
 		-- W1 (furnished warehouse): cross wall between the generator line and the pipe debris, mid-hall
@@ -54,6 +55,17 @@ return {
 		{ id = "W3_Partition_C", kit = "wall_concrete", pos = Vector3.new(-62, 4, -110), rotY = 0 },
 		-- W4: between columns x 92 z 104 / 120
 		{ id = "W4_Partition", kit = "wall_concrete", pos = Vector3.new(92, 4, 112), rotY = 90 },
+		-- lane cover (barrier_cover) in the two open yards (ground y 0): north yard z -71..-41, south yard z 44..79.
+		-- All clear of layout geometry by >= 0.25 with an 8-stud lane free past both ends.
+		{ id = "Yard_CoverN1", kit = "barrier_cover", pos = Vector3.new(0, 0, -55), rotY = 0 },
+		{ id = "Yard_CoverN2", kit = "barrier_cover", pos = Vector3.new(60, 0, -62), rotY = 0 },
+		{ id = "Yard_CoverN3", kit = "barrier_cover", pos = Vector3.new(-30, 0, -50), rotY = 90 },
+		{ id = "Yard_CoverS1", kit = "barrier_cover", pos = Vector3.new(-20, 0, 60), rotY = 0 },
+		{ id = "Yard_CoverS2", kit = "barrier_cover", pos = Vector3.new(40, 0, 52), rotY = 0 },
+		{ id = "Yard_CoverS3", kit = "barrier_cover", pos = Vector3.new(80, 0, 66), rotY = 90 },
+		-- security cameras, 9 up: the admin block's south wall over the south yard; W2's yard-side column over the north yard
+		{ id = "Cam_AdminSouth", kit = "security_camera", pos = Vector3.new(20, 9, -9.05), rotY = 180 },
+		{ id = "Cam_W2Yard", kit = "security_camera", pos = Vector3.new(-105.1, 9, -60), rotY = 270 },
 	} :: { Placement },
 
 	rollingDoors = {

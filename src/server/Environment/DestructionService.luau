@@ -274,6 +274,11 @@ function DestructionService.setState(e: Entry, state: number, pos: Vector3?, nor
 	m:SetAttribute("State", state)
 	m:SetAttribute("StateAt", now())
 	m:SetAttribute("Durability", math.max(0, e.kit.maxDurability - e.damage))
+	local cover = e.kit.cover
+	if cover then
+		-- bots and the HUD read this: a destroyed barrier is only a low lip
+		m:SetAttribute("CoverHeight", if state >= e.maxState and cover.destroyedHeight > 0 then cover.destroyedHeight else cover.height)
+	end
 	if not silent then
 		EnvNet.fx():FireAllClients("State", { model = m, state = state, prev = prev, pos = pos, normal = normal, at = now() })
 	end

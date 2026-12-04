@@ -59,7 +59,10 @@ export type Kit = {
 		vent: { position: Vector3, direction: Vector3, seconds: number, jetLength: number, sound: string } }?,
 	electrical: { position: Vector3, radius: number, killState: number, flickerState: number, circuitAttribute: string }?,
 	props: { { name: string, centre: Vector3, size: Vector3, yaw: number, mass: number, shelfLevel: number } }?,
-	cover: { height: number }?,
+	cover: { height: number, destroyedHeight: number }?,
+	pan: { attach: string, pivot: Vector3, axis: Vector3, minAngle: number, maxAngle: number, degreesPerSecond: number,
+		pauseSeconds: number, stopState: number }?,
+	led: { position: Vector3, attach: string, color: Color3, blinkSeconds: number, offState: number }?,
 }
 
 local EnvKit = {}
@@ -163,6 +166,29 @@ function EnvKit.surfaceOf(kit: Kit?): string
 		return kit.materialCategory
 	end
 	return "concrete"
+end
+
+-- Security-camera sweep as a pure function of time, so the server (head hit box) and every client (head visuals)
+-- agree without replicating a CFrame: min -> max, pause, max -> min, pause.
+function EnvKit.panAngle(pan: { minAngle: number, maxAngle: number, degreesPerSecond: number, pauseSeconds: number },
+	t: number): number
+	local span = pan.maxAngle - pan.minAngle
+	local sweep = span / math.max(pan.degreesPerSecond, 1e-3)
+	local leg = sweep + pan.pauseSeconds
+	local u = t % (2 * leg)
+	if u < sweep then
+		return pan.minAngle + span * (u / sweep)
+	elseif u < leg then
+		return pan.maxAngle
+	elseif u < leg + sweep then
+		return pan.maxAngle - span * ((u - leg) / sweep)
+	end
+	return pan.minAngle
+end
+
+-- World CFrame of a panning part: the pan pivot frame turned by `deg` about the kit's pan axis, then the part's offset.
+function EnvKit.panPose(pivotCF: CFrame, axis: Vector3, deg: number, offset: CFrame): CFrame
+	return pivotCF * CFrame.fromAxisAngle(axis, math.rad(deg)) * offset
 end
 
 return EnvKit

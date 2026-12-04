@@ -17,6 +17,7 @@ The sync tool ignores this file and `rig_to_luau.mjs` (it only syncs `.luau`).
 | | `PhysicsPropService` | Awake-prop budget, velocity clamps, sleep or anchor, server network ownership |
 | | `EnvironmentResetService` | Full in-place restore at match end |
 | | `HazardService` | Industrial kit blocks: barrel explosions (+ chain, fire, `Environment.Exploded`), gas valve vents, fuse-box circuits, shelf boxes that become physics props |
+| | `CameraService` | Security cameras: keeps the head hit box on the time-based pan sweep (10 Hz), freezes it when broken (`PanFrozen`) |
 | | `RollingDoorService` | Roll-up loading doors built from parts: prompts on both sides, occupancy-safe closing |
 | | `MapPlacer` | Per-arena placements from `Maps/<ArenaId>.luau` (`Environment.placeForArena`), validation |
 | | `EnvDev` | Studio harness: `buildTestRoom()`, `selfTest()`, `mapTest()`, `damage()`, `breachAll()`, `reset()` |
@@ -25,6 +26,7 @@ The sync tool ignores this file and `rig_to_luau.mjs` (it only syncs `.luau`).
 | | `Frostline` | Glazed lab office in A_Research (plaster partition + 1 window), plaster baffle in Central Ops |
 | `src/client/Environment` | `EnvClient` | Debris, shards, sparks, door swings, lamp flicker, alarm beacons, quality presets, prompt keys |
 | | `HazardFx` | Explosion VFX, barrel fires, gas vent jets, valve debris (from EnvFx and the Burning / Venting attributes) |
+| | `CameraFx` | Security camera head sweep and blinking LED (local, from `EnvKit.panAngle`; Low poses at 15 Hz) |
 | | `SurfaceImpact` | Pooled impact puffs, chips, sparks, marks (ring buffer) and sounds for each material |
 
 ## Rules the code keeps

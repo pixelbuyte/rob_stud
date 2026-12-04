@@ -236,7 +236,19 @@ function convert(rig) {
     }
     L.push(`\t},`);
   }
-  if (rig.cover) L.push(`\tcover = { height = ${num(rig.cover.height ?? 2.3)} },`);
+  if (rig.cover) L.push(`\tcover = { height = ${num(rig.cover.height ?? 2.3)}, destroyedHeight = ${num(rig.cover.destroyedHeight ?? 0)} },`);
+  // security camera: the head (attach "Head") sweeps about the pan pivot until the stop state
+  if (rig.pan) {
+    const p = rig.pan;
+    L.push(`\tpan = { attach = ${str(att(p.attach || 'Head'))}, pivot = ${v3(P(p.pivot || sock('PanPivot') || [0, 0, 0]))}, axis = ${v3(P(p.axis || [0, 0, 1]))}, ` +
+      `minAngle = ${num(p.minAngle ?? -60)}, maxAngle = ${num(p.maxAngle ?? 60)}, degreesPerSecond = ${num(p.degreesPerSecond ?? 25)}, ` +
+      `pauseSeconds = ${num(p.pauseSeconds ?? 1)}, stopState = ${stateIdx(p.stopState, states.length)} },`);
+  }
+  if (rig.led) {
+    const e = rig.led;
+    L.push(`\tled = { position = ${v3(P(sock(e.socket) || [0, 0, 0]))}, attach = ${str(att(e.attach || 'Head'))}, color = ${color(e.color || [255, 40, 40])}, ` +
+      `blinkSeconds = ${num(e.blinkSeconds ?? 1)}, offState = ${stateIdx(e.offWhen, states.length)} },`);
+  }
   L.push(`}`);
   return L.join('\n') + '\n';
 }

@@ -30,6 +30,7 @@ return {
 	boundsMin = Vector3.new(-112, -2, -112),
 	boundsMax = Vector3.new(112, 70, 112),
 	spawnClearance = 8,
+	coverSpawnClearance = 24, -- barriers: bikes spawn up to ~20 studs from a team spawn
 
 	destructibles = {
 		-- hero alley chicane (Blender y 29 / 37 / 84.5): west half, east half, east half
@@ -38,6 +39,18 @@ return {
 		{ id = "Alley_BrickC", kit = "wall_brick", pos = Vector3.new(71.75, Y, -84.5), rotY = 0 },
 		-- rear parking lot, between the parked sedans
 		{ id = "Lot_Brick", kit = "wall_brick", pos = Vector3.new(92, Y, 62), rotY = 0 },
+		-- lane cover (barrier_cover 5.5 x 2.4 x 1.68): main street (z -10..14) alternating kerb sides, long axis along the
+		-- street, so the centre stays an open 13+ stud bike lane; cross street north / south of the intersection beside the
+		-- kerb. Each leaves an 8-stud lane clear past at least one end. Kept off the street ends (|x| <= 64, |z| <= 44).
+		{ id = "Street_CoverW1", kit = "barrier_cover", pos = Vector3.new(-60, Y, -2), rotY = 0 },
+		{ id = "Street_CoverW2", kit = "barrier_cover", pos = Vector3.new(-32, Y, 9), rotY = 0 },
+		{ id = "Street_CoverE1", kit = "barrier_cover", pos = Vector3.new(36, Y, -2), rotY = 0 },
+		{ id = "Street_CoverE2", kit = "barrier_cover", pos = Vector3.new(64, Y, 9), rotY = 0 },
+		{ id = "Cross_CoverN", kit = "barrier_cover", pos = Vector3.new(-14, Y, 44), rotY = 90 },
+		{ id = "Cross_CoverS", kit = "barrier_cover", pos = Vector3.new(10, Y, -40), rotY = 90 },
+		-- security cameras (origin = back plate on the wall face, front -Z): 9 studs up on the street fronts, facing the street
+		{ id = "Cam_Tenement", kit = "security_camera", pos = Vector3.new(-40, 9.5, -22), rotY = 180 },
+		{ id = "Cam_Stucco", kit = "security_camera", pos = Vector3.new(40, 9.5, 21.2), rotY = 0 },
 	},
 
 	doorways = {

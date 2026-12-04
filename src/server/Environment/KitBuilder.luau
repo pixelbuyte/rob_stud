@@ -304,6 +304,31 @@ function KitBuilder.build(kitId: string, cf: CFrame, opts: BuildOptions?): Model
 			end
 		end
 	end
+	if kit.pan then
+		-- a panning head (security camera): every part / box attached to the pan joint stores its offset from the
+		-- PanPivot frame; CameraService (hit boxes) and the client CameraFx (visuals) pose them from EnvKit.panAngle
+		local pivotCF = cf * CFrame.new(kit.pan.pivot)
+		plainPart("PanPivot", Vector3.new(0.2, 0.2, 0.2), pivotCF, model)
+		local function mark(folder: Instance)
+			for _, d in folder:GetDescendants() do
+				if d:IsA("BasePart") then
+					d:SetAttribute("PanOffset", pivotCF:ToObjectSpace(d.CFrame))
+				end
+			end
+		end
+		for _, f in visual:GetChildren() do
+			if f:GetAttribute("Attach") == kit.pan.attach then
+				mark(f)
+			end
+		end
+		for _, b in col:GetChildren() do
+			if b:IsA("BasePart") and b:GetAttribute("Attach") == kit.pan.attach then
+				b:SetAttribute("PanOffset", pivotCF:ToObjectSpace(b.CFrame))
+			end
+		end
+		model:SetAttribute("PanPhase", math.random() * 20)
+		CollectionService:AddTag(model, T.Camera)
+	end
 	model.Parent = o.parent
 	return model
 end

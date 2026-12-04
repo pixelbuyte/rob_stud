@@ -16,16 +16,28 @@
 
 local Y_LAB = 4.05
 local Y_OPS = 2
+local Y_YARD = 0.45 -- packed snow where the yard props stand (the drifts around it are uneven: check in Studio)
 
 return {
 	arenaId = "Frostline",
 	boundsMin = Vector3.new(-150, -2, -125),
 	boundsMax = Vector3.new(150, 60, 110),
 	spawnClearance = 8,
+	coverSpawnClearance = 24, -- barriers: bikes spawn up to ~20 studs from a team spawn
 
 	destructibles = {
 		{ id = "Lab_Partition", kit = "wall_plaster", pos = Vector3.new(-50.5, Y_LAB, -36.6), rotY = 90 },
 		{ id = "Ops_Baffle", kit = "wall_plaster", pos = Vector3.new(-49, Y_OPS, 17), rotY = 0 },
+		-- lane cover (barrier_cover) on the packed-snow yard (props sit at y 0.45): the mid band z -19..-9 between the
+		-- spawns (West ~(-100, -30), East ~(100, 5)) and the south lane z 46..66. 8-stud lane free past both ends.
+		{ id = "Mid_CoverW", kit = "barrier_cover", pos = Vector3.new(-60, Y_YARD, -14), rotY = 0 },
+		{ id = "Mid_CoverC", kit = "barrier_cover", pos = Vector3.new(-15, Y_YARD, -16), rotY = 0 },
+		{ id = "Mid_CoverE", kit = "barrier_cover", pos = Vector3.new(40, Y_YARD, -12), rotY = 0 },
+		{ id = "South_CoverW", kit = "barrier_cover", pos = Vector3.new(-60, Y_YARD, 56), rotY = 0 },
+		{ id = "South_CoverC", kit = "barrier_cover", pos = Vector3.new(-25, Y_YARD, 58), rotY = 0 },
+		-- security cameras, 9 up, both watching the mid band: Hab Hut's north wall and the Lab Annex's south wall
+		{ id = "Cam_HabHut", kit = "security_camera", pos = Vector3.new(-5, 9, 16.98), rotY = 0 },
+		{ id = "Cam_LabAnnex", kit = "security_camera", pos = Vector3.new(10, 9, -30.91), rotY = 180 },
 	},
 
 	glazing = {

@@ -19,6 +19,7 @@ EnvConfig.Damage = {
 	-- per-kit override of the material multiplier: hazards should react to a few rifle hits, not a magazine
 	KitMultiplier = {
 		barrel_explosive = 1.0, -- 80 HP: about 4 hits of 25 to rupture
+		security_camera = 1.0, -- 25 HP: one rifle hit on the head breaks it (metal alone would need 3)
 		gas_cylinder = 1.0, -- body only; the valve has its own 15 HP (any solid hit)
 		fuse_box = 0.8,
 		metal_shelving = 0.6,
@@ -94,11 +95,12 @@ export type QualityPreset = {
 	particleScale: number, -- multiplier on Emit counts
 	effectDistance: number, -- impacts / debris beyond this are skipped
 	debrisCollide: boolean, -- cosmetic debris collides with the world (never with characters)
+	lowFx: boolean?, -- Low / mobile: hazard fires and vent jets are culled beyond the effect distance, no fire lights
 }
 
 EnvConfig.Quality = {
 	Low = { debrisMax = 15, debrisLifetime = 4, marksMax = 40, markLifetime = 30, particleScale = 0.4,
-		effectDistance = 90, debrisCollide = false } :: QualityPreset,
+		effectDistance = 90, debrisCollide = false, lowFx = true } :: QualityPreset,
 	Medium = { debrisMax = 35, debrisLifetime = 6, marksMax = 80, markLifetime = 60, particleScale = 0.7,
 		effectDistance = 140, debrisCollide = true } :: QualityPreset,
 	High = { debrisMax = 60, debrisLifetime = 8, marksMax = 150, markLifetime = 120, particleScale = 1,
@@ -213,6 +215,8 @@ EnvConfig.Tags = {
 	Prop = "EnvProp", -- unanchored physics prop (chair, crate, ...)
 	Protected = "EnvProtected", -- Part volume: spawns / objectives / boundaries; walls touching it never breach
 	Hazard = "EnvHazard", -- kit with an explosion / valve / electrical / props block (HazardService)
+	Camera = "EnvCamera", -- security camera: the head pans (CameraService / CameraFx) until broken
+	Prompt = "EnvPrompt", -- every ProximityPrompt the environment creates (the client re-keys these)
 	Cover = "EnvCover", -- low cover (jersey barrier): attribute CoverHeight, for bots and the HUD
 }
 

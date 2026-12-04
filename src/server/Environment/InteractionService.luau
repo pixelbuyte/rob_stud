@@ -62,6 +62,7 @@ local function makePrompt(parent: Instance, action: string, object: string): Pro
 	p.GamepadKeyCode = C.GamepadKey
 	p.Style = Enum.ProximityPromptStyle.Default
 	p:SetAttribute("EnvPrompt", true)
+	CollectionService:AddTag(p, EnvConfig.Tags.Prompt)
 	p.Parent = parent
 	return p
 end

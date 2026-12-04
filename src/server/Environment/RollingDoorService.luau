@@ -164,6 +164,7 @@ local function register(model: Instance)
 			p.KeyboardKeyCode = C.KeyboardKey
 			p.GamepadKeyCode = C.GamepadKey
 			p:SetAttribute("EnvPrompt", true)
+			CollectionService:AddTag(p, EnvConfig.Tags.Prompt)
 			p.Parent = box
 			table.insert(d.prompts, p)
 			p.Triggered:Connect(function(player)

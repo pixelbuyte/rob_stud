@@ -42,6 +42,7 @@ local EnvironmentResetService = require(script.Parent.EnvironmentResetService)
 local RollingDoorService = require(script.Parent.RollingDoorService)
 local MapPlacer = require(script.Parent.MapPlacer)
 local HazardService = require(script.Parent.HazardService)
+local CameraService = require(script.Parent.CameraService)
 
 local Environment = {}
 Environment.StateChanged = DestructionService.StateChanged -- (model, state, previous, entry)
@@ -122,6 +123,7 @@ end
 function Environment.reset()
 	EnvironmentResetService.resetAll()
 	HazardService.resetAll() -- after destruction reset: re-attaches valves, removes loose shelf boxes
+	CameraService.resetAll() -- broken cameras resume their sweep
 	RollingDoorService.resetAll()
 	MapPlacer.clear()
 end
@@ -160,6 +162,9 @@ function Environment.build(kitId: string, cf: CFrame, options: KitBuilder.BuildO
 		if CollectionService:HasTag(model, EnvConfig.Tags.Hazard) then
 			HazardService.register(model)
 		end
+		if CollectionService:HasTag(model, EnvConfig.Tags.Camera) then
+			CameraService.register(model)
+		end
 	end
 	return model
 end
@@ -185,6 +190,7 @@ function Environment.stats(): { [string]: number }
 		rollingDoors = RollingDoorService.count(),
 		hazards = HazardService.count(),
 		looseProps = HazardService.looseCount(),
+		cameras = CameraService.count(),
 	}
 end
 
@@ -205,6 +211,7 @@ function Environment.start()
 	RollingDoorService.start()
 	HazardService.setExplodeHandler(Environment.applyExplosion)
 	HazardService.start()
+	CameraService.start()
 end
 
 return Environment
