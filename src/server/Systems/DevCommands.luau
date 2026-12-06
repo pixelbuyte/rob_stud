@@ -62,6 +62,7 @@ local MeleeAbilitySystem = require(script.Parent.MeleeAbilitySystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local VehicleSystem = require(script.Parent.VehicleSystem)
 local MasterySystem = require(script.Parent.MasterySystem)
+local SeasonSystem = require(script.Parent.SeasonSystem)
 local Registry = require(Shared.Weapons.Registry)
 local Powers = require(Shared.Weapons.Powers)
 local Progression = require(Shared.Progression)
@@ -446,6 +447,15 @@ local handlers: { [string]: Handler } = {
 		end
 		local lines = MasterySystem.addXp(player, id, amount)
 		return "Mastery " .. id .. ": " .. (if #lines > 0 then table.concat(lines, "; ") else "no new level")
+	end,
+	-- /cwsxp <n>: adds n season XP (pays any tiers reached).
+	sxp = function(player, args)
+		local amount = tonumber(args[2])
+		if player == nil or amount == nil then
+			return "Usage: /cwsxp <xp>"
+		end
+		local lines = SeasonSystem.addXp(player, amount)
+		return "Season: " .. (if #lines > 0 then table.concat(lines, "; ") else "no new tier")
 	end,
 	kill = function(player)
 		local character = if player then player.Character else nil

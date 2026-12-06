@@ -1485,6 +1485,18 @@ local function build()
 	myItems.Activated:Connect(function()
 		require(script.Parent.Armory.MyItemsPanel).open()
 	end)
+	-- SEASON pass window (SeasonSystem), left of MY ITEMS.
+	local seasonButton = Kit.button(panel, "SEASON", {
+		name = "Season",
+		variant = "primary",
+		size = UDim2.fromOffset(110, 44),
+		position = UDim2.new(1, -342, 0, 26),
+		anchor = Vector2.new(1, 0.5),
+		textSize = 12,
+	})
+	seasonButton.Activated:Connect(function()
+		require(script.Parent.Armory.SeasonPanel).open()
+	end)
 	refs.wallet = Kit.text(pill, "0 CR", UDim2.new(1, -42, 0, 22), UDim2.new(1, -10, 0.5, 0), Vector2.new(1, 0.5), {
 		name = "Balance",
 		font = FONTS.Heavy,

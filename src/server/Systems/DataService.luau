@@ -91,6 +91,7 @@ export type Profile = {
 	achievements: any, -- AchievementSystem: { unlocked = { [id] = true }, n = { [counter] = number }, lastMatch }
 	wishlist: { [string]: boolean }, -- ShopSystem: Armory items the player starred (max MAX_WISHLIST)
 	purchases: { Purchase }, -- ShopSystem: newest last, at most MAX_PURCHASES
+	season: any, -- SeasonSystem: { id, xp, lastXp, paidFree, paidPremium }
 }
 
 -- One Credits purchase in the history list (one entry per cart).
@@ -213,6 +214,7 @@ local function defaultProfile(): Profile
 		achievements = nil,
 		wishlist = {},
 		purchases = {},
+		season = nil,
 	}
 end
 
@@ -297,6 +299,17 @@ local function reconcile(raw: any): Profile
 				n += 1
 			end
 		end
+	end
+	-- Season pass state: one season's numbers, all whole and non-negative.
+	if typeof(raw.season) == "table" and typeof(raw.season.id) == "string" and #raw.season.id <= 16 then
+		local s = raw.season
+		profile.season = {
+			id = s.id,
+			xp = wholeNumber(s.xp, 0, 0, 1e7),
+			lastXp = wholeNumber(s.lastXp, 0, 0, 1e12),
+			paidFree = wholeNumber(s.paidFree, 0, 0, 1000),
+			paidPremium = wholeNumber(s.paidPremium, 0, 0, 1000),
+		}
 	end
 	-- Purchase history: well-formed entries, newest MAX_PURCHASES kept.
 	if typeof(raw.purchases) == "table" then
@@ -446,6 +459,7 @@ local function snapshot(profile: Profile): { [string]: any }
 		achievements = profile.achievements,
 		wishlist = table.clone(profile.wishlist),
 		purchases = profile.purchases,
+		season = profile.season,
 	}
 end
 

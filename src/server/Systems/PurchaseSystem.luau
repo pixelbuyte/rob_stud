@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local DataService = require(script.Parent.DataService)
+local Season = require(Shared.Season)
 
 local PurchaseSystem = {}
 
@@ -57,16 +58,31 @@ local function processReceipt(info: any): Enum.ProductPurchaseDecision
 	end
 	local purchaseId = tostring(info.PurchaseId)
 	if profile.receipts[purchaseId] == nil then
-		if info.ProductId ~= PACK.ProductId or PACK.ProductId == 0 then
-			warn("[Blackline] receipt for an unknown product " .. tostring(info.ProductId))
-			return Enum.ProductPurchaseDecision.NotProcessedYet
+		-- Season premium (shared/Season.luau): the receipt itself is the grant; SeasonSystem sees it
+		-- on the next profile change and pays every premium tier already reached.
+		local seasonDef: Season.Def? = nil
+		for _, def in Season.List do
+			if def.premiumProductId ~= 0 and def.premiumProductId == info.ProductId then
+				seasonDef = def
+			end
 		end
-		DataService.update(player, function(p)
-			p.receipts[purchaseId] = info.ProductId
-			grantStarterPack(p)
-		end)
-		player:SetAttribute("StarterPackOwned", true)
-		Net.event("FlowNotice"):FireClient(player, "Purchase", "Starter Pack added: +" .. PACK.Credits .. " Credits and 3 cosmetics")
+		if seasonDef then
+			DataService.update(player, function(p)
+				p.receipts[purchaseId] = info.ProductId
+			end)
+			Net.event("FlowNotice"):FireClient(player, "Purchase", "Season " .. seasonDef.number .. " premium unlocked: " .. seasonDef.name)
+		else
+			if info.ProductId ~= PACK.ProductId or PACK.ProductId == 0 then
+				warn("[Blackline] receipt for an unknown product " .. tostring(info.ProductId))
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+			DataService.update(player, function(p)
+				p.receipts[purchaseId] = info.ProductId
+				grantStarterPack(p)
+			end)
+			player:SetAttribute("StarterPackOwned", true)
+			Net.event("FlowNotice"):FireClient(player, "Purchase", "Starter Pack added: +" .. PACK.Credits .. " Credits and 3 cosmetics")
+		end
 	end
 	-- Granted (now or earlier): confirm only once the profile holding the grant is stored.
 	if DataService.saveNow(player) then
