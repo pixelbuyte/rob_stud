@@ -1,0 +1,114 @@
+{
+  "id": "charm_obsidian_tag",
+  "displayName": "Obsidian Tag",
+  "category": "gadgets",
+  "kind": "charm",
+  "contract": 1,
+  "trisTotal": 496,
+  "bboxMin": [
+    -0.03,
+    -0.078,
+    -0.3
+  ],
+  "bboxMax": [
+    0.03,
+    0.078,
+    0.0285
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.03,
+        -0.078,
+        -0.3
+      ],
+      "bboxMax": [
+        0.03,
+        0.078,
+        0.0285
+      ],
+      "tris": 328,
+      "material": "M_Charm_Main"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.0142,
+        -0.0307,
+        -0.2769
+      ],
+      "bboxMax": [
+        0.0142,
+        0.0412,
+        -0.0928
+      ],
+      "tris": 168,
+      "material": "M_Charm_Glow",
+      "glowColor": [
+        255,
+        110,
+        30
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Charm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Tip": [
+      0.0,
+      0.0,
+      -0.3
+    ]
+  },
+  "palette": {
+    "primary": [
+      30,
+      28,
+      34
+    ],
+    "secondary": [
+      138,
+      144,
+      152
+    ],
+    "accent": [
+      46,
+      43,
+      51
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/charm_obsidian_tag_standard.png",
+      "glowColor": [
+        255,
+        110,
+        30
+      ]
+    }
+  ],
+  "notes": "Obsidian Tag: weapon-mastery charm, fictional cosmetic. Origin = Grip = Charm = centre of the top attach ring; put it on the weapon's Charm socket and let the charm swing about it. Pendant faces +-X (emblem on both sides). Body + Glow.",
+  "charm": {
+    "attachSocket": "Charm",
+    "weaponSocket": "Charm",
+    "swing": "rotate the whole charm about its origin (the attach ring centre)"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "asset": "charm_desert_compass",
+  "skills_used": [
+    "prop-artist",
+    "hard-surface",
+    "materials",
+    "qa-review"
+  ],
+  "engine": "CYCLES (CPU)",
+  "triangles_total": 540,
+  "triangle_budget": 600,
+  "within_budget": true,
+  "objects": [
+    {
+      "name": "Body",
+      "tris": 516,
+      "material": "M_Charm_Main",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Glow",
+      "tris": 24,
+      "material": "M_Charm_Glow",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "object_split": {
+    "static": [
+      "Body",
+      "Glow"
+    ],
+    "separate_pivot": {}
+  },
+  "materials": [
+    "M_Charm_Glow",
+    "M_Charm_Main"
+  ],
+  "origin_check": {
+    "origin_is_grip": true,
+    "body_pivot": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "glb_reimport_verified": true
+  },
+  "lowest_point_z": -0.283,
+  "grounded": "n/a: handheld item, origin at the Grip per ASSET_CONTRACT; lowest_point_z is relative to it",
+  "size_xyz": [
+    0.06,
+    0.206,
+    0.311
+  ],
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Charm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Tip": [
+      0.0,
+      0.0,
+      -0.283
+    ]
+  },
+  "renders": [
+    "hero.png",
+    "icon.png",
+    "side_ortho.png",
+    "top_ortho.png"
+  ]
+}

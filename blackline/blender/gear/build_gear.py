@@ -26,13 +26,16 @@ import gear_lib as gl  # noqa: E402
 
 ASSETS = ["shadow_tanto", "recon_drone", "breach_charge", "phantom_karambit", "decoy_projector", "ghost_module",
           "smoke_grenade", "flashbang", "raven_blade", "frost_axe", "tactical_baton", "obsidian_blade",
-          "crimson_fang", "field_medkit", "tactical_tablet", "objective_case"]
+          "crimson_fang", "field_medkit", "tactical_tablet", "objective_case", "charm_obsidian_tag",
+          "charm_arctic_fang", "charm_desert_compass", "charm_crimson_skull"]
 MODULES = {"shadow_tanto": "gear_tanto", "recon_drone": "gear_drone", "breach_charge": "gear_charge",
            "phantom_karambit": "gear_karambit", "decoy_projector": "gear_decoy", "ghost_module": "gear_ghost",
            "smoke_grenade": "gear_throwables:SMOKE", "flashbang": "gear_throwables:FLASH",
            "raven_blade": "gear_raven", "frost_axe": "gear_frost_axe", "tactical_baton": "gear_baton",
            "obsidian_blade": "gear_obsidian", "crimson_fang": "gear_fang", "field_medkit": "gear_medkit",
-           "tactical_tablet": "gear_tablet", "objective_case": "gear_case"}  # module[:SPEC attribute]
+           "tactical_tablet": "gear_tablet", "objective_case": "gear_case",
+           "charm_obsidian_tag": "gear_charms:OBSIDIAN", "charm_arctic_fang": "gear_charms:ARCTIC",
+           "charm_desert_compass": "gear_charms:DESERT", "charm_crimson_skull": "gear_charms:CRIMSON"}  # module[:SPEC attribute]
 
 
 def parse():
@@ -119,7 +122,7 @@ def render_icon(asset, spec, scene, rc):
     rc.objects.link(sun)
     sun.matrix_world = cam.matrix_world
     scene.render.film_transparent = True
-    scene.render.resolution_x = scene.render.resolution_y = 256
+    scene.render.resolution_x = scene.render.resolution_y = spec.get("icon_size", 256)
     gl.do_render(scene, cam, asset.out / "renders" / "icon.png")
     scene.render.film_transparent = False
     bg.inputs["Color"].default_value, bg.inputs["Strength"].default_value = old
@@ -208,7 +211,8 @@ def renders(asset, spec, args):
     if "hands_target" in spec:  # items held from above (charge handle): aim at the item, not along the arm
         hc = Vector(spec["hands_target"])
     hcam = gl.cam_look(scene, rc, "CAM_Hands", hc + hcam_dir * span * spec.get("hands_dist", 1.7), hc, lens=40)
-    gl.do_render(scene, hcam, rdir / "rigcheck_hands.png")
+    if not spec.get("skip_hands"):  # e.g. charms: they hang on a gun, no hand holds them
+        gl.do_render(scene, hcam, rdir / "rigcheck_hands.png")
     for ob in hands:
         ob.hide_render = True
 

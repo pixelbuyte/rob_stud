@@ -1,0 +1,114 @@
+{
+  "id": "charm_desert_compass",
+  "displayName": "Desert Compass",
+  "category": "gadgets",
+  "kind": "charm",
+  "contract": 1,
+  "trisTotal": 540,
+  "bboxMin": [
+    -0.03,
+    -0.103,
+    -0.283
+  ],
+  "bboxMax": [
+    0.03,
+    0.103,
+    0.0285
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.03,
+        -0.103,
+        -0.283
+      ],
+      "bboxMax": [
+        0.03,
+        0.103,
+        0.0285
+      ],
+      "tris": 516,
+      "material": "M_Charm_Main"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.0192,
+        -0.011,
+        -0.23
+      ],
+      "bboxMax": [
+        0.0192,
+        0.011,
+        -0.108
+      ],
+      "tris": 24,
+      "material": "M_Charm_Glow",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Charm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Tip": [
+      0.0,
+      0.0,
+      -0.283
+    ]
+  },
+  "palette": {
+    "primary": [
+      43,
+      45,
+      49
+    ],
+    "secondary": [
+      154,
+      160,
+      168
+    ],
+    "accent": [
+      200,
+      169,
+      122
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/charm_desert_compass_standard.png",
+      "glowColor": [
+        255,
+        122,
+        26
+      ]
+    }
+  ],
+  "notes": "Desert Compass: weapon-mastery charm, fictional cosmetic. Origin = Grip = Charm = centre of the top attach ring; put it on the weapon's Charm socket and let the charm swing about it. Pendant faces +-X (emblem on both sides). Body + Glow.",
+  "charm": {
+    "attachSocket": "Charm",
+    "weaponSocket": "Charm",
+    "swing": "rotate the whole charm about its origin (the attach ring centre)"
+  }
+}
