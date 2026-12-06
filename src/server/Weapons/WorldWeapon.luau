@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage.CrosswireShared
 local Gadgets = require(Shared.Weapons.Gadgets)
 local Registry = require(Shared.Weapons.Registry)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
+local Skins = require(Shared.Skins)
 
 local WorldWeapon = {}
 
@@ -87,6 +88,8 @@ function WorldWeapon.attach(character: Model, def: Registry.Def)
 	end
 	local built: RigBuilder.Built = result
 	local model = built.model
+	-- The owner's weapon skin (cosmetic; shared/Skins.luau).
+	Skins.apply(built.parts, Skins.equippedBy(game:GetService("Players"):GetPlayerFromCharacter(character), def.id))
 	if def.displayScale and def.displayScale ~= 1 then
 		model:ScaleTo(def.displayScale) -- scales about the Handle, so the Grip stays in the hand
 	end

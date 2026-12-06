@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
 local Progression = require(Shared.Progression)
 local Gadgets = require(Shared.Weapons.Gadgets)
+local Skins = require(Shared.Skins)
 local Kit = require(script.Parent.Parent.Parent.UI.Kit)
 
 type ShopItem = Progression.ShopItem
@@ -144,13 +145,15 @@ function Common.isEquipped(item: ShopItem): boolean
 		return current == item.id
 	elseif item.kind == "Charm" then
 		return player:GetAttribute("Charm") == item.id
+	elseif item.kind == "Skin" then
+		return item.weapon ~= nil and Skins.equippedBy(player, item.weapon) == item.id
 	end
 	return false
 end
 
 -- Upper-case "PRIMARY  ·  SHOTGUN"
 function Common.slotLine(item: ShopItem): string
-	local slot = if item.slot == "Gadget" then "GADGET" elseif item.slot == "Tracer" or item.slot == "Charm" then "COSMETIC" else string.upper(item.slot)
+	local slot = if item.slot == "Gadget" then "GADGET" elseif item.slot == "Tracer" or item.slot == "Charm" or item.slot == "Skin" then "COSMETIC" else string.upper(item.slot)
 	return slot .. "  ·  " .. string.upper(item.role)
 end
 

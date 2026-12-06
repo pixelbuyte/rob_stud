@@ -14,7 +14,11 @@
 --       briefing it is the loadout at once; during live play it is used from the next spawn
 --       (WeaponSystem.setPreferred);
 --     gadgets through LoadoutSystem.equipGadget (Gadget1 / Gadget2);
---     tracers and charms straight into the profile (equipped.tracer / equipped.charm).
+--     tracers and charms straight into the profile (equipped.tracer / equipped.charm);
+--     weapon skins into equipped["skin:<weaponId>"]; equipping the skin already on toggles it off.
+--   ShopWishlist(itemId, on)     stars / unstars an Armory item that isn't owned yet (max
+--     DataService.MaxWishlist). Buying an item takes it off the wishlist.
+--   Every Credits purchase is added to profile.purchases (newest DataService.MaxPurchases kept).
 --   DailyClaim()                 claims today's daily supplies (Progression.dailyStatus /
 --     Progression.dailyReward): Credits, and on day 7 the Signal Tag charm too.
 --   SettingsSave(settings)       a map of known setting names (Progression.Settings) to values.
@@ -36,6 +40,7 @@ local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local State = require(Shared.State)
+local Skins = require(Shared.Skins)
 local DataService = require(script.Parent.DataService)
 local LoadoutSystem = require(script.Parent.LoadoutSystem)
 
@@ -182,6 +187,11 @@ local function onBuy(player: Player, itemIds: any)
 		data.credits -= total
 		for _, id in cart :: { string } do
 			data.owned[id] = true
+			data.wishlist[id] = nil
+		end
+		table.insert(data.purchases, { ids = table.clone(cart :: { string }), credits = total, at = math.floor(workspace:GetServerTimeNow()) })
+		while #data.purchases > DataService.MaxPurchases do
+			table.remove(data.purchases, 1)
 		end
 		bought = true
 	end)
@@ -247,7 +257,51 @@ local function onEquip(player: Player, itemId: any)
 			data.equipped.charm = id
 		end)
 		notice(player, "ShopEquipped", item.displayName)
+	elseif item.kind == "Skin" then
+		local skin = Skins.get(id)
+		if skin == nil then
+			return
+		end
+		local key = Skins.slotKey(skin.weapon)
+		local removed = false
+		DataService.update(player, function(data)
+			if data.equipped[key] == id then
+				data.equipped[key] = nil
+				removed = true
+			else
+				data.equipped[key] = id
+			end
+		end)
+		notice(player, "ShopEquipped", if removed then item.role .. ": standard finish" else item.displayName .. " on the " .. string.gsub(item.role, " skin$", ""))
 	end
+end
+
+-- ShopWishlist -------------------------------------------------------------------------------------
+
+local function onWishlist(player: Player, itemId: any, on: any)
+	if not allow(player, "ShopWishlist") or not isId(itemId) or typeof(on) ~= "boolean" then
+		return
+	end
+	local id = itemId :: string
+	local item = Progression.shopItem(id)
+	local profile = DataService.get(player)
+	if item == nil or profile == nil then
+		return
+	end
+	if on and Progression.owns(profile.owned, id) then
+		return
+	end
+	local count = 0
+	for _ in profile.wishlist do
+		count += 1
+	end
+	if on and not profile.wishlist[id] and count >= DataService.MaxWishlist then
+		notice(player, "ShopError", "Your wishlist is full (" .. DataService.MaxWishlist .. " items).")
+		return
+	end
+	DataService.update(player, function(data)
+		data.wishlist[id] = if on then true else nil
+	end)
 end
 
 -- DailyClaim ---------------------------------------------------------------------------------------
@@ -345,6 +399,7 @@ end
 function ShopSystem.init()
 	Net.event("ShopBuy").OnServerEvent:Connect(onBuy)
 	Net.event("ShopEquip").OnServerEvent:Connect(onEquip)
+	Net.event("ShopWishlist").OnServerEvent:Connect(onWishlist)
 	Net.event("DailyClaim").OnServerEvent:Connect(onDaily)
 	Net.event("SettingsSave").OnServerEvent:Connect(onSettings)
 	Players.PlayerRemoving:Connect(function(player: Player)

@@ -155,6 +155,7 @@ local SLOT_TAB: { [string]: string } = {
 	Gadget = "Gadgets",
 	Tracer = "Cosmetics",
 	Charm = "Cosmetics",
+	Skin = "Cosmetics",
 }
 
 -- State -------------------------------------------------------------------------------------------
@@ -378,7 +379,23 @@ local function primaryAction()
 		removeFromCart(item.id)
 	elseif status == "Owned" then
 		equip(item)
+	elseif status == "Equipped" and item.kind == "Skin" then
+		Net.event("ShopEquip"):FireServer(item.id) -- the server toggles the skin off
 	end
+end
+
+-- Wishlist (ShopSystem: ShopWishlist). The server mirrors the starred ids to "Wishlist".
+local function wishlisted(id: string): boolean
+	local raw = player:GetAttribute("Wishlist")
+	return typeof(raw) == "string" and table.find(string.split(raw, ","), id) ~= nil
+end
+
+local function toggleWishlist()
+	local id = selectedId
+	if id == nil or Common.owns(id) then
+		return
+	end
+	Net.event("ShopWishlist"):FireServer(id, not wishlisted(id))
 end
 
 -- Done once every id shows in Owned. Also after the client-side timeout ("error"): a slow answer
@@ -827,13 +844,23 @@ local function buildDetail(body: Frame)
 	local primary = Kit.button(detail, "ADD TO CART", {
 		name = "Primary",
 		variant = "primary",
-		size = UDim2.new(1, 0, 0, 44),
+		size = UDim2.new(1, -52, 0, 44),
 		position = UDim2.new(0, 0, 1, -4),
 		anchor = Vector2.new(0, 1),
 		textSize = 14,
 	})
 	primary.Activated:Connect(primaryAction)
 	refs.primary = primary
+	-- Wishlist star beside the main button (hidden for owned items).
+	local wish = Kit.button(detail, "\u{2606}", {
+		name = "Wishlist",
+		size = UDim2.fromOffset(46, 44),
+		position = UDim2.new(1, 0, 1, -4),
+		anchor = Vector2.new(1, 1),
+		textSize = 22,
+	})
+	wish.Activated:Connect(toggleWishlist)
+	refs.wishlist = wish
 end
 
 local function buildCart(body: Frame)
@@ -1073,11 +1100,17 @@ local function refreshDetail()
 		primary:setPrimary(false)
 		primary:setEnabled(false)
 	else
-		primary:setLabel(if item.kind == "Gadget" and Common.isQueued(item.id) then "EQUIPPED · NEXT SPAWN" else "EQUIPPED")
+		primary:setLabel(if item.kind == "Skin" then "REMOVE SKIN" elseif item.kind == "Gadget" and Common.isQueued(item.id) then "EQUIPPED · NEXT SPAWN" else "EQUIPPED")
 		primary:setPrimary(false)
 		primary:setEnabled(true)
 		primary:setSelected(true)
 	end
+
+	local wish: Button = refs.wishlist
+	local starred = wishlisted(item.id)
+	wish.root.Visible = not Common.owns(item.id)
+	wish:setLabel(if starred then "\u{2605}" else "\u{2606}")
+	wish:setSelected(starred)
 end
 
 local function rebuildCartRows()
@@ -1241,7 +1274,7 @@ end
 local function onAttribute(name: string)
 	if name == "Owned" then
 		checkPurchaseDone()
-	elseif name == "Tracer" or name == "Charm" or string.sub(name, 1, 9) == "Equipped_" or string.sub(name, 1, 8) == "Loadout_" or string.sub(name, 1, 7) == "Queued_" then
+	elseif name == "Tracer" or name == "Charm" or name == "Skins" or string.sub(name, 1, 9) == "Equipped_" or string.sub(name, 1, 8) == "Loadout_" or string.sub(name, 1, 7) == "Queued_" then
 		table.clear(equipPending) -- the server answered
 	end
 	if isOpen() then
@@ -1441,6 +1474,17 @@ local function build()
 		sliceScale = 0.5,
 	})
 	Common.creditChip(pill, 20, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
+	-- MY ITEMS (collections, wishlist, purchase history) beside the wallet.
+	local myItems = Kit.button(panel, "MY ITEMS", {
+		name = "MyItems",
+		size = UDim2.fromOffset(120, 44),
+		position = UDim2.new(1, -214, 0, 26),
+		anchor = Vector2.new(1, 0.5),
+		textSize = 12,
+	})
+	myItems.Activated:Connect(function()
+		require(script.Parent.Armory.MyItemsPanel).open()
+	end)
 	refs.wallet = Kit.text(pill, "0 CR", UDim2.new(1, -42, 0, 22), UDim2.new(1, -10, 0.5, 0), Vector2.new(1, 0.5), {
 		name = "Balance",
 		font = FONTS.Heavy,
@@ -1458,7 +1502,7 @@ local function build()
 	m.Closed:Connect(onModalClosed)
 	Net.event("FlowNotice").OnClientEvent:Connect(onNotice)
 	for _, name in {
-		"Credits", "Owned", "Tracer", "Charm", "FlowState", "ProfileLoaded",
+		"Credits", "Owned", "Tracer", "Charm", "Skins", "Wishlist", "FlowState", "ProfileLoaded",
 		"Equipped_Primary", "Equipped_Secondary", "Equipped_Melee", "Equipped_Gadget1", "Equipped_Gadget2",
 		"Loadout_Primary", "Loadout_Secondary", "Loadout_Melee", "Queued_Gadget1", "Queued_Gadget2",
 	} do

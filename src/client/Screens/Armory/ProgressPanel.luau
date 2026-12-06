@@ -195,8 +195,8 @@ local function build()
 	})
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Rows"
-	list.Size = UDim2.new(1, -16, 1, -48)
-	list.Position = UDim2.fromOffset(8, 42)
+	list.Size = UDim2.new(1, -16, 1, -60)
+	list.Position = UDim2.fromOffset(8, 54)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.CanvasSize = UDim2.new()

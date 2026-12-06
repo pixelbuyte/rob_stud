@@ -47,6 +47,7 @@
 -- default to 0 / empty. Mirrored as attributes too: Unlocks (comma list, sorted) and
 -- Career_<Matches|Wins|Eliminations|Deaths|Assists|Captures|MedkitHealed> (the HQ Career screen).
 
+local HttpService = game:GetService("HttpService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,6 +58,7 @@ local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local Mastery = require(Shared.Mastery)
 local Achievements = require(Shared.Achievements)
+local Skins = require(Shared.Skins)
 local Signal = require(Shared.Util.Signal)
 
 -- Career totals. `kills` is the career eliminations count (the name LeaderboardService reads).
@@ -87,9 +89,18 @@ export type Profile = {
 	contracts: any, -- ContractSystem state: { day, week, progress, claimed, lastMatch }
 	mastery: { [string]: number }, -- MasterySystem: weapon id -> total mastery XP
 	achievements: any, -- AchievementSystem: { unlocked = { [id] = true }, n = { [counter] = number }, lastMatch }
+	wishlist: { [string]: boolean }, -- ShopSystem: Armory items the player starred (max MAX_WISHLIST)
+	purchases: { Purchase }, -- ShopSystem: newest last, at most MAX_PURCHASES
 }
 
+-- One Credits purchase in the history list (one entry per cart).
+export type Purchase = { ids: { string }, credits: number, at: number }
+local MAX_WISHLIST = 30
+local MAX_PURCHASES = 30
+
 local DataService = {}
+DataService.MaxWishlist = MAX_WISHLIST
+DataService.MaxPurchases = MAX_PURCHASES
 DataService.Changed = Signal.new() -- (player: Player, profile: Profile)
 
 -- Infrastructure constants (not gameplay tuning).
@@ -200,6 +211,8 @@ local function defaultProfile(): Profile
 		contracts = nil,
 		mastery = {},
 		achievements = nil,
+		wishlist = {},
+		purchases = {},
 	}
 end
 
@@ -264,6 +277,43 @@ local function reconcile(raw: any): Profile
 	local charmItem = if charm ~= "" then Progression.shopItem(charm) else nil
 	if charm ~= "" and (charmItem == nil or charmItem.kind ~= "Charm" or not Progression.owns(profile.owned, charm)) then
 		profile.equipped.charm = ""
+	end
+	-- Weapon skins: equipped["skin:<weaponId>"] = an owned skin made for that weapon.
+	if typeof(raw.equipped) == "table" then
+		for key, id in raw.equipped do
+			local weaponId = if typeof(key) == "string" then string.match(key, "^skin:([%w_]+)$") else nil
+			local skin = Skins.get(id)
+			if weaponId and skin and skin.weapon == weaponId and Progression.owns(profile.owned, skin.id) then
+				profile.equipped[key] = skin.id
+			end
+		end
+	end
+	-- Wishlist: known, not-yet-owned items only.
+	if typeof(raw.wishlist) == "table" then
+		local n = 0
+		for id, on in raw.wishlist do
+			if on == true and typeof(id) == "string" and Progression.shopItem(id) and not Progression.owns(profile.owned, id) and n < MAX_WISHLIST then
+				profile.wishlist[id] = true
+				n += 1
+			end
+		end
+	end
+	-- Purchase history: well-formed entries, newest MAX_PURCHASES kept.
+	if typeof(raw.purchases) == "table" then
+		for _, entry in raw.purchases do
+			if typeof(entry) == "table" and typeof(entry.ids) == "table" and typeof(entry.credits) == "number" and typeof(entry.at) == "number" then
+				local ids = {}
+				for _, id in entry.ids do
+					if typeof(id) == "string" and #id <= 64 and #ids < 10 then
+						table.insert(ids, id)
+					end
+				end
+				table.insert(profile.purchases, { ids = ids, credits = wholeNumber(entry.credits, 0, 0, 1e9), at = wholeNumber(entry.at, 0, 0, 1e10) })
+			end
+		end
+		while #profile.purchases > MAX_PURCHASES do
+			table.remove(profile.purchases, 1)
+		end
 	end
 
 	if typeof(raw.settings) == "table" then
@@ -394,6 +444,8 @@ local function snapshot(profile: Profile): { [string]: any }
 		contracts = profile.contracts,
 		mastery = table.clone(profile.mastery),
 		achievements = profile.achievements,
+		wishlist = table.clone(profile.wishlist),
+		purchases = profile.purchases,
 	}
 end
 
@@ -427,6 +479,21 @@ local function mirror(player: Player, profile: Profile)
 	end
 	player:SetAttribute("Tracer", profile.equipped.tracer)
 	player:SetAttribute("Charm", profile.equipped.charm or "")
+	local skins: { [string]: string } = {}
+	for key, id in profile.equipped do
+		local weaponId = string.match(key, "^skin:([%w_]+)$")
+		if weaponId then
+			skins[weaponId] = id
+		end
+	end
+	player:SetAttribute("Skins", HttpService:JSONEncode(skins))
+	local wish: { string } = {}
+	for id in profile.wishlist do
+		table.insert(wish, id)
+	end
+	table.sort(wish)
+	player:SetAttribute("Wishlist", table.concat(wish, ","))
+	player:SetAttribute("PurchaseHistory", HttpService:JSONEncode(profile.purchases))
 	player:SetAttribute("Owned", ownedList(profile))
 	local day, readyAt, resetAt = Progression.dailyStatus(profile.dailyStreak, profile.dailyClaimedAt, workspace:GetServerTimeNow())
 	player:SetAttribute("DailyDay", day)

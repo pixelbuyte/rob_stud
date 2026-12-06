@@ -24,6 +24,7 @@ local Config = require(Shared.Config)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local Registry = require(Shared.Weapons.Registry)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
+local Skins = require(Shared.Skins)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Sfx = require(script.Parent.Parent.Util.Sfx)
 
@@ -217,6 +218,7 @@ end
 -- Puts a built model in hand with the pose numbers of `newDef`.
 local function mount(newDef: Def, b: RigBuilder.Built)
 	def = newDef
+	Skins.apply(b.parts, Skins.equippedBy(player, newDef.id)) -- cosmetic weapon skin
 	b.model.Name = "Weapon"
 	b.model:ScaleTo(scale * (newDef.displayScale or 1))
 	b.handle.Anchored = true

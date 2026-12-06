@@ -11,6 +11,7 @@ local Config = require(script.Parent.Config)
 local Registry = require(script.Parent.Weapons.Registry)
 local Gadgets = require(script.Parent.Weapons.Gadgets)
 local Powers = require(script.Parent.Weapons.Powers)
+local Skins = require(script.Parent.Skins)
 
 local Progression = {}
 
@@ -206,7 +207,7 @@ end
 -- "Primary" | "Secondary" | "Melee" | "Gadget" (Gadget1 or Gadget2) | "Tracer" | "Charm".
 -- `steps` (gadgets and powered melee) say in plain words what the item is for and how to use it.
 
-export type ShopKind = "Weapon" | "Melee" | "Gadget" | "Tracer" | "Charm"
+export type ShopKind = "Weapon" | "Melee" | "Gadget" | "Tracer" | "Charm" | "Skin"
 export type ShopCategory = "weapon" | "melee" | "gadget" | "cosmetic"
 
 export type PowerInfo = {
@@ -238,6 +239,8 @@ export type ShopItem = {
 	power: PowerInfo?,
 	color: Color3?, -- tracers: the colour EffectsController draws your own shots with
 	earn: EarnLabel?, -- reward-only items (forSale = false): how the Armory says the item is earned
+	weapon: string?, -- skins: the weapon id the skin is for
+	collection: string?, -- skins: collection name (Skins.Collections)
 }
 
 -- The Armory's view of a melee power, read from Powers.luau (the numbers the server hits with), so
@@ -305,6 +308,8 @@ type Entry = {
 	forSale: boolean?,
 	color: Color3?,
 	earn: EarnLabel?,
+	weapon: string?,
+	collection: string?,
 }
 
 local CATEGORY: { [string]: ShopCategory } = {
@@ -313,6 +318,7 @@ local CATEGORY: { [string]: ShopCategory } = {
 	Gadget = "gadget",
 	Tracer = "cosmetic",
 	Charm = "cosmetic",
+	Skin = "cosmetic",
 }
 
 local entries: { [string]: Entry } = {
@@ -392,6 +398,26 @@ local FREE: { [string]: boolean } = {
 	tracer_default = true,
 }
 
+-- Weapon skins (shared/Skins.luau): one Armory entry each, listed under COSMETICS.
+local SEASON_PASS_EARN: EarnLabel = { card = "SEASON 01 PASS", caption = "SEASON 01\nPASS", state = "PASS", button = "SEASON 01 PASS REWARD" }
+for _, skin in Skins.List do
+	local weaponEntry = entries[skin.weapon]
+	entries[skin.id] = {
+		kind = "Skin",
+		slot = "Skin",
+		name = skin.name,
+		role = (if weaponEntry then weaponEntry.name else skin.weapon) .. " skin",
+		rarity = skin.rarity,
+		icon = if weaponEntry then weaponEntry.icon else "rifle",
+		price = skin.price,
+		forSale = skin.forSale,
+		description = skin.description .. " " .. skin.collection .. " collection. Cosmetic only.",
+		earn = if skin.forSale then nil else SEASON_PASS_EARN,
+		weapon = skin.weapon,
+		collection = skin.collection,
+	}
+end
+
 local catalog: { [string]: ShopItem } = {}
 for id, e in entries do
 	local free = FREE[id] == true
@@ -421,6 +447,8 @@ for id, e in entries do
 		power = if powerDef then POWERS[powerDef.id] else nil,
 		color = e.color,
 		earn = e.earn,
+		weapon = e.weapon,
+		collection = e.collection,
 	}
 end
 
@@ -432,6 +460,8 @@ Progression.ShopOrder = {
 	"titan12", "p9_sidekick", "m45_enforcer",
 	"shadow_tanto", "tactical_baton", "phantom_karambit", "raven_blade", "obsidian_blade", "crimson_fang", "frost_axe",
 	"recon_drone", "breach_charge", "field_medkit", "decoy_projector", "ghost_module",
+	"ar47_vandal_desert_line", "ar47_vandal_arctic_ghost", "ar47_vandal_crimson_authority", "ar47_vandal_obsidian",
+	"p9_sidekick_desert_line", "p9_sidekick_arctic_ghost", "p9_sidekick_crimson_authority", "p9_sidekick_obsidian",
 	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag", "charm_starter_crest",
 	"charm_obsidian_tag", "charm_desert_compass", "charm_arctic_fang", "charm_crimson_skull",
 } :: { string }
@@ -442,7 +472,7 @@ Progression.ShopTabs = {
 	Secondary = { "Secondary" },
 	Melee = { "Melee" },
 	Gadgets = { "Gadget" },
-	Cosmetics = { "Tracer", "Charm" },
+	Cosmetics = { "Skin", "Tracer", "Charm" },
 } :: { [string]: { string } }
 
 Progression.MaxCartItems = 10

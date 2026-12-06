@@ -27,6 +27,7 @@ local Progression = require(Shared.Progression)
 local Registry = require(Shared.Weapons.Registry)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
+local Skins = require(Shared.Skins)
 local ProxyRigs = require(Shared.Weapons.ProxyRigs)
 local Kit = require(script.Parent.Parent.Parent.UI.Kit)
 
@@ -91,7 +92,7 @@ local function anchorAll(model: Instance)
 end
 
 local function assetOf(item: ShopItem): string
-	local def = Registry.get(item.id)
+	local def = Registry.get(if item.kind == "Skin" and item.weapon then item.weapon else item.id)
 	if def then
 		return def.asset
 	end
@@ -798,6 +799,10 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		else
 			local asset = assetOf(item)
 			r = fromRigBuilder(asset) or fromBounds(asset)
+			-- A skin shows itself; a weapon shows the skin the player has on it.
+			if r and r.parts then
+				Skins.apply(r.parts, if item.kind == "Skin" then item.id else Skins.equippedBy(player, item.id))
+			end
 		end
 		if mode == "Equipped" and (item.kind == "Weapon" or item.kind == "Melee" or item.kind == "Gadget") then
 			local a = cloneAvatar()
