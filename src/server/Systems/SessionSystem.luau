@@ -80,6 +80,7 @@ local ArenaSystem = require(script.Parent.ArenaSystem)
 local MatchSystem = require(script.Parent.MatchSystem)
 local RewardSystem = require(script.Parent.RewardSystem)
 local StatsSystem = require(script.Parent.StatsSystem)
+local ContractSystem = require(script.Parent.ContractSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local VoteSystem = require(script.Parent.VoteSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
@@ -581,6 +582,8 @@ local function showResults(s: Session, winner: string)
 	local endsAt = State.now() + Config.Flow.ResultsSeconds
 	local snapshot = StatsSystem.snapshot()
 	local remaining = present(s)
+	-- Contracts (Part 2): this match's stats count toward daily / weekly contracts once.
+	ContractSystem.recordMatch(snapshot, winner, remaining, tostring(State.get("SessionId")) .. ":" .. tostring(State.get("MatchIndex")))
 	local score = MatchSystem.scores()
 	local mode = arenaMode(s.arena)
 

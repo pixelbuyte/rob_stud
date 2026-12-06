@@ -82,6 +82,7 @@ export type Profile = {
 	rewarded: { [string]: number },
 	stats: Stats,
 	receipts: { [string]: number }, -- Robux PurchaseId -> ProductId (PurchaseSystem: grant once)
+	contracts: any, -- ContractSystem state: { day, week, progress, claimed, lastMatch }
 }
 
 local DataService = {}
@@ -192,6 +193,7 @@ local function defaultProfile(): Profile
 		rewarded = {},
 		stats = defaultStats(),
 		receipts = {},
+		contracts = nil,
 	}
 end
 
@@ -267,6 +269,27 @@ local function reconcile(raw: any): Profile
 		end
 	end
 
+	-- Contracts (ContractSystem re-validates the period on use; only plain numbers / flags are kept).
+	if typeof(raw.contracts) == "table" then
+		local c = raw.contracts
+		local clean = { day = wholeNumber(c.day, 0, 0, 1e7), week = wholeNumber(c.week, 0, 0, 1e7), progress = {}, claimed = {}, lastMatch = if typeof(c.lastMatch) == "string" then string.sub(c.lastMatch, 1, 64) else "" }
+		if typeof(c.progress) == "table" then
+			for id, v in c.progress do
+				if typeof(id) == "string" and #id <= 32 and typeof(v) == "number" then
+					clean.progress[id] = math.clamp(math.floor(v), 0, 1e7)
+				end
+			end
+		end
+		if typeof(c.claimed) == "table" then
+			for id, v in c.claimed do
+				if typeof(id) == "string" and #id <= 48 and v == true then
+					clean.claimed[id] = true
+				end
+			end
+		end
+		profile.contracts = clean
+	end
+
 	-- Purchase receipts are never trimmed: they are what stops a paid grant from repeating.
 	if typeof(raw.receipts) == "table" then
 		for key, value in raw.receipts do
@@ -331,6 +354,7 @@ local function snapshot(profile: Profile): { [string]: any }
 		rewarded = table.clone(profile.rewarded),
 		stats = table.clone(profile.stats),
 		receipts = table.clone(profile.receipts),
+		contracts = profile.contracts,
 	}
 end
 
