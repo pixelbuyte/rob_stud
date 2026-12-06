@@ -61,6 +61,7 @@ local LoadoutSystem = require(script.Parent.LoadoutSystem)
 local MeleeAbilitySystem = require(script.Parent.MeleeAbilitySystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local VehicleSystem = require(script.Parent.VehicleSystem)
+local MasterySystem = require(script.Parent.MasterySystem)
 local Registry = require(Shared.Weapons.Registry)
 local Powers = require(Shared.Weapons.Powers)
 local Progression = require(Shared.Progression)
@@ -407,6 +408,44 @@ local handlers: { [string]: Handler } = {
 		local size = tonumber(arg)
 		TeamSystem.devSetCapacity(if arg == "off" or arg == "" then nil else size)
 		return "Team capacity = " .. TeamSystem.capacity()
+	end,
+	-- /cwfrag <weaponId|powerId> [n]: eliminates n live enemy bots credited to that weapon (mastery,
+	-- achievements and rewards run as for a real kill). Needs an active match (/cwsolo).
+	frag = function(player, args)
+		local source = args[2]
+		if player == nil or source == nil then
+			return "Usage: /cwfrag <weaponId> [n]"
+		end
+		local want = math.clamp(math.floor(tonumber(args[3]) or 1), 1, 20)
+		local myTeam = TeamUtil.teamOf(player)
+		local done = 0
+		for _, c in MapSystem.combatants() do
+			if done >= want then
+				break
+			end
+			local humanoid = c.model:FindFirstChildOfClass("Humanoid")
+			if c.player == nil and c.team ~= myTeam and humanoid and humanoid.Health > 0 then
+				for _ = 1, 3 do -- a lethal hit may down first; the next one finishes
+					WeaponSystem.damage(player, c.model, 10000, source)
+					if humanoid.Health <= 0 then
+						break
+					end
+				end
+				if humanoid.Health <= 0 then
+					done += 1
+				end
+			end
+		end
+		return string.format("Fragged %d / %d with %s", done, want, source)
+	end,
+	-- /cwmxp <weaponId> <xp>: adds mastery XP directly (pays any reward levels crossed).
+	mxp = function(player, args)
+		local id, amount = args[2], tonumber(args[3])
+		if player == nil or id == nil or amount == nil then
+			return "Usage: /cwmxp <weaponId> <xp>"
+		end
+		local lines = MasterySystem.addXp(player, id, amount)
+		return "Mastery " .. id .. ": " .. (if #lines > 0 then table.concat(lines, "; ") else "no new level")
 	end,
 	kill = function(player)
 		local character = if player then player.Character else nil

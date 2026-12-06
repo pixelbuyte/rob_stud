@@ -217,6 +217,10 @@ export type PowerInfo = {
 	meters: number, -- radius (circle), dash length or line length, in metres
 }
 
+-- How a reward-only item is earned, as the Armory shows it: card subtitle, detail caption and state,
+-- and the (disabled) button label.
+export type EarnLabel = { card: string, caption: string, state: string, button: string }
+
 export type ShopItem = {
 	id: string,
 	kind: ShopKind,
@@ -233,6 +237,7 @@ export type ShopItem = {
 	steps: { string }?, -- usage steps (gadgets, powered melee)
 	power: PowerInfo?,
 	color: Color3?, -- tracers: the colour EffectsController draws your own shots with
+	earn: EarnLabel?, -- reward-only items (forSale = false): how the Armory says the item is earned
 }
 
 -- The Armory's view of a melee power, read from Powers.luau (the numbers the server hits with), so
@@ -299,6 +304,7 @@ type Entry = {
 	power: string?,
 	forSale: boolean?,
 	color: Color3?,
+	earn: EarnLabel?,
 }
 
 local CATEGORY: { [string]: ShopCategory } = {
@@ -361,8 +367,19 @@ local entries: { [string]: Entry } = {
 	tracer_crimson = { kind = "Tracer", slot = "Tracer", name = "Crimson Tracer", role = "Tracer", rarity = "Common", icon = "bullet", price = 300, description = "Deep red rounds. Cosmetic only.", color = Color3.fromRGB(226, 44, 52) },
 	tracer_violet = { kind = "Tracer", slot = "Tracer", name = "Violet Tracer", role = "Tracer", rarity = "Rare", icon = "bullet", price = 450, description = "Electric violet rounds. Cosmetic only.", color = Color3.fromRGB(160, 86, 255) },
 	tracer_gold = { kind = "Tracer", slot = "Tracer", name = "Gold Tracer", role = "Tracer", rarity = "Epic", icon = "bullet", price = 900, description = "Molten gold rounds for operators who want to be seen.", color = Color3.fromRGB(255, 196, 40) },
-	charm_signal_tag = { kind = "Charm", slot = "Charm", name = "Signal Tag", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Day-7 daily supplies reward. Cosmetic only." },
-	charm_starter_crest = { kind = "Charm", slot = "Charm", name = "Starter Crest", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Starter Pack exclusive. Cosmetic only." },
+	charm_signal_tag = { kind = "Charm", slot = "Charm", name = "Signal Tag", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Day-7 daily supplies reward. Cosmetic only.",
+		earn = { card = "DAILY REWARD", caption = "DAILY\nREWARD", state = "DAY 7", button = "CLAIM ON DAY 7" } },
+	charm_starter_crest = { kind = "Charm", slot = "Charm", name = "Starter Crest", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Starter Pack exclusive. Cosmetic only.",
+		earn = { card = "STARTER PACK", caption = "STARTER\nPACK", state = "PACK", button = "IN THE STARTER PACK" } },
+	-- Weapon mastery charms (Part 2 step 2): level 10 with any weapon of the family (shared/Mastery.luau).
+	charm_obsidian_tag = { kind = "Charm", slot = "Charm", name = "Obsidian Tag", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Mastery 10 with the AR-47, R-90 or VX-9. Cosmetic only.",
+		earn = { card = "MASTERY REWARD", caption = "MASTERY\nREWARD", state = "LVL 10", button = "RIFLE / SMG MASTERY 10" } },
+	charm_desert_compass = { kind = "Charm", slot = "Charm", name = "Desert Compass", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Mastery 10 with the SG-12, DMR-14 or SR-7. Cosmetic only.",
+		earn = { card = "MASTERY REWARD", caption = "MASTERY\nREWARD", state = "LVL 10", button = "LONG GUN MASTERY 10" } },
+	charm_arctic_fang = { kind = "Charm", slot = "Charm", name = "Arctic Fang", role = "Charm", rarity = "Epic", icon = "charm_signal_tag", price = 0, forSale = false, description = "Mastery 10 with the Titan-12, P-9 or M45. Cosmetic only.",
+		earn = { card = "MASTERY REWARD", caption = "MASTERY\nREWARD", state = "LVL 10", button = "SIDEARM MASTERY 10" } },
+	charm_crimson_skull = { kind = "Charm", slot = "Charm", name = "Crimson Skull", role = "Charm", rarity = "Legendary", icon = "charm_signal_tag", price = 0, forSale = false, description = "Mastery 10 with any melee weapon. Cosmetic only.",
+		earn = { card = "MASTERY REWARD", caption = "MASTERY\nREWARD", state = "LVL 10", button = "MELEE MASTERY 10" } },
 }
 
 -- Free items: owned by everyone from the start (EQUIPMENT_SPEC.md section 5).
@@ -403,6 +420,7 @@ for id, e in entries do
 		steps = steps,
 		power = if powerDef then POWERS[powerDef.id] else nil,
 		color = e.color,
+		earn = e.earn,
 	}
 end
 
@@ -415,6 +433,7 @@ Progression.ShopOrder = {
 	"shadow_tanto", "tactical_baton", "phantom_karambit", "raven_blade", "obsidian_blade", "crimson_fang", "frost_axe",
 	"recon_drone", "breach_charge", "field_medkit", "decoy_projector", "ghost_module",
 	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag", "charm_starter_crest",
+	"charm_obsidian_tag", "charm_desert_compass", "charm_arctic_fang", "charm_crimson_skull",
 } :: { string }
 
 -- Armory tabs: tab id -> the item slots it lists.

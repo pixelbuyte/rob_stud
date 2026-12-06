@@ -24,7 +24,7 @@
 --   StatsSystem.snapshot(): Snapshot
 --   StatsSystem.tracking(): boolean
 --   StatsSystem.add(player)        a player who joins the running match (team picker) gets a row
---   Signal StatsSystem.KillCounted(player: Player, victimCharacter: Model)   fires once per
+--   Signal StatsSystem.KillCounted(player: Player, victimCharacter: Model, weaponId: string?)   fires once per
 --                                  elimination counted for a Player (RewardSystem pays live credits)
 --
 -- Assists (EQUIPMENT_SPEC.md section 6): damage dealt within Config.SessionFlow.AssistWindowSeconds
@@ -81,7 +81,7 @@ type Record = {
 }
 
 local StatsSystem = {}
-StatsSystem.KillCounted = Signal.new() -- (player: Player, victimCharacter: Model)
+StatsSystem.KillCounted = Signal.new() -- (player: Player, victimCharacter: Model, weaponId: string?)
 
 local ATTRIBUTES = {
 	kills = "M_Kills",
@@ -244,7 +244,7 @@ local function onDamaged(attacker: any, victimCharacter: any, victimPlayer: any,
 	log[record.key] = os.clock()
 end
 
-local function onEliminated(_shooterTeam: any, _shooterName: any, _victimTeam: any, attacker: any, victimCharacter: any, victimPlayer: any)
+local function onEliminated(_shooterTeam: any, _shooterName: any, _victimTeam: any, attacker: any, victimCharacter: any, victimPlayer: any, weaponId: any)
 	if not live() then
 		return
 	end
@@ -255,7 +255,7 @@ local function onEliminated(_shooterTeam: any, _shooterName: any, _victimTeam: a
 		publish(killer)
 		local killerPlayer = killer.player
 		if killerPlayer and typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
-			StatsSystem.KillCounted:Fire(killerPlayer, victimCharacter)
+			StatsSystem.KillCounted:Fire(killerPlayer, victimCharacter, weaponId)
 		end
 	end
 	if typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then

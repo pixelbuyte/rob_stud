@@ -48,7 +48,9 @@
 --
 -- Signals
 --   Eliminated(shooterTeam, shooterName, victimTeam, attacker: Player | Model | nil,
---              victimCharacter: Model, victimPlayer: Player?)     on every elimination
+--              victimCharacter: Model, victimPlayer: Player?, weaponId: string?)   on every
+--              elimination; weaponId = the gun / melee def id, or the WeaponSystem.damage sourceId
+--              (melee power, drone, vehicle ...); nil for hazards
 --   Damaged(attacker: Player | Model | nil, victimCharacter: Model, victimPlayer: Player?,
 --           amount: number)                                        health actually removed
 
@@ -419,7 +421,7 @@ end
 
 -- Applies damage to one character; sends hit confirms and kill events. Returns true when health
 -- was actually removed. `attackerModel` is the shooting bot's model when there is no shooting Player.
-local function damageCharacter(shooter: Player?, shooterName: string, shooterTeam: Types.TeamName, origin: Vector3, character: Model, victim: Player?, victimTeam: Types.TeamName?, amount: number, attackerModel: Model?, ignoreTeam: boolean?): boolean
+local function damageCharacter(shooter: Player?, shooterName: string, shooterTeam: Types.TeamName, origin: Vector3, character: Model, victim: Player?, victimTeam: Types.TeamName?, amount: number, attackerModel: Model?, ignoreTeam: boolean?, weaponId: string?): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.Health <= 0 then
 		return false
@@ -478,7 +480,7 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 		confirm(shooter, "Eliminated")
 		local victimName = if victim then victim.DisplayName else character.Name
 		Net.event("KillFeed"):FireAllClients(shooterName, shooterTeam, victimName, victimTeam or "")
-		WeaponSystem.Eliminated:Fire(shooterTeam, shooterName, victimTeam or "", attacker, character, victim)
+		WeaponSystem.Eliminated:Fire(shooterTeam, shooterName, victimTeam or "", attacker, character, victim, weaponId)
 	else
 		confirm(shooter, "Hit")
 	end
@@ -549,7 +551,7 @@ local function firePull(shooter: Player?, shooterName: string, shooterTeam: Type
 	end
 	for target, amount in totals do
 		local info = victims[target]
-		damageCharacter(shooter, shooterName, shooterTeam, origin, target, info.victim, info.team, math.floor(amount + 0.5))
+		damageCharacter(shooter, shooterName, shooterTeam, origin, target, info.victim, info.team, math.floor(amount + 0.5), nil, nil, def.id)
 	end
 	return positions
 end
@@ -571,7 +573,7 @@ function WeaponSystem.npcFire(shooterModel: Model, shooterTeam: Types.TeamName, 
 	local amount = Registry.damageAt(def, (hit.position - origin).Magnitude)
 	if hit.character then
 		local head = hit.instance and hit.instance.Name == "Head"
-		damageCharacter(nil, shooterModel.Name, shooterTeam, origin, hit.character, hit.victim, hit.victimTeam, math.floor(amount * (if head then def.headMultiplier else 1) + 0.5), shooterModel)
+		damageCharacter(nil, shooterModel.Name, shooterTeam, origin, hit.character, hit.victim, hit.victimTeam, math.floor(amount * (if head then def.headMultiplier else 1) + 0.5), shooterModel, nil, def.id)
 	else
 		hitWorld(nil, hit, amount, { false })
 	end
@@ -725,7 +727,7 @@ local function onMelee(player: Player, direction: any)
 	end
 	local model, victim, victimTeam = TeamUtil.resolveCharacter(result.Instance)
 	if model then
-		damageCharacter(player, player.DisplayName, shooterTeam, head.Position, model, victim, victimTeam, held.def.damage)
+		damageCharacter(player, player.DisplayName, shooterTeam, head.Position, model, victim, victimTeam, held.def.damage, nil, nil, held.def.id)
 	else
 		hitWorld(player, { position = result.Position, normal = result.Normal, instance = result.Instance }, held.def.damage, { false })
 	end
@@ -1025,7 +1027,7 @@ end
 -- `from` (optional) marks indirect damage from that point, such as a barrel the attacker set off: the
 -- victim's damage indicator points there instead of at the attacker, and the attacker's own spawn
 -- shield is left alone (they may have died and respawned since).
-function WeaponSystem.damage(attacker: Player, victim: Model, amount: number, _sourceId: string, from: Vector3?): boolean
+function WeaponSystem.damage(attacker: Player, victim: Model, amount: number, sourceId: string, from: Vector3?): boolean
 	if typeof(attacker) ~= "Instance" or not attacker:IsA("Player") or attacker.Parent ~= Players then
 		return false
 	end
@@ -1064,7 +1066,7 @@ function WeaponSystem.damage(attacker: Player, victim: Model, amount: number, _s
 		local head = if attackerCharacter then attackerCharacter:FindFirstChild("Head") else nil
 		origin = if head and head:IsA("BasePart") then head.Position else victim:GetPivot().Position
 	end
-	return damageCharacter(attacker, attacker.DisplayName, shooterTeam, origin, victim, victimPlayer, victimTeam, math.floor(amount + 0.5))
+	return damageCharacter(attacker, attacker.DisplayName, shooterTeam, origin, victim, victimPlayer, victimTeam, math.floor(amount + 0.5), nil, nil, if typeof(sourceId) == "string" then sourceId else nil)
 end
 
 -- [HazardDamageSystem] Environment damage nobody gets kill credit for: a hazard with no attacker

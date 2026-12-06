@@ -85,6 +85,8 @@ local NOTICE_TONES: { [string]: string } = {
 	Denied = "bad",
 	Success = "good",
 	Reward = "good",
+	Mastery = "good",
+	Achievement = "good",
 	Info = "normal",
 }
 -- Server notice kinds that end in one of these get that tone (ShopError, LoadoutError,

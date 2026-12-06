@@ -169,39 +169,48 @@ function DailyPanel.new(parent: Instance, size: Vector2, position: UDim2): Panel
 		cards[index] = { root = card, footer = footer, footerLabel = footerLabel, lock = lock, check = check, title = title }
 	end
 
-	-- Starter Pack offer (Robux, Armory/StarterPack) in the corner of the supplies panel.
+	-- One row under the day cards (all 44+ tall, the touch minimum):
+	--   CONTRACTS | PROGRESS | CLAIM (the one orange button) | STARTER PACK
+	local rowY = cardsTop + cardH + 10
+	-- Starter Pack offer (Robux, Armory/StarterPack) at the right end of the row.
 	local packButton = Kit.button(root, "STARTER PACK", {
 		name = "StarterPackButton",
-		size = UDim2.fromOffset(150, 40),
-		position = UDim2.new(1, -8, 1, -8),
-		anchor = Vector2.new(1, 1),
+		size = UDim2.fromOffset(140, 44),
+		position = UDim2.new(1, -8, 0, rowY),
+		anchor = Vector2.new(1, 0),
 		textSize = 12,
 	})
 	packButton.Activated:Connect(function()
 		require(script.Parent.StarterPack).open()
 	end)
-	-- Contracts window (ContractSystem), beside the Starter Pack button.
+	-- Contracts (ContractSystem) and Progress (mastery + achievements) windows at the left end.
 	local contractsButton = Kit.button(root, "CONTRACTS", {
 		name = "ContractsButton",
-		variant = "primary",
-		size = UDim2.fromOffset(150, 40),
-		position = UDim2.new(1, -166, 1, -8),
-		anchor = Vector2.new(1, 1),
+		size = UDim2.fromOffset(130, 44),
+		position = UDim2.fromOffset(8, rowY),
 		textSize = 12,
 	})
 	contractsButton.Activated:Connect(function()
 		require(script.Parent.ContractsPanel).open()
 	end)
+	local progressButton = Kit.button(root, "PROGRESS", {
+		name = "ProgressButton",
+		size = UDim2.fromOffset(130, 44),
+		position = UDim2.fromOffset(146, rowY),
+		textSize = 12,
+	})
+	progressButton.Activated:Connect(function()
+		require(script.Parent.ProgressPanel).open()
+	end)
 
 	local claim = Kit.button(root, "CLAIM", {
 		name = "Claim",
 		variant = "primary",
-		size = UDim2.fromOffset(300, 48),
-		position = UDim2.new(0.5, 0, 0, cardsTop + cardH + 10),
-		anchor = Vector2.new(0.5, 0),
+		size = UDim2.fromOffset(212, 48),
+		position = UDim2.fromOffset(284, rowY),
 		textSize = 18,
 	})
-	local message = Kit.text(root, "", UDim2.new(1, 0, 0, 14), UDim2.new(0.5, 0, 0, cardsTop + cardH + 62), Vector2.new(0.5, 0), {
+	local message = Kit.text(root, "", UDim2.fromOffset(300, 14), UDim2.fromOffset(390, rowY + 52), Vector2.new(0.5, 0), {
 		name = "Message",
 		font = FONTS.Bold,
 		textSize = 11,

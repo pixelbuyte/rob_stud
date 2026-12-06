@@ -954,7 +954,7 @@ local function refreshCard(card: Card)
 		card.sub.Text = "IN CART"
 		card.sub.TextColor3 = Common.AfterColor
 	elseif status == "Reward" then
-		card.sub.Text = "DAILY REWARD"
+		card.sub.Text = if item.earn then item.earn.card else "REWARD"
 		card.sub.TextColor3 = COLORS.Muted
 	else
 		card.sub.Text = if item.free then "STANDARD ISSUE" else "OWNED"
@@ -1033,9 +1033,9 @@ local function refreshDetail()
 		stateLabel.Text = "FREE"
 		stateLabel.TextColor3 = COLORS.Text
 	elseif status == "Reward" then
-		caption.Text = "DAILY\nREWARD"
+		caption.Text = if item.earn then item.earn.caption else "REWARD"
 		priceFrame.Visible = false
-		stateLabel.Text = "DAY 7"
+		stateLabel.Text = if item.earn then item.earn.state else ""
 		stateLabel.TextColor3 = COLORS.Text
 	elseif status == "Equipped" or status == "Owned" or status == "Equipping" then
 		caption.Text = "PERMANENT\nUNLOCK"
@@ -1060,7 +1060,7 @@ local function refreshDetail()
 		primary:setPrimary(false)
 		primary:setEnabled(not isBusy())
 	elseif status == "Reward" then
-		primary:setLabel("CLAIM ON DAY 7")
+		primary:setLabel(if item.earn then item.earn.button else "NOT FOR SALE")
 		primary:setPrimary(false)
 		primary:setEnabled(false)
 	elseif status == "Owned" then

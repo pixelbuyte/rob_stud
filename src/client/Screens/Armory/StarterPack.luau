@@ -37,7 +37,12 @@ local function refresh()
 end
 
 local function build()
-	modal = Kit.modal("BlacklineStarterPack", { title = "STARTER PACK", size = Vector2.new(520, 300) })
+	modal = Kit.modal("BlacklineStarterPack", {
+		title = "STARTER PACK",
+		size = Vector2.new(520, 300),
+		exclusive = false, -- opens over the Armory without closing it
+		displayOrder = 40,
+	})
 	local body: Frame = modal.body
 	Kit.text(body, "One-time pack for new operators. Cosmetics and Credits only: no combat advantage.", UDim2.new(1, -24, 0, 34), UDim2.fromOffset(12, 6), nil, { textSize = 13, wrap = true })
 	local lines = { string.format("+%s Credits", tostring(PACK.Credits)) }

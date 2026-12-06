@@ -89,7 +89,12 @@ local function paint()
 end
 
 local function build()
-	modal = Kit.modal("BlacklineContracts", { title = "CONTRACTS", size = Vector2.new(560, 320) })
+	modal = Kit.modal("BlacklineContracts", {
+		title = "CONTRACTS",
+		size = Vector2.new(560, 320),
+		exclusive = false, -- opens over the Armory without closing it
+		displayOrder = 40,
+	})
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Rows"
 	list.Size = UDim2.new(1, -16, 1, -12)

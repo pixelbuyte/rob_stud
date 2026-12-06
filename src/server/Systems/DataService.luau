@@ -55,6 +55,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
+local Mastery = require(Shared.Mastery)
+local Achievements = require(Shared.Achievements)
 local Signal = require(Shared.Util.Signal)
 
 -- Career totals. `kills` is the career eliminations count (the name LeaderboardService reads).
@@ -83,6 +85,8 @@ export type Profile = {
 	stats: Stats,
 	receipts: { [string]: number }, -- Robux PurchaseId -> ProductId (PurchaseSystem: grant once)
 	contracts: any, -- ContractSystem state: { day, week, progress, claimed, lastMatch }
+	mastery: { [string]: number }, -- MasterySystem: weapon id -> total mastery XP
+	achievements: any, -- AchievementSystem: { unlocked = { [id] = true }, n = { [counter] = number }, lastMatch }
 }
 
 local DataService = {}
@@ -194,6 +198,8 @@ local function defaultProfile(): Profile
 		stats = defaultStats(),
 		receipts = {},
 		contracts = nil,
+		mastery = {},
+		achievements = nil,
 	}
 end
 
@@ -290,6 +296,37 @@ local function reconcile(raw: any): Profile
 		profile.contracts = clean
 	end
 
+	-- Weapon mastery: only known weapon ids, whole non-negative XP (capped well past level 20).
+	if typeof(raw.mastery) == "table" then
+		for id, xp in raw.mastery do
+			if Mastery.isWeapon(id) and typeof(xp) == "number" then
+				profile.mastery[id] = wholeNumber(xp, 0, 0, 1e7)
+			end
+		end
+	end
+
+	-- Achievements: known ids only, known counters only.
+	if typeof(raw.achievements) == "table" then
+		local a = raw.achievements
+		local clean = { unlocked = {}, n = {}, lastMatch = if typeof(a.lastMatch) == "string" then string.sub(a.lastMatch, 1, 64) else "" }
+		if typeof(a.unlocked) == "table" then
+			for id, v in a.unlocked do
+				if typeof(id) == "string" and v == true and Achievements.get(id) then
+					clean.unlocked[id] = true
+				end
+			end
+		end
+		if typeof(a.n) == "table" then
+			for _, key in Achievements.Counters do
+				local v = a.n[key]
+				if typeof(v) == "number" then
+					clean.n[key] = wholeNumber(v, 0, 0, 1e9)
+				end
+			end
+		end
+		profile.achievements = clean
+	end
+
 	-- Purchase receipts are never trimmed: they are what stops a paid grant from repeating.
 	if typeof(raw.receipts) == "table" then
 		for key, value in raw.receipts do
@@ -355,6 +392,8 @@ local function snapshot(profile: Profile): { [string]: any }
 		stats = table.clone(profile.stats),
 		receipts = table.clone(profile.receipts),
 		contracts = profile.contracts,
+		mastery = table.clone(profile.mastery),
+		achievements = profile.achievements,
 	}
 end
 

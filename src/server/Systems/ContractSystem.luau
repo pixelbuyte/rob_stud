@@ -125,6 +125,7 @@ function ContractSystem.recordPlayer(player: Player, row: MatchRow, won: boolean
 		mirror(player, profile)
 	end
 	if #paid > 0 then
+		require(script.Parent.AchievementSystem).bump(player, "contracts", #paid)
 		local Net = require(Shared.Net)
 		Net.event("FlowNotice"):FireClient(player, "Contract", "Contract complete: " .. table.concat(paid, ", "))
 	end

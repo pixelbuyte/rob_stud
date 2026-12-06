@@ -81,6 +81,7 @@ local MatchSystem = require(script.Parent.MatchSystem)
 local RewardSystem = require(script.Parent.RewardSystem)
 local StatsSystem = require(script.Parent.StatsSystem)
 local ContractSystem = require(script.Parent.ContractSystem)
+local AchievementSystem = require(script.Parent.AchievementSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local VoteSystem = require(script.Parent.VoteSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
@@ -610,6 +611,11 @@ local function showResults(s: Session, winner: string)
 	local awards: { [Player]: RewardSystem.Award } = if okAward and typeof(awarded) == "table" then awarded else {}
 	if not okAward then
 		warn("[Crosswire] rewards failed:", awarded)
+	end
+	-- Achievements (Part 2): per-match bests and Flawless, after the career stats above are in.
+	local okAch, achErr = pcall(AchievementSystem.recordMatch, snapshot, winner, remaining, tostring(State.get("SessionId")) .. ":" .. tostring(State.get("MatchIndex")))
+	if not okAch then
+		warn("[Blackline] achievements failed:", achErr)
 	end
 
 	local rows: { any } = {}

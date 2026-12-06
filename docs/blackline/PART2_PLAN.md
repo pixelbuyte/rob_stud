@@ -8,7 +8,7 @@ source docs/blackline/showcase_build/index.html: update its Part 2 table after e
 | # | Step | Estimate (this session) | Status |
 |---|---|---|---|
 | 1 | Contracts + challenges: 3 daily / 7 weekly picked from Luau templates (no AI API), progress from existing match events (eliminations, wins, assists, captures, revives, medkit heals), XP + Credits rewards, server-validated claims, missed days never punish, contracts panel in the Armory + results screen line | ~1 day | **done**: tracking, rewards, saving (3/3 test) + Armory CONTRACTS window (10 rows checked in Studio); results-screen line uses the existing "Contract complete" notice |
-| 2 | Weapon mastery (per-weapon XP from eliminations, levels 1-20, cosmetic rewards) + achievements (30, including hidden) | ~1 day | todo |
+| 2 | Weapon mastery (per-weapon XP from eliminations, levels 1-20, cosmetic rewards) + achievements (30, including hidden) | ~1 day | **done**: 16 weapons level 1-20 from kills (melee powers count for their melee), Credits at 5/15/20 and a family charm at 10 (the 4 lane charms); 30 achievements (3 hidden) paid once; Armory PROGRESS window; `tools/studio/playtest-mastery.mjs` 10/10, contracts 3/3 |
 | 3 | Shop extras: the 4 AR-47 skins on sale for Credits, collections, wishlist, purchase history | ~1 day | todo |
 | 4 | Season 01 "Obsidian Protocol" battle pass: 50 tiers, free track live, premium track built but sold only after the owner creates the Robux product (id 0 = coming soon), config-driven seasons | ~1-1.5 days | todo |
 | 5 | Catch-up bonus (+50% season XP after a missed week) and level-up / unlock screens polish | ~0.5 day | todo |
