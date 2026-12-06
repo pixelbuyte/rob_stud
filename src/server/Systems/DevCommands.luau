@@ -457,6 +457,17 @@ local handlers: { [string]: Handler } = {
 		local lines = SeasonSystem.addXp(player, amount)
 		return "Season: " .. (if #lines > 0 then table.concat(lines, "; ") else "no new tier")
 	end,
+	-- /cwsweek <n>: pretend the last season XP was earned n weeks ago (n >= 2 starts catch-up).
+	sweek = function(player, args)
+		local weeks = tonumber(args[2])
+		if player == nil or weeks == nil then
+			return "Usage: /cwsweek <weeks ago>"
+		end
+		if not SeasonSystem.setLastActive(player, weeks) then
+			return "No season running"
+		end
+		return string.format("Season: last active %d week(s) ago", weeks)
+	end,
 	kill = function(player)
 		local character = if player then player.Character else nil
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil

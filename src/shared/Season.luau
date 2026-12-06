@@ -75,6 +75,21 @@ Season.List = {
 	},
 } :: { Def }
 
+-- Catch-up (Part 2 step 5): a player who skipped at least one whole week of the season (or joined
+-- after it started) gets +50% season XP until a bonus pool runs out. The pool is PerWeek bonus XP
+-- per missed week, at most Max; coming back again refills it to the new size if that is bigger.
+Season.WeekSeconds = 7 * 24 * 3600
+Season.Catchup = {
+	rate = 0.5,
+	perWeek = 1500,
+	max = 4500,
+}
+
+-- Whole weeks since the season started (0 in its first week).
+function Season.weekOf(def: Def, now: number): number
+	return math.max(0, math.floor((now - def.startsAt) / Season.WeekSeconds))
+end
+
 -- The season running at `now` (UTC seconds), or nil between seasons.
 function Season.current(now: number): Def?
 	for _, def in Season.List do

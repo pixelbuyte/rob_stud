@@ -91,7 +91,7 @@ export type Profile = {
 	achievements: any, -- AchievementSystem: { unlocked = { [id] = true }, n = { [counter] = number }, lastMatch }
 	wishlist: { [string]: boolean }, -- ShopSystem: Armory items the player starred (max MAX_WISHLIST)
 	purchases: { Purchase }, -- ShopSystem: newest last, at most MAX_PURCHASES
-	season: any, -- SeasonSystem: { id, xp, lastXp, paidFree, paidPremium }
+	season: any, -- SeasonSystem: { id, xp, lastXp, paidFree, paidPremium, lastWeek?, catchup }
 }
 
 -- One Credits purchase in the history list (one entry per cart).
@@ -309,6 +309,8 @@ local function reconcile(raw: any): Profile
 			lastXp = wholeNumber(s.lastXp, 0, 0, 1e12),
 			paidFree = wholeNumber(s.paidFree, 0, 0, 1000),
 			paidPremium = wholeNumber(s.paidPremium, 0, 0, 1000),
+			lastWeek = if typeof(s.lastWeek) == "number" then wholeNumber(s.lastWeek, 0, -1000, 1000) else nil,
+			catchup = wholeNumber(s.catchup, 0, 0, 1e6),
 		}
 	end
 	-- Purchase history: well-formed entries, newest MAX_PURCHASES kept.

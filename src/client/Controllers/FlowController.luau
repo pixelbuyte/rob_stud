@@ -44,6 +44,7 @@ local DroneController = require(script.Parent.DroneController)
 
 local Client = script.Parent.Parent
 local Kit = require(Client.UI.Kit)
+local UnlockBanner = require(Client.UI.UnlockBanner)
 local ScreensFolder = Client.Screens
 local OpeningScreen = require(ScreensFolder.OpeningScreen)
 local HQScreen = require(ScreensFolder.HQScreen)
@@ -368,7 +369,32 @@ local function onNotice(kind: any, text: any)
 			end
 		end
 	end
+	-- Progress moments outside a match get the unlock banner; in a match they stay small toasts.
+	if current ~= "Match" and UnlockBanner.handles(kind) then
+		UnlockBanner.push(kind, string.sub(text, 1, NOTICE_MAX_LENGTH))
+		return
+	end
 	Kit.toast(string.sub(text, 1, NOTICE_MAX_LENGTH), { tone = tone or "normal" })
+end
+
+-- Profile level ups (the Level attribute rising after the profile loaded).
+local function watchLevel()
+	local last = player:GetAttribute("Level")
+	player:GetAttributeChangedSignal("Level"):Connect(function()
+		local level = player:GetAttribute("Level")
+		local before = last
+		last = level
+		if typeof(level) ~= "number" or typeof(before) ~= "number" or level <= before then
+			return
+		end
+		local text = string.format("Level %d", level)
+		if current == "Match" then
+			Kit.toast("LEVEL UP \u{00B7} " .. text, { tone = "good" })
+		else
+			local detail = if level - before > 1 then string.format("+%d levels", level - before) else "New gear may be ready in the Armory"
+			UnlockBanner.push("LevelUp", text .. "\n" .. detail)
+		end
+	end)
 end
 
 -- Setting_masterVolume (0..1) scales every sound through one SoundGroup. Sounds that already
@@ -468,6 +494,7 @@ function FlowController.start()
 		end)
 	end)
 	Net.event("FlowNotice").OnClientEvent:Connect(onNotice)
+	watchLevel()
 
 	route(true)
 

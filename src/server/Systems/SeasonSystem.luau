@@ -5,7 +5,10 @@
 -- and its premium reward when the player owns the season's premium product (a receipt for
 -- Season.premiumProductId; PurchaseSystem grants it). Buying premium later pays every premium tier
 -- already reached. An item reward the player already owns pays its Credits instead.
--- Profile field `season` = { id, xp, lastXp, paidFree, paidPremium }; a new season id starts fresh.
+-- Profile field `season` = { id, xp, lastXp, paidFree, paidPremium, lastWeek, catchup }; a new
+-- season id starts fresh. Catch-up (step 5): lastWeek is the last season week the player earned
+-- season XP in; earning again after a whole missed week (or joining after week 0) fills `catchup`,
+-- a pool of bonus XP paid at Season.Catchup.rate on top of each gain until it is used up.
 -- Mirrored to the player attribute "Season" (JSON) for the SEASON window.
 
 local HttpService = game:GetService("HttpService")
@@ -79,9 +82,26 @@ local function settle(player: Player, extraXp: number?): { string }
 	end
 	DataService.update(player, function(profile: any)
 		local s = state(profile, def)
-		local gained = math.max(0, profile.xp - s.lastXp)
+		local gained = math.max(0, profile.xp - s.lastXp) + math.max(0, math.floor(extraXp or 0))
 		s.lastXp = profile.xp
-		s.xp = math.min(s.xp + gained + math.max(0, math.floor(extraXp or 0)), def.tiers * def.xpPerTier)
+		if gained > 0 then
+			local week = Season.weekOf(def, now())
+			local missed = if s.lastWeek == nil then week else week - s.lastWeek - 1
+			if missed >= 1 then
+				local pool = math.min(Season.Catchup.perWeek * missed, Season.Catchup.max)
+				if pool > (s.catchup or 0) then
+					s.catchup = pool
+					table.insert(lines, string.format("Welcome back: +%d%% season XP for the next %d bonus XP", math.floor(Season.Catchup.rate * 100 + 0.5), pool))
+				end
+			end
+			s.lastWeek = week
+			local bonus = math.min(s.catchup or 0, math.floor(gained * Season.Catchup.rate))
+			if bonus > 0 then
+				s.catchup = (s.catchup or 0) - bonus
+				gained += bonus
+			end
+		end
+		s.xp = math.min(s.xp + gained, def.tiers * def.xpPerTier)
 		local tier = Season.tierFor(def, s.xp)
 		for t = s.paidFree + 1, tier do
 			table.insert(lines, string.format("Tier %d: %s", t, pay(profile, def.free[t])))
@@ -96,7 +116,13 @@ local function settle(player: Player, extraXp: number?): { string }
 	end)
 	if #lines > 0 then
 		local shown = if #lines > 4 then { lines[1], lines[2], "...", lines[#lines] } else lines
-		Net.event("FlowNotice"):FireClient(player, "Season", def.name .. "\n" .. table.concat(shown, "\n"))
+		local data = DataService.get(player)
+		local s = if data then data.season else nil
+		local headline = if s and s.paidFree and s.paidFree > 0 then string.format("Tier %d reached", s.paidFree) else def.name
+		if s and string.sub(lines[1], 1, 7) == "Welcome" and #lines == 1 then
+			headline = "Catch-up bonus"
+		end
+		Net.event("FlowNotice"):FireClient(player, "Season", headline .. "\n" .. table.concat(shown, "\n"))
 	end
 	return lines
 end
@@ -117,6 +143,8 @@ local function mirror(player: Player, profile: any)
 		paidFree = if fresh then 0 else s.paidFree,
 		paidPremium = if fresh then 0 else s.paidPremium,
 		premium = SeasonSystem.isPremium(profile, def),
+		catchup = if fresh then 0 else (s.catchup or 0),
+		week = Season.weekOf(def, now()),
 	}))
 end
 
@@ -132,6 +160,22 @@ end
 -- Dev / tests: season XP without profile XP.
 function SeasonSystem.addXp(player: Player, amount: number): { string }
 	return settle(player, amount)
+end
+
+-- Dev / tests: pretend the player last earned season XP `weeksAgo` weeks before this week (so the
+-- next gain counts weeksAgo - 1 missed weeks) and clear any catch-up pool.
+function SeasonSystem.setLastActive(player: Player, weeksAgo: number): boolean
+	local def = Season.current(now())
+	if def == nil then
+		return false
+	end
+	local week = Season.weekOf(def, now())
+	DataService.update(player, function(profile: any)
+		local s = state(profile, def)
+		s.lastWeek = week - math.max(0, math.floor(weeksAgo))
+		s.catchup = 0
+	end)
+	return true
 end
 
 function SeasonSystem.init()

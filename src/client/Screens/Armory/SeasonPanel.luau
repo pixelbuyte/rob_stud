@@ -128,6 +128,7 @@ local function paint()
 		refs.tierLabel.Text = "The next season starts soon."
 		refs.fill.Size = UDim2.fromScale(0, 1)
 		refs.xpLabel.Text = ""
+		refs.catchup.Text = ""
 		refs.buy.root.Visible = false
 		return
 	end
@@ -146,6 +147,10 @@ local function paint()
 		refs.fill.Size = UDim2.fromScale(math.clamp(into / def.xpPerTier, 0, 1), 1)
 		refs.xpLabel.Text = string.format("%d / %d XP to tier %d", into, def.xpPerTier, tier + 1)
 	end
+	local catchup = if data then tonumber(data.catchup) or 0 else 0
+	refs.catchup.Text = if catchup > 0 and tier < def.tiers
+		then string.format("CATCH-UP +%d%%  \u{00B7}  %d BONUS XP LEFT", math.floor(Season.Catchup.rate * 100 + 0.5), catchup)
+		else ""
 	local buy = refs.buy
 	buy.root.Visible = true
 	if data and data.premium then
@@ -189,6 +194,7 @@ local function build()
 	fill.Parent = bar
 	refs.fill = fill
 	refs.xpLabel = Kit.text(body, "", UDim2.fromOffset(260, 16), UDim2.fromOffset(10, 68), nil, { textSize = 11, color = MUTED, alignX = Enum.TextXAlignment.Left })
+	refs.catchup = Kit.text(body, "", UDim2.fromOffset(240, 16), UDim2.new(1, -10, 0, 78), Vector2.new(1, 0), { name = "Catchup", textSize = 11, color = GOLD, alignX = Enum.TextXAlignment.Right })
 	local buy = Kit.button(body, "PREMIUM", {
 		name = "BuyPremium",
 		size = UDim2.fromOffset(220, 44),
