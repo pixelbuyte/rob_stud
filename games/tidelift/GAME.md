@@ -39,7 +39,8 @@ Again. 360 s server deadline. One delivery completes the run.
 5. Release the console on: Exit, death, character removal, leaving range (10 studs), leaving the
    game, round end. Release **during a motion** cancels it: an undelivered hooked pod returns to
    its pickup socket and the hook recovers upward. Release **while idle** keeps a hooked pod on
-   the hook so a teammate can take over (role handoff).
+   the hook so a teammate can take over (role handoff). **Round end** always returns an
+   undelivered hooked pod to its pickup socket (project-notes rule 4).
 6. Reset crane (prompt) only works with no operator: cancels, returns a hooked pod, hook to home.
 7. Replay gives a fresh pod, clock, operator and cleared pings.
 8. All runtime geometry lives under `Workspace.TideliftRuntime`; rebuilding replaces only that.
@@ -96,7 +97,7 @@ RoundService.new(deps: { remotes, broadcaster, map }): RoundService
 round:getAccess(): RoundAccess
 round:attach(services: { crane: CraneService, pods: PodService, pings: PingService })
   -- subscribes pods.Delivered (finish run) and crane.Hooked / crane.Landed (credits: operator + players
-  -- with an active ping on that target); wires StartRound / RunAgain / RequestSnapshot remotes and the StartBoard prompt
+  -- who pinged that target this run); wires StartRound / RunAgain / RequestSnapshot remotes and the StartBoard prompt
 round:buildSnapshot(): RoundTypes.Snapshot       -- used as the broadcaster builder
 
 -- PodService.luau
@@ -127,7 +128,8 @@ crane.Landed: Signal<(Player?, string)>   -- (operator, dropTargetId) after the 
 PingService.new(deps: { map, broadcaster, round: RoundAccess }): PingService  -- wires Ping* prompts
 pings:reset()
 pings:getSnapshot(): { RoundTypes.PingSnapshot }
-pings:activeOn(targetId: string): { Player }
+pings:activeOn(targetId: string): { Player }   -- unexpired pings on that target
+pings:calledOn(targetId: string): { Player }   -- anyone who pinged that target this run (credits)
 
 -- SafetyService.luau
 SafetyService.new(deps: { map }): SafetyService   -- fall-into-water reset after FallResetSeconds
@@ -160,11 +162,26 @@ input.SelectionChanged: Signal<(string?)>
 HUD.new(state, input): HUD          -- one ScreenGui: objective, timer, crane buttons, spectator note, debrief
 
 -- CraneView.luau
-CraneView.new(state, input): CraneView  -- hides server rig (and server pod while Hooked), draws local
-                                        -- copies every frame from the plan, target preview, pings, cues
+CraneView.new(state, input): CraneView  -- hides the server rig and server pod all the time and draws
+                                        -- local copies every frame from the plan (one rendering path),
+                                        -- target preview, pings, cues
 
 -- Bootstrap.client.luau: remotes = Net.waitClient(); state; input; HUD; CraneView; request snapshot
 ```
+
+## Cue payloads
+
+`Cue` is cosmetic (sound, flash, toast). State always comes from the next `Snapshot`.
+
+| Cue | Sent to | Payload |
+|---|---|---|
+| `RoundStart` | all | `{ roundId }` |
+| `TimeWarning` | all | `{ secondsLeft }` (`GameConfig.TimeWarningSeconds`) |
+| `Claimed` | the new operator | none |
+| `Latch`, `Seated` | all | `{ targetId }` |
+| `Ping` | all | `{ name, targetId }` |
+| `Denied` | one player | `{ reason }` |
+| `Released` | operator (or all for a crane reset) | `{ reason }` |
 
 ## Objective text (one next action)
 

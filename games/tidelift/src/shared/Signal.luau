@@ -1,5 +1,6 @@
 --!strict
--- Signal: a tiny pure-Lua event used between server services (no BindableEvents, no yielding).
+-- Signal: a tiny pure-Lua event used between modules (no BindableEvents, no yielding).
+-- Handlers run in their own thread (task.spawn), so a handler that yields never blocks Fire.
 
 export type Connection = { Disconnect: (self: Connection) -> () }
 
@@ -30,11 +31,7 @@ function Signal.new<T...>(): Signal<T...>
 
 	function self.Fire(_: Signal<T...>, ...: T...)
 		-- Copy first so handlers may connect/disconnect while firing.
-		local snapshot = {}
-		for id, fn in handlers do
-			snapshot[id] = fn
-		end
-		for _, fn in snapshot do
+		for _, fn in table.clone(handlers) do
 			task.spawn(fn, ...)
 		end
 	end

@@ -27,6 +27,10 @@ local Theme = table.freeze({
 	PodShell = Color3.fromRGB(236, 240, 244),
 	PodFace = Color3.fromRGB(30, 34, 40),
 
+	-- Lighting (set by MapBuilder)
+	LightAmbient = Color3.fromRGB(40, 44, 52),
+	LightOutdoorAmbient = Color3.fromRGB(90, 96, 108),
+
 	-- Fonts
 	FontHeading = Enum.Font.BuilderSansBold,
 	FontBody = Enum.Font.BuilderSansMedium,

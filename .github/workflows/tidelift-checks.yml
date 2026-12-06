@@ -1,0 +1,58 @@
+# TIDELIFT checks: StyLua format check, Selene lint and a Rojo build of the place file.
+# Proves the place assembles from source. It does not prove gameplay; that needs Studio (docs/playtest.md).
+
+name: TIDELIFT checks
+
+on:
+  push:
+    paths:
+      - "games/tidelift/**"
+      - ".github/workflows/tidelift-checks.yml"
+  pull_request:
+    paths:
+      - "games/tidelift/**"
+      - ".github/workflows/tidelift-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Format, lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games/tidelift
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Actions run from the repository root, so paths in this step start at the root.
+      - name: StyLua format check
+        uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: 2.0.2
+          args: --check games/tidelift/src
+
+      - name: Install cargo-binstall
+        uses: cargo-bins/cargo-binstall@main
+
+      - name: Install selene and rojo
+        run: cargo binstall --no-confirm --locked selene@0.27.1 rojo@7.4.4
+
+      - name: Selene lint
+        run: |
+          selene generate-roblox-std
+          selene src
+
+      - name: Rojo build
+        run: rojo build default.project.json -o Tidelift.rbxlx
+
+      - name: Upload place file
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tidelift-place
+          path: games/tidelift/Tidelift.rbxlx
+          if-no-files-found: error

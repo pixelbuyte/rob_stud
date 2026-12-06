@@ -1,0 +1,183 @@
+# TIDELIFT Milestone 1 — playtest checklist
+
+Run this in Roblox Studio after every change that touches gameplay. Record each result in the
+table at the end. A row is **Passed** only when someone actually ran it in Studio or on a device.
+Reading the code is not a pass. Expected values come from `GAME.md` and `src/shared/GameConfig.luau`.
+
+## Before you start
+
+1. From `games/tidelift`, run `rojo serve`. In Studio, open your working place and use
+   **Plugins → Rojo → Connect**.
+2. Check that `Lighting.Technology` is `Future`, `Workspace.StreamingEnabled` is off, and that the
+   place has no Baseplate part or spare SpawnLocation (see `README.md`).
+3. Open **View → Output**. Any red error at any step is a failure: copy it into the Notes column.
+4. Write the Studio version and the commit you tested at the top of the results table.
+
+## 1. One client (Test → Play)
+
+1. **Boot.** Press Play. The Output shows no red errors. `Workspace.TideliftRuntime` exists, and
+   so does exactly one `ReplicatedStorage.TideliftNet` folder.
+2. **Spawn sees the goal.** You spawn on the safe dock facing the training platform. Without moving
+   the camera you can see the pod on the yellow pickup ring, the crane gantry and the ferry. The
+   objective reads **Start rescue**.
+3. **Start.** Press the HUD **Start** button, or use the **Start rescue** prompt at the rescue
+   board. The phase becomes Running. The timer starts at 6:00 and counts down. The objective reads
+   **Hook the pod**.
+4. **Claim.** Walk to the yellow console a few steps away and use **Operate crane**. The crane
+   buttons appear (**Target**, **Hook/Drop**, **Exit**). The training pad is highlighted in the world
+   and labelled "Training pad".
+5. **Hook.** Press F (or **Hook/Drop**). The hook rises if needed, travels above the pad, lowers,
+   pauses with a latch click and light pulse, then lifts the pod to carry height. The objective
+   reads **Drop on the ferry**, and the target is now "Ferry pad".
+6. **Carry.** During travel the pod hangs centred under the hook, the cable length follows the
+   hook, and nothing jitters or snaps.
+7. **Drop.** Press F again. The hook travels to the ferry, lowers until the pod base sits on the
+   ferry pad, pauses, releases and retracts. The pod stays visible on the ferry.
+8. **Win.** About 1.5 s after the release, the debrief shows **Rescue complete**,
+   "Pods delivered 1/1", the run time, your credits and a **Run Again** button.
+9. **Exactly one delivery.** The debrief shows "Pods delivered 1/1", never 2/1. The pod is on the
+   ferry and not also on the training pad.
+10. **Run again.** Press **Run Again**. A fresh run starts: pod back on the training pad, timer at
+    6:00, nobody on the console, objective **Hook the pod**.
+11. **Debrief timeout.** Finish another run and press nothing. After about 20 s the game returns to
+    Dock and the objective reads **Start rescue**.
+
+## 2. Two clients (Test → Clients and Servers → Local Server, 2 players)
+
+1. **Matching state.** Start a run on client 1. Both clients show the same phase, timer (within
+   about 1 s) and objective, with the pod in the same place.
+2. **One owner.** Client 1 claims the console. Client 2 does not see the **Operate crane** prompt,
+   or gets a denied cue if it tries. Only client 1 sees the crane buttons. Client 2's HUD names the
+   operator ("Crane: <name>").
+3. **Matching crane.** Client 1 hooks and carries. On both clients the hook, cable and pod move
+   together along the same path and stop in the same place. Compare them side by side.
+4. **Partner ping.** Client 2 uses **Mark landing** at the ferry spotter post. Both clients see a
+   marker and label on the ferry pad for about 5 s. Client 2 uses it again right away: there is
+   still only one ping from client 2. **Mark pickup** at the training spotter post works the same
+   way.
+5. **Exit handoff (idle).** Client 1 hooks the pod, waits for the motion to finish, then presses
+   **Exit** (Backspace). The pod stays on the hook. Client 2 claims the console and drops the pod on
+   the ferry. The run completes once.
+6. **Exit during motion.** Client 1 starts a hook or drop, then presses **Exit** mid-motion. The
+   motion cancels: an undelivered pod returns to the training pad, the hook rises, and the console
+   is free.
+7. **Disconnect handoff.** Client 1 claims and hooks, then closes its window. Within a second the
+   console is free on client 2. Client 2 claims and finishes the run alone.
+8. **Remaining player finishes.** After step 7 the debrief on client 2 shows **Rescue complete**
+   with 1 delivery, and the credits include client 2.
+9. **Leaving range.** Client 1 claims, then walks more than 10 studs from the console. The console
+   releases. Client 1's crane buttons disappear.
+
+## 3. Edge cases
+
+1. **Double activation.** Press F twice quickly, and also double-tap **Hook/Drop**. Only one motion
+   runs; the second press is rejected. While the crane is moving, F does nothing except a denied
+   cue.
+2. **Console race.** With two clients, both use **Operate crane** at the same moment. Exactly one
+   becomes operator, and both clients agree who it is.
+3. **Timeout during travel.** Set `RoundSeconds = 30` in `GameConfig.luau` for this test only. Hook
+   the pod and start the drop so the deadline falls during travel. The motion cancels, the pod
+   returns to the training pad, and the debrief shows **Out of time** with "Pods delivered 0/1". Set
+   `RoundSeconds` back to `360` and check that `GameConfig.luau` has no leftover change.
+4. **Disconnect during latch.** With two clients, client 1 presses Hook and closes its window while
+   the hook is lowering onto the pod or paused on it. There is one consistent outcome: the pod is on
+   the training pad (not floating, not doubled), the hook rises, and client 2 sees **Hook the pod**
+   and can claim.
+5. **Disconnect during drop.** Client 1 starts a drop and closes its window during travel or
+   lowering. If it closes before the release, the pod returns to the training pad. If it closes
+   during the final retract after the release, the delivery stands and the run completes. Either
+   way client 2 sees one outcome and at most 1 delivery.
+6. **Late join.** Start a run with one client, then add a second client while the run is going. The
+   new player spawns on the safe dock and sees the current objective and timer in sync, plus the
+   note "Rescue in progress. You will join the next run." The player is part of the next run. If your Studio version cannot add a
+   client to a running Local Server, test this in a Team Test or a private server and say which in
+   the notes.
+7. **Replay keeps the HUD in sync.** With two clients, finish a run and press **Run Again** on one
+   client only. Both HUDs show the fresh run (timer 6:00, **Hook the pod**, no operator, no pings),
+   and no buttons are left over from the last run.
+8. **Fall into the water.** Jump over a rail into the water. About 3 s later you are back on the
+   safe dock. If the operator falls in, the console releases.
+9. **Reset crane prompt.** Hook the pod, wait for the motion to finish, then press **Exit** (the pod
+   stays on the hook). Hold **Reset crane** for 1 s. The pod returns to the training pad and the
+   hook returns home. While someone is operating, the **Reset crane** prompt is hidden or does
+   nothing.
+10. **Keys while operating.** While operating near the console, tap E: it only cycles the target.
+    No prompt fires (not **Operate crane**, not **Reset crane**). Esc still opens the Roblox menu.
+11. **Two runs in a row.** Play three runs back to back. Each starts clean: one pod, one ferry pad,
+    no extra markers, and no rising count of warnings in the Output.
+
+## 4. Mobile emulation (Test → Device)
+
+Do every step on an **iPhone SE** (small screen) and on a **tablet** (for example an iPad), in
+landscape.
+
+1. **Buttons reachable.** **Target**, **Hook/Drop** and **Exit** can be tapped without stretching.
+   None of them overlaps the thumbstick (bottom left) or the jump button (bottom right).
+2. **Start and Run Again.** The HUD **Start** and **Run Again** buttons can be tapped, and so can
+   the world prompts.
+3. **Labels fit.** No button or HUD text is cut off, wrapped mid-word or too small to read. The
+   objective and timer stay readable.
+4. **Camera.** While operating, the camera can see the hook and the ferry without the player
+   fighting it.
+5. **Full run.** Do one full run using touch only: start, claim, hook, drop, Run Again.
+
+A real phone is still needed after emulation passes. Record it as a separate row.
+
+## 5. Gamepad (any connected controller)
+
+1. **Start.** Reach the HUD **Start** button with native UI navigation and press it.
+2. **Operate.** Claim with the prompt button. L1/R1 cycle the target and X hooks or drops. X never
+   triggers a prompt while operating.
+3. **Exit.** B leaves crane mode. The crane buttons disappear and walking works.
+4. **Replay.** Reach **Run Again** with UI navigation and start a new run.
+
+## Results
+
+Studio version: ______ Commit tested: ______ Tester: ______ Date: ______
+
+| Check | Result | Notes |
+|---|---|---|
+| 1.1 Boot, no Output errors | Pending | |
+| 1.2 Spawn sees the goal | Pending | |
+| 1.3 Start | Pending | |
+| 1.4 Claim console | Pending | |
+| 1.5 Hook | Pending | |
+| 1.6 Carry | Pending | |
+| 1.7 Drop | Pending | |
+| 1.8 Win and debrief | Pending | |
+| 1.9 Exactly one delivery | Pending | |
+| 1.10 Run again | Pending | |
+| 1.11 Debrief returns to Dock | Pending | |
+| 2.1 Matching state | Pending | |
+| 2.2 One owner | Pending | |
+| 2.3 Matching crane and pod | Pending | |
+| 2.4 Partner ping | Pending | |
+| 2.5 Exit handoff (idle) | Pending | |
+| 2.6 Exit during motion | Pending | |
+| 2.7 Disconnect handoff | Pending | |
+| 2.8 Remaining player finishes | Pending | |
+| 2.9 Leaving range releases | Pending | |
+| 3.1 Double activation | Pending | |
+| 3.2 Console race | Pending | |
+| 3.3 Timeout during travel | Pending | |
+| 3.4 Disconnect during latch | Pending | |
+| 3.5 Disconnect during drop | Pending | |
+| 3.6 Late join | Pending | |
+| 3.7 Replay keeps the HUD in sync | Pending | |
+| 3.8 Fall into water resets after 3 s | Pending | |
+| 3.9 Reset crane prompt | Pending | |
+| 3.10 Keys while operating | Pending | |
+| 3.11 Two runs in a row | Pending | |
+| 4 iPhone SE emulation | Pending | |
+| 4 Tablet emulation | Pending | |
+| 4 Real phone | Pending | |
+| 5 Gamepad | Pending | |
+
+## Tuning log
+
+Every number in `GameConfig.luau` is a starting hypothesis. Change it only after a playtest shows a
+reason, and record the change here in the same commit.
+
+| Date | Setting | Old | New | Why (what the playtest showed) | Tester |
+|---|---|---|---|---|---|
+| | | | | | |

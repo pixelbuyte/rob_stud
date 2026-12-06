@@ -367,7 +367,7 @@ MapSpec.Prompts = {
 MapSpec.PingPromptTargets = {
 	PingTrainingPad = "TrainingPad",
 	PingFerryPad = "FerryPad",
-}
+} :: { [string]: string }
 
 MapSpec.Signs = {
 	{
@@ -403,7 +403,8 @@ MapSpec.Signs = {
 } :: { SignSpec }
 
 MapSpec.Gauges = {
-	{ name = "TideGauge", base = Vector3.new(36, -8, 24), height = 32, stripe = 2 },
+	-- Top at Y 20: the carried pod (Y 21 to 25) passes 2.4 studs from this gauge on the pad-to-ferry line.
+	{ name = "TideGauge", base = Vector3.new(36, -8, 24), height = 28, stripe = 2 },
 } :: { GaugeSpec }
 
 -- Milestone 2 zones, recorded so later work keeps the same layout. Not built in Milestone 1.
