@@ -2,13 +2,13 @@
 
 This repo is a small Roblox studio workspace. It holds the **rules, design principles, money
 playbook and Claude skills** that every game we make follows, plus a parking lot of game ideas.
-Right now there is **no active game**: do not scaffold or build a game unless the owner names one
-as active in the table below.
+The active game is **TIDELIFT, Milestone 1** (`games/tidelift/GAME.md`). Do not scaffold or build
+another game unless the owner names it as active in the table below.
 
 | Game idea | Status | Reference |
 |---|---|---|
 | Wrong Answer Only (2–12 player elimination) | Parked, keep in mind | `docs/ideas/wrong-answer-only/` and `.claude/skills/wao-*` |
-| TIDELIFT (1–4 player co-op crane rescue) | Parked, keep in mind | `docs/ideas/tidelift/` |
+| TIDELIFT (1–4 player co-op crane rescue) | **Active — Milestone 1** | `games/tidelift/` (brief in `docs/ideas/tidelift/`) |
 | CART PANIC (1–4 player co-op supermarket raid) | Parked, keep in mind | `docs/ideas/cart-panic/` |
 
 When a game becomes active, it gets a folder `games/<name>/` with its own `GAME.md` that declares
