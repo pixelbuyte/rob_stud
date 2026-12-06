@@ -1,0 +1,177 @@
+{
+ "id": "trophy_season01",
+ "displayName": "Season 01 Obsidian Protocol Trophy",
+ "category": "hq",
+ "kind": "trophy",
+ "contract": 1,
+ "origin": "bottom-centre on the floor, front -Y",
+ "trisTotal": 290,
+ "bboxMin": [
+  -0.5515,
+  -0.5515,
+  0.0
+ ],
+ "bboxMax": [
+  0.5515,
+  0.5515,
+  2.67
+ ],
+ "size": [
+  1.1031,
+  1.1031,
+  2.67
+ ],
+ "parts": {
+  "Plinth": {
+   "tris": 50,
+   "bboxMin": [
+    -0.5515,
+    -0.5515,
+    0.0
+   ],
+   "bboxMax": [
+    0.5515,
+    0.5515,
+    0.62
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "material": "M_trophy_season01_Graphite",
+   "color": [
+    43,
+    45,
+    49
+   ],
+   "metallic": 0.45,
+   "roughness": 0.55,
+   "emissive": false
+  },
+  "Trophy": {
+   "tris": 28,
+   "bboxMin": [
+    -0.34,
+    -0.2346,
+    0.8
+   ],
+   "bboxMax": [
+    0.2997,
+    0.2295,
+    2.67
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "material": "M_trophy_season01_Obsidian",
+   "color": [
+    20,
+    21,
+    24
+   ],
+   "metallic": 0.3,
+   "roughness": 0.08,
+   "emissive": false
+  },
+  "Accent": {
+   "tris": 212,
+   "bboxMin": [
+    -0.5127,
+    -0.5127,
+    0.16
+   ],
+   "bboxMax": [
+    0.5127,
+    0.5127,
+    1.32
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "material": "M_trophy_season01_Orange",
+   "color": [
+    255,
+    122,
+    26
+   ],
+   "metallic": 0.2,
+   "roughness": 0.42,
+   "emissive": true
+  }
+ },
+ "sockets": {
+  "Center": [
+   0.0,
+   0.0,
+   1.335
+  ],
+  "Top": [
+   0.0,
+   0.0,
+   2.67
+  ],
+  "Plate": [
+   0.0,
+   -0.48,
+   0.42
+  ],
+  "Prompt": [
+   0.0,
+   -2.5,
+   2.2
+  ]
+ },
+ "collision": [
+  {
+   "center": [
+    0.0,
+    0.0,
+    0.31
+   ],
+   "size": [
+    1.12,
+    1.12,
+    0.62
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "material": "Metal"
+  },
+  {
+   "center": [
+    0.0,
+    0.0,
+    1.645
+   ],
+   "size": [
+    1.1031,
+    1.1031,
+    2.05
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "collide": false,
+   "material": "Metal"
+  }
+ ],
+ "glow": {
+  "part": "Accent",
+  "color": [
+   255,
+   122,
+   26
+  ]
+ },
+ "icon": "icon.png"
+}

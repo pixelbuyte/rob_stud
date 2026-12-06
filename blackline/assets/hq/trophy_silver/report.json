@@ -1,0 +1,32 @@
+{
+ "id": "trophy_silver",
+ "trisTotal": 1168,
+ "budget": 2500,
+ "underBudget": true,
+ "glbVerified": true,
+ "partNames": [
+  "Plinth",
+  "Accent",
+  "Trophy"
+ ],
+ "oneMaterialPerPart": true,
+ "originAtFloorCentre": true,
+ "size": [
+  1.482,
+  1.1031,
+  2.235
+ ],
+ "renders": [
+  "renders/01_hero.png",
+  "renders/02_front_ortho.png"
+ ],
+ "icon": {
+  "file": "icon.png",
+  "size": [
+   512,
+   512
+  ],
+  "transparent": true
+ },
+ "verdict": "ship"
+}
