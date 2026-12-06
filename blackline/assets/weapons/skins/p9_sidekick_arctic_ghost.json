@@ -1,0 +1,101 @@
+{
+  "id": "p9_sidekick_arctic_ghost",
+  "weapon": "p9_sidekick",
+  "skin": "arctic_ghost",
+  "displayName": "Arctic Ghost",
+  "collection": "Arctic Ghost",
+  "rarity": "Seasonal",
+  "cosmeticOnly": true,
+  "description": "white, grey and graphite winter digital camo with steel hardware (pistol slide plain grey so its lettering reads)",
+  "colorMap": "p9_sidekick/skins/p9_sidekick_arctic_ghost.png",
+  "normalMap": "p9_sidekick/textures/p9_sidekick_normal.png",
+  "ormMap": "p9_sidekick/textures/p9_sidekick_orm.png",
+  "glowColor": [
+    150,
+    230,
+    255
+  ],
+  "parts": {
+    "Body": {
+      "color": [
+        230,
+        230,
+        230
+      ],
+      "material": "Plastic",
+      "pattern": "digital camo painted into the colour map on the frame, panel areas (tones #E6E6E6, #9EA4AA, #3A3E44)"
+    },
+    "Slide": {
+      "color": [
+        112,
+        118,
+        124
+      ],
+      "material": "Plastic"
+    },
+    "Mag": {
+      "color": [
+        230,
+        230,
+        230
+      ],
+      "material": "Plastic",
+      "pattern": "digital camo painted into the colour map on the frame, panel areas (tones #E6E6E6, #9EA4AA, #3A3E44)"
+    },
+    "Trigger": {
+      "color": [
+        50,
+        55,
+        62
+      ],
+      "material": "Metal"
+    },
+    "Glow": {
+      "color": [
+        150,
+        230,
+        255
+      ],
+      "material": "Neon",
+      "pattern": "emissive strips; Neon, coloured from glowColor"
+    }
+  },
+  "palette": {
+    "frame": [
+      230,
+      230,
+      230
+    ],
+    "panel": [
+      200,
+      204,
+      208
+    ],
+    "white": [
+      50,
+      55,
+      62
+    ],
+    "steel": [
+      72,
+      74,
+      78
+    ],
+    "slide": [
+      112,
+      118,
+      124
+    ],
+    "accent": [
+      50,
+      55,
+      62
+    ]
+  },
+  "icon": "skins/p9_sidekick_arctic_ghost_icon.png",
+  "qcRenders": [
+    "skins/renders/p9_sidekick_arctic_ghost_side.png",
+    "skins/renders/p9_sidekick_arctic_ghost_hero.png"
+  ],
+  "notes": "Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours them together) and the Glow colour change. icon = the 512 px transparent shop icon (3/4 view). parts[].color is the dominant tint, for a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material name. No stat changes."
+}

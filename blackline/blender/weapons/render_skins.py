@@ -44,30 +44,35 @@ OLIVE, DESERT_TAN, ORANGE, OFF_WHITE = (85, 97, 74), (194, 176, 138), (255, 122,
 
 # The colour keys every gun spec paints with: frame (structure, grip, stock), panel (shells), the spec's
 # PALETTE_SECONDARY (the accent cover), plate (marking plate), steel (barrel, bolt, trigger), dark (interiors).
-# A collection palette names keys by role; "secondary" resolves to the spec's PALETTE_SECONDARY.
+# A collection palette names keys by role; "secondary" resolves to the spec's PALETTE_SECONDARY. Keys a gun does not
+# have are ignored (the pistols have slide and accent, no plate).
 COLLECTIONS = [
     dict(skin="obsidian", display="Obsidian", collection="Obsidian Protocol", rarity="Elite",
-         palette=dict(frame=GRAPHITE, panel=CHARCOAL, secondary=(36, 38, 43), plate=STEEL, steel=(44, 46, 50)),
+         palette=dict(frame=GRAPHITE, panel=CHARCOAL, secondary=(36, 38, 43), plate=STEEL, steel=(44, 46, 50),
+                      slide=(36, 38, 43), accent=ORANGE),
          accent=ORANGE, glow=ORANGE, body_material="SmoothPlastic",
          pattern=None, look="near-black graphite and charcoal; orange only on the accent stripes and glow"),
     dict(skin="desert_line", display="Desert Line", collection="Desert Line", rarity="Tactical",
-         palette=dict(frame=DESERT_TAN, panel=(170, 152, 116), secondary=OLIVE, plate=CHARCOAL, steel=STEEL),
+         palette=dict(frame=DESERT_TAN, panel=(170, 152, 116), secondary=OLIVE, plate=CHARCOAL, steel=STEEL,
+                      slide=OLIVE, accent=CHARCOAL),
          accent=OLIVE, glow=(255, 176, 64), body_material="Plastic",
          pattern=None, look="matte desert tan with olive cover and charcoal hardware"),
     dict(skin="arctic_ghost", display="Arctic Ghost", collection="Arctic Ghost", rarity="Seasonal",
          palette=dict(frame=OFF_WHITE, panel=(200, 204, 208), secondary=STEEL, plate=(196, 200, 204),
-                      steel=(72, 74, 78)),
+                      steel=(72, 74, 78), slide=(112, 118, 124), accent=STEEL),
          accent=STEEL, glow=(150, 230, 255), body_material="Plastic",
          pattern=dict(kind="digital", block=16, keys=("frame", "panel"), tones=[OFF_WHITE, (158, 164, 170), (58, 62, 68)],
                       cuts=(0.15, 0.80), seed=31),
-         look="white, grey and graphite winter digital camo with steel hardware"),
+         look="white, grey and graphite winter digital camo with steel hardware (pistol slide plain grey so its lettering reads)"),
     dict(skin="crimson_authority", display="Crimson Authority", collection="Crimson Authority", rarity="Premium",
          palette=dict(frame=GRAPHITE, panel=CHARCOAL, secondary=(150, 18, 28), plate=(196, 160, 72),
-                      steel=(44, 46, 50)),
+                      steel=(44, 46, 50), slide=(150, 18, 28), accent=(196, 160, 72)),
          accent=(196, 24, 36), glow=(255, 48, 48), body_material="SmoothPlastic",
          pattern=None, look="graphite with a crimson cover, red accents and a gold marking plate"),
 ]
-GUNS = ["ar47_vandal"]
+GUNS = ["ar47_vandal", "p9_sidekick"]
+SHOTS = None   # set in main from --shots (default hero,side,icon)
+ICON_SIZE = 512
 
 
 def arg(name, default=None):
@@ -155,15 +160,28 @@ def render_gun(gid, entries, tmp_dir):
     # the import may turn the gun (glTF Y-up -> Z-up); frame whatever axis is longest
     long_axis = "y" if size.y >= size.x else "x"
     side_loc = centre + (Vector((12, 0, 0)) if long_axis == "y" else Vector((0, -12, 0)))
+    length = max(size.x, size.y)
+    hero_off = Vector((4.6, -5.0, 2.3)) if long_axis == "y" else Vector((5.0, -4.6, 2.3))
+    lens = 62.0 * 3.3 / max(length, size.z * 1.9) if length < 2.0 else 62.0     # a sidearm fills the frame too
     cams = {
         "side": W.camera(coll, "CAM_side", side_loc, centre, ortho=span),
-        "hero": W.camera(coll, "CAM_hero", centre + (Vector((4.6, -5.0, 2.3)) if long_axis == "y"
-                                                    else Vector((5.0, -4.6, 2.3))), centre, lens=62.0),
+        "hero": W.camera(coll, "CAM_hero", centre + hero_off, centre, lens=lens),
     }
+    # shop icon: the same 3/4 angle, orthographic and fitted to the gun's projected bounds (square frame)
+    icon = W.camera(coll, "CAM_icon", centre + hero_off.normalized() * 12, centre, ortho=1.0)
+    bpy.context.view_layer.update()
+    rot = icon.matrix_world.to_3x3()
+    right, up = rot.col[0], rot.col[1]
+    xs = [right.dot(p - centre) for p in pts]
+    ys = [up.dot(p - centre) for p in pts]
+    icon.location = centre + right * (max(xs) + min(xs)) / 2 + up * (max(ys) + min(ys)) / 2 + hero_off.normalized() * 12
+    icon.data.ortho_scale = max(max(xs) - min(xs), max(ys) - min(ys)) * 1.08
+    cams["icon"] = icon
     # floor for contact shadows
     bpy.ops.mesh.primitive_plane_add(size=40, location=(centre.x, centre.y, lo.z - 0.02))
     floor = bpy.context.active_object
     floor.data.materials.append(W.flat_material("M_SkinQC_Floor", (150, 152, 156), 0.8))
+    qc_res = (scene.render.resolution_x, scene.render.resolution_y)
     body_imgs = []
     glow_mats = []
     for o in meshes:
@@ -198,9 +216,19 @@ def render_gun(gid, entries, tmp_dir):
                 b.inputs["Emission Strength"].default_value = 1.3   # brighter clips to yellow/white in Standard view
         shots = {}
         for shot, cam in cams.items():
-            path = SKIN_DIR / "renders" / f"{gid}_{e['skin']}_{shot}.png"
-            W.render(scene, cam, path)
-            shots[shot] = path
+            if shot == "icon":
+                path = SKIN_DIR / f"{gid}_{e['skin']}_icon.png"
+            else:
+                path = SKIN_DIR / "renders" / f"{gid}_{e['skin']}_{shot}.png"
+            if shot in SHOTS:
+                icon_shot = shot == "icon"
+                floor.hide_render = icon_shot
+                scene.render.film_transparent = icon_shot
+                scene.render.image_settings.color_mode = "RGBA" if icon_shot else "RGB"
+                scene.render.resolution_x, scene.render.resolution_y = (ICON_SIZE, ICON_SIZE) if icon_shot else qc_res
+                W.render(scene, cam, path)
+            if path.exists():
+                shots[shot] = path
         renders[e["skin"]] = shots
         W.log(f"{gid}: rendered {e['skin']}")
     return renders, len(meshes)
@@ -254,9 +282,11 @@ def build_gun(gid):
                 parts[name] = dict(color=list(e["glow"]), material="Neon",
                                    pattern="emissive strips; Neon, coloured from glowColor")
                 continue
-            key = "steel" if name in ("Bolt", "Trigger") else "frame"
+            key = {"Slide": "slide", "Bolt": "steel",
+                   "Trigger": "accent" if "accent" in spec.COLORS else "steel"}.get(name, "frame")
+            key = key if key in spec.COLORS else "frame"
             entry = dict(color=representative(spec, e["resolved"], key),
-                         material="Metal" if key == "steel" else e["body_material"])
+                         material="Metal" if key in ("steel", "accent") else e["body_material"])
             if pattern_note and key == "frame":
                 entry["pattern"] = pattern_note
             parts[name] = entry
@@ -270,10 +300,11 @@ def build_gun(gid):
             glowColor=list(e["glow"]),
             parts=parts,
             palette={k: list(v["rgb"]) for k, v in e["resolved"].items()},
-            qcRenders=[rel(p) for p in renders[e["skin"]].values()],
+            icon=rel(renders[e["skin"]]["icon"]) if "icon" in renders[e["skin"]] else None,
+            qcRenders=[rel(p) for k, p in renders[e["skin"]].items() if k != "icon"],
             notes=("Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard "
-                   "skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours Body, Mag, "
-                   "Bolt and Trigger together) and the Glow colour change. parts[].color is the dominant tint, for "
+                   "skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours them "
+                   "together) and the Glow colour change. icon = the 512 px transparent shop icon (3/4 view). parts[].color is the dominant tint, for "
                    "a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material "
                    "name. No stat changes."),
         )
@@ -281,12 +312,15 @@ def build_gun(gid):
         path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
         written.append(dict(id=doc["id"], weapon=gid, skin=e["skin"], displayName=e["display"],
                             collection=e["collection"], rarity=e["rarity"], file=path.name,
-                            colorMap=doc["colorMap"], hero=rel(renders[e["skin"]]["hero"])))
+                            colorMap=doc["colorMap"], icon=doc["icon"],
+                            hero=rel(renders[e["skin"]]["hero"])))
     W.log(f"{gid}: done at {time.time() - t0:.0f}s")
     return written
 
 
 def main():
+    global SHOTS
+    SHOTS = (arg("--shots") or "hero,side,icon").split(",")
     only = arg("--only")
     guns = only.split(",") if only else GUNS
     SKIN_DIR.mkdir(parents=True, exist_ok=True)

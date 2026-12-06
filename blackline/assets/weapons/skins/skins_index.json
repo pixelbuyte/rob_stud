@@ -9,6 +9,7 @@
       "rarity": "Elite",
       "file": "ar47_vandal_obsidian.json",
       "colorMap": "ar47_vandal/skins/ar47_vandal_obsidian.png",
+      "icon": "skins/ar47_vandal_obsidian_icon.png",
       "hero": "skins/renders/ar47_vandal_obsidian_hero.png"
     },
     {
@@ -20,6 +21,7 @@
       "rarity": "Tactical",
       "file": "ar47_vandal_desert_line.json",
       "colorMap": "ar47_vandal/skins/ar47_vandal_desert_line.png",
+      "icon": "skins/ar47_vandal_desert_line_icon.png",
       "hero": "skins/renders/ar47_vandal_desert_line_hero.png"
     },
     {
@@ -31,6 +33,7 @@
       "rarity": "Seasonal",
       "file": "ar47_vandal_arctic_ghost.json",
       "colorMap": "ar47_vandal/skins/ar47_vandal_arctic_ghost.png",
+      "icon": "skins/ar47_vandal_arctic_ghost_icon.png",
       "hero": "skins/renders/ar47_vandal_arctic_ghost_hero.png"
     },
     {
@@ -42,7 +45,56 @@
       "rarity": "Premium",
       "file": "ar47_vandal_crimson_authority.json",
       "colorMap": "ar47_vandal/skins/ar47_vandal_crimson_authority.png",
+      "icon": "skins/ar47_vandal_crimson_authority_icon.png",
       "hero": "skins/renders/ar47_vandal_crimson_authority_hero.png"
+    },
+    {
+      "id": "p9_sidekick_obsidian",
+      "weapon": "p9_sidekick",
+      "skin": "obsidian",
+      "displayName": "Obsidian",
+      "collection": "Obsidian Protocol",
+      "rarity": "Elite",
+      "file": "p9_sidekick_obsidian.json",
+      "colorMap": "p9_sidekick/skins/p9_sidekick_obsidian.png",
+      "icon": "skins/p9_sidekick_obsidian_icon.png",
+      "hero": "skins/renders/p9_sidekick_obsidian_hero.png"
+    },
+    {
+      "id": "p9_sidekick_desert_line",
+      "weapon": "p9_sidekick",
+      "skin": "desert_line",
+      "displayName": "Desert Line",
+      "collection": "Desert Line",
+      "rarity": "Tactical",
+      "file": "p9_sidekick_desert_line.json",
+      "colorMap": "p9_sidekick/skins/p9_sidekick_desert_line.png",
+      "icon": "skins/p9_sidekick_desert_line_icon.png",
+      "hero": "skins/renders/p9_sidekick_desert_line_hero.png"
+    },
+    {
+      "id": "p9_sidekick_arctic_ghost",
+      "weapon": "p9_sidekick",
+      "skin": "arctic_ghost",
+      "displayName": "Arctic Ghost",
+      "collection": "Arctic Ghost",
+      "rarity": "Seasonal",
+      "file": "p9_sidekick_arctic_ghost.json",
+      "colorMap": "p9_sidekick/skins/p9_sidekick_arctic_ghost.png",
+      "icon": "skins/p9_sidekick_arctic_ghost_icon.png",
+      "hero": "skins/renders/p9_sidekick_arctic_ghost_hero.png"
+    },
+    {
+      "id": "p9_sidekick_crimson_authority",
+      "weapon": "p9_sidekick",
+      "skin": "crimson_authority",
+      "displayName": "Crimson Authority",
+      "collection": "Crimson Authority",
+      "rarity": "Premium",
+      "file": "p9_sidekick_crimson_authority.json",
+      "colorMap": "p9_sidekick/skins/p9_sidekick_crimson_authority.png",
+      "icon": "skins/p9_sidekick_crimson_authority_icon.png",
+      "hero": "skins/renders/p9_sidekick_crimson_authority_hero.png"
     }
   ],
   "note": "Cosmetic weapon skin collections. One JSON per skin next to this file; colour maps live in <weapon>/skins/. Paths are relative to blackline/assets/weapons. Built by blackline/blender/weapons/render_skins.py.",

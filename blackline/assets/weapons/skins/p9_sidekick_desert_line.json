@@ -1,0 +1,99 @@
+{
+  "id": "p9_sidekick_desert_line",
+  "weapon": "p9_sidekick",
+  "skin": "desert_line",
+  "displayName": "Desert Line",
+  "collection": "Desert Line",
+  "rarity": "Tactical",
+  "cosmeticOnly": true,
+  "description": "matte desert tan with olive cover and charcoal hardware",
+  "colorMap": "p9_sidekick/skins/p9_sidekick_desert_line.png",
+  "normalMap": "p9_sidekick/textures/p9_sidekick_normal.png",
+  "ormMap": "p9_sidekick/textures/p9_sidekick_orm.png",
+  "glowColor": [
+    255,
+    176,
+    64
+  ],
+  "parts": {
+    "Body": {
+      "color": [
+        194,
+        176,
+        138
+      ],
+      "material": "Plastic"
+    },
+    "Slide": {
+      "color": [
+        85,
+        97,
+        74
+      ],
+      "material": "Plastic"
+    },
+    "Mag": {
+      "color": [
+        194,
+        176,
+        138
+      ],
+      "material": "Plastic"
+    },
+    "Trigger": {
+      "color": [
+        27,
+        30,
+        35
+      ],
+      "material": "Metal"
+    },
+    "Glow": {
+      "color": [
+        255,
+        176,
+        64
+      ],
+      "material": "Neon",
+      "pattern": "emissive strips; Neon, coloured from glowColor"
+    }
+  },
+  "palette": {
+    "frame": [
+      194,
+      176,
+      138
+    ],
+    "panel": [
+      170,
+      152,
+      116
+    ],
+    "white": [
+      85,
+      97,
+      74
+    ],
+    "steel": [
+      50,
+      55,
+      62
+    ],
+    "slide": [
+      85,
+      97,
+      74
+    ],
+    "accent": [
+      27,
+      30,
+      35
+    ]
+  },
+  "icon": "skins/p9_sidekick_desert_line_icon.png",
+  "qcRenders": [
+    "skins/renders/p9_sidekick_desert_line_side.png",
+    "skins/renders/p9_sidekick_desert_line_hero.png"
+  ],
+  "notes": "Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours them together) and the Glow colour change. icon = the 512 px transparent shop icon (3/4 view). parts[].color is the dominant tint, for a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material name. No stat changes."
+}

@@ -85,9 +85,10 @@
       62
     ]
   },
+  "icon": "skins/ar47_vandal_desert_line_icon.png",
   "qcRenders": [
     "skins/renders/ar47_vandal_desert_line_side.png",
     "skins/renders/ar47_vandal_desert_line_hero.png"
   ],
-  "notes": "Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours Body, Mag, Bolt and Trigger together) and the Glow colour change. parts[].color is the dominant tint, for a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material name. No stat changes."
+  "notes": "Paths are relative to blackline/assets/weapons. Same GLB, parts and silhouette as the standard skin: only the colour map (all non-Glow parts share one 1024 atlas, so it recolours them together) and the Glow colour change. icon = the 512 px transparent shop icon (3/4 view). parts[].color is the dominant tint, for a MeshPart.Color fallback when the colour map is not used; material is the Roblox Enum.Material name. No stat changes."
 }
