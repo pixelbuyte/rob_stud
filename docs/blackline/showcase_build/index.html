@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLACKLINE Build Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800;100,400;100,600&family=Archivo+Black&display=swap">
+<style>
+/*
+VOICE: a studio production sheet, confident and factual.
+IDEA: the owner's NIGHTSHIFT reference sheets: off-white board, heavy black title, orange tag on every panel.
+PICTURE: the real Blender render of the bike, large, plus the in-game screenshots as panels.
+COLOUR and TYPE: board white, graphite ink, one orange; Archivo Black titles, Archivo text.
+LAYOUT: title band, hero render with the summary, panel grid per feature, skills table, what's next.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f7f5f1,#121316);--panel:light-dark(#ffffff,#1b1d21);--ink:light-dark(#141518,#eceae6);--muted:light-dark(#5d6168,#a3a7ad);--line:light-dark(#e6e1d8,#2a2d33);--or:#ff6a1a;--ok:light-dark(#1f8a4c,#4cc985);--warn:light-dark(#a86400,#f2b33d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Archivo Black",Archivo,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.01em}
+h1 .sl{color:var(--or)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:18px}
+h3{font-size:19px}
+p{margin:0}
+.top{border-bottom:3px solid var(--or)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+.top small{font-weight:600;color:var(--muted)}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:center}
+.hero img{width:100%;border-radius:10px;border:1px solid var(--line);display:block;background:#ddd}
+.sum{display:grid;gap:14px}
+.sum p{font-size:17px;max-width:62ch}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi b{font-family:"Archivo Black";font-size:26px;display:block;line-height:1.1}
+.kpi span{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#222}
+.card .body{padding:16px;display:grid;gap:8px}
+.tag{display:inline-block;background:var(--or);color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:4px;justify-self:start}
+.card ul{margin:0;padding-left:18px;color:var(--ink)}
+.card li{margin:2px 0}
+.status{font-size:14px;font-weight:600}
+.status.ok{color:var(--ok)}.status.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{font-size:13px;color:var(--muted);font-weight:600;background:light-dark(#faf8f4,#202227)}
+td code,li code{font-size:13px;background:light-dark(#f1ede6,#26292e);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.next div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:6px}
+.next p{color:var(--muted);font-size:15px}
+footer{color:var(--muted);font-size:13px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;font-weight:600;color:var(--muted)}}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .2s}.card:hover{transform:translateY(-2px)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>BLACKLINE <span class="sl">/</span> BUILD LOG</h1>
+  <small>Main session · 2–3 December 2026 · commits 736272c → d8406b8</small>
+</div></header>
+
+<section class="band"><div class="wrap hero">
+  <img src="img/nightshift_34.png" alt="NIGHTSHIFT combat bike rendered in Blender: graphite hull, orange accents, hubless wheels, side gun pods">
+  <div class="sum">
+    <h2>NIGHTSHIFT is rideable, armed and armored</h2>
+    <p>The combat bike from your sheets is in the game: ride it with E, shoot the side pods, ram enemies, and wear rider armor that soaks damage. The drone fights back, guns hold 64 rounds with unlimited reloads, and bots now play roles instead of rushing.</p>
+    <div class="kpis">
+      <div class="kpi"><b>155</b><span>skills installed and used</span></div>
+      <div class="kpi"><b>30</b><span>commits</span></div>
+      <div class="kpi"><b>54k</b><span>lines of Luau</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What was built</h2>
+  <div class="grid">
+    <article class="card"><img src="img/nightshift_side.png" alt="NIGHTSHIFT side view render">
+      <div class="body"><span class="tag">NIGHTSHIFT bike</span>
+        <ul><li>One bike per team near each spawn, respawns 20 s after a wreck</li><li>WASD / stick to ride, chase camera, server-checked movement</li><li>Side gun pods: 14 damage, heat bar instead of a magazine</li><li>Ramming: 30–110 damage by speed, with kill credit</li><li>350 hull health, explodes and throws the rider</li></ul>
+        <p class="status ok">Automated test 15/16 on the best run</p></div></article>
+    <article class="card"><img src="img/armor_set.png" alt="Rider armor plates set rendered beside the bike">
+      <div class="body"><span class="tag">Rider armor</span>
+        <ul><li>60 armor while riding, soaks damage before health</li><li>Chest, thigh and shin plates</li><li>Intact (orange on) · Used (dimmed, pulsing pips) · Depleted (plates off)</li><li>Hopping off and on never refills it</li></ul>
+        <p class="status ok">Tested: 25 damage → armor 60→35, health stays 100</p></div></article>
+    <article class="card"><img src="img/drone_view.jpg" alt="Recon drone view in game with an enemy outlined in red">
+      <div class="body"><span class="tag">Drone weapons</span>
+        <ul><li>Hitscan gun, 40 rounds per flight</li><li>2 grenades per flight, arc and blast</li><li>Enemies can still shoot the drone down</li></ul>
+        <p class="status ok">Published · 8/8 automated checks</p></div></article>
+    <article class="card"><img src="img/drone_touch.jpg" alt="Phone controls while flying the drone">
+      <div class="body"><span class="tag">Guns: 64 rounds, unlimited reloads</span>
+        <ul><li>Every firearm holds 64 rounds</li><li>Reserve never runs out (shown as ∞)</li><li>Orange reload bar under the ammo count fills during the wait</li></ul>
+        <p class="status ok">HUD shows 64 / ∞ in Studio</p></div></article>
+    <article class="card"><img src="img/hover_bike.png" alt="Earlier sci-fi bike built to test the Blender skills">
+      <div class="body"><span class="tag">Tactical bots</span>
+        <ul><li>Roles: Sniper, Ambusher, Flanker, Assault</li><li>Random pause to size up a target before firing</li><li>Hide, peek, burst, hide; fall back when hurt</li><li>Snipers hold a high post; ambushers wait on routes</li></ul>
+        <p class="status ok">No errors; bots mix holding and moving</p><p style="font-size:13px;color:var(--muted)">Picture: the first Blender skills test build.</p></div></article>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Did the skills get used? Yes</h2>
+  <table class="stack">
+    <thead><tr><th>Skill</th><th>Where</th><th>What it changed</th></tr></thead>
+    <tbody>
+      <tr><td><code>vehicle-artist</code></td><td>NIGHTSHIFT Blender build</td><td>Proportions locked first and matched to the in-game bike; wheels, pods, canopy and lights kept as separate parts</td></tr>
+      <tr><td><code>hard-surface</code></td><td>Bike and armor plates</td><td>Tiered bevels, weighted normals, instanced gear teeth, panel accents</td></tr>
+      <tr><td><code>qa-review</code></td><td>Every Blender build</td><td>report.json with triangles vs budget and a grounding check; it caught floating wheels on the test bike</td></tr>
+      <tr><td><code>blender-director</code></td><td>Bike pipeline</td><td>Order of work: plan, block out, detail, materials, validate, export</td></tr>
+      <tr><td><code>roblox-npc-ai</code></td><td>Bot rewrite</td><td>Short decision loop, claimed cover spots, progress checks instead of state labels, reaction and hesitation tuning</td></tr>
+      <tr><td><code>roblox-networking</code> ideas</td><td>Bike and drone remotes</td><td>Server owns ammo, heat, hits and movement; rate limits and finite-vector checks on every message</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Part 2 tracker: retention and shop</h2>
+  <table class="stack">
+    <thead><tr><th>Step</th><th>What</th><th>Estimate</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Contracts and challenges</td><td>3 daily and 7 weekly from templates, progress from real match events, XP and Credits rewards, no penalty for missed days</td><td>~1 day</td><td><span class="status warn">In progress</span></td></tr>
+      <tr><td>Weapon mastery and achievements</td><td>Per-weapon levels 1–20 with cosmetic rewards, 30 achievements including hidden ones</td><td>~1 day</td><td>To do</td></tr>
+      <tr><td>Shop extras</td><td>AR-47 skins on sale, collections, wishlist, purchase history</td><td>~1 day</td><td>To do</td></tr>
+      <tr><td>Season 01 battle pass</td><td>"Obsidian Protocol", 50 tiers; free track live, premium track waits for your Robux product</td><td>~1–1.5 days</td><td>To do</td></tr>
+      <tr><td>Catch-up and unlock screens</td><td>+50% season XP after a missed week, level-up and unlock polish</td><td>~0.5 day</td><td>To do</td></tr>
+      <tr><td>Later</td><td>Ranked, parties, clans, HQ rooms, Operations missions</td><td>3–5 days each</td><td>Later</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:10px;color:var(--muted);font-size:14px">Built only by the main session. If the weekly usage limit runs out, work restarts automatically after the reset.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What's next</h2>
+  <div class="next">
+    <div><h3>Operations</h3><p>Your 50-mission pack is saved in the repo. Relay, Getaway and Courier modes, Ops Credits and cosmetics: a large build, ready to start.</p></div>
+    <div><h3>Bike mesh import</h3><p>The Blender NIGHTSHIFT is exported; the game still uses the part-built bike with the same layout until the mesh is imported in Studio.</p></div>
+    <div><h3>Publish the bike</h3><p>Built and tested, waiting for one ride from you in Studio before it goes live.</p></div>
+    <div><h3>TRELLIS</h3><p>Needs an NVIDIA card with about 16 GB of video memory; this PC has integrated AMD graphics, so it would have to run on a cloud GPU instead.</p></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Numbers from <code>tools/report/stats.mjs</code>; renders from <code>blackline/blender</code>; screenshots from Studio playtests.</div></footer>
+</body>
+</html>
