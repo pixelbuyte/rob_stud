@@ -676,6 +676,9 @@ end
 
 function VehicleSystem.populate(_arena: any)
 	VehicleSystem.reset()
+	if Config.Vehicles and Config.Vehicles.SpawnOnMaps == false then
+		return -- bikes are off the current maps (Config.Vehicles)
+	end
 	local params = geometryParams()
 	for _, team in { "Teal", "Amber" } do
 		local spawns = ArenaSystem.spawnPoints(team :: any)

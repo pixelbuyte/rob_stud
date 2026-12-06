@@ -99,6 +99,8 @@ type Bot = {
 	lastSeenAt: number,
 	lastThreat: Vector3?,
 	reviveSince: number?,
+	patrol: Vector3?,
+	patrolUntil: number,
 }
 
 local BotSystem = {}
@@ -645,7 +647,13 @@ local function follow(bot: Bot, goal: Vector3, now: number)
 			return
 		end
 	end
-	humanoid:MoveTo(goal)
+	-- No path (yet): only walk straight when nothing solid is in the way, otherwise wait for the path.
+	local chest = root.Position + Vector3.new(0, 0.5, 0)
+	if workspace:Raycast(chest, goal + Vector3.new(0, 0.5, 0) - chest, geometry()) == nil then
+		humanoid:MoveTo(goal)
+	else
+		humanoid:MoveTo(root.Position)
+	end
 end
 
 local function strafe(bot: Bot, toward: Vector3, now: number)
@@ -659,13 +667,21 @@ local function strafe(bot: Bot, toward: Vector3, now: number)
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
 	end
 	local right = root.CFrame.RightVector
-	local destination = root.Position + right * bot.strafeDir * 6
-	-- don't strafe off a ledge
-	if workspace:Raycast(destination + Vector3.new(0, 2, 0), Vector3.new(0, -6, 0), geometry()) == nil then
-		bot.strafeDir = -bot.strafeDir
-		destination = root.Position + right * bot.strafeDir * 6
+	-- Strafe only where there is floor and no wall: try this side, then the other, else hold still.
+	local function open(dir: number): boolean
+		local step = right * dir * 6
+		local wall = workspace:Raycast(root.Position, right * dir * 7, geometry())
+		local floor = workspace:Raycast(root.Position + step + Vector3.new(0, 2, 0), Vector3.new(0, -6, 0), geometry())
+		return wall == nil and floor ~= nil
 	end
-	humanoid:MoveTo(destination)
+	if not open(bot.strafeDir) then
+		bot.strafeDir = -bot.strafeDir
+		if not open(bot.strafeDir) then
+			humanoid:MoveTo(root.Position)
+			return
+		end
+	end
+	humanoid:MoveTo(root.Position + right * bot.strafeDir * 6)
 end
 
 local function checkStuck(bot: Bot, now: number, wantsToMove: boolean)
@@ -794,6 +810,17 @@ local function enemyLooksAway(enemy: Model, botPos: Vector3): boolean
 	end
 	local toward = flat(botPos - root.Position)
 	return toward.Magnitude < 0.1 or root.CFrame.LookVector:Dot(toward.Unit) < 0.35
+end
+
+-- Where an Assault / Flanker bot goes when it sees nobody: a route point between the spawns, changed
+-- every 8-14 s or on arrival. Bots no longer know where unseen enemies are (no beelining).
+local function patrolGoal(bot: Bot, now: number): Vector3?
+	local root = bot.root :: BasePart
+	if bot.patrol == nil or now > bot.patrolUntil or (flat((bot.patrol :: Vector3) - root.Position)).Magnitude < 4 then
+		bot.patrol = ambushPoint(bot)
+		bot.patrolUntil = now + math.random(8, 14)
+	end
+	return bot.patrol
 end
 
 local function tacticalStep(bot: Bot, target: Model?, aimPoint: Vector3?, now: number)
@@ -948,7 +975,7 @@ local function tacticalStep(bot: Bot, target: Model?, aimPoint: Vector3?, now: n
 	elseif bot.lastThreat and now - bot.lastSeenAt < 4 then
 		goal = bot.lastThreat
 	elseif bot.tactic == "Flanker" then
-		local hunt = huntGoal(bot, now)
+		local hunt = if bot.lastThreat and now - bot.lastSeenAt < 12 then bot.lastThreat else patrolGoal(bot, now)
 		if hunt then
 			local toward = flat(hunt - root.Position)
 			if toward.Magnitude > 35 then
@@ -969,7 +996,7 @@ local function tacticalStep(bot: Bot, target: Model?, aimPoint: Vector3?, now: n
 			humanoid:MoveTo(root.Position)
 			return
 		end
-		goal = huntGoal(bot, now)
+		goal = patrolGoal(bot, now)
 	end
 	if goal then
 		follow(bot, goal, now)
@@ -1128,6 +1155,7 @@ local function addBot(team: Types.TeamName)
 		flankSide = if math.random() < 0.5 then -1 else 1,
 		pauseAt = os.clock() + math.random(4, 10),
 		pauseUntil = 0,
+		patrolUntil = 0,
 		lastHealth = 100,
 		lastHitAt = 0,
 		lastSeenAt = 0,

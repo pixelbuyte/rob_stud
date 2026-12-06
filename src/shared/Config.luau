@@ -52,6 +52,12 @@ Config.Maps = {
 -- Starter Pack (PurchaseSystem). ProductId 0 = not on sale yet: the owner creates the developer product
 -- in Creator Hub, confirms the price, and puts its id here. DisplayRobux is only what the shop shows
 -- until the real price loads from MarketplaceService.
+-- NIGHTSHIFT bike: off the current maps (owner, 2026-12-05: the maps are too small for it). The code,
+-- the Blender model and /cwbike stay; set true again for bigger maps.
+Config.Vehicles = {
+	SpawnOnMaps = false,
+}
+
 Config.StarterPack = {
 	ProductId = 0,
 	DisplayRobux = 99,
