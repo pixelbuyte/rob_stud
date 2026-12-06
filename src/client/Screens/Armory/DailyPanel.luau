@@ -180,6 +180,18 @@ function DailyPanel.new(parent: Instance, size: Vector2, position: UDim2): Panel
 	packButton.Activated:Connect(function()
 		require(script.Parent.StarterPack).open()
 	end)
+	-- Contracts window (ContractSystem), beside the Starter Pack button.
+	local contractsButton = Kit.button(root, "CONTRACTS", {
+		name = "ContractsButton",
+		variant = "primary",
+		size = UDim2.fromOffset(150, 40),
+		position = UDim2.new(1, -166, 1, -8),
+		anchor = Vector2.new(1, 1),
+		textSize = 12,
+	})
+	contractsButton.Activated:Connect(function()
+		require(script.Parent.ContractsPanel).open()
+	end)
 
 	local claim = Kit.button(root, "CLAIM", {
 		name = "Claim",
