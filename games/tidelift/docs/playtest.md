@@ -403,16 +403,75 @@ Script Analysis warnings: not collected (the MCP cannot read the Script Analysis
 
 ### Milestone 2 results
 
-Nothing in sections 6–9 has run yet. The server and client code for Milestone 2 had not been written
-when these rows were added (2026-12-07, shared contracts only). Fill in a row only from a real
-Studio or device run.
+Studio version: same Studio install as above (version not re-read). Commit tested: 7b3ff51, plus the
+`SafetyService` fix for 6.15 (synced, not yet retested). Tester: Claude (Claude Code), solo
+**Test → Play** through the Roblox Studio MCP. Date: 2026-12-07.
+
+How it was driven: two real-time runs (layout A, then layout B). Claude logged every snapshot and cue
+on the client and read the HUD text, billboards, `Workspace.TideliftRuntime` and the Output. Crane
+keys (E claim, Q / E target, F hook and drop) were real key presses in run 1. Later, Studio stopped
+delivering MCP key presses, so prompts were pressed with `ProximityPrompt:InputHoldBegin/End` on the
+client (same `Triggered` path) and the player was moved by `PivotTo` to save walking time. After a
+third Play session, Studio froze twice, dropped the client from the server and then closed. Rows marked
+**Not run** still need a run.
 
 | Check | Result | Notes |
 |---|---|---|
-| 6.1–6.24 One client | Not run | Needs the Milestone 2 server and client steps, then Studio |
-| 7.1–7.10 Two clients | Not run | Needs Clients and Servers in Studio |
-| 8.1–8.8 Edge cases | Not run | Needs Studio |
-| 9.1–9.2 Touch and gamepad | Not run | Needs the Device emulator, a controller and a real phone |
+| M2 changes to 1.3 / 1.10 | Seen | Objective reads **Hook a pod** at run start (both runs). |
+| M2 changes to 1.8 / 1.9 | Seen | One delivery did not end the run; debrief "Pods delivered 1 of 3" (run 2). |
+| M2 changes to 1.4 / 1.7 | Seen | After a hook the targets were "Ferry pad", "Ferry pad left", "Ferry pad right", default "Ferry pad". **Mark landing** not tried. |
+| M2 changes to 3.11 | Partial | Layout alternated A → B with three pods each; only two runs completed. |
+| M2 changes to 3.8 | Failed, fixed, not retested | See 6.15. |
+| 6.1 Boot | Seen | No red errors. `TideliftRuntime` has `Blocks`, `Gates`, `Pods` (Pod1–3), `LayoutVersion` = 2. Output: the one `[PlayerData]` warning and "Server ready (map layout v2, phase Dock)". |
+| 6.2 Spawn view | Partial | Screenshot from spawn: crane, training-ring pod and the "2" and "3" signs visible; HUD **Start rescue**, "Next run: Pier run". The ferry is off to the right and not in frame. |
+| 6.3 Layout A at the dock | Seen | Pods on TrainingPad (0, 6, 48), WarehouseFloor (-72, 8, 76), PierEnd (60, 4, 112). |
+| 6.4 Start | Seen | "Pods saved 0 of 3 · 2 needed", "Tide calm · rises in 1:29", **Hook a pod**, timer 5:59. |
+| 6.5 Targets | Seen | Before a hook: TrainingPad, WarehouseFloor, PierEnd (Q / E cycled "Training pad" → "Warehouse floor"). After a hook: only the empty ferry pads (three, then two, then one). |
+| 6.6 Two saved | Seen | `TwoSaved` cue, toast "Two saved. Pull the ferry lever or go for the third", objective **Two saved: pull the ferry lever or go for the third**, `FerryLever` prompt enabled with **Finish run**. |
+| 6.7 Lever | Not run | Studio closed before the lever run. |
+| 6.8 Third pod | Not run | Studio closed before this run. |
+| 6.9 Layouts alternate | Seen | After run 1 (A) the Dock read "Next run: Warehouse run"; pods on TrainingPad, PierHead, WarehouseBay. Run 3 was A again ("Pier run"). |
+| 6.10 Stage 1 | Partial | `TideWarning` at 4:44, HUD "!" badge and "Tide rising in 13 s: …" text (seen for stage 3), toast "Tide 1: Pier and causeway flooding", water up to Y 5. Greyscale, sound and a look at the dry dock and ferry not checked. |
+| 6.11 Stage 2 | Partial | Layout B: `PodFlooded` for the WarehouseBay pod at 2:59, its billboard read "Flooded", and it left the target list. The toast text itself was not captured (the code builds "A pod went under at <label>"). |
+| 6.12 Stage 3 | Seen | Gate went Opening → Open at 1:44–1:43 by itself, locked, prompt disabled; HUD "Gate open". Water to Y 9; layout A pier-end pod flagged (see 6.20 note). Training pod hookability at stage 3 not checked. |
+| 6.13 At-risk billboards | Partial | "Floods at tide 3" on the A pier-end pod and "Floods at tide 2" on the B sunken-bay pod from run start. The "Floods in N s" countdown was not captured. |
+| 6.14 Water reset | Not run | Not measured. |
+| 6.15 Standing in water | **Failed, fixed, not retested** | Pier deck at Y 4 with water at Y 5: hopping on the spot (21 jumps in 12 s) never respawned. The respawn came 3.45 s after the hopping stopped. `SafetyService` held the timer while airborne, which breaks the `GAME.md` contract ("hopping on a flooded deck keeps it running"). Fix: once the timer starts it keeps running, airborne included, until the player stands on a dry floor. Synced into Studio; the retest run was lost when Studio closed. |
+| 6.16 Escape ramp | Not run | The stage 1 warning passed during long tool calls in both runs. |
+| 6.17 High loop | Partial | At stage 3 (water Y 9), walked by pathfinding from the loft side to the pier head: the feet never went below Y 11.98 and there were no respawns. The route went via the dock, not the full loop. |
+| 6.18 Gate | Seen | Open: Opening → Open in about 1 s, prompt changes to **Close gate**. Opened and closed from inside the warehouse at X -37, -37.5 and -38.5. Auto-close after 12 s: see 6.19. |
+| 6.19 Gate never closes on a player | Seen | Standing at X -25 on the apron, **Close gate** gave "Someone is in the doorway" and the gate stayed open past 12 s. Stepping to X -24.5 let the retry close it. See the gate observation below. |
+| 6.20 Timeout with two delivered | Partial | Run 1 timed out with two delivered and the third pod on the hook: paid 40 bolts (2 × 20). The debrief text was not captured (it had gone when read). Then a `PodFlooded` cue for the pier-end pod fired right after the run ended, before `BoltsEarned`. |
+| 6.21 Timeout with one delivered | Seen | **Out of time**, "Pods delivered 1 of 3 · Time 6:00", +20 bolts. |
+| 6.22 Release mid-motion | Not run | The attempt was lost when the client dropped from the server. |
+| 6.23 Lever rules | Seen | Lever prompt disabled with 1 delivered (run 2). With two delivered and the third pod on the hook, holding E 1.4 s gave "Land the pod first"; the run continued. |
+| 6.24 Spotter posts | Partial | Prompt enabling only: PingPierEnd on and PingPierHead off in layout A, the reverse in layout B. Markers not checked. |
+| 7.1–7.10 Two clients | Not run | Needs Clients and Servers in Studio (owner). |
+| 8.1 Hook races the flood | Not run | Missed the 3:01 window. |
+| 8.2 Returned onto a flooded socket | Not run | |
+| 8.3 Run Again after stage 3 | Partial | After run 1 (stage 3, gate locked open) the next Dock had the gate closed and unlocked and pods on the B sockets. Drain not timed. |
+| 8.4 Three runs in a row | Not run | Two runs completed (A, B). |
+| 8.5–8.7 Bay, ramps, wall tops | Not run | |
+| 8.8 Clearance / longest carry | Partial | Warehouse floor → right ferry pad. Hook plan: Travel 3.87 + Lower 1.15 + Latch 0.25 + Raise 1.15 = 6.4 s (training pad). Pier-end hook: 7.8 s. The longest drop plan was not captured, and the clearance sampler lost the pod model, so contact with walls was not measured. |
+| 9.1–9.2 Touch and gamepad | Not run | Needs the Device emulator, a controller and a real phone (owner). |
+
+Observations for the owner (no code changed):
+
+- **Gate closing spot.** The prompt anchor is in the doorway (range 8), and the clearance box covers X
+  -35.75..-25.75. From the apron, **Close gate** works only from a strip about 1.6 studs wide (X -24.7 to
+  -23.1 at Z 79). Nearer, you are "in the doorway"; further, out of range. A player who walks up to the
+  prompt usually stops inside the box. From inside the warehouse the strip is about 2 studs. No one was
+  ever trapped: the gate never closed with a character in the box.
+- **Pod flood after the run ends.** When the run ended with the pier-end pod on the hook after
+  stage 3, the pod went back to its flooded socket and a "pod went under" cue played during the debrief.
+- **Built-in sounds and textures.** Across two runs the Output showed no missing-content warnings
+  (impact_water, sparkles_main, smoke_main, clickfast, motor hum). Sound itself was not judged.
+- **Progress panel vs chat.** The bolts, Locker, Invite and banner stack sits top left, where the
+  desktop chat window opens. No chat window was showing in the screenshots, so overlap was not checked.
+- **Reset prompt at debrief start.** In the first 0.25 s sample of the run 2 debrief, the **Reset
+  crane** ("Stalled hook") prompt still showed. It was gone by the next sample.
+- **Studio stability.** One Roblox `CorePackages` MemoryTracker "Script timeout" appeared, then two
+  freezes, the client dropped from the server, and Studio closed. None of it came from TIDELIFT code.
 
 Map geometry was checked without Studio by a throwaway script (`m2geom.py` in the session scratchpad):
 185 pass and 0 fail. That covers ramps, connections, flood exits, recoverable pods per stage, the crane
@@ -426,8 +485,15 @@ mocked server simulation (`tests/sim`); none of it has run in Studio.
 
 | Check | Result | Notes |
 |---|---|---|
-| 10.1–10.9 One client, Studio API access off | Not run | Needs Studio (Test → Play) |
-| 10.10–10.12 One client, Studio API access on | Not run | Needs a published private place with Studio API access on |
+| 10.1 API access off | Seen (2026-12-07, Claude, 7b3ff51) | Exactly one `[PlayerData] DataStore unavailable in Studio ...` warning in each of three Play sessions, and no red errors from TIDELIFT. Top left: "0 bolts", **Locker**, **Invite friends**, "Studio test: progress is not saved" (screenshot). Progress `saveState` = `Memory`. |
+| 10.2 Full run pays 70 | Partial | No all-three run yet. The count-up was seen on a one-pod run: "+1 → +14 → +19 → +20 bolts · Total 60" within about 0.75 s, no flashing. The progress cluster was hidden during runs and back in the Dock ("40 bolts", then "60 bolts"). |
+| 10.3 Failed run keeps bolts | Seen | **Out of time**, "+20 bolts · Total 60" (real 360 s run, no config change). |
+| 10.4 No pods | Not run | |
+| 10.5 Unlock toast | Partial | The run that reached 40 lifetime bolts sent the `Unlocked` cue (`paint_harbour_blue`, "Harbour Blue") after `BoltsEarned`. The toast text on screen was not captured. |
+| 10.6–10.8 Locker, paint on the crane | Not run | Studio closed first. Snapshot showed `operatorPaint` = `paint_crane_yellow` while operating. |
+| 10.9 Polish, sound | Not run | Needs listening. No missing-sound warnings in the Output. |
+| 10.10–10.12 One client, Studio API access on | Not run | The place is not published (`persistedToCloud` false). Not published, per the owner's rule. |
+| 10.12 Invite button (memory mode part) | Partial | Hidden during runs, shown in the Dock. After the **Out of time** debrief it was visible when checked at 15.8 s; the 5 s delay was not timed. Not pressed. |
 | 11.1–11.4 Two clients | Not run | Needs Clients and Servers in Studio |
 | 12.1–12.6 Published private place | Not run | Needs the owner to publish privately; real servers, phone and PC |
 | 13.1–13.2 Touch and gamepad | Not run | Needs the Device emulator, a controller and a real phone |

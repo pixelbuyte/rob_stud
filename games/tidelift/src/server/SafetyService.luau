@@ -122,8 +122,8 @@ end
 
 -- One pass of the water check. `dt` is the time since the previous pass.
 -- In the water: feet more than Tide.ResetDepth below the current surface, or the root below FallResetY.
--- The timer runs while in the water, holds while airborne (jumping never clears it), and clears only
--- once the player is out of the water and standing on a dry floor. Applies in every phase.
+-- The timer starts in the water and then keeps running, airborne included (hopping on a flooded deck
+-- never pauses it), until the player stands on a dry floor. Applies in every phase.
 function SafetyService._step(self: SafetyService, dt: number)
 	local waterY = self._tide:waterYAt(Workspace:GetServerTimeNow())
 	for _, player in Players:GetPlayers() do
@@ -135,7 +135,9 @@ function SafetyService._step(self: SafetyService, dt: number)
 		local feet = feetY(root, humanoid)
 		local wet = feet < waterY - GameConfig.Tide.ResetDepth or root.Position.Y < GameConfig.FallResetY
 		local seconds = self._inWater[player]
-		if wet then
+		-- Out of the water but not yet on a dry floor (mid-hop, or falling back in) still counts.
+		local counting = wet or (seconds ~= nil and not self:_grounded(root, humanoid, feet, waterY))
+		if counting then
 			local total = (seconds or 0) + dt
 			if total >= GameConfig.FallResetSeconds then
 				self._inWater[player] = nil
@@ -143,7 +145,7 @@ function SafetyService._step(self: SafetyService, dt: number)
 			else
 				self._inWater[player] = total
 			end
-		elseif seconds ~= nil and self:_grounded(root, humanoid, feet, waterY) then
+		elseif seconds ~= nil then
 			self._inWater[player] = nil
 		end
 	end
