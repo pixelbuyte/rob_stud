@@ -1,5 +1,5 @@
 --!strict
--- GameConfig: every tuning value for TIDELIFT (Milestone 2), in one place.
+-- GameConfig: every tuning value for TIDELIFT (Milestones 1-3), in one place.
 -- All numbers are starting hypotheses. Record playtest-driven changes in docs/playtest.md.
 
 local GameConfig = table.freeze({
@@ -74,6 +74,66 @@ local GameConfig = table.freeze({
 
 	-- Player
 	WalkSpeed = 16,
+
+	-- Bolts (Milestone 3). Paid at run end to every participant still in the server, on every result:
+	-- BoltsPerPod per delivered pod, plus BoltsAllPodsBonus when every pod was delivered (3 * 20 + 10 = 70).
+	-- Bolts buy nothing in Milestone 3; lifetime bolts unlock the free crane paints below.
+	BoltsPerPod = 20,
+	BoltsAllPodsBonus = 10,
+
+	-- Crane paints (Milestone 3): free unlocks by lifetime bolts, in unlock order. The first entry is the
+	-- default every player owns. `themeKey` names the Theme colour for the bridge and trolley while that
+	-- player operates; the hook always stays CraneYellow. Ids follow docs/shop.md section 7.
+	DefaultPaint = "paint_crane_yellow",
+	Paints = table.freeze({
+		table.freeze({ id = "paint_crane_yellow", label = "Crane Yellow", unlockAt = 0, themeKey = "CraneYellow" }),
+		table.freeze({
+			id = "paint_harbour_blue",
+			label = "Harbour Blue",
+			unlockAt = 40,
+			themeKey = "PaintHarbourBlue",
+		}),
+		table.freeze({ id = "paint_rust_red", label = "Rust Red", unlockAt = 120, themeKey = "PaintRustRed" }),
+		table.freeze({ id = "paint_storm_grey", label = "Storm Grey", unlockAt = 240, themeKey = "PaintStormGrey" }),
+	}),
+	EquipCooldown = 0.5, -- per player, EquipPaint remote
+	MaxPaintIdLength = 40, -- EquipPaint drops longer strings without a reply
+
+	-- Friend invites (Milestone 3). The Invite friends button shows in Dock and Debrief only, and not until
+	-- this long after a failed run (OutOfTime / Cancelled) ends. Inviting never earns anything.
+	InviteDelayAfterFailSeconds = 5,
+
+	-- Saves (Milestone 3). One DataStore key per player, written only with UpdateAsync. State machine,
+	-- schema and session lock rules are in GAME.md ("Milestone 3 contracts").
+	Save = table.freeze({
+		StoreName = "TideliftPlayerData_v1",
+		StudioStoreName = "TideliftPlayerData_Studio_v1", -- used whenever RunService:IsStudio()
+		KeyPrefix = "player_", -- key = KeyPrefix .. userId
+		SchemaVersion = 1,
+		LoadAttempts = 3, -- claims on join before the profile counts as not loaded (NotSaving)
+		SaveAttempts = 3, -- UpdateAsync attempts per save
+		RetryBaseSeconds = 1, -- wait before the next attempt: 1, 2, 4, ... (doubling)
+		RetryMaxSeconds = 8, -- cap on that wait
+		LateLoadAttempts = 5, -- after a failed load (lock held or call failed): one claim every LateLoadSeconds
+		LateLoadSeconds = 30, -- 5 * 30 s outlasts LockStaleSeconds, so a dead server's lock is taken in time
+		AutosaveSeconds = 60, -- a loaded profile writes at least this often (each write refreshes the lock)
+		AutosaveCheckSeconds = 5, -- autosave loop tick
+		RetrySaveSeconds = 15, -- a Retrying profile tries again this soon
+		MinSaveGapSeconds = 6, -- never start two writes to one key closer than this (per-key write limit)
+		MinAutosaveBudget = 10, -- skip an autosave tick while the UpdateAsync request budget is below this
+		LockStaleSeconds = 150, -- a lock not refreshed for this long is a dead server's and may be taken
+		GrantedRunsMax = 20, -- run keys kept for grant dedupe (oldest dropped); also the most grants per write
+		CloseBudgetSeconds = 25, -- game:BindToClose waits at most this long for final saves (Roblox allows 30)
+		StudioCloseBudgetSeconds = 5, -- the same wait in Studio, so stopping a playtest stays quick
+	}),
+
+	-- Analytics (Milestone 3). Names are part of the analytics contract in GAME.md; renaming one starts a new
+	-- funnel in the Creator Dashboard, so change them only together with GAME.md.
+	Analytics = table.freeze({
+		OnboardingSteps = table.freeze({ "Joined", "RunStarted", "FirstHook", "FirstDelivery", "FirstDebrief" }),
+		RunFunnelName = "RunFlow",
+		RunSteps = table.freeze({ "Start", "Latch", "Delivery", "Debrief" }),
+	}),
 })
 
 return GameConfig

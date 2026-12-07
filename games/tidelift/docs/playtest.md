@@ -1,4 +1,4 @@
-# TIDELIFT playtest checklist (Milestones 1 and 2)
+# TIDELIFT playtest checklist (Milestones 1–3)
 
 Run this in Roblox Studio after every change that touches gameplay. Record each result in the
 table at the end. A row is **Passed** only when someone actually ran it in Studio or on a device.
@@ -265,6 +265,87 @@ at 1:30, each warning 15 s earlier.
 2. **HUD fits.** On an iPhone SE in emulation, the rescue row, tide row and warning badge fit
    without overlapping the crane buttons, the thumbstick or the jump button.
 
+## 10. Milestone 3: one client (Test → Play)
+
+Contracts: `GAME.md`, "Milestone 3 contracts". Studio has no access to DataStores until the place is
+published and **Game Settings → Security → Enable Studio Access to API Services** is on. With it off,
+the game runs in memory mode: bolts, unlocks and paints work for the session and nothing is saved.
+Rows 10.1–10.9 work either way; rows 10.10–10.12 need it on. Studio always uses the separate store
+`TideliftPlayerData_Studio_v1`, never the live one.
+
+1. **API access off.** Press Play. The Output shows exactly one `[PlayerData] DataStore unavailable
+   in Studio ...` warning and no red errors. Top left: "0 bolts", the **Locker** and **Invite
+   friends** buttons, and the banner "Studio test: progress is not saved".
+2. **Full run pays 70.** Deliver all three pods. The debrief line counts up to "+70 bolts · Total 70"
+   in under a second, with no flashing. Back in the Dock the panel reads "70 bolts". During the run
+   the progress cluster (bolts, buttons, banner) is hidden.
+3. **Failed run keeps bolts.** Deliver one pod and let the timer run out (or set `RoundSeconds = 60`
+   for this test only, then restore 360): "Out of time" and "+20 bolts".
+4. **No pods.** A run with no delivery: "No bolts this run · Total <n>".
+5. **Unlock toast.** The run that takes lifetime bolts past 40 shows the toast "Unlocked: Harbour
+   Blue paint" with the debrief. Past 120: "Unlocked: Rust Red paint".
+6. **Locker.** In the Dock, press **Locker**. It shows "Crane paint", one row per paint: "Equipped"
+   on Crane Yellow, "Equip" on unlocked paints, "Locked · 120 lifetime bolts" (and 240) on the rest,
+   and the footer "Next: Rust Red at 120 lifetime bolts (70 of 120)". **Equip** Harbour Blue: toast
+   "Crane paint: Harbour Blue", and that row now reads "Equipped". **Close** works, and so does the
+   **Locker** button. Open the Locker in the Debrief: the debrief hides until you close it.
+7. **Locker during a run.** Start a run with the Locker open: it closes by itself, and the
+   **Locker** button is hidden until the debrief.
+8. **Paint on the crane.** With Harbour Blue equipped, claim the console: the bridge and trolley turn
+   Harbour Blue in about a quarter second; the hook and the gantry frame stay yellow. **Exit**: the
+   crane goes back to yellow.
+9. **Polish, sound on and off.** On each delivery a short burst rises from the ferry pad (and the pad
+   still flashes). The latch sounds heavier than before. The crane hums while the hook moves and is
+   quiet while it waits (or the hum is left out and noted below). Jump into the water from the dock:
+   a splash at the entry point; hopping in and out quickly gives at most one splash every 1.5 s. Mute
+   the game and repeat: every moment still reads from the visuals. No screen shake anywhere.
+10. **API access on.** Turn Studio API access on and press Play: no memory-mode warning, no banner.
+    Earn bolts, Stop, Play again: the bolts and the equipped paint are still there.
+11. **Shutdown save.** With API access on, finish a run and press **Stop** within about 2 s of the
+    debrief. Play again: that run's bolts are there, and the Output had no save errors.
+12. **Invite button.** Visible in the Dock and the Debrief, never during a run. After an **Out of
+    time** debrief it appears only about 5 s after the debrief shows. Pressing it in Studio opens the
+    invite prompt or shows the toast "Invites are not available here"; no red errors either way.
+
+## 11. Milestone 3: two clients (Local Server, 2 players)
+
+1. **Paint seen by the crew.** Client 1 has Rust Red unlocked (two full runs in memory mode reach
+   140) and equips it. Client 1 claims the console: client 2 sees the rust red bridge and trolley with
+   a yellow hook. Client 2 claims after client 1 exits: both see client 2's paint (or yellow).
+2. **Own bolts only.** Each client's panel shows its own total, and each debrief line shows that
+   player's own "+N bolts · Total T".
+3. **Late joiner.** Client 2 joins during a run: no earnings line in that debrief, and its panel
+   shows its own total.
+4. **Equip in the debrief.** Both clients open the Locker and equip at the same time in the Debrief.
+   Each sees their own choice; nothing errors.
+
+## 12. Milestone 3: published private place (owner only; needs publishing approval)
+
+These need real Roblox servers and DataStores. The owner publishes privately; Claude never publishes.
+
+1. **Rejoin keeps bolts.** Earn bolts, leave, rejoin: the same total and paint.
+2. **Two servers.** Temporarily set the place's max players to 1. Play on server A, then join from a
+   second device with the same account while A is still open, so the account moves to a new server
+   B. B shows "Loading bolts", then either the right total or "Progress is not saving right now",
+   which clears within about 2.5 minutes. Bolts are never doubled and never lost. Restore max players.
+3. **Server shutdown.** Finish a run, then shut down all servers from the Creator Dashboard. Rejoin:
+   that run's bolts are there.
+4. **Invite on PC.** **Invite friends** opens the Roblox invite prompt. A friend who accepts can
+   join (a reserved slot is not guaranteed). No reward appears anywhere.
+5. **Invite on a phone.** Same on a real phone. The button does not overlap the thumbstick or the
+   jump button.
+6. **Funnel.** A day or two after a session with a fresh account, the Creator Dashboard funnel shows
+   the steps `Joined`, `RunStarted`, `FirstHook`, `FirstDelivery`, `FirstDebrief`, each counted once.
+
+## 13. Milestone 3 on touch and gamepad
+
+1. **Reachable.** On an iPhone SE in emulation and on a tablet, **Locker**, **Invite friends**,
+   **Equip**, and **Close** can be tapped (44 px or taller). With a gamepad, UI navigation reaches all
+   of them.
+2. **Layout.** On an iPhone SE, the bolts panel, buttons and save banner do not overlap the
+   objective pill, the debrief, the thumbstick or the jump button. The debrief earnings line fits
+   without cutting off.
+
 ## Results
 
 Studio version: 0.749.0.7491426 Commit tested: 299ed06, then the two 3.12 fixes on top (3.9, 3.10, 3.12, 5 and a full run retested on the final code) Tester: Claude (Claude Code), driving Studio through the Roblox Studio MCP Date: 2026-12-06
@@ -333,6 +414,20 @@ Studio or device run.
 Map geometry was checked without Studio by a throwaway script (`m2geom.py` in the session scratchpad):
 185 pass and 0 fail. That covers ramps, connections, flood exits, recoverable pods per stage, the crane
 footprint, clearance and the gate. It does not replace sections 6–9.
+
+### Milestone 3 results
+
+Nothing in sections 10–13 has run. These rows were added with the Milestone 3 shared contracts
+(2026-12-07), before the server and client code for Milestone 3 existed.
+
+| Check | Result | Notes |
+|---|---|---|
+| 10.1–10.9 One client, Studio API access off | Not run | Needs the Milestone 3 server and client steps, then Studio |
+| 10.10–10.12 One client, Studio API access on | Not run | Needs a published private place with Studio API access on |
+| 11.1–11.4 Two clients | Not run | Needs Clients and Servers in Studio |
+| 12.1–12.6 Published private place | Not run | Needs the owner to publish privately; real servers, phone and PC |
+| 13.1–13.2 Touch and gamepad | Not run | Needs the Device emulator, a controller and a real phone |
+| Motor hum sound choice | Not run | Record the built-in sound used, or "left out", after listening in Studio |
 
 ## Tuning log
 

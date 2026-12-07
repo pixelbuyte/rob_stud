@@ -28,6 +28,13 @@ local Theme = table.freeze({
 	PodShell = Color3.fromRGB(236, 240, 244),
 	PodFace = Color3.fromRGB(30, 34, 40),
 
+	-- Crane paints (Milestone 3; GameConfig.Paints themeKey). Cosmetic only: the bridge and trolley while that
+	-- player operates. The default paint is CraneYellow and the hook always stays CraneYellow. Muted, and kept
+	-- clear of Accent (UI, high-path rails) and SignalBad (danger) so a painted crane never reads as a signal.
+	PaintHarbourBlue = Color3.fromRGB(44, 82, 124),
+	PaintRustRed = Color3.fromRGB(146, 84, 56),
+	PaintStormGrey = Color3.fromRGB(70, 78, 90),
+
 	-- Lighting (set by MapBuilder)
 	LightAmbient = Color3.fromRGB(40, 44, 52),
 	LightOutdoorAmbient = Color3.fromRGB(90, 96, 108),

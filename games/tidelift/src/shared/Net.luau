@@ -15,6 +15,7 @@ Net.ClientToServer = table.freeze({
 	"ReleaseConsole", -- () give up the crane
 	"PrimaryAction", -- (targetId: string) hook when empty / drop when loaded
 	"RequestSnapshot", -- () ask for the current state (late join, respawn)
+	"EquipPaint", -- (paintId: string) wear an unlocked crane paint; Dock and Debrief only (Milestone 3)
 })
 
 -- Server -> client

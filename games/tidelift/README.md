@@ -13,6 +13,10 @@ invariants are in [`GAME.md`](GAME.md). Studio-wide rules are in [`/CLAUDE.md`](
 **Status: Milestone 2 is statically checked only; it has not run in Studio.** Milestone 1 had a solo
 Studio pass (two-client and device rows still open). Results go in [`docs/playtest.md`](docs/playtest.md).
 
+**Milestone 3, "Make it come back"** (bolts, saved progress, free crane paints, friend invites,
+onboarding analytics, polish) is in progress: the shared contracts are written (`GAME.md`,
+"Milestone 3 contracts"); the server and client code is not yet.
+
 ## One-time setup
 
 1. Install **Roblox Studio** and sign in.
@@ -54,6 +58,15 @@ Studio pass (two-client and device rows still open). Results go in [`docs/playte
    platform.
 4. Edit Luau in your editor. Rojo syncs each save into Studio. Stop and press Play again to rerun
    the server.
+
+### Saving in Studio (Milestone 3)
+
+Studio reaches DataStores only for a published place with **Game Settings → Security → Enable Studio
+Access to API Services** turned on. With it off (the default), the server prints one
+`[PlayerData] DataStore unavailable in Studio ...` warning and keeps progress in memory for that
+session; the HUD says "Studio test: progress is not saved". With it on, Studio saves to its own store,
+`TideliftPlayerData_Studio_v1`, never to the live `TideliftPlayerData_v1`. Pressing **Stop** waits up
+to 5 s for the final saves. Publishing needs the owner's approval.
 
 ### Multi-client test
 
@@ -103,7 +116,8 @@ server start, so edits are lost and the map stops matching Git. Change `MapSpec`
 numbers (timers, speeds, ranges) live only in `src/shared/GameConfig.luau`. Record
 playtest-driven changes in `docs/playtest.md`.
 
-The game uses no external asset IDs. The only sounds are built-in client sounds (`rbxasset://`).
+The game uses no external asset IDs. The only sounds and particle textures are built-in client
+content (`rbxasset://`).
 Ask the owner before publishing.
 
 ## File map
@@ -134,6 +148,9 @@ Ask the owner before publishing.
 | `src/server/CraneService.luau` | Console claim and release, crane plans, hook and drop commits |
 | `src/server/PingService.luau` | Partner pings from spotter posts |
 | `src/server/SafetyService.luau` | Tide-following water reset, WalkSpeed |
+| `src/server/PlayerData.luau` | Milestone 3 (planned): saved profiles, session lock, autosave, `BindToClose`, `EquipPaint` |
+| `src/server/Rewards.luau` | Milestone 3 (planned): bolts at run end, once per run |
+| `src/server/Funnel.luau` | Milestone 3 (planned): onboarding funnel analytics |
 | `src/client/` | `StarterPlayer.StarterPlayerScripts.TideliftClient` |
 | `src/client/Bootstrap.client.luau` | The only LocalScript; wires the client modules |
 | `src/client/ClientState.luau` | Latest snapshot, cues, rate-limited requests |

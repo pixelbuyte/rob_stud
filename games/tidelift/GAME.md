@@ -1,6 +1,6 @@
 # TIDELIFT — game file
 
-Active game. Current milestone: **2 — Complete run.** Brief: `docs/ideas/tidelift/brief.md` and
+Active game. Current milestone: **3 — Make it come back.** Brief: `docs/ideas/tidelift/brief.md` and
 `docs/ideas/tidelift/project-notes.md` (scope, tuning, crane rules). Studio-wide rules in `/CLAUDE.md`.
 
 Owner decision: "Owner asked to build M2 and M3 before the full M1 playtest (2026-12-07). M1 solo Studio pass done (docs/playtest.md); two-client and device rows still pending."
@@ -12,7 +12,8 @@ Owner decision: "Owner asked to build M2 and M3 before the full M1 playtest (202
 | Tuning | `src/shared/GameConfig.luau` only |
 | Palette | `src/shared/Theme.luau` (crane yellow = interactable, blue = high path / UI accent, red = danger) |
 | Players | 1–4, one server per crew |
-| Not in M2 | Bolts, saves, cosmetics, invites, shop, analytics, matchmaking. RoundService keeps a per-run `RunReport` (delivered pods, participants) so Milestone 3 rewards can read it. |
+| Saves (M3) | DataStore `TideliftPlayerData_v1` (Studio: `TideliftPlayerData_Studio_v1`), one key per player, schema v1, `UpdateAsync` only (`GameConfig.Save`) |
+| Not in M3 | Any Robux purchase, `MarketplaceService`, a `ProductCatalog` module, shop UI or kiosk, helper tools, bolt packs, invite rewards, matchmaking or reserved servers |
 | Shop (later) | Draft design and ProductCatalog table in `docs/shop.md`; nothing paid before the phase gates |
 
 ## Milestone 1 scope (built; solo Studio pass in `docs/playtest.md`)
@@ -28,6 +29,14 @@ Full map (warehouse shortcut with a sliding gate, outer pier with an escape ramp
 high loop), three tide stages, two authored layouts with three pods per run, three ferry pads, a
 ferry lever to finish after two deliveries, and the HUD and debrief for all of it. Every handoff,
 disconnect, late join, fall and timeout must resolve. Contracts: "Milestone 2 contracts" below.
+
+## Milestone 3 scope ("Make it come back")
+
+Bolts paid at run end and kept on failed runs, saved progress (DataStore with a session lock,
+retries, autosave and `BindToClose`), three free crane paints unlocked by lifetime bolts and worn
+from a Locker panel (the crew sees the operator's paint), a deliberate **Invite friends** button, a
+one-time onboarding funnel, and polish: delivery burst, water splash, crane hum, latch clunk,
+debrief count-up. Contracts: "Milestone 3 contracts" below. Nothing is bought in M3.
 
 ## Rojo mapping
 
@@ -72,6 +81,8 @@ disconnect, late join, fall and timeout must resolve. Contracts: "Milestone 2 co
     `Cancelled` when every participant has left with fewer than two delivered.
 14. Each layout keeps at least two pods recoverable at every tide stage (checked numerically by the
     geometry script described under "Map and layouts").
+15. Bolts, paints, saves, invites and analytics hold "Milestone 3 contracts → Invariants for rewards
+    and saves". The server alone grants bolts and writes saves; no purchase code exists.
 
 ## Module contracts (Milestone 1 baseline)
 
@@ -616,6 +627,521 @@ one line per key, in this order:
    flooded. The crane recovers and the operator keeps the console.
 6. Stage callbacks, warnings and gate motions from an old round do nothing in the next round.
 
+## Milestone 3 contracts
+
+Written 2026-12-07 so a server agent and a client agent can build in parallel without talking.
+The shared modules are already written: `GameConfig` (bolts, paints, invite delay, `Save`,
+`Analytics`), `Theme` (paint colours), `Net` (`EquipPaint`) and `RoundTypes` (`SaveState`,
+`PlayerProgress`, `BoltEarning`, `RunGrant`, `SessionLock`, `ProfileData`, the new `CraneSnapshot`,
+`Debrief` and `Snapshot` fields, three new cues). `MapSpec`, `Signal`, `CraneMath` and `RigPose` do
+not change: the Locker is a HUD panel and every effect is drawn on the client. Until both agents
+finish, `RoundService` does not match the new `Debrief` and `Snapshot` types (those are the only
+type errors after the shared step).
+
+| Agent | Owns (may edit) | Must not edit |
+|---|---|---|
+| Server | `src/server/*` (new: `PlayerData.luau`, `Rewards.luau`, `Funnel.luau`), `tests/sim/*` | `src/shared/*`, `src/client/*` |
+| Client | `src/client/*` (may add modules; still one ScreenGui) | `src/shared/*`, `src/server/*`, `tests/*` |
+
+If either agent needs a shared change, it stops and writes the request in its report instead.
+`RoundService` may require `PlayerData` and `Rewards` for their types, so neither of them requires
+`RoundService`; `PlayerData` uses a structural `RoundAccess` type, as `CraneService` does. `Funnel` may
+require `RoundService`, because nothing requires `Funnel`.
+
+### Bolts: formula and grant key
+
+`bolts = delivered * BoltsPerPod + (if total > 0 and delivered >= total then BoltsAllPodsBonus else 0)`,
+with `delivered` (clamped to `0..total`) and `total` taken from the `RunReport`.
+
+| Pods delivered (of 3) | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| Bolts for each paid participant | 0 | 20 | 40 | 70 |
+
+- **Who is paid.** Once, at run end, every userId in `RunReport.participants` whose player is still in
+  the server and whose session is not releasing. The result does not matter: `OutOfTime` pays for the
+  pods delivered. `Cancelled` only happens when every participant has left, so in practice it pays
+  nobody. Players in `leftEarly` and late joiners (spectators) get nothing.
+- **Run key.** `runKey = sessionId .. ":" .. roundId`. `sessionId` is `game.JobId`, or a GUID made
+  once per server when `JobId` is empty (Studio). It is unique across servers and runs.
+- **Grant.** `RunGrant { runKey, roundId, bolts, pods = delivered, rescued = (result == "Rescued") }`.
+  Applying one to a profile (`PlayerData.applyGrant`): if `runKey` is already in `grantedRuns`, change
+  nothing and return false. Otherwise `bolts += g.bolts`, `lifetimeBolts += g.bolts`, `stats.runs += 1`,
+  `stats.pods += g.pods`, `stats.rescues += 1` when `rescued`, append `runKey`, drop the oldest keys
+  beyond `GrantedRunsMax`, and return true. A 0-bolt run is still a grant, because its stats change.
+- **No double grant, at three levels.** `Rewards` caches every `runKey` it has granted.
+  `PlayerData:grantRun` ignores a key already in the session's profile or pending list. The save
+  transform skips a key already in the stored `grantedRuns`. So a retried `UpdateAsync`, even one
+  whose first try committed but reported an error, never grants twice.
+- **Unlocks.** A paint is unlocked while `lifetimeBolts >= unlockAt`: Crane Yellow 0 (default),
+  Harbour Blue 40, Rust Red 120, Storm Grey 240 (`GameConfig.Paints`). Nothing is bought. `bolts` is a
+  balance with nothing to spend it on in M3.
+
+### Saved data (schema v1)
+
+One key per player, `KeyPrefix .. userId` (`player_<userId>`), in the store `GameConfig.Save.StoreName`
+(`TideliftPlayerData_v1`), or `StudioStoreName` (`TideliftPlayerData_Studio_v1`) whenever
+`RunService:IsStudio()`. The value is the JSON-safe `RoundTypes.ProfileData`:
+
+```lua
+{
+	version = 1,                        -- GameConfig.Save.SchemaVersion
+	bolts = 0,                          -- integer >= 0
+	lifetimeBolts = 0,                  -- integer >= bolts; never decreases
+	equippedPaint = "paint_crane_yellow",
+	grantedRuns = {},                   -- run keys, oldest first, at most GrantedRunsMax (20)
+	funnel = { onboardingStep = 0 },    -- highest onboarding funnel step logged, 0..5
+	stats = { runs = 0, rescues = 0, pods = 0 },
+	lock = nil,                         -- { jobId = <sessionId>, at = os.time() } while a server holds it
+	updatedAt = 0,                      -- os.time() of the last write
+}
+```
+
+**Normalize** (`PlayerData.normalize(raw)`, pure) runs on every value read from the store, inside
+each transform:
+
+1. `nil` (new player): a fresh `PlayerData.defaultProfile()`.
+2. Not a table: `nil, "Unreadable"`. The session goes `NotSaving` and never writes, so a damaged
+   record is never replaced by defaults.
+3. `version` greater than `SchemaVersion` (written by a newer server during an update): `nil, "TooNew"`.
+   This server never writes it.
+4. `version` missing counts as 0. Run `MIGRATIONS[v]` (v to v + 1) until `version == SchemaVersion`.
+   Schema 1 has one step, `MIGRATIONS[0]`: fill every missing field from the default.
+5. Coerce every field: a count that is not a finite integer of at least 0 becomes 0, and
+   `lifetimeBolts` is raised to at least `bolts`. An `equippedPaint` that is not a `GameConfig.Paints`
+   id becomes `DefaultPaint`. `grantedRuns` keeps only strings, the newest `GrantedRunsMax`.
+   `funnel.onboardingStep` is clamped to `0..#Analytics.OnboardingSteps`. A `lock` without a string
+   `jobId` and a number `at` becomes nil. Unknown extra fields are kept.
+
+**Later schemas.** Bump `SchemaVersion` and add `MIGRATIONS[old]`. Never delete or rename a field in
+the same release that stops reading it. A server never writes a record newer than its own schema.
+
+### Load, save and lock state machine
+
+`PlayerData` keeps one session per player in the server (server-only): `base` (the last copy the
+store confirmed; nil until a claim succeeds), `pending` (`RunGrant`s not yet confirmed, in grant order),
+`view` (what the player sees: `base` or the default, plus `pending`, plus this session's equip and
+onboarding step), `state` (`SaveState`), and write bookkeeping (at most one write in flight per key,
+a queued flag, when the last write started).
+
+| State | Entered when | Writes? | HUD banner |
+|---|---|---|---|
+| `Loading` | PlayerAdded | No | none; bolts panel reads `Loading bolts` |
+| `Ready` | a claim or a save succeeded | Yes | none |
+| `Retrying` | a save failed on every attempt | Yes (retries) | `Saving failed. Trying again` |
+| `NotSaving` | the load gave up; the record is unreadable or too new; the lock was lost | Never | `Progress is not saving right now` |
+| `Memory` | Studio, and the DataStore is unavailable | Never | `Studio test: progress is not saved` |
+
+**Store.** `PlayerData.new` takes the name from `PlayerData.storeName(isStudio)` and calls
+`pcall(DataStoreService.GetDataStore, DataStoreService, name)`. In Studio only, it then probes once
+with `pcall(store.GetAsync, store, "studio_probe")` on its own thread; loads wait for the probe. If
+either call fails in Studio, the whole server runs in `Memory` mode and warns exactly once:
+`[PlayerData] DataStore unavailable in Studio (turn on Studio access to API services to test saving); progress stays in memory`.
+Nothing errors. Outside Studio, a failed `GetDataStore` makes every session `NotSaving`, with one
+warning.
+
+**Load.** On PlayerAdded. Players already in the game are started with `task.defer`, so listeners
+connected later in Bootstrap's same resumption still see every `Loaded`.
+
+1. Create the session in `Loading` and `markDirty`. If this userId's previous session on this server
+   is still releasing, wait for that release to finish first.
+2. `Memory` mode: `base` = default, state `Memory`, fire `Loaded(player, "Memory")`. Done.
+3. Make up to `LoadAttempts` claims, waiting `min(RetryBaseSeconds * 2^(n - 1), RetryMaxSeconds)`
+   between them and stopping if the player has left. A claim is
+   `pcall(store.UpdateAsync, store, key, claim)`, where `claim(stored)`:
+   - normalizes. `Unreadable` or `TooNew`: return nil (no write), outcome `Unreadable` / `TooNew`.
+   - `stored.lock` is held by another `jobId` and `os.time() - lock.at < LockStaleSeconds`: return
+     nil, outcome `Locked`.
+   - Otherwise (no lock, our own lock, or a stale lock): set `lock = { jobId = sessionId, at = os.time() }`
+     and `updatedAt = os.time()`, return the record, outcome `Claimed`.
+
+   Transforms never yield and never touch the session (Roblox may run them more than once). The
+   outcome is read after `UpdateAsync` returns.
+4. `Claimed`: if the player has left, run one release save and drop the session. Otherwise
+   `base` = the result, rebuild `view` (merge `pending` grants earned while Loading, by run key, then
+   this session's equip if it is unlocked), state `Ready`, fire `Loaded(player, "Ready")`,
+   `markDirty`, and save at once if `pending` is not empty.
+5. `Unreadable` or `TooNew`: stop at once, state `NotSaving`, fire `Loaded(player, "NotSaving")`. No
+   late loads.
+6. `Locked` or a pcall error on every attempt: state `NotSaving`, fire `Loaded(player, "NotSaving")`,
+   then make up to `LateLoadAttempts` single claims, one every `LateLoadSeconds`, while the player
+   stays and the server is not closing. A late claim that succeeds goes to step 4, so the grants
+   earned while not saving are merged once, by run key.
+
+**Grant** (`grantRun`; synchronous, never yields):
+
+- No session, or the session is releasing: return nil.
+- The key is already in `view.grantedRuns` or `pending`: no change, `applied = false`.
+- `Ready` or `Retrying`: append to `pending`, apply to `view`, request a save.
+- `Loading` or `NotSaving`: append to `pending` and apply to `view` (which started from the default, so
+  the HUD shows this session's bolts). Nothing is written.
+- `Memory`: apply to `view` and `base`. `pending` stays empty.
+
+**Save.** At most one write per key at a time. A request during a write sets a queued flag, and one
+more save runs after it.
+
+- When: after a grant, at `max(now, lastWriteStart + MinSaveGapSeconds)`. Autosave: a loop every
+  `AutosaveCheckSeconds` saves each `Ready` session `AutosaveSeconds` after its last write started,
+  and each `Retrying` session `RetrySaveSeconds` after its last attempt ended. The loop skips a tick
+  while `GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync) < MinAutosaveBudget`
+  (an error reading the budget counts as enough). Release: on leave and on close. Only `Ready` and
+  `Retrying` sessions ever write.
+- `pcall(store.UpdateAsync, store, key, save)`, up to `SaveAttempts` times with the same backoff.
+  `save(stored)` works on `stored`, never on the session:
+  1. Normalize. `Unreadable` or `TooNew`: return nil, outcome `TooNew`.
+  2. `stored.lock` is present with another `jobId` (fresh or stale): return nil, outcome `LockLost`.
+     Another server owns the profile now.
+  3. Apply the first `GrantedRunsMax` grants of the `pending` copy taken when this save started. Each
+     is skipped if its key is already stored.
+  4. `funnel.onboardingStep = max(stored, view)`. Set `equippedPaint = view.equippedPaint` if this
+     session equipped a paint and the new `lifetimeBolts` unlocks it.
+  5. `lock = nil` for a release, else `{ jobId = sessionId, at = os.time() }`. Set `updatedAt = os.time()`
+     and `version = SchemaVersion`, and return the record.
+- Success: `base` = the result. Drop from `pending` every grant whose key is in `result.grantedRuns`.
+  Rebuild `view` from `base`, the remaining `pending` and this session's edits. State `Ready`,
+  `markDirty`.
+- Every attempt failed: state `Retrying`, `pending` kept. Outcome `TooNew` or `LockLost`: state
+  `NotSaving`, and no more writes for the rest of the session.
+
+**Release** (PlayerRemoving, and from close; one per session, and a second request waits for the
+first):
+
+- `Loading`: stop the load loop. A claim that lands after the leave runs one release save to clear the
+  lock.
+- `Ready` or `Retrying`: wait for any write in flight, run one release save (`SaveAttempts`), then drop
+  the session. If the release fails, the lock goes stale after `LockStaleSeconds`, and the next
+  server's late loads take it.
+- `NotSaving` or `Memory`: drop the session without writing.
+
+**Close** (`game:BindToClose`, bound once in `PlayerData.new` unless `deps.bindToClose == false`):
+
+1. Set `closing`. No new loads or late loads start, and the autosave loop exits.
+2. Start a release for every `Ready` or `Retrying` session in parallel (`task.spawn`). Sessions
+   already releasing are waited for, not restarted.
+3. Wait (polling with `task.wait`) until every release finishes or `CloseBudgetSeconds` pass
+   (`StudioCloseBudgetSeconds` in Studio). In `Memory` mode, return at once. Never error.
+
+**Never:** `SetAsync` or `RemoveAsync` on player data, a `GetAsync` followed by a write, a DataStore
+call on the round loop's thread or in a frame callback, or any write from a session that did not load.
+
+### Server API (new and changed)
+
+```lua
+-- PlayerData.luau (new). The only module that touches DataStoreService. Owns sessions, the session lock,
+-- autosave, BindToClose and the EquipPaint remote.
+export type GrantResult = {
+	applied: boolean,                  -- false: this runKey was already granted; nothing changed
+	bolts: number,                     -- view.bolts after the grant
+	lifetimeBolts: number,
+	unlocked: { string },              -- paint ids this grant unlocked, in unlock order
+	saveState: RoundTypes.SaveState,
+}
+PlayerData.new(deps: {
+	broadcaster: BroadcasterLike,      -- markDirty, cueTo
+	round: RoundAccess,                -- getPhase, for EquipPaint
+	remotes: Net.Remotes?,             -- nil: EquipPaint is not wired (tests)
+	dataStoreService: any?,            -- default game:GetService("DataStoreService")
+	isStudio: boolean?,                -- default RunService:IsStudio()
+	bindToClose: boolean?,             -- default true
+}): PlayerData
+PlayerData.storeName(isStudio: boolean): string                       -- pure
+PlayerData.keyFor(userId: number): string                             -- pure: "player_<userId>"
+PlayerData.defaultProfile(): RoundTypes.ProfileData                   -- pure; a fresh table each call
+PlayerData.normalize(raw: unknown): (RoundTypes.ProfileData?, string?) -- pure; nil plus "Unreadable" or "TooNew"
+PlayerData.applyGrant(data: RoundTypes.ProfileData, grant: RoundTypes.RunGrant): boolean  -- mutates data; false if the key is present
+PlayerData.unlockedPaints(lifetimeBolts: number): { string }          -- pure, GameConfig.Paints order
+PlayerData.isUnlocked(paintId: string, lifetimeBolts: number): boolean -- pure
+playerData:getSessionId(): string
+playerData:getState(player: Player): RoundTypes.SaveState?            -- nil: no session
+playerData:getEquippedPaint(player: Player): string                   -- DefaultPaint with no session or if not unlocked
+playerData:grantRun(player: Player, grant: RoundTypes.RunGrant): GrantResult?  -- never yields; nil: no session or releasing
+playerData:advanceOnboarding(player: Player, step: number): boolean
+  -- true (and records the step in view) only when the profile is loaded (Ready, Retrying or Memory) and
+  -- view.funnel.onboardingStep == step - 1. Never yields.
+playerData:getProgressSnapshot(): { RoundTypes.PlayerProgress }        -- sorted by userId
+playerData.Loaded: Signal<(Player, RoundTypes.SaveState)>              -- when a session leaves Loading, and on a late load
+playerData:destroy()                                                  -- tests only: stops loops, disconnects; does not save
+-- PlayerData calls broadcaster:markDirty() on every progress change: session created or dropped, state
+-- change, grant, equip, and a save that changes the view.
+
+-- Rewards.luau (new). Turns a RunReport into grants. No DataStore calls.
+Rewards.new(deps: { playerData: PlayerData, broadcaster: BroadcasterLike }): Rewards
+Rewards.boltsFor(delivered: number, total: number): number            -- pure; the formula above
+Rewards.runKey(sessionId: string, roundId: number): string            -- pure: sessionId .. ":" .. roundId
+rewards:grantRun(report: RoundTypes.RunReport): { RoundTypes.BoltEarning }
+  -- Synchronous, never yields; RoundService.finish calls it. A repeat call for the same runKey returns the
+  -- cached list and changes nothing. For each paid participant, in report.participants order:
+  -- playerData:grantRun -> a BoltEarning { userId, name = DisplayName, bolts, total = result.bolts,
+  -- saveState = result.saveState }; when applied: cueTo BoltsEarned (bolts > 0 only), then one cueTo
+  -- Unlocked per id in result.unlocked.
+rewards:getEarnings(runKey: string): { RoundTypes.BoltEarning }?
+
+-- Funnel.luau (new). The only module that calls AnalyticsService. Every call is pcall'd; a failure is
+-- warned once per step name and never stops anything.
+Funnel.new(deps: { round: RoundService, crane: CraneService, pods: PodService, playerData: PlayerData }): Funnel
+  -- playerData.Loaded -> step 1; round.RunStarted -> step 2 for each participant; crane.Hooked -> step 3
+  -- and pods.Delivered -> step 4 for every participant in the server (round:getAccess().isParticipant);
+  -- round.RunFinished -> step 5 for report.participants still in the server. Per-run steps alongside.
+funnel:destroy()
+
+-- RoundService.luau (changed)
+round.RunStarted: Signal<(number, { number })>   -- (roundId, participant userIds), fired at the end of startRun
+round:attach(services: { crane, pods, pings, tide, gates, playerData: PlayerData, rewards: Rewards })
+round:finish(result)
+  -- Builds the RunReport first. Then earnings = pcall(rewards.grantRun, rewards, report) ({} plus one warning
+  -- on error). Then the Debrief with endedAt = now and earnings. Then markDirty and RunFinished:Fire(report).
+  -- Nothing in finish yields.
+round:buildSnapshot()
+  -- Adds progress = playerData:getProgressSnapshot(), and crane.operatorPaint =
+  -- playerData:getEquippedPaint(operator) while crane:getOperator() returns a player (else nil).
+
+-- CraneService, Broadcaster, PodService, PingService, TideService, GateService, SafetyService and
+-- MapBuilder keep their Milestone 2 APIs. Funnel reads the existing crane.Hooked and pods.Delivered signals.
+
+-- Bootstrap.server.luau order: remotes; map; broadcaster; round; access = round:getAccess();
+--   playerData = PlayerData.new{ broadcaster, round = access, remotes };
+--   rewards = Rewards.new{ playerData, broadcaster };
+--   tide; pods; crane; gates; pings; safety;
+--   round:attach{ crane, pods, pings, tide, gates, playerData, rewards };
+--   funnel = Funnel.new{ round, crane, pods, playerData };
+--   broadcaster:setBuilder(...); broadcaster:markDirty()
+```
+
+### EquipPaint (remote)
+
+The client sends `EquipPaint(paintId)`. `PlayerData` checks, in this order, and stops at the first
+failure:
+
+1. **Rate.** One accepted request per player per `EquipCooldown` (0.5 s). Earlier ones are dropped
+   silently.
+2. **Type.** `paintId` is a string of at most `MaxPaintIdLength` characters. Otherwise dropped silently.
+3. **Known.** `paintId` is a `GameConfig.Paints` id. Otherwise dropped silently.
+4. **Session.** The player has a session that is not `Loading`. Otherwise Denied
+   `Your progress is still loading`.
+5. **Phase.** The phase is `Dock` or `Debrief`. Otherwise Denied `Change paint at the dock`.
+6. **Unlocked.** `view.lifetimeBolts >= unlockAt`. Otherwise Denied `Locked: <unlockAt> lifetime bolts`.
+7. **Already equipped.** Nothing happens: no cue, no write.
+8. **Apply.** `view.equippedPaint = paintId`; remember that this session equipped a paint;
+   `markDirty`; cueTo `PaintEquipped { paintId, label }`. The next autosave, release or close saves
+   it; equipping never starts a write on its own.
+
+Equipping also works in `NotSaving` and `Memory`, for this session only. No other new remote exists:
+invites are client-only, and the Locker opens locally.
+
+### Snapshot fields (Milestone 3)
+
+| Field | Meaning |
+|---|---|
+| `progress` | One `PlayerProgress` per player with a session, sorted by userId: `userId`, `saveState`, `bolts`, `lifetimeBolts`, `unsavedBolts` (the sum of `pending`), `equippedPaint`, `unlockedPaints`, `nextPaintId?`, `nextUnlockAt?`. While `Loading` or `NotSaving` without a loaded base, the view starts from the default, so `bolts` and `lifetimeBolts` count this session only. |
+| `crane.operatorPaint` | The operator's equipped paint id; nil when nobody operates |
+| `debrief.endedAt` | Server time the run finished |
+| `debrief.earnings` | One `BoltEarning` per paid participant, sorted by userId: `userId`, `name`, `bolts`, `total`, `saveState`; empty when nobody was paid |
+
+### Cue payloads (Milestone 3 additions)
+
+| Cue | Sent to | Payload |
+|---|---|---|
+| `BoltsEarned` | the paid player | `{ roundId, bolts, total }`; only when `bolts > 0` and the grant applied |
+| `Unlocked` | that player | `{ paintId, label }`; one per paint the grant unlocked, in unlock order, right after `BoltsEarned` |
+| `PaintEquipped` | that player | `{ paintId, label }` |
+| `Denied` | one player | adds `Your progress is still loading`, `Change paint at the dock`, `Locked: <n> lifetime bolts` |
+
+### Funnel events (AnalyticsService)
+
+Onboarding funnel: `AnalyticsService:LogOnboardingFunnelStepEvent(player, step, stepName)`, once per
+player ever (names in `GameConfig.Analytics.OnboardingSteps`):
+
+| Step | stepName | Logged when |
+|---|---|---|
+| 1 | `Joined` | the profile loads (`Loaded` with `Ready` or `Memory`; a late load counts) |
+| 2 | `RunStarted` | a run starts with the player as a participant |
+| 3 | `FirstHook` | a pod latches during a run the player is in (whoever operates) |
+| 4 | `FirstDelivery` | a pod is delivered during such a run |
+| 5 | `FirstDebrief` | a run finishes with the player still a participant |
+
+- Funnel calls `playerData:advanceOnboarding(player, step)` and logs only when it returns true. So
+  each step logs once ever and in order: a step whose previous step has not been logged is skipped,
+  and is logged the next time it happens in order. The step is saved in `funnel.onboardingStep` with
+  the next write; a server crash before that write can repeat one step once.
+- A profile that is `Loading` or `NotSaving` logs nothing, because its flags are unknown.
+
+Per-run funnel (optional in M3; if built, exactly this):
+`AnalyticsService:LogFunnelStepEvent(player, "RunFlow", runKey, step, stepName)` with steps 1
+`Start`, 2 `Latch`, 3 `Delivery`, 4 `Debrief` (`GameConfig.Analytics.RunSteps`). The triggers are the
+same as onboarding steps 2–5, for participants, at most once per player per run and in order, and
+they log whatever the save state. Studio calls do not reach the Creator Dashboard.
+
+### Client expectations (Milestone 3)
+
+```lua
+-- ClientState.luau
+-- KNOWN_CUES adds BoltsEarned, Unlocked, PaintEquipped. looksLikeSnapshot also requires progress (table).
+state:myProgress(): RoundTypes.PlayerProgress?   -- the progress entry with LocalPlayer.UserId
+-- state:request("EquipPaint", paintId) goes through the usual per-remote client cooldown.
+
+-- InputController.luau: new action perform("Invite") (the SocialService flow below) and
+-- input:equipPaint(paintId: string) for the Locker rows. No new key bindings.
+```
+
+**HUD** (exact strings; no emoji; the middle dot is U+00B7). The progress cluster sits top left, below
+the Roblox top bar inset, and shows only in Dock and Debrief (it is hidden while Running):
+
+| Element | Text or rule |
+|---|---|
+| Bolts panel | `<bolts> bolts`; `Loading bolts` while `Loading` or while the snapshot has no entry for this player yet |
+| Locker button | `Locker`; opens and closes the Locker panel |
+| Invite button | `Invite friends`; rules below |
+| Save banner | `Retrying`: `Saving failed. Trying again`. `NotSaving`: `Progress is not saving right now`. `Memory`: `Studio test: progress is not saved`. None while `Loading` or `Ready`. |
+
+Locker panel: centred, in the debrief's slot. The debrief hides while the Locker is open. It closes on
+its **Close** button, on the Locker button, and by itself when the phase becomes Running.
+
+| Element | Text |
+|---|---|
+| Title | `Crane paint` |
+| Note | `Shows on the crane while you operate` |
+| Row, equipped | swatch, `<label>`, `Equipped` |
+| Row, unlocked | swatch, `<label>`, button `Equip` (calls `input:equipPaint(id)`) |
+| Row, locked | swatch, `<label>`, `Locked · <unlockAt> lifetime bolts` (no button) |
+| Footer | `Next: <label> at <unlockAt> lifetime bolts (<lifetimeBolts> of <unlockAt>)`, or `All paints unlocked` |
+
+- Every row states Equipped, Equip or Locked in text; the swatch is extra. A plain progress bar (one
+  flat fill) under the footer is allowed.
+- Buttons are at least 44 px tall, Selectable for gamepad UI navigation, and clear of the thumbstick,
+  the jump button, the objective pill and the debrief.
+
+Debrief earnings line, between the stats and the credits, from the local player's `debrief.earnings`
+entry:
+
+- `+<bolts> bolts · Total <total>` when `bolts > 0`;
+- `No bolts this run · Total <total>` when `bolts == 0`;
+- `+<bolts> bolts · <total> this session, not saved` when its `saveState` is `Loading` or `NotSaving`;
+- no line when the local player has no entry (a spectator).
+
+Count-up: when the debrief first shows with an entry, `<bolts>` counts from 0 and `<total>` from
+`total - bolts` up to their values over 0.8 s (Quad Out on the number, text only: no flashing, no
+scale pop). A debrief that is already more than 1 s old when it arrives (`serverNow - debrief.endedAt > 1`:
+late join, respawn) shows the final values at once.
+
+Invite friends:
+
+- Visible only in Dock, or in Debrief when the result is `Rescued` or
+  `serverNow >= debrief.endedAt + InviteDelayAfterFailSeconds`. Never during Running. Never opens a
+  prompt by itself.
+- Eligibility: once, after the first snapshot,
+  `pcall(SocialService.CanSendGameInviteAsync, SocialService, LocalPlayer)`. A call that succeeds and
+  returns false hides the button for the session. An error keeps the button (Studio), and the press
+  decides.
+- Press: ignored while a check is in flight. `pcall` `CanSendGameInviteAsync` again: true →
+  `pcall(SocialService.PromptGameInvite, SocialService, LocalPlayer)`; false or any error → toast
+  `Invites are not available here`.
+- No reward, no server remote, no counter, no reminder (MONETIZATION hard no).
+
+Toasts (new):
+
+| Cue | Toast |
+|---|---|
+| `Unlocked` | `Unlocked: <label> paint` |
+| `PaintEquipped` | `Crane paint: <label>` |
+| `BoltsEarned` | none (the debrief line shows it) |
+
+**CraneView:**
+
+- Paint: the local Bridge and Trolley copies take `Theme[paint.themeKey]` for `crane.operatorPaint`
+  (`CraneYellow` when it is nil or unknown). The hook and the static gantry frame stay `CraneYellow`.
+  A change is one 0.25 s Quad Out colour tween.
+- Delivery burst: on `Seated`, one `ParticleEmitter:Emit` burst at the drop target socket plus
+  (0, `PodHeight`, 0). Built-in texture `rbxasset://textures/particles/sparkles_main.dds`, colours
+  `Theme.PodShell` and `Theme.SignalGood`, `LightEmission` 0, about 24 particles living 0.5–0.9 s.
+  At most one burst per target per second. The existing pad flash stays: it is the cue without sound.
+- Latch clunk: the `Latch` sound gets heavier (`rbxasset://sounds/clickfast.wav` at PlaybackSpeed
+  about 0.6). The existing light pulse stays.
+- Motor hum: one looped positional sound on the local trolley. It plays while the plan segment at the
+  current server time is Raise, Travel, Lower or Recover, and fades out over 0.2 s otherwise.
+  Candidate: `rbxasset://sounds/action_falling.mp3` at PlaybackSpeed about 0.4, volume about 0.25.
+  Check it by ear in Studio. If no built-in sound reads as a motor, leave the hum out and say so in
+  `docs/playtest.md`.
+
+**WorldView:**
+
+- Water entry splash: when any character's feet (the M2 `feetY` formula) go from above to below
+  `state:waterY()`, emit a splash there (built-in `rbxasset://textures/particles/smoke_main.dds`, tinted
+  `Theme.Text` and `Theme.Water`, about 16 particles over 0.5 s) and play a positional
+  `rbxasset://sounds/impact_water.mp3` at low volume. At most one splash per character per 1.5 s; skip
+  characters more than 200 studs from the camera.
+
+Every effect: no screen shake, no flashing, no Neon, built-in `rbxasset://` sounds and textures only,
+and a visual that reads with the sound off. The texture paths are built-in Studio content; if one
+does not load, use another built-in particle texture and record it in `docs/playtest.md`.
+
+### Invariants for rewards and saves (test targets)
+
+1. Bolts change only through `Rewards.grantRun`, from a `RunReport`, on the server. No remote carries
+   a bolt count, an unlock or a save request.
+2. One grant per run key per player, end to end: the Rewards cache, the session check, and the stored
+   `grantedRuns` check in the save transform. A retried save, even one whose first try committed,
+   never grants twice.
+3. A profile that did not load (`Loading`, or `NotSaving` after a failed or refused load) is never
+   written. A session that meets a foreign lock or a newer schema stops writing.
+4. A save failure never blocks the round loop. Every DataStore call is `pcall`'d on its own thread;
+   `grantRun` and `advanceOnboarding` never yield; RoundService wraps `rewards:grantRun` in `pcall`.
+5. Player data is written only with `UpdateAsync`, and transforms never yield. The only `GetAsync` is
+   the Studio probe key.
+6. `lifetimeBolts` never decreases and `bolts >= 0`. `equippedPaint` is always unlocked (otherwise it
+   reads as the default). `grantedRuns` holds at most `GrantedRunsMax` keys, and one write applies at
+   most `GrantedRunsMax` grants.
+7. The Studio store is used whenever `RunService:IsStudio()`. Studio without API access runs in
+   `Memory` mode with exactly one warning and no errors.
+8. Onboarding steps log once per player ever, in order, and only from loaded profiles.
+9. Paint changes only in Dock and Debrief. The crane shows the operator's paint, and nobody else's.
+10. No purchase code: no `MarketplaceService`, no `ProductCatalog`, no purchase prompt, no reward for
+    inviting, no bolts for Robux.
+11. The Invite button is never visible during Running, or in the first `InviteDelayAfterFailSeconds`
+    of a failed run's debrief.
+
+### Simulation tests (`tests/sim`, server agent)
+
+Mocks to add to `mocks.luau` (globals the tests drive):
+
+- `DataStoreService`. `GetDataStore(name)` records the name, and throws while `DATASTORE_DISABLED` is
+  true (Studio without API access; the error text contains "Studio access to APIs is not allowed").
+  A store keeps deep-copied values in `DATASTORES[name][key]`. `UpdateAsync(key, fn)` waits
+  `DS_LATENCY` (0.1 s) with `task.wait`, runs `fn` in a coroutine and errors if it yields, then writes
+  unless `fn` returned nil. Failure injection is a queue, `DS_FAIL`: `"before"` throws without writing;
+  `"after"` writes, then throws (a lost reply). `GetAsync` and `SetAsync` record into `DS_CALLS`.
+  `GetRequestBudgetForRequestType` returns `DS_BUDGET` (default 100).
+- `AnalyticsService`. `LogOnboardingFunnelStepEvent` and `LogFunnelStepEvent` append their arguments
+  (with `userId`) to `ANALYTICS`, and throw while `ANALYTICS_FAIL` is true.
+- `RunService:IsStudio()` returns `IS_STUDIO` (set before Bootstrap loads). `game.JobId` is `"sim-job"`.
+  `game:BindToClose(fn)` appends to `CLOSE_HANDLERS`. `HttpService:GenerateGUID()`,
+  `Players:GetPlayerByUserId`. `addPlayer(name, position, userId?)` can reuse a userId for a rejoin.
+
+Scenarios, each a named check:
+
+- Per-pod payout: 1 delivered pays 20, 3 delivered pay 70; `debrief.earnings`, `BoltsEarned`, and the
+  stored record after the save.
+- A failed run keeps bolts: `OutOfTime` with 1 delivered pays 20. A 0-delivery run pays 0 and still
+  counts `stats.runs`.
+- Idempotent grant on a retried save: an `"after"` failure gives one grant and one stored key.
+- A failed load never writes: every claim `"before"` → `NotSaving`, the stored value is unchanged,
+  `unsavedBolts` shows the earnings, and a later late load merges that grant exactly once.
+- Locks: a fresh foreign lock → `NotSaving` and no write; a stale one is taken; a foreign lock met at
+  save → `NotSaving`; a too-new version is never written.
+- Studio store name (`PlayerData.storeName` and the name the mock saw with `IS_STUDIO`); Studio
+  memory mode (`DATASTORE_DISABLED`: one warning, `Memory`, grants and equip work, no error).
+- Unlock thresholds at 39, 40, 120 and 240 lifetime bolts, with one `Unlocked` cue per crossing.
+- EquipPaint validation: unowned, wrong phase, still loading, spam inside the cooldown, a non-string,
+  a too-long string, an unknown id.
+- Paint in the snapshot for the operator only: equip in Dock, claim in a run → `crane.operatorPaint`;
+  release → nil.
+- Funnel steps log once and in order across two runs; none for a `NotSaving` profile;
+  `ANALYTICS_FAIL` breaks nothing.
+- Rejoin keeps bolts (the release clears the lock). BindToClose writes every loaded profile with the
+  lock cleared, waits for a write in flight, and finishes within the budget.
+- Every DataStore call failing never stops runs from finishing and returning to Dock. `SetAsync` is
+  never called.
+
+Studio and device checks for Milestone 3 are sections 10–13 of `docs/playtest.md`.
+
 ## Controls
 
 | Action | Keyboard | Gamepad | Touch |
@@ -629,3 +1155,5 @@ one line per key, in this order:
 | Ping | Prompt at spotter post | Prompt | Prompt tap |
 | Open / close the warehouse gate | Prompt (E) in the doorway | Prompt | Prompt tap |
 | Finish the run (two pods saved) | Hold E at the ferry lever (1 s) | Hold the prompt button | Hold the prompt |
+| Locker: pick a crane paint (Dock, Debrief) | HUD **Locker**, then **Equip** | UI navigation | Tap |
+| Invite friends (Dock, Debrief) | HUD **Invite friends** | UI navigation | Tap |
