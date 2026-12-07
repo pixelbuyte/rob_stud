@@ -10,10 +10,13 @@ local Net = require(Shared:WaitForChild("Net"))
 
 local Broadcaster = require(script.Parent.Broadcaster)
 local CraneService = require(script.Parent.CraneService)
+local Funnel = require(script.Parent.Funnel)
 local GateService = require(script.Parent.GateService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PingService = require(script.Parent.PingService)
+local PlayerData = require(script.Parent.PlayerData)
 local PodService = require(script.Parent.PodService)
+local Rewards = require(script.Parent.Rewards)
 local RoundService = require(script.Parent.RoundService)
 local SafetyService = require(script.Parent.SafetyService)
 local TideService = require(script.Parent.TideService)
@@ -24,6 +27,10 @@ local broadcaster = Broadcaster.new(remotes)
 
 local round = RoundService.new({ remotes = remotes, broadcaster = broadcaster, map = map })
 local access = round:getAccess()
+
+-- Milestone 3: saves (session lock, autosave, BindToClose), EquipPaint, then bolts at run end.
+local playerData = PlayerData.new({ broadcaster = broadcaster, round = access, remotes = remotes })
+local rewards = Rewards.new({ playerData = playerData, broadcaster = broadcaster })
 
 local tide = TideService.new()
 local pods = PodService.new({ map = map, broadcaster = broadcaster })
@@ -39,7 +46,16 @@ local pings = PingService.new({ map = map, broadcaster = broadcaster, round = ac
 local _safety = SafetyService.new({ map = map, tide = tide }) -- runs its own water loop for the server's lifetime
 
 -- attach() also enters the Dock: first layout, pods, crane, posts, gates and tide.
-round:attach({ crane = crane, pods = pods, pings = pings, tide = tide, gates = gates })
+round:attach({
+	crane = crane,
+	pods = pods,
+	pings = pings,
+	tide = tide,
+	gates = gates,
+	playerData = playerData,
+	rewards = rewards,
+})
+local _funnel = Funnel.new({ round = round, crane = crane, pods = pods, playerData = playerData }) -- lives as long as the server
 broadcaster:setBuilder(function()
 	return round:buildSnapshot()
 end)

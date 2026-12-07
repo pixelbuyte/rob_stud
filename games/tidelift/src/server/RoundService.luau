@@ -1,6 +1,6 @@
 --!strict
 -- RoundService: server authority for the run: phase, round ID, layout, deadline, participants, credits,
--- ferry lever, debrief and RunReport. Owns Dock -> Running -> Debrief -> Dock and builds every Snapshot.
+-- ferry lever, debrief (with bolt earnings) and RunReport. Owns Dock -> Running -> Debrief -> Dock and the Snapshot.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,7 +18,9 @@ local CraneService = require(script.Parent.CraneService)
 local GateService = require(script.Parent.GateService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PingService = require(script.Parent.PingService)
+local PlayerData = require(script.Parent.PlayerData)
 local PodService = require(script.Parent.PodService)
+local Rewards = require(script.Parent.Rewards)
 local TideService = require(script.Parent.TideService)
 
 type Caster = Broadcaster.Broadcaster
@@ -26,7 +28,9 @@ type Crane = CraneService.CraneService
 type Gates = GateService.GateService
 type MapHandles = MapBuilder.MapHandles
 type Pings = PingService.PingService
+type PlayerDataService = PlayerData.PlayerData
 type Pods = PodService.PodService
+type RewardsService = Rewards.Rewards
 type Tide = TideService.TideService
 type CreditKey = RoundTypes.CreditKey
 type RoundResult = RoundTypes.DebriefResult
@@ -44,6 +48,8 @@ type Services = {
 	pings: Pings,
 	tide: Tide,
 	gates: Gates,
+	playerData: PlayerDataService, -- Milestone 3: progress in the snapshot, the operator's paint
+	rewards: RewardsService, -- Milestone 3: bolts at run end
 }
 
 type RoundDeps = {
@@ -59,7 +65,8 @@ type CreditEntry = {
 }
 
 type RoundFields = {
-	RunFinished: Signal.Signal<RoundTypes.RunReport>, -- for Milestone 3 rewards; nothing listens in M2
+	RunStarted: Signal.Signal<number, { number }>, -- (roundId, participant userIds) at the end of startRun
+	RunFinished: Signal.Signal<RoundTypes.RunReport>, -- after the debrief (with earnings) is built
 	_remotes: Net.Remotes,
 	_broadcaster: Caster,
 	_map: MapHandles,
@@ -417,6 +424,7 @@ function RoundService.startRun(self: RoundService, requester: Player)
 	self:_setPhase("Running")
 	self._broadcaster:cue("RoundStart", { roundId = roundId, layoutId = layout.id })
 	self._broadcaster:markDirty()
+	self.RunStarted:Fire(roundId, sortedIds(self._participants))
 
 	if GameConfig.RoundSeconds > GameConfig.TimeWarningSeconds then
 		self:_schedule(GameConfig.RoundSeconds - GameConfig.TimeWarningSeconds, function()
@@ -441,7 +449,8 @@ function RoundService.startRun(self: RoundService, requester: Player)
 end
 
 -- Running -> Debrief. Releases the crane (an undelivered hooked pod goes back to its own socket before
--- the debrief snapshot), stops the tide, turns the lever off, freezes the debrief and the RunReport.
+-- the debrief snapshot), stops the tide, turns the lever off, freezes the RunReport, grants bolts through
+-- Rewards (in pcall: a reward error never blocks the run) and freezes the debrief. Nothing in here yields.
 function RoundService.finish(self: RoundService, result: RoundResult)
 	local services = self._services
 	if not services or self._phase ~= "Running" then
@@ -459,15 +468,6 @@ function RoundService.finish(self: RoundService, result: RoundResult)
 	local delivered = pods:deliveredCount()
 	local total = pods:total()
 	local layoutId = self._layout.id
-	self._debrief = {
-		result = result,
-		delivered = delivered,
-		total = total,
-		needed = GameConfig.PodsToWin,
-		layoutId = layoutId,
-		durationSeconds = math.max(0, now - startedAt),
-		credits = self:_creditLines(),
-	}
 	local report: RoundTypes.RunReport = {
 		roundId = self._roundId,
 		layoutId = layoutId,
@@ -482,6 +482,25 @@ function RoundService.finish(self: RoundService, result: RoundResult)
 		endedAt = now,
 	}
 	self._lastReport = report
+
+	local earnings: { RoundTypes.BoltEarning } = {}
+	local okGrant, granted = pcall(services.rewards.grantRun, services.rewards, report)
+	if okGrant then
+		earnings = granted
+	else
+		warn("[RoundService] bolt grant failed: " .. tostring(granted))
+	end
+	self._debrief = {
+		result = result,
+		delivered = delivered,
+		total = total,
+		needed = GameConfig.PodsToWin,
+		layoutId = layoutId,
+		durationSeconds = math.max(0, now - startedAt),
+		credits = self:_creditLines(),
+		endedAt = now,
+		earnings = earnings,
+	}
 	self._deadline = nil
 	self._debriefEndsAt = now + GameConfig.DebriefSeconds
 
@@ -773,6 +792,9 @@ function RoundService.buildSnapshot(self: RoundService): RoundTypes.Snapshot
 	local now = Workspace:GetServerTimeNow()
 	local pods = services.pods:getSnapshot()
 	local rescue = self:_rescue(services)
+	local crane = services.crane:getSnapshot()
+	local operator = services.crane:getOperator()
+	crane.operatorPaint = if operator then services.playerData:getEquippedPaint(operator) else nil
 	return {
 		serverTime = now,
 		roundId = self._roundId,
@@ -787,10 +809,11 @@ function RoundService.buildSnapshot(self: RoundService): RoundTypes.Snapshot
 		rescue = rescue,
 		tide = services.tide:getSnapshot(now),
 		gates = services.gates:getSnapshot(now),
-		crane = services.crane:getSnapshot(),
+		crane = crane,
 		pods = pods,
 		pings = services.pings:getSnapshot(),
 		debrief = self._debrief,
+		progress = services.playerData:getProgressSnapshot(),
 	}
 end
 
@@ -805,12 +828,14 @@ function RoundService.destroy(self: RoundService)
 		connection:Disconnect()
 	end
 	table.clear(self._signalConnections)
+	self.RunStarted:DisconnectAll()
 	self.RunFinished:DisconnectAll()
 end
 
 function RoundService.new(deps: RoundDeps): RoundService
 	local self = setmetatable(
 		{
+			RunStarted = Signal.new(),
 			RunFinished = Signal.new(),
 			_remotes = deps.remotes,
 			_broadcaster = deps.broadcaster,

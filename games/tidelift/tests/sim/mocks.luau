@@ -387,15 +387,188 @@ rawget(Workspace, "_props").Raycast = function(_, origin, dir)
 	return nil
 end
 
-local services = { Workspace = Workspace, ReplicatedStorage = ReplicatedStorage, Lighting = Lighting, Players = Players }
-game = { GetService = function(_, name) return services[name] or error("no service " .. name) end }
+rawget(Players, "_props").GetPlayerByUserId = function(_, userId)
+	for _, c in rawget(Players, "_children") do
+		if c.ClassName == "Player" and c.UserId == userId then return c end
+	end
+	return nil
+end
+
+-- RunService / HttpService (Milestone 3) ------------------------------------------------------------------
+IS_STUDIO = false -- RunService:IsStudio(); set before a PlayerData is created
+local RunService = { IsStudio = function() return IS_STUDIO end }
+local guidCount = 0
+local HttpService = {
+	GenerateGUID = function()
+		guidCount += 1
+		return string.format("guid-%d", guidCount)
+	end,
+}
+
+-- DataStoreService (Milestone 3) ------------------------------------------------------------------------
+-- Values are deep-copied in and out. UpdateAsync waits DS_LATENCY, runs the transform in a coroutine (an error
+-- if it yields), and writes unless it returned nil. DS_FAIL is a queue of injected failures: "before" throws
+-- without writing; "after" writes, then throws (a lost reply). A table entry { key = k, mode = m } only matches
+-- key k. DS_FAIL_ALL makes every call throw.
+DATASTORE_DISABLED = false -- GetDataStore throws (Studio without API access)
+DATASTORES = {} -- store name -> key -> value
+DS_LATENCY = 0.1
+DS_FAIL = {}
+DS_FAIL_ALL = false
+DS_GET_FAIL = false -- GetAsync throws (the Studio probe fails)
+DS_CALLS = {} -- { op, store, key, wrote }
+DS_BUDGET = 100
+DS_STORE_NAMES = {} -- every name GetDataStore was asked for
+
+-- Deep copy that rejects anything a DataStore cannot hold (functions, metatables, non-finite numbers).
+local function dsCopy(value, path)
+	path = path or "value"
+	local t = type(value)
+	if t == "nil" or t == "boolean" or t == "string" then
+		return value
+	elseif t == "number" then
+		if value ~= value or value == math.huge or value == -math.huge then
+			error("DataStore cannot store " .. path .. " = " .. tostring(value))
+		end
+		return value
+	elseif t == "table" then
+		if getmetatable(value) ~= nil then
+			error("DataStore cannot store a table with a metatable at " .. path)
+		end
+		local out = {}
+		for k, v in value do
+			if type(k) ~= "string" and type(k) ~= "number" then
+				error("DataStore cannot store key type " .. type(k) .. " at " .. path)
+			end
+			out[k] = dsCopy(v, path .. "." .. tostring(k))
+		end
+		return out
+	end
+	error("DataStore cannot store " .. t .. " at " .. path)
+end
+DS_COPY = dsCopy
+
+local function takeFailure(key)
+	for i, f in DS_FAIL do
+		if type(f) == "string" then
+			table.remove(DS_FAIL, i)
+			return f
+		elseif f.key == key then
+			table.remove(DS_FAIL, i)
+			return f.mode
+		end
+	end
+	return nil
+end
+
+local storeCache = {}
+local function makeStore(name)
+	if storeCache[name] then return storeCache[name] end
+	DATASTORES[name] = DATASTORES[name] or {}
+	local store = {}
+	function store:UpdateAsync(key, fn)
+		local call = { op = "UpdateAsync", store = name, key = key, wrote = false }
+		table.insert(DS_CALLS, call)
+		local failure = takeFailure(key) -- decided when the call starts, so a call already in flight never takes it
+		task.wait(DS_LATENCY)
+		if DS_FAIL_ALL then error("mock DataStore outage") end
+		if failure == "before" then error("mock DataStore failure before write") end
+		local data = DATASTORES[name]
+		local co = coroutine.create(fn)
+		local ok, result = coroutine.resume(co, dsCopy(data[key]), nil)
+		if not ok then error("UpdateAsync transform errored: " .. tostring(result)) end
+		if coroutine.status(co) ~= "dead" then error("UpdateAsync transform yielded") end
+		if result ~= nil then
+			data[key] = dsCopy(result)
+			call.wrote = true
+		end
+		if failure == "after" then error("mock DataStore lost reply after write") end
+		if result == nil then return nil end
+		return dsCopy(data[key]), {}
+	end
+	function store:GetAsync(key)
+		table.insert(DS_CALLS, { op = "GetAsync", store = name, key = key, wrote = false })
+		task.wait(DS_LATENCY)
+		if DS_GET_FAIL or DS_FAIL_ALL then error("mock GetAsync failure") end
+		return dsCopy(DATASTORES[name][key])
+	end
+	function store:SetAsync(key, value)
+		table.insert(DS_CALLS, { op = "SetAsync", store = name, key = key, wrote = true })
+		task.wait(DS_LATENCY)
+		DATASTORES[name][key] = dsCopy(value)
+	end
+	function store:RemoveAsync(key)
+		table.insert(DS_CALLS, { op = "RemoveAsync", store = name, key = key, wrote = true })
+		task.wait(DS_LATENCY)
+		DATASTORES[name][key] = nil
+	end
+	storeCache[name] = store
+	return store
+end
+
+local DataStoreService = {
+	GetDataStore = function(_, name)
+		table.insert(DS_STORE_NAMES, name)
+		if DATASTORE_DISABLED then
+			error("You must publish this place to the web to access DataStore. Studio access to APIs is not allowed.")
+		end
+		return makeStore(name)
+	end,
+	GetRequestBudgetForRequestType = function(_, _requestType)
+		return DS_BUDGET
+	end,
+}
+
+-- AnalyticsService (Milestone 3) -------------------------------------------------------------------------
+ANALYTICS = {} -- { kind = "Onboarding" | "Funnel", userId, step, stepName, funnelName?, sessionId? }
+ANALYTICS_FAIL = false
+local AnalyticsService = {
+	LogOnboardingFunnelStepEvent = function(_, player, step, stepName)
+		if ANALYTICS_FAIL then error("mock analytics failure") end
+		table.insert(ANALYTICS, { kind = "Onboarding", userId = player.UserId, step = step, stepName = stepName })
+	end,
+	LogFunnelStepEvent = function(_, player, funnelName, sessionId, step, stepName)
+		if ANALYTICS_FAIL then error("mock analytics failure") end
+		table.insert(ANALYTICS, {
+			kind = "Funnel",
+			userId = player.UserId,
+			funnelName = funnelName,
+			sessionId = sessionId,
+			step = step,
+			stepName = stepName,
+		})
+	end,
+}
+
+CLOSE_HANDLERS = {} -- game:BindToClose functions, in bind order
+
+local services = {
+	Workspace = Workspace,
+	ReplicatedStorage = ReplicatedStorage,
+	Lighting = Lighting,
+	Players = Players,
+	RunService = RunService,
+	HttpService = HttpService,
+	DataStoreService = DataStoreService,
+	AnalyticsService = AnalyticsService,
+}
+game = {
+	JobId = "sim-job",
+	GetService = function(_, name) return services[name] or error("no service " .. name) end,
+	BindToClose = function(_, fn) table.insert(CLOSE_HANDLERS, fn) end,
+}
 SERVICES = services
 
 -- Players ----------------------------------------------------------------------------------------------
 local nextUserId = 100
-function addPlayer(name, position)
-	nextUserId += 1
-	local player = newInstance("Player", { Name = name, DisplayName = name, UserId = nextUserId })
+-- `userId` reuses an id (a rejoin); otherwise the next free one is taken.
+function addPlayer(name, position, userId)
+	local id = userId
+	if id == nil then
+		nextUserId += 1
+		id = nextUserId
+	end
+	local player = newInstance("Player", { Name = name, DisplayName = name, UserId = id })
 	rawget(player, "_props").CharacterAdded = newSignal()
 	rawget(player, "_props").CharacterRemoving = newSignal()
 	local function spawnCharacter(pos)

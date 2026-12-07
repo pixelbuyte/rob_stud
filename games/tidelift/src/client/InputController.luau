@@ -1,19 +1,26 @@
 --!strict
 -- InputController: the one client action handler. HUD buttons and key bindings all call perform().
--- Owns the local target selection and the crane key bindings, which exist only while operating.
+-- Owns the local target selection, the crane key bindings (only while operating), the Locker's EquipPaint
+-- intent and the client-only friend invite flow (SocialService; no server remote, no reward).
 
 local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("TideliftShared")
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local MapSpec = require(Shared:WaitForChild("MapSpec"))
 local Signal = require(Shared:WaitForChild("Signal"))
 
 local ClientState = require(script.Parent.ClientState)
 
-export type Action = "Start" | "RunAgain" | "CycleNext" | "CyclePrev" | "Primary" | "Exit"
+export type Action = "Start" | "RunAgain" | "CycleNext" | "CyclePrev" | "Primary" | "Exit" | "Invite"
+
+local LocalPlayer = Players.LocalPlayer
+local INVITE_UNAVAILABLE = "Invites are not available here"
 
 local ACTION_CYCLE = "TideliftCraneCycle"
 local ACTION_PRIMARY = "TideliftCranePrimary"
@@ -30,11 +37,15 @@ type ActionHandler = (string, Enum.UserInputState, InputObject) -> Enum.ContextA
 
 type InputFields = {
 	SelectionChanged: Signal.Signal<string?>,
+	InviteChanged: Signal.Signal<()>, -- the session's invite eligibility changed (the HUD re-renders)
 	_state: ClientState.ClientState,
 	_selected: string?,
 	_bound: boolean,
 	_signalConnections: { Signal.Connection },
 	_alive: boolean,
+	_inviteChecked: boolean, -- the one eligibility check after the first snapshot has started
+	_inviteEligible: boolean, -- false only after that check succeeded and returned false
+	_inviteBusy: boolean, -- a CanSendGameInviteAsync call is in flight; presses are ignored
 }
 
 local InputController = {}
@@ -57,14 +68,19 @@ end
 
 function InputController.new(state: ClientState.ClientState): InputController
 	local selectionChanged: Signal.Signal<string?> = Signal.new()
+	local inviteChanged: Signal.Signal<()> = Signal.new()
 	local self = setmetatable(
 		{
 			SelectionChanged = selectionChanged,
+			InviteChanged = inviteChanged,
 			_state = state,
 			_selected = nil,
 			_bound = false,
 			_signalConnections = {},
 			_alive = true,
+			_inviteChecked = false,
+			_inviteEligible = true,
+			_inviteBusy = false,
 		} :: InputFields,
 		InputController
 	)
@@ -102,6 +118,10 @@ end
 function InputController._onChanged(self: InputController)
 	if not self._alive then
 		return
+	end
+	if not self._inviteChecked and self._state.snapshot ~= nil then
+		self._inviteChecked = true
+		self:_checkInviteEligibility()
 	end
 	self:_syncSelection()
 	local operating = self:_operating()
@@ -239,11 +259,133 @@ function InputController.perform(self: InputController, action: Action)
 		if state:isOperator() then
 			state:request("ReleaseConsole")
 		end
+	elseif action == "Invite" then
+		self:_invite()
 	end
 end
 
 function InputController.getSelectedTarget(self: InputController): string?
 	return self._selected
+end
+
+-- Locker rows. Only skips requests that cannot help (wrong phase, already worn); the server validates the rest
+-- (GAME.md "EquipPaint") and answers with PaintEquipped or Denied.
+function InputController.equipPaint(self: InputController, paintId: string)
+	if not self._alive or typeof(paintId) ~= "string" then
+		return
+	end
+	local snapshot = self._state.snapshot
+	if not snapshot or (snapshot.phase ~= "Dock" and snapshot.phase ~= "Debrief") then
+		return
+	end
+	local progress = self._state:myProgress()
+	if progress ~= nil and progress.equippedPaint == paintId then
+		return
+	end
+	self._state:request("EquipPaint", paintId)
+end
+
+-- Friend invites ---------------------------------------------------------------------------------------
+
+-- Seconds until the Invite button may show in a failed run's debrief, or nil when that wait does not apply.
+function InputController.inviteDelayLeft(self: InputController): number?
+	local snapshot = self._state.snapshot
+	if not snapshot or snapshot.phase ~= "Debrief" then
+		return nil
+	end
+	local debrief = snapshot.debrief
+	if debrief == nil or debrief.result == "Rescued" then
+		return nil
+	end
+	local endedAt = debrief.endedAt
+	if typeof(endedAt) ~= "number" then
+		return nil
+	end
+	local left = endedAt + GameConfig.InviteDelayAfterFailSeconds - self._state:serverNow()
+	return if left > 0 then left else nil
+end
+
+-- GAME.md invite rule: Dock, or Debrief once it is Rescued or InviteDelayAfterFailSeconds old. Never Running,
+-- and never again this session after the eligibility check said no.
+function InputController.inviteVisible(self: InputController): boolean
+	if not self._alive or not self._inviteEligible then
+		return false
+	end
+	local snapshot = self._state.snapshot
+	if not snapshot then
+		return false
+	end
+	if snapshot.phase == "Dock" then
+		return true
+	elseif snapshot.phase ~= "Debrief" then
+		return false
+	end
+	local debrief = snapshot.debrief
+	if debrief == nil then
+		return false
+	elseif debrief.result == "Rescued" then
+		return true
+	end
+	-- A debrief without endedAt (an older server) keeps the button hidden rather than guess.
+	return typeof(debrief.endedAt) == "number" and self:inviteDelayLeft() == nil
+end
+
+-- pcall'd SocialService calls (both can error: Studio, privacy settings, a service hiccup).
+local function canSendInvite(): (boolean, any)
+	return pcall(function(): boolean
+		return SocialService:CanSendGameInviteAsync(LocalPlayer)
+	end)
+end
+
+local function promptInvite(): boolean
+	local ok = pcall(function()
+		SocialService:PromptGameInvite(LocalPlayer)
+	end)
+	return ok
+end
+
+-- Once per session, after the first snapshot. Only a call that succeeds and says no hides the button; an
+-- error (Studio, a hiccup) keeps it, and the press decides.
+function InputController._checkInviteEligibility(self: InputController)
+	self._inviteBusy = true
+	task.spawn(function()
+		local ok, canSend = canSendInvite()
+		self._inviteBusy = false
+		if not self._alive then
+			return
+		end
+		if ok and canSend == false then
+			self._inviteEligible = false
+			self.InviteChanged:Fire()
+		end
+	end)
+end
+
+-- The press. Never opens a prompt on its own, gives nothing for inviting and tells the server nothing.
+function InputController._invite(self: InputController)
+	if self._inviteBusy or not self:inviteVisible() then
+		return
+	end
+	self._inviteBusy = true
+	task.spawn(function()
+		local ok, canSend = canSendInvite()
+		self._inviteBusy = false
+		if not self._alive then
+			return
+		end
+		-- The check yields: a run that started meanwhile must not get a prompt over it.
+		if not self:inviteVisible() then
+			return
+		end
+		local prompted = false
+		if ok and canSend == true then
+			prompted = promptInvite()
+		end
+		if not prompted then
+			-- The local cosmetic Denied gives the same toast path every other refusal uses.
+			self._state.Cue:Fire("Denied", { reason = INVITE_UNAVAILABLE })
+		end
+	end)
 end
 
 -- Tests or teardown only: drops bindings and listeners.
@@ -260,6 +402,7 @@ function InputController.destroy(self: InputController)
 	end
 	table.clear(self._signalConnections)
 	self.SelectionChanged:DisconnectAll()
+	self.InviteChanged:DisconnectAll()
 end
 
 return InputController

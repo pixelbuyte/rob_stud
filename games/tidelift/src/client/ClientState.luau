@@ -1,7 +1,7 @@
 --!strict
 -- ClientState: the client's copy of the latest server Snapshot and the stream of one-shot Cues.
--- Owns the only path to the server (request), with a small per-remote cooldown, and the shared tide maths
--- (water level and countdowns from Snapshot.tide). Holds no authority.
+-- Owns the only path to the server (request), with a small per-remote cooldown, the shared tide maths
+-- (water level and countdowns from Snapshot.tide) and this player's progress entry. Holds no authority.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +18,10 @@ type Payload = { [string]: any }
 -- Client-side spam guard only. Matches the server's per-remote limit so the client never sends a request
 -- the server would silently drop; the server still enforces its own limits.
 local REQUEST_COOLDOWN = GameConfig.RequestCooldown
+-- Remotes whose server limit differs from RequestCooldown (Milestone 3, GAME.md "EquipPaint").
+local REQUEST_COOLDOWNS: { [string]: number } = {
+	EquipPaint = GameConfig.EquipCooldown,
+}
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -42,6 +46,9 @@ local KNOWN_CUES: { [string]: boolean } = {
 	GateMoved = true,
 	TwoSaved = true,
 	LeverPulled = true,
+	BoltsEarned = true, -- Milestone 3
+	Unlocked = true,
+	PaintEquipped = true,
 }
 
 type ClientStateFields = {
@@ -60,7 +67,8 @@ ClientState.__index = ClientState
 export type ClientState = typeof(setmetatable({} :: ClientStateFields, ClientState))
 
 -- Shape check for an incoming snapshot. The server is trusted; this only guards against a half-built
--- table so the HUD and views never index nil. The tide fields are the ones the water formula reads.
+-- table so the HUD and views never index nil. The tide fields are the ones the water formula reads;
+-- `progress` (Milestone 3) is the per-player bolts list the HUD reads.
 local function looksLikeSnapshot(value: any): boolean
 	if typeof(value) ~= "table" then
 		return false
@@ -77,6 +85,7 @@ local function looksLikeSnapshot(value: any): boolean
 		and typeof(value.pods) == "table"
 		and typeof(value.pings) == "table"
 		and typeof(value.gates) == "table"
+		and typeof(value.progress) == "table"
 		and typeof(crane) == "table"
 		and typeof(crane.validTargets) == "table"
 		and typeof(crane.plan) == "table"
@@ -167,6 +176,20 @@ function ClientState.isParticipant(self: ClientState): boolean
 	return table.find(snapshot.participants, LocalPlayer.UserId) ~= nil
 end
 
+-- This player's bolts, paints and save state (Milestone 3), or nil until the server has a session for them.
+function ClientState.myProgress(self: ClientState): RoundTypes.PlayerProgress?
+	local snapshot = self.snapshot
+	if not snapshot then
+		return nil
+	end
+	for _, entry in snapshot.progress do
+		if typeof(entry) == "table" and entry.userId == LocalPlayer.UserId then
+			return entry
+		end
+	end
+	return nil
+end
+
 function ClientState.serverNow(_self: ClientState): number
 	return Workspace:GetServerTimeNow()
 end
@@ -233,27 +256,30 @@ function ClientState.tideWarningActive(self: ClientState): boolean
 	return snapshot.tide.warning == true or countdown <= GameConfig.Tide.WarningSeconds
 end
 
--- Fires a client-to-server remote. Requests closer than REQUEST_COOLDOWN to the last one of the same
--- name are dropped here; the server still validates everything that gets through.
-function ClientState.request(self: ClientState, name: string, ...: any)
+-- Fires a client-to-server remote. Requests closer than the remote's cooldown (REQUEST_COOLDOWN unless
+-- REQUEST_COOLDOWNS names it) to the last one of the same name are dropped here; the server still validates
+-- everything that gets through. Returns true when the request was sent.
+function ClientState.request(self: ClientState, name: string, ...: any): boolean
 	if not self._alive then
-		return
+		return false
 	end
 	if not CLIENT_TO_SERVER[name] then
 		warn(string.format("[Tidelift] Unknown request %q", name))
-		return
+		return false
 	end
 	local remote: RemoteEvent? = self._remotes[name]
 	if remote == nil then
-		return
+		return false
 	end
 	local now = os.clock()
 	local last = self._lastSent[name]
-	if last ~= nil and now - last < REQUEST_COOLDOWN then
-		return
+	local cooldown = REQUEST_COOLDOWNS[name] or REQUEST_COOLDOWN
+	if last ~= nil and now - last < cooldown then
+		return false
 	end
 	self._lastSent[name] = now
 	remote:FireServer(...)
+	return true
 end
 
 -- Tests or teardown only: stops listening and drops every subscriber.

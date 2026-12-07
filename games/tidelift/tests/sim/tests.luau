@@ -1,4 +1,5 @@
--- Scenario tests for the TIDELIFT M2 server, driven only through remotes, prompts and snapshots.
+-- Scenario tests for the TIDELIFT M2 + M3 server, driven only through remotes, prompts and snapshots (plus the
+-- mocked DataStore, AnalyticsService and BindToClose for Milestone 3).
 
 local PASS, FAIL = 0, 0
 local function check(cond, label, detail)
@@ -111,6 +112,67 @@ local function hookAndDrop(op, pickup, drop)
 	return s
 end
 
+-- Milestone 3 helpers
+local LIVE = GameConfig.Save.StoreName
+local STUDIO = GameConfig.Save.StudioStoreName
+local function stored(userId)
+	return DATASTORES[LIVE] and DATASTORES[LIVE]["player_" .. userId]
+end
+local function progressOf(s, userId)
+	for _, p in s.progress or {} do
+		if p.userId == userId then
+			return p
+		end
+	end
+	return nil
+end
+local function earningOf(s, userId)
+	for _, e in (s.debrief and s.debrief.earnings) or {} do
+		if e.userId == userId then
+			return e
+		end
+	end
+	return nil
+end
+local function writesTo(userId, since)
+	local count = 0
+	for i = since + 1, #DS_CALLS do
+		local c = DS_CALLS[i]
+		if c.key == "player_" .. userId and c.wrote then
+			count += 1
+		end
+	end
+	return count
+end
+local function onboard(userId, field)
+	local out = {}
+	for _, a in ANALYTICS do
+		if a.kind == "Onboarding" and a.userId == userId then
+			table.insert(out, tostring(a[field or "step"]))
+		end
+	end
+	return table.concat(out, ",")
+end
+local function runFlow(userId, sessionId)
+	local out = {}
+	for _, a in ANALYTICS do
+		if a.kind == "Funnel" and a.userId == userId and a.sessionId == sessionId then
+			check(a.funnelName == "RunFlow", "run funnel name", a.funnelName)
+			table.insert(out, a.stepName)
+		end
+	end
+	return table.concat(out, ",")
+end
+local function keyCount(list, key)
+	local count = 0
+	for _, k in list do
+		if k == key then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- 0. Server start ------------------------------------------------------------------------------------
 local alice = addPlayer("Alice", Vector3.new(-12, 15, -6))
 local s = snap()
@@ -127,6 +189,8 @@ check(not prompt("FerryLever").Enabled, "lever off in dock")
 check(prompt("PingPierEnd").Enabled and not prompt("PingPierHead").Enabled, "posts for layout A")
 check(runtime().Gates.WarehouseGateCollider.CanCollide == true, "gate collider solid at build")
 check(runtime().Structure.Water ~= nil, "water part exists")
+check(#s.progress == 1 and s.progress[1].saveState == "Loading" and s.progress[1].bolts == 0, "alice profile loading at join")
+check(s.crane.operatorPaint == nil, "no operator paint without an operator")
 for _, id in MapSpec.PodIds do
 	check(runtime().Pods[id] ~= nil, "pod model " .. id)
 end
@@ -140,6 +204,8 @@ local rs = cues(m, "RoundStart")
 check(#rs == 1 and rs[1].payload.layoutId == "A", "RoundStart cue with layoutId")
 check(s.objective == "Hook a pod", "objective hook", s.objective)
 check(#s.crane.validTargets == 3 and has(s.crane.validTargets, "PierEnd"), "3 pickups valid", #s.crane.validTargets)
+check((progressOf(s, alice.UserId) or {}).saveState == "Ready", "alice profile ready")
+check(stored(alice.UserId) and stored(alice.UserId).lock.jobId == "sim-job", "claim writes this server's session lock")
 check(s.tide.nextStageAt == t0 + 90 and s.tide.nextFloods == "Pier and causeway" and not s.tide.warning, "tide next stage")
 
 atConsole(alice)
@@ -232,10 +298,26 @@ s = waitIdle()
 check(pod(s, "Pod3").state == "Delivered", "Pod3 delivered (third)")
 check(s.objective == "All three saved", "objective all three", s.objective)
 check(s.phase == "Running", "still running before debrief delay")
+local mRun1 = mark()
 advance(GameConfig.DebriefDelayAfterDelivery + 0.1)
 s = snap()
 check(s.phase == "Debrief" and s.debrief.result == "Rescued" and s.debrief.delivered == 3, "third delivery ends run")
 check(s.debrief.needed == 2 and s.debrief.layoutId == "A" and s.debrief.total == 3, "debrief fields")
+-- Milestone 3: three pods pay 70; BoltsEarned, one Unlocked (Harbour Blue at 40), progress in the snapshot
+local e1 = earningOf(s, alice.UserId)
+check(#s.debrief.earnings == 1 and e1 and e1.bolts == 70 and e1.total == 70 and e1.saveState == "Ready", "three pods pay 70")
+check(e1 and e1.name == "Alice", "earning carries the display name")
+check(type(s.debrief.endedAt) == "number" and s.debrief.endedAt >= s.startedAt and s.debrief.endedAt <= NOW, "debrief endedAt")
+local be1 = cues(mRun1, "BoltsEarned", alice.UserId)
+check(#be1 == 1 and be1[1].payload.bolts == 70 and be1[1].payload.total == 70 and be1[1].payload.roundId == 1, "BoltsEarned cue")
+local un1 = cues(mRun1, "Unlocked", alice.UserId)
+check(#un1 == 1 and un1[1].payload.paintId == "paint_harbour_blue" and un1[1].payload.label == "Harbour Blue", "one Unlocked at 40")
+local p1 = progressOf(s, alice.UserId) or {}
+check(p1.bolts == 70 and p1.lifetimeBolts == 70 and #p1.unlockedPaints == 2, "progress after run 1", p1.bolts)
+check(p1.nextPaintId == "paint_rust_red" and p1.nextUnlockAt == 120 and p1.equippedPaint == "paint_crane_yellow", "next unlock")
+-- Run 1 started 0.1 s after she joined, before her profile loaded: only Joined so far; step 2 waits for a run.
+check(onboard(alice.UserId) == "1", "onboarding skips steps while loading", onboard(alice.UserId))
+check(runFlow(alice.UserId, "sim-job:1") == "Start,Latch,Delivery,Debrief", "RunFlow run 1", runFlow(alice.UserId, "sim-job:1"))
 local creditTexts = {}
 for _, c in s.debrief.credits do
 	table.insert(creditTexts, c.name .. ":" .. c.text)
@@ -249,6 +331,11 @@ check(s.tide.nextStageAt == nil, "tide stopped in debrief")
 advance(GameConfig.DebriefSeconds + 0.1)
 s = snap()
 check(s.phase == "Dock" and s.layoutId == "B", "dock shows next layout B", s.layoutId)
+local rec1 = stored(alice.UserId)
+check(rec1.bolts == 70 and rec1.lifetimeBolts == 70 and #rec1.grantedRuns == 1 and rec1.grantedRuns[1] == "sim-job:1", "run 1 grant saved")
+check(rec1.stats.runs == 1 and rec1.stats.rescues == 1 and rec1.stats.pods == 3, "run 1 stats saved")
+check(rec1.lock.jobId == "sim-job" and rec1.version == 1 and rec1.funnel.onboardingStep == 1, "lock kept, funnel step saved")
+check((progressOf(s, alice.UserId) or {}).unsavedBolts == 0, "nothing unsaved after the save")
 check(pod(s, "Pod2").targetId == "PierHead" and pod(s, "Pod3").targetId == "WarehouseBay", "pods on B sockets")
 check(pod(s, "Pod3").floodStage == 2 and pod(s, "Pod2").floodStage == nil, "B flood stages")
 check(prompt("PingPierHead").Enabled and not prompt("PingPierEnd").Enabled, "posts for layout B")
@@ -301,6 +388,21 @@ m = mark()
 trigger("WarehouseGate", bob)
 check(deniedText(m, bob) == "Move closer to the gate", "gate range", deniedText(m, bob))
 
+-- EquipPaint in the Dock (alice has 70 lifetime bolts)
+advance(0.6)
+m = mark()
+fire("EquipPaint", alice, "paint_rust_red")
+check(deniedText(m, alice) == "Locked: 120 lifetime bolts", "unowned paint refused", deniedText(m, alice))
+advance(0.6)
+m = mark()
+fire("EquipPaint", alice, "paint_harbour_blue")
+fire("EquipPaint", alice, "paint_crane_yellow") -- inside the cooldown: dropped
+s = snap()
+local eq = cues(m, "PaintEquipped", alice.UserId)
+check(#eq == 1 and eq[1].payload.paintId == "paint_harbour_blue" and eq[1].payload.label == "Harbour Blue", "equip; spam dropped")
+check((progressOf(s, alice.UserId) or {}).equippedPaint == "paint_harbour_blue", "progress shows the equipped paint")
+check(s.crane.operatorPaint == nil, "no operator paint in the dock")
+
 -- 3. Run 2, layout B: tide, floods, forced gate, timeout -------------------------------------------------
 onDock(alice)
 onDock(bob)
@@ -308,6 +410,10 @@ m = mark()
 s = startRun(alice)
 t0 = s.startedAt
 check(s.layoutId == "B" and has(s.participants, bob.UserId) and has(s.participants, alice.UserId), "run 2 B, both crew")
+advance(0.2) -- past the EquipCooldown since the last equip
+local mEq = mark()
+fire("EquipPaint", alice, "paint_crane_yellow")
+check(deniedText(mEq, alice) == "Change paint at the dock", "no paint change during a run", deniedText(mEq, alice))
 advance(75 - (NOW - t0) + 0.05)
 s = snap()
 local warn1 = cues(m, "TideWarning")
@@ -362,6 +468,7 @@ check(#flooded == 1 and flooded[1].payload.podId == "Pod3" and flooded[1].payloa
 check(pod(s, "Pod3").flooded and s.rescue.hookable == 2 and not has(s.crane.validTargets, "WarehouseBay"), "flooded pod not valid")
 atConsole(alice)
 trigger("Console", alice)
+check(snap().crane.operatorPaint == "paint_harbour_blue", "operator's paint in the snapshot for the crew")
 advance(0.4)
 local m2 = mark()
 fire("PrimaryAction", alice, "WarehouseBay")
@@ -388,6 +495,11 @@ check(s.phase == "Debrief" and s.debrief.result == "OutOfTime" and s.debrief.del
 check(pod(s, "Pod1").state == "Ground" and pod(s, "Pod1").targetId == "TrainingPad", "round end returns hooked pod")
 check(pod(s, "Pod1").flooded == false, "training socket stays dry in B at stage 3", pod(s, "Pod1").flooded)
 check(s.gates[1].locked, "gate stays locked in debrief")
+local ea2, eb2 = earningOf(s, alice.UserId), earningOf(s, bob.UserId)
+check(#s.debrief.earnings == 2 and ea2 and ea2.bolts == 0 and ea2.total == 70 and eb2 and eb2.bolts == 0, "0 delivered pays 0")
+check(#cues(m, "BoltsEarned") == 0, "no BoltsEarned cue for 0 bolts")
+check(s.crane.operatorPaint == nil, "round end clears the operator paint")
+check(runFlow(alice.UserId, "sim-job:2") == "Start,Latch", "RunFlow stops at the last step reached", runFlow(alice.UserId, "sim-job:2"))
 
 -- 4. Run 3, layout A via Run Again: flood mid-plan, disconnect mid-lift, everyone left --------------------
 m = mark()
@@ -446,6 +558,12 @@ trigger("FerryLever", alice)
 s = snap()
 check(s.phase == "Debrief" and s.debrief.result == "Rescued" and s.debrief.delivered == 2, "lever finishes Rescued")
 check(#cues(m2, "LeverPulled") == 1 and cues(m2, "LeverPulled")[1].payload.name == "Alice", "LeverPulled cue")
+local ea3 = earningOf(s, alice.UserId)
+check(#s.debrief.earnings == 1 and ea3 and ea3.bolts == 40 and ea3.total == 110, "leaver unpaid; two pods pay 40")
+-- Run 2 logged steps 2-3 (start, hook; no delivery so no debrief step), run 3 steps 4-5: once each, in order.
+check(onboard(alice.UserId) == "1,2,3,4,5", "onboarding steps 1-5 in order across runs", onboard(alice.UserId))
+check(onboard(alice.UserId, "stepName") == "Joined,RunStarted,FirstHook,FirstDelivery,FirstDebrief", "onboarding names")
+check(onboard(bob.UserId) == "1,2,3", "bob: steps 4-5 never reached, nothing skipped ahead", onboard(bob.UserId))
 creditTexts = {}
 for _, c in s.debrief.credits do
 	table.insert(creditTexts, c.name .. ":" .. c.text)
@@ -466,9 +584,16 @@ local oldStart = s.startedAt
 removePlayer(alice)
 s = snap()
 check(s.phase == "Debrief" and s.debrief.result == "Cancelled", "everyone left -> Cancelled", s.debrief and s.debrief.result)
+check(#s.debrief.earnings == 0 and #s.progress == 0, "cancelled run pays nobody; leavers drop out of progress")
 
 -- 6. Stale tide callbacks: new run soon after; old run's stage-1 time passes without effect ----------------
 advance(30)
+local recA = stored(alice.UserId)
+check(recA.lock == nil and recA.bolts == 110 and recA.lifetimeBolts == 110 and #recA.grantedRuns == 3, "leave saves and releases")
+check(recA.stats.runs == 3 and recA.stats.rescues == 2 and recA.stats.pods == 5, "alice stats", recA.stats.runs)
+check(recA.equippedPaint == "paint_harbour_blue" and recA.funnel.onboardingStep == 5, "equip saved on leave")
+local recB = stored(bob.UserId)
+check(recB.lock == nil and recB.bolts == 0 and recB.stats.runs == 1 and recB.funnel.onboardingStep == 3, "bob released", recB.stats.runs)
 local carol = addPlayer("Carol", Vector3.new(-12, 15, -6))
 advance(GameConfig.DebriefSeconds)
 s = snap()
@@ -498,6 +623,8 @@ s = snap()
 check(s.phase == "Debrief" and s.debrief.result == "OutOfTime", "carol run times out")
 check(pod(s, "Pod3").state == "Ground" and pod(s, "Pod3").targetId == "PierEnd" and pod(s, "Pod3").flooded, "returned onto flooded socket floods")
 check(#cues(m, "PodFlooded") == 1, "flood cue on return")
+local ec5 = earningOf(s, carol.UserId)
+check(#s.debrief.earnings == 1 and ec5 and ec5.bolts == 0 and ec5.total == 0, "carol's 0-pod run pays 0")
 
 -- Snapshot shape -------------------------------------------------------------------------------------------
 s = snap()

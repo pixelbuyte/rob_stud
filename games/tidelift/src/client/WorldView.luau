@@ -1,8 +1,10 @@
 --!strict
 -- WorldView: poses the tide water and the gate panels on this client every frame from replicated state.
--- Owns the local water height, the local gate panel poses and the tide and gate cue sounds. No authority:
--- the server never moves the Water part, and gate collision lives on server colliders this never touches.
+-- Owns the local water height, the local gate panel poses, the tide and gate cue sounds and the water entry
+-- splash. No authority: the server never moves the Water part, and gate collision lives on server colliders
+-- this never touches.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -12,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("TideliftShared")
 local MapSpec = require(Shared:WaitForChild("MapSpec"))
 local RoundTypes = require(Shared:WaitForChild("RoundTypes"))
 local Signal = require(Shared:WaitForChild("Signal"))
+local Theme = require(Shared:WaitForChild("Theme"))
 
 local ClientState = require(script.Parent.ClientState)
 
@@ -37,6 +40,17 @@ local CUE_SOUNDS: { [string]: CueSound } = {
 }
 local GATE_SOUND: CueSound = { id = "rbxasset://sounds/clickfast.wav", volume = 0.9, speed = 0.55 }
 
+-- Water entry splash (Milestone 3): particles where a character's feet cross the surface, plus a quiet
+-- positional splash sound. The particles are the cue; the sound is extra. Built-in content only.
+local SPLASH_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local SPLASH_SOUND: CueSound = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.35 }
+local SPLASH_COUNT = 16
+local SPLASH_MIN_INTERVAL = 1.5 -- seconds, per character
+local SPLASH_MAX_DISTANCE = 200 -- studs from the camera; farther entries make no splash
+local SPLASH_ROLLOFF = 80 -- studs
+local SPLASH_POOL_SIZE = 4 -- one per player, up to 4 players
+local R6_LEG_HEIGHT = 2 -- R6 reports HipHeight 0 (the M2 feetY rule, as in SafetyService)
+
 local GATE_SPECS: { [string]: MapSpec.GateSpec } = {}
 for _, gate in MapSpec.Gates do
 	GATE_SPECS[gate.id] = gate
@@ -44,6 +58,12 @@ end
 
 -- A server panel this client poses, with the CFrame it had when found (restored by destroy()).
 type PanelRef = { part: BasePart, original: CFrame, lastPosition: Vector3? }
+
+-- One pooled splash: an attachment in the Terrain with its emitter and sound.
+type SplashSlot = { attachment: Attachment, emitter: ParticleEmitter, sound: Sound }
+
+-- Per player: the character last seen, whether its feet were above the water then, and the last splash.
+type FeetTrack = { character: Model?, above: boolean?, lastSplash: number }
 
 type WorldViewFields = {
 	_state: ClientState.ClientState,
@@ -58,6 +78,9 @@ type WorldViewFields = {
 	_sounds: { [string]: Sound },
 	_gateSounds: { [string]: Sound }, -- gate id -> positional sound at the doorway
 	_gateAttachments: { Attachment },
+	_splashSlots: { SplashSlot },
+	_splashNext: number, -- round-robin index into _splashSlots
+	_feet: { [Player]: FeetTrack },
 }
 
 local WorldView = {}
@@ -70,6 +93,48 @@ local function applySound(sound: Sound, spec: CueSound)
 	sound.Volume = spec.volume
 	sound.PlaybackSpeed = spec.speed or 1
 	sound.Looped = false
+end
+
+-- World Y of a character's feet (GAME.md "In the water", the same rule as the server's SafetyService).
+local function feetY(root: BasePart, humanoid: Humanoid): number
+	local hip = humanoid.HipHeight
+	if humanoid.RigType == Enum.HumanoidRigType.R6 then
+		hip = R6_LEG_HEIGHT
+	end
+	return root.Position.Y - hip - root.Size.Y / 2
+end
+
+local function newSplashSlot(index: number): SplashSlot
+	local attachment = Instance.new("Attachment")
+	attachment.Name = SOUND_PREFIX .. "Splash" .. index
+	attachment.Parent = Workspace.Terrain
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "Splash"
+	emitter.Enabled = false
+	emitter.Rate = 0
+	emitter.Texture = SPLASH_TEXTURE
+	emitter.Color = ColorSequence.new(Theme.Text, Theme.Water)
+	emitter.LightEmission = 0
+	emitter.Lifetime = NumberRange.new(0.4, 0.6)
+	emitter.Speed = NumberRange.new(5, 9)
+	emitter.SpreadAngle = Vector2.new(50, 50)
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Acceleration = Vector3.new(0, -25, 0)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.8),
+		NumberSequenceKeypoint.new(1, 1.6),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Parent = attachment
+	local sound = Instance.new("Sound")
+	sound.Name = "Splash"
+	applySound(sound, SPLASH_SOUND)
+	sound.RollOffMaxDistance = SPLASH_ROLLOFF
+	sound.Parent = attachment
+	return { attachment = attachment, emitter = emitter, sound = sound }
 end
 
 -- Panel pose for a gate state at server time `t` (RoundTypes.GateSnapshot rule): Closed -> closed;
@@ -129,6 +194,11 @@ function WorldView.new(state: ClientState.ClientState): WorldView
 		table.insert(gateAttachments, attachment)
 	end
 
+	local splashSlots: { SplashSlot } = {}
+	for index = 1, SPLASH_POOL_SIZE do
+		table.insert(splashSlots, newSplashSlot(index))
+	end
+
 	local self = setmetatable(
 		{
 			_state = state,
@@ -143,6 +213,9 @@ function WorldView.new(state: ClientState.ClientState): WorldView
 			_sounds = sounds,
 			_gateSounds = gateSounds,
 			_gateAttachments = gateAttachments,
+			_splashSlots = splashSlots,
+			_splashNext = 1,
+			_feet = {},
 		} :: WorldViewFields,
 		WorldView
 	)
@@ -158,6 +231,12 @@ function WorldView.new(state: ClientState.ClientState): WorldView
 		self._connections,
 		RunService.RenderStepped:Connect(function()
 			self:_render()
+		end)
+	)
+	table.insert(
+		self._connections,
+		Players.PlayerRemoving:Connect(function(player: Player)
+			self._feet[player] = nil
 		end)
 	)
 	return self
@@ -228,6 +307,61 @@ function WorldView._render(self: WorldView)
 	end
 	self:_renderWater()
 	self:_renderGates()
+	self:_renderSplashes()
+end
+
+-- Splashes where a character's feet go from above to below the current water line (a jump in, or the tide
+-- rising past someone). At most one per character per SPLASH_MIN_INTERVAL; none far from the camera.
+function WorldView._renderSplashes(self: WorldView)
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local cameraPosition = camera.CFrame.Position
+	local waterY = self._state:waterY()
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local track: FeetTrack = self._feet[player] or { character = nil, above = nil, lastSplash = -math.huge }
+		self._feet[player] = track
+		local character = player.Character
+		if character ~= track.character then
+			-- A new or respawned character starts unknown, so spawning never counts as an entry.
+			track.character = character
+			track.above = nil
+		end
+		local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+		local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+		if root ~= nil and root:IsA("BasePart") and humanoid ~= nil then
+			local above = feetY(root, humanoid) >= waterY
+			local position = root.Position
+			if
+				track.above == true
+				and not above
+				and now - track.lastSplash >= SPLASH_MIN_INTERVAL
+				and (position - cameraPosition).Magnitude <= SPLASH_MAX_DISTANCE
+			then
+				track.lastSplash = now
+				self:_splash(Vector3.new(position.X, waterY, position.Z))
+			end
+			track.above = above
+		else
+			track.above = nil
+		end
+	end
+end
+
+function WorldView._splash(self: WorldView, position: Vector3)
+	local slots = self._splashSlots
+	if #slots == 0 then
+		return
+	end
+	local index = self._splashNext
+	self._splashNext = (index % #slots) + 1
+	local slot = slots[index]
+	slot.attachment.WorldPosition = position
+	slot.emitter:Emit(SPLASH_COUNT)
+	slot.sound.TimePosition = 0
+	slot.sound:Play()
 end
 
 -- Moves the water part so its top surface sits at the replicated tide level. Keeps X, Z and rotation.
@@ -336,6 +470,11 @@ function WorldView.destroy(self: WorldView)
 	end
 	table.clear(self._gateAttachments)
 	table.clear(self._gateSounds)
+	for _, slot in self._splashSlots do
+		slot.attachment:Destroy()
+	end
+	table.clear(self._splashSlots)
+	table.clear(self._feet)
 end
 
 return WorldView

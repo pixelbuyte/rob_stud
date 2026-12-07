@@ -1,11 +1,13 @@
 --!strict
 -- HUD: the one TIDELIFT ScreenGui: objective pill, rescue and tide rows, timer, Start button, crane buttons,
--- spectator note, debrief and toasts. Built in code from Theme only; every button routes through
--- InputController:perform.
+-- spectator note, debrief (with the bolts line and its count-up), toasts, and the Milestone 3 progress cluster
+-- (bolts, Locker, Invite friends, save banner) and Locker panel. Built in code from Theme only; every button
+-- routes through InputController (perform, equipPaint).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -50,9 +52,49 @@ local RUN_HEIGHT = RESCUE_ROW_HEIGHT + RUN_ROWS_GAP + TIDE_ROW_HEIGHT
 local BADGE_SIZE = 20
 local WARNING_STROKE = 2 -- tide row border while a warning is up (1 px otherwise)
 
+-- Debrief slot, shared by the Locker panel. Min height 300 fits the earnings line, eight credit lines at 12 px
+-- and the four 44 px Locker rows; an iPhone SE in landscape still has about 317 px below the top bar.
+local DEBRIEF_SIZE = UDim2.fromScale(0.46, 0.64)
+local DEBRIEF_MIN = Vector2.new(300, 300)
+local DEBRIEF_MAX = Vector2.new(560, 460)
+
+-- Progress cluster, top left, Dock and Debrief only (Milestone 3). The width scale keeps it left of the
+-- objective pill (0.28 of the width) and the debrief (300 px centred) on an iPhone SE in landscape (667 px).
+local CLUSTER_MARGIN = 8
+local CLUSTER_WIDTH_SCALE = 0.24
+local CLUSTER_MIN_WIDTH = 150
+local CLUSTER_MAX_WIDTH = 240
+local CLUSTER_GAP = 6
+local BOLTS_HEIGHT = 36
+local BANNER_HEIGHT = 46 -- two lines of the longest banner at the minimum text size
+local CLUSTER_HEIGHT = BOLTS_HEIGHT + 2 * (CLUSTER_GAP + MIN_TAP) + CLUSTER_GAP + BANNER_HEIGHT
+
+-- Locker panel rows (44 px touch targets) and parts.
+local LOCKER_NOTE_HEIGHT = 16
+local LOCKER_FOOTER_HEIGHT = 16
+local LOCKER_BAR_HEIGHT = 6
+local LOCKER_GAP = 4
+local LOCKER_ROW_GAP = 2
+local SWATCH_SIZE = 26
+local LOCKER_BUTTON_WIDTH = 96 -- Equip and Close
+
+-- Debrief earnings count-up (GAME.md "Client expectations (Milestone 3)"): text only, Quad Out on the number.
+local COUNT_UP_SECONDS = 0.8
+local COUNT_UP_STALE_SECONDS = 1 -- a debrief older than this when it arrives shows the final numbers at once
+local MAX_SHOWN_COUNT = 999999999 -- clamp for display only
+
 local TARGET_LABELS: { [string]: string } = {}
 for _, target in MapSpec.Targets do
 	TARGET_LABELS[target.id] = target.label
+end
+
+-- Crane paints (GameConfig.Paints): label and Theme swatch colour per id.
+local PAINT_LABELS: { [string]: string } = {}
+local PAINT_COLORS: { [string]: Color3 } = {}
+for _, paint in GameConfig.Paints do
+	PAINT_LABELS[paint.id] = paint.label
+	local color: any = (Theme :: any)[paint.themeKey]
+	PAINT_COLORS[paint.id] = if typeof(color) == "Color3" then color else Theme.CraneYellow
 end
 
 local RESULT_TITLES: { [string]: string } = {
@@ -89,13 +131,14 @@ local KEYBOARD_INPUTS: { [Enum.UserInputType]: boolean } = {
 -- A transparency property that fades with its panel, and the value it returns to when shown.
 type FadeProp = { instance: Instance, prop: string, base: number }
 
--- A panel that fades and slides as one unit.
+-- A panel that fades (and, unless a list layout places it, slides) as one unit.
 type Group = {
 	root: GuiObject,
 	basePosition: UDim2,
 	props: { FadeProp },
 	shown: boolean,
 	hideThread: thread?,
+	slides: boolean, -- false for items inside a UIListLayout, which owns their Position
 }
 
 -- The tide row: a panel whose border thickens and whose hazard badge shows during a warning.
@@ -113,6 +156,23 @@ type HintedButton = {
 	hint: TextLabel,
 }
 
+-- One Locker row: swatch, label, then either a status text or the Equip button.
+type LockerRow = {
+	paintId: string,
+	unlockAt: number,
+	label: TextLabel,
+	status: TextLabel,
+	equip: TextButton,
+	stroke: UIStroke, -- 1 px Accent outline on the equipped row (the word "Equipped" carries the meaning)
+}
+
+type LockerUi = {
+	closeButton: TextButton,
+	rows: { LockerRow },
+	footer: TextLabel,
+	barFill: Frame,
+}
+
 type Ui = {
 	gui: ScreenGui,
 	objective: TextLabel,
@@ -127,10 +187,17 @@ type Ui = {
 	exit: HintedButton,
 	debriefTitle: TextLabel,
 	debriefStats: TextLabel,
+	debriefEarnings: TextLabel,
 	debriefCredits: TextLabel,
 	runAgain: TextButton,
 	debriefCountdown: TextLabel,
 	toastLabel: TextLabel,
+	boltsLabel: TextLabel,
+	lockerButton: TextButton,
+	inviteButton: TextButton,
+	bannerLabel: TextLabel,
+	bannerStroke: UIStroke,
+	locker: LockerUi,
 }
 
 type Roots = {
@@ -142,6 +209,11 @@ type Roots = {
 	crane: GuiObject,
 	debrief: GuiObject,
 	toast: GuiObject,
+	bolts: GuiObject,
+	lockerButton: GuiObject,
+	invite: GuiObject,
+	banner: GuiObject,
+	locker: GuiObject,
 }
 
 type Groups = {
@@ -153,6 +225,11 @@ type Groups = {
 	crane: Group,
 	debrief: Group,
 	toast: Group,
+	bolts: Group,
+	lockerButton: Group,
+	invite: Group,
+	banner: Group,
+	locker: Group,
 }
 
 type HUDFields = {
@@ -170,6 +247,9 @@ type HUDFields = {
 	_toastText: string?, -- the toast on screen, nil while hidden
 	_toastShownAt: number, -- os.clock() when it appeared
 	_warningShown: boolean,
+	_lockerOpen: boolean, -- the player opened the Locker (it still shows only in Dock and Debrief)
+	_earningsKey: string?, -- the debrief whose earnings line has started; the count-up runs once per debrief
+	_countUp: RBXScriptConnection?, -- per-frame count-up while it runs
 }
 
 local HUD = {}
@@ -192,6 +272,14 @@ end
 
 local function tweenNumber(instance: Instance, prop: string, value: number)
 	TweenService:Create(instance, TWEEN_INFO, { [prop] = value }):Play()
+end
+
+-- A replicated count as a whole number for display (NaN and negatives read 0).
+local function count(value: number?): number
+	if typeof(value) ~= "number" or value ~= value then
+		return 0
+	end
+	return math.clamp(math.floor(value), 0, MAX_SHOWN_COUNT)
 end
 
 -- m:ss. Countdowns round up so 0:00 only shows when time is really out.
@@ -503,8 +591,8 @@ local function buildUi(): (Ui, Roots)
 	local debrief = newPanel("Debrief", gui)
 	debrief.AnchorPoint = Vector2.new(0.5, 0.5)
 	debrief.Position = UDim2.fromScale(0.5, 0.5)
-	debrief.Size = UDim2.fromScale(0.46, 0.64)
-	addSizeLimit(debrief, Vector2.new(300, 270), Vector2.new(560, 460))
+	debrief.Size = DEBRIEF_SIZE
+	addSizeLimit(debrief, DEBRIEF_MIN, DEBRIEF_MAX)
 	local debriefContent = Instance.new("Frame")
 	debriefContent.Name = "Content"
 	debriefContent.BackgroundTransparency = 1
@@ -516,26 +604,195 @@ local function buildUi(): (Ui, Roots)
 	debriefList.SortOrder = Enum.SortOrder.LayoutOrder
 	debriefList.Padding = UDim.new(0.02, 0)
 	debriefList.Parent = debriefContent
-	-- Heights sum to 1 with the padding. Credits get the most room: 8 lines at 12 px fit a 270 px panel.
+	-- Heights plus the five gaps sum to 0.98. Credits get the most room: 8 lines at 12 px fit the 300 px minimum.
+	-- The earnings line (Milestone 3) sits between the stats and the credits; spectators have none.
 	local debriefTitle = newLabel("Title", debriefContent, Theme.FontHeading, Theme.Text, 22, 38)
 	debriefTitle.LayoutOrder = 1
-	debriefTitle.Size = UDim2.fromScale(1, 0.12)
+	debriefTitle.Size = UDim2.fromScale(1, 0.11)
 	local debriefStats = newLabel("Stats", debriefContent, Theme.FontBody, Theme.Text, 13, 20)
 	debriefStats.LayoutOrder = 2
-	debriefStats.Size = UDim2.fromScale(1, 0.09)
+	debriefStats.Size = UDim2.fromScale(1, 0.08)
+	local debriefEarnings = newLabel("Earnings", debriefContent, Theme.FontHeading, Theme.Text, 13, 22)
+	debriefEarnings.LayoutOrder = 3
+	debriefEarnings.Size = UDim2.fromScale(1, 0.08)
+	debriefEarnings.Visible = false
 	local debriefCredits = newLabel("Credits", debriefContent, Theme.FontBody, Theme.TextMuted, 12, 18)
-	debriefCredits.LayoutOrder = 3
-	debriefCredits.Size = UDim2.fromScale(1, 0.43)
+	debriefCredits.LayoutOrder = 4
+	debriefCredits.Size = UDim2.fromScale(1, 0.36)
 	debriefCredits.TextYAlignment = Enum.TextYAlignment.Top
 	local runAgain = newButton("RunAgainButton", debriefContent, Theme.CraneYellow, 0)
-	runAgain.LayoutOrder = 4
-	runAgain.Size = UDim2.fromScale(1, 0.2)
+	runAgain.LayoutOrder = 5
+	runAgain.Size = UDim2.fromScale(1, 0.18)
 	addSizeLimit(runAgain, Vector2.new(0, 48), Vector2.new(math.huge, math.huge))
 	addTextLimit(runAgain, 18, 30)
 	runAgain.Text = "Run again"
 	local debriefCountdown = newLabel("Countdown", debriefContent, Theme.FontBody, Theme.TextMuted, 12, 16)
-	debriefCountdown.LayoutOrder = 5
-	debriefCountdown.Size = UDim2.fromScale(1, 0.08)
+	debriefCountdown.LayoutOrder = 6
+	debriefCountdown.Size = UDim2.fromScale(1, 0.07)
+
+	-- Progress cluster, top left below the top bar inset, Dock and Debrief only. A list so the Invite button
+	-- and the banner leave no gap while hidden. Each item fades on its own (no slide: the list places them).
+	local cluster = Instance.new("Frame")
+	cluster.Name = "Progress"
+	cluster.BackgroundTransparency = 1
+	cluster.Position = UDim2.fromOffset(CLUSTER_MARGIN, CLUSTER_MARGIN)
+	cluster.Size = UDim2.new(CLUSTER_WIDTH_SCALE, 0, 0, CLUSTER_HEIGHT)
+	addSizeLimit(
+		cluster,
+		Vector2.new(CLUSTER_MIN_WIDTH, CLUSTER_HEIGHT),
+		Vector2.new(CLUSTER_MAX_WIDTH, CLUSTER_HEIGHT)
+	)
+	cluster.Parent = gui
+	local clusterList = Instance.new("UIListLayout")
+	clusterList.FillDirection = Enum.FillDirection.Vertical
+	clusterList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	clusterList.SortOrder = Enum.SortOrder.LayoutOrder
+	clusterList.Padding = UDim.new(0, CLUSTER_GAP)
+	clusterList.Parent = cluster
+	local boltsPanel = newPanel("Bolts", cluster)
+	boltsPanel.LayoutOrder = 1
+	boltsPanel.Size = UDim2.new(1, 0, 0, BOLTS_HEIGHT)
+	local boltsLabel = newLabel("Text", boltsPanel, Theme.FontHeading, Theme.Text, 14, 22)
+	inset(boltsLabel, 10, 4)
+	boltsLabel.TextXAlignment = Enum.TextXAlignment.Left
+	boltsLabel.Text = "Loading bolts"
+	local lockerButton = newButton("LockerButton", cluster, Theme.BaseDark, Theme.PanelTransparency)
+	lockerButton.LayoutOrder = 2
+	lockerButton.Size = UDim2.new(1, 0, 0, MIN_TAP)
+	lockerButton.TextColor3 = Theme.Text
+	addTextLimit(lockerButton, 14, 20)
+	lockerButton.Text = "Locker"
+	local inviteButton = newButton("InviteButton", cluster, Theme.BaseDark, Theme.PanelTransparency)
+	inviteButton.LayoutOrder = 3
+	inviteButton.Size = UDim2.new(1, 0, 0, MIN_TAP)
+	inviteButton.TextColor3 = Theme.Text
+	addTextLimit(inviteButton, 14, 20)
+	inviteButton.Text = "Invite friends"
+	-- Save banner: the words carry the state; the border colour only repeats it.
+	local banner, bannerStroke = newPanel("SaveBanner", cluster)
+	banner.LayoutOrder = 4
+	banner.Size = UDim2.new(1, 0, 0, BANNER_HEIGHT)
+	local bannerLabel = newLabel("Text", banner, Theme.FontBody, Theme.Text, 12, 16)
+	inset(bannerLabel, 10, 4)
+	bannerLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+	-- Locker panel, the debrief's slot (the debrief hides while it is open). Header: title and Close; then the
+	-- note, one row per paint, the footer and a plain progress bar.
+	local locker = newPanel("Locker", gui)
+	locker.AnchorPoint = Vector2.new(0.5, 0.5)
+	locker.Position = UDim2.fromScale(0.5, 0.5)
+	locker.Size = DEBRIEF_SIZE
+	addSizeLimit(locker, DEBRIEF_MIN, DEBRIEF_MAX)
+	local lockerContent = Instance.new("Frame")
+	lockerContent.Name = "Content"
+	lockerContent.BackgroundTransparency = 1
+	inset(lockerContent, 12, 8)
+	lockerContent.Parent = locker
+	local lockerTitle = newLabel("Title", lockerContent, Theme.FontHeading, Theme.Text, 18, 28)
+	lockerTitle.AnchorPoint = Vector2.new(0, 0.5)
+	lockerTitle.Position = UDim2.new(0, 0, 0, MIN_TAP / 2)
+	lockerTitle.Size = UDim2.new(1, -(LOCKER_BUTTON_WIDTH + 8), 0, MIN_TAP - 12)
+	lockerTitle.TextXAlignment = Enum.TextXAlignment.Left
+	lockerTitle.Text = "Crane paint"
+	local closeButton = newButton("CloseButton", lockerContent, Theme.BaseDark, 0)
+	closeButton.AnchorPoint = Vector2.new(1, 0)
+	closeButton.Position = UDim2.fromScale(1, 0)
+	closeButton.Size = UDim2.fromOffset(LOCKER_BUTTON_WIDTH, MIN_TAP)
+	closeButton.TextColor3 = Theme.Text
+	addTextLimit(closeButton, 14, 20)
+	closeButton.Text = "Close"
+	local noteTop = MIN_TAP + LOCKER_ROW_GAP
+	local lockerNote = newLabel("Note", lockerContent, Theme.FontBody, Theme.TextMuted, 11, 15)
+	lockerNote.Position = UDim2.fromOffset(0, noteTop)
+	lockerNote.Size = UDim2.new(1, 0, 0, LOCKER_NOTE_HEIGHT)
+	lockerNote.TextXAlignment = Enum.TextXAlignment.Left
+	lockerNote.Text = "Shows on the crane while you operate"
+	local rowsTop = noteTop + LOCKER_NOTE_HEIGHT + LOCKER_GAP
+	local rowsBottom = LOCKER_GAP + LOCKER_FOOTER_HEIGHT + LOCKER_GAP + LOCKER_BAR_HEIGHT
+	local rowsFrame = Instance.new("Frame")
+	rowsFrame.Name = "Rows"
+	rowsFrame.BackgroundTransparency = 1
+	rowsFrame.Position = UDim2.fromOffset(0, rowsTop)
+	rowsFrame.Size = UDim2.new(1, 0, 1, -(rowsTop + rowsBottom))
+	rowsFrame.Parent = lockerContent
+	local rowsList = Instance.new("UIListLayout")
+	rowsList.FillDirection = Enum.FillDirection.Vertical
+	rowsList.SortOrder = Enum.SortOrder.LayoutOrder
+	rowsList.Padding = UDim.new(0, LOCKER_ROW_GAP)
+	rowsList.Parent = rowsFrame
+	local rows: { LockerRow } = {}
+	for index, paint in GameConfig.Paints do
+		local row = Instance.new("Frame")
+		row.Name = paint.id
+		row.LayoutOrder = index
+		row.BackgroundTransparency = 1
+		row.Size = UDim2.new(1, 0, 0, MIN_TAP)
+		addCorner(row)
+		local rowStroke = addStroke(row)
+		rowStroke.Color = Theme.Accent
+		rowStroke.Enabled = false
+		row.Parent = rowsFrame
+		local swatch = Instance.new("Frame")
+		swatch.Name = "Swatch"
+		swatch.AnchorPoint = Vector2.new(0, 0.5)
+		swatch.Position = UDim2.new(0, 6, 0.5, 0)
+		swatch.Size = UDim2.fromOffset(SWATCH_SIZE, SWATCH_SIZE)
+		swatch.BackgroundColor3 = PAINT_COLORS[paint.id]
+		swatch.BackgroundTransparency = 0
+		swatch.BorderSizePixel = 0
+		addCorner(swatch)
+		addStroke(swatch)
+		swatch.Parent = row
+		local labelLeft = 6 + SWATCH_SIZE + 8
+		local label = newLabel("Label", row, Theme.FontBody, Theme.Text, 13, 18)
+		label.AnchorPoint = Vector2.new(0, 0.5)
+		label.Position = UDim2.new(0, labelLeft, 0.5, 0)
+		label.Size = UDim2.new(0.5, -labelLeft, 1, -8)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Text = paint.label
+		local rowStatus = newLabel("Status", row, Theme.FontBody, Theme.TextMuted, 11, 16)
+		rowStatus.AnchorPoint = Vector2.new(1, 0.5)
+		rowStatus.Position = UDim2.new(1, -6, 0.5, 0)
+		rowStatus.Size = UDim2.new(0.5, -12, 1, -6)
+		rowStatus.TextXAlignment = Enum.TextXAlignment.Right
+		local equip = newButton("EquipButton", row, Theme.CraneYellow, 0)
+		equip.AnchorPoint = Vector2.new(1, 0.5)
+		equip.Position = UDim2.fromScale(1, 0.5)
+		equip.Size = UDim2.fromOffset(LOCKER_BUTTON_WIDTH, MIN_TAP)
+		addTextLimit(equip, 14, 20)
+		equip.Text = "Equip"
+		equip.Visible = false
+		table.insert(rows, {
+			paintId = paint.id,
+			unlockAt = paint.unlockAt,
+			label = label,
+			status = rowStatus,
+			equip = equip,
+			stroke = rowStroke,
+		})
+	end
+	local lockerFooter = newLabel("Footer", lockerContent, Theme.FontBody, Theme.TextMuted, 11, 15)
+	lockerFooter.AnchorPoint = Vector2.new(0, 1)
+	lockerFooter.Position = UDim2.new(0, 0, 1, -(LOCKER_GAP + LOCKER_BAR_HEIGHT))
+	lockerFooter.Size = UDim2.new(1, 0, 0, LOCKER_FOOTER_HEIGHT)
+	lockerFooter.TextXAlignment = Enum.TextXAlignment.Left
+	-- One flat fill on a flat track: no gradient, no animation beyond the panel fade.
+	local barTrack = Instance.new("Frame")
+	barTrack.Name = "ProgressBar"
+	barTrack.AnchorPoint = Vector2.new(0, 1)
+	barTrack.Position = UDim2.fromScale(0, 1)
+	barTrack.Size = UDim2.new(1, 0, 0, LOCKER_BAR_HEIGHT)
+	barTrack.BackgroundColor3 = Theme.Surface
+	barTrack.BackgroundTransparency = 0.4
+	barTrack.BorderSizePixel = 0
+	barTrack.Parent = lockerContent
+	local barFill = Instance.new("Frame")
+	barFill.Name = "Fill"
+	barFill.Size = UDim2.fromScale(0, 1)
+	barFill.BackgroundColor3 = Theme.Accent
+	barFill.BackgroundTransparency = 0
+	barFill.BorderSizePixel = 0
+	barFill.Parent = barTrack
 
 	local ui: Ui = {
 		gui = gui,
@@ -551,10 +808,22 @@ local function buildUi(): (Ui, Roots)
 		exit = exit,
 		debriefTitle = debriefTitle,
 		debriefStats = debriefStats,
+		debriefEarnings = debriefEarnings,
 		debriefCredits = debriefCredits,
 		runAgain = runAgain,
 		debriefCountdown = debriefCountdown,
 		toastLabel = toastLabel,
+		boltsLabel = boltsLabel,
+		lockerButton = lockerButton,
+		inviteButton = inviteButton,
+		bannerLabel = bannerLabel,
+		bannerStroke = bannerStroke,
+		locker = {
+			closeButton = closeButton,
+			rows = rows,
+			footer = lockerFooter,
+			barFill = barFill,
+		},
 	}
 	local roots: Roots = {
 		objective = pill,
@@ -565,12 +834,17 @@ local function buildUi(): (Ui, Roots)
 		crane = crane,
 		debrief = debrief,
 		toast = toast,
+		bolts = boltsPanel,
+		lockerButton = lockerButton,
+		invite = inviteButton,
+		banner = banner,
+		locker = locker,
 	}
 	return ui, roots
 end
 
--- Collects every fading property under `root`, then parks the group hidden.
-local function newGroup(root: GuiObject): Group
+-- Collects every fading property under `root`, then parks the group hidden. `slides` false: fade only.
+local function newGroup(root: GuiObject, slides: boolean?): Group
 	local props: { FadeProp } = {}
 	local function consider(instance: Instance)
 		if instance:IsA("GuiObject") and instance.BackgroundTransparency < 1 then
@@ -604,9 +878,12 @@ local function newGroup(root: GuiObject): Group
 		props = props,
 		shown = false,
 		hideThread = nil,
+		slides = slides ~= false,
 	}
 	root.Visible = false
-	root.Position = group.basePosition + UDim2.fromOffset(0, SLIDE_PIXELS)
+	if group.slides then
+		root.Position = group.basePosition + UDim2.fromOffset(0, SLIDE_PIXELS)
+	end
 	for _, entry in props do
 		setNumber(entry.instance, entry.prop, 1)
 	end
@@ -766,7 +1043,15 @@ local function cueText(name: RoundTypes.CueName, payload: Payload?): string?
 	elseif name == "LeverPulled" then
 		local who = payloadString(payload, "name")
 		return (who or "A teammate") .. " pulled the ferry lever"
+	elseif name == "Unlocked" or name == "PaintEquipped" then
+		local paintId = payloadString(payload, "paintId")
+		local label = payloadString(payload, "label") or (if paintId then PAINT_LABELS[paintId] else nil)
+		if name == "Unlocked" then
+			return if label then "Unlocked: " .. label .. " paint" else "New crane paint unlocked"
+		end
+		return if label then "Crane paint: " .. label else "Crane paint changed"
 	end
+	-- BoltsEarned has no toast: the debrief line shows it.
 	return nil
 end
 
@@ -775,7 +1060,43 @@ local URGENT_CUES: { [string]: boolean } = {
 	Denied = true,
 	Released = true,
 	Claimed = true,
+	PaintEquipped = true,
 }
+
+-- Save banner text (GAME.md save states); nil while Loading or Ready.
+local function bannerText(saveState: RoundTypes.SaveState?): string?
+	if saveState == "Retrying" then
+		return "Saving failed. Trying again"
+	elseif saveState == "NotSaving" then
+		return "Progress is not saving right now"
+	elseif saveState == "Memory" then
+		return "Studio test: progress is not saved"
+	end
+	return nil
+end
+
+-- This player's entry in the debrief earnings, or nil (a spectator, or a debrief from an older server).
+local function myEarning(debrief: RoundTypes.Debrief): RoundTypes.BoltEarning?
+	local earnings: any = debrief.earnings
+	if typeof(earnings) ~= "table" then
+		return nil
+	end
+	for _, entry in earnings do
+		if typeof(entry) == "table" and entry.userId == LocalPlayer.UserId then
+			return entry
+		end
+	end
+	return nil
+end
+
+-- The debrief bolts line for shown values `bolts` and `total` (the count-up passes in-between values).
+local function earningsText(entry: RoundTypes.BoltEarning, bolts: number, total: number): string
+	local head = if count(entry.bolts) > 0 then string.format("+%d bolts", bolts) else "No bolts this run"
+	if entry.saveState == "Loading" or entry.saveState == "NotSaving" then
+		return head .. DOT .. string.format("%d this session, not saved", total)
+	end
+	return head .. DOT .. string.format("Total %d", total)
+end
 
 -- HUD ------------------------------------------------------------------------------------------------
 
@@ -790,6 +1111,11 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 		crane = newGroup(roots.crane),
 		debrief = newGroup(roots.debrief),
 		toast = newGroup(roots.toast),
+		bolts = newGroup(roots.bolts, false),
+		lockerButton = newGroup(roots.lockerButton, false),
+		invite = newGroup(roots.invite, false),
+		banner = newGroup(roots.banner, false),
+		locker = newGroup(roots.locker),
 	}
 
 	local self = setmetatable(
@@ -808,6 +1134,9 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 			_toastText = nil,
 			_toastShownAt = 0,
 			_warningShown = false,
+			_lockerOpen = false,
+			_earningsKey = nil,
+			_countUp = nil,
 		} :: HUDFields,
 		HUD
 	)
@@ -827,6 +1156,21 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 	self:_wireButton(ui.exit.button, function()
 		input:perform("Exit")
 	end)
+	self:_wireButton(ui.lockerButton, function()
+		self:_setLockerOpen(not self._lockerOpen)
+	end)
+	self:_wireButton(ui.locker.closeButton, function()
+		self:_setLockerOpen(false)
+	end)
+	self:_wireButton(ui.inviteButton, function()
+		input:perform("Invite")
+	end)
+	for _, row in ui.locker.rows do
+		local paintId = row.paintId
+		self:_wireButton(row.equip, function()
+			input:equipPaint(paintId)
+		end)
+	end
 
 	table.insert(
 		self._signalConnections,
@@ -847,6 +1191,12 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 		self._signalConnections,
 		input.SelectionChanged:Connect(function()
 			self:_renderCrane()
+		end)
+	)
+	table.insert(
+		self._signalConnections,
+		input.InviteChanged:Connect(function()
+			self:_render()
 		end)
 	)
 	table.insert(
@@ -922,13 +1272,17 @@ function HUD._setShown(self: HUD, group: Group, shown: boolean)
 	local root = group.root
 	if shown then
 		root.Visible = true
-		TweenService:Create(root, TWEEN_INFO, { Position = group.basePosition }):Play()
+		if group.slides then
+			TweenService:Create(root, TWEEN_INFO, { Position = group.basePosition }):Play()
+		end
 		for _, entry in group.props do
 			tweenNumber(entry.instance, entry.prop, entry.base)
 		end
 	else
-		local hiddenPosition = group.basePosition + UDim2.fromOffset(0, SLIDE_PIXELS)
-		TweenService:Create(root, TWEEN_INFO, { Position = hiddenPosition }):Play()
+		if group.slides then
+			local hiddenPosition = group.basePosition + UDim2.fromOffset(0, SLIDE_PIXELS)
+			TweenService:Create(root, TWEEN_INFO, { Position = hiddenPosition }):Play()
+		end
 		for _, entry in group.props do
 			tweenNumber(entry.instance, entry.prop, 1)
 		end
@@ -1020,8 +1374,12 @@ function HUD._onInputType(self: HUD, inputType: Enum.UserInputType)
 	end
 	self._inputMode = mode :: InputMode
 	self:_renderCrane()
-	if mode == "Gamepad" and self._groups.debrief.shown and GuiService.SelectedObject == nil then
-		GuiService.SelectedObject = self._ui.runAgain
+	if mode == "Gamepad" and GuiService.SelectedObject == nil then
+		if self._groups.locker.shown then
+			GuiService.SelectedObject = self:_lockerFirstSelection()
+		elseif self._groups.debrief.shown then
+			GuiService.SelectedObject = self._ui.runAgain
+		end
 	end
 end
 
@@ -1030,6 +1388,97 @@ function HUD._clearSelection(self: HUD)
 	if selected and selected:IsDescendantOf(self._ui.gui) then
 		GuiService.SelectedObject = nil
 	end
+end
+
+function HUD._allGroups(self: HUD): { Group }
+	local groups = self._groups
+	return {
+		groups.objective,
+		groups.run,
+		groups.timer,
+		groups.start,
+		groups.spectator,
+		groups.crane,
+		groups.debrief,
+		groups.toast,
+		groups.bolts,
+		groups.lockerButton,
+		groups.invite,
+		groups.banner,
+		groups.locker,
+	}
+end
+
+-- First thing a gamepad lands on in the Locker: the first Equip button, else Close.
+function HUD._lockerFirstSelection(self: HUD): GuiObject
+	for _, row in self._ui.locker.rows do
+		if row.equip.Visible then
+			return row.equip
+		end
+	end
+	return self._ui.locker.closeButton
+end
+
+-- A gamepad selection never stays on something hidden: an Equip button that just hid (its paint is now worn)
+-- hands over to Close, and anything in a hidden group is dropped.
+function HUD._dropHiddenSelection(self: HUD)
+	local selected = GuiService.SelectedObject
+	if selected == nil or not selected:IsDescendantOf(self._ui.gui) then
+		return
+	end
+	for _, group in self:_allGroups() do
+		if not group.shown and (selected == group.root or selected:IsDescendantOf(group.root)) then
+			GuiService.SelectedObject = nil
+			return
+		end
+	end
+	if not selected.Visible then
+		local inLocker = selected:IsDescendantOf(self._groups.locker.root)
+		GuiService.SelectedObject = if inLocker then self._ui.locker.closeButton else nil
+	end
+end
+
+-- Moves the gamepad selection when the Locker or the debrief opens or closes.
+function HUD._updateSelection(
+	self: HUD,
+	lockerOpened: boolean,
+	lockerClosed: boolean,
+	debriefOpened: boolean,
+	debriefClosed: boolean
+)
+	local gamepad = self._inputMode == "Gamepad"
+	if lockerOpened then
+		if gamepad then
+			GuiService.SelectedObject = self:_lockerFirstSelection()
+		end
+	elseif debriefOpened then
+		if gamepad then
+			GuiService.SelectedObject = self._ui.runAgain
+		end
+	elseif lockerClosed then
+		-- Back to the button that opened it, so the Locker reopens with one press.
+		if gamepad and self._groups.lockerButton.shown then
+			GuiService.SelectedObject = self._ui.lockerButton
+		else
+			self:_clearSelection()
+		end
+	elseif debriefClosed then
+		self:_clearSelection()
+	end
+	self:_dropHiddenSelection()
+end
+
+-- The Locker opens only in Dock and Debrief; render closes it when a run starts.
+function HUD._setLockerOpen(self: HUD, open: boolean)
+	local snapshot = self._state.snapshot
+	if open and (snapshot == nil or (snapshot.phase ~= "Dock" and snapshot.phase ~= "Debrief")) then
+		return
+	end
+	if self._lockerOpen == open then
+		return
+	end
+	self._lockerOpen = open
+	self:_render()
 end
 
 -- Rendering ------------------------------------------------------------------------------------------
@@ -1056,30 +1505,143 @@ function HUD._render(self: HUD)
 	ui.status.Text = statusLine(snapshot)
 
 	local running = phase == "Running"
+	-- The progress cluster and the Locker belong to the Dock and the Debrief; a run start closes the Locker.
+	local between = phase == "Dock" or phase == "Debrief"
+	if not between then
+		self._lockerOpen = false
+	end
+	local showLocker = self._lockerOpen and between
+
 	self:_renderRun(snapshot)
 	self:_setShown(groups.run, running)
 	self:_placeToast(running)
 
 	self:_setShown(groups.timer, running)
-	self:_setShown(groups.start, phase == "Dock")
+	-- The Locker covers the bottom centre on short screens; Start comes back when it closes.
+	self:_setShown(groups.start, phase == "Dock" and not showLocker)
 	self:_setShown(groups.spectator, running and not participant)
 
 	self:_renderCrane()
 	self:_setShown(groups.crane, operating)
 
-	local showDebrief = phase == "Debrief" and snapshot.debrief ~= nil
+	self:_renderProgress(between)
+	local lockerWasShown = groups.locker.shown
+	self:_renderLocker()
+	self:_setShown(groups.locker, showLocker)
+
+	local showDebrief = phase == "Debrief" and snapshot.debrief ~= nil and not showLocker
 	local debriefWasShown = groups.debrief.shown
 	self:_renderDebrief(snapshot)
 	self:_setShown(groups.debrief, showDebrief)
-	-- On short screens the centred debrief overlaps the pill; the debrief title already says the result.
-	self:_setShown(groups.objective, not showDebrief)
-	if showDebrief and not debriefWasShown and self._inputMode == "Gamepad" then
-		GuiService.SelectedObject = ui.runAgain
-	elseif not showDebrief and debriefWasShown then
-		self:_clearSelection()
-	end
+	-- On short screens the centred debrief (or Locker) overlaps the pill; the debrief title already says the result.
+	self:_setShown(groups.objective, not showDebrief and not showLocker)
+	self:_updateSelection(
+		showLocker and not lockerWasShown,
+		lockerWasShown and not showLocker,
+		showDebrief and not debriefWasShown,
+		debriefWasShown and not showDebrief
+	)
 
 	self:_tick()
+end
+
+-- Bolts panel, save banner and the two buttons (Dock and Debrief only).
+function HUD._renderProgress(self: HUD, between: boolean)
+	local ui = self._ui
+	local groups = self._groups
+	local progress = self._state:myProgress()
+	local saveState: RoundTypes.SaveState? = if progress then progress.saveState else nil
+	if progress == nil or saveState == "Loading" then
+		ui.boltsLabel.Text = "Loading bolts"
+	else
+		ui.boltsLabel.Text = string.format("%d bolts", count(progress.bolts))
+	end
+	local banner = bannerText(saveState)
+	if banner ~= nil then
+		ui.bannerLabel.Text = banner
+		ui.bannerStroke.Color = if saveState == "Memory" then Theme.Surface else Theme.SignalWarn
+	end
+	self:_setShown(groups.bolts, between)
+	self:_setShown(groups.lockerButton, between)
+	self:_setShown(groups.invite, between and self._input:inviteVisible())
+	self:_setShown(groups.banner, between and banner ~= nil)
+end
+
+-- Locker rows, footer and bar from this player's progress entry. Every row says Equipped, Equip or Locked in
+-- words; the swatch and the outline are extra.
+function HUD._renderLocker(self: HUD)
+	local locker = self._ui.locker
+	local progress = self._state:myProgress()
+	local loading = progress == nil or progress.saveState == "Loading"
+	local lifetime = if progress then count(progress.lifetimeBolts) else 0
+	local equipped = GameConfig.DefaultPaint
+	local unlocked: { [string]: boolean } = { [GameConfig.DefaultPaint] = true }
+	if progress ~= nil then
+		if typeof(progress.equippedPaint) == "string" then
+			equipped = progress.equippedPaint
+		end
+		local list: any = progress.unlockedPaints
+		if typeof(list) == "table" then
+			for _, id in list do
+				if typeof(id) == "string" then
+					unlocked[id] = true
+				end
+			end
+		else
+			for _, paint in GameConfig.Paints do
+				if lifetime >= paint.unlockAt then
+					unlocked[paint.id] = true
+				end
+			end
+		end
+	end
+
+	for _, row in locker.rows do
+		local isEquipped = row.paintId == equipped
+		local isUnlocked = unlocked[row.paintId] == true
+		local statusText: string? = nil
+		if isEquipped then
+			statusText = "Equipped"
+		elseif isUnlocked then
+			-- The server refuses an equip until the profile has loaded, so no button until then.
+			statusText = if loading then "Loading" else nil
+		else
+			statusText = string.format("Locked%s%d lifetime bolts", DOT, row.unlockAt)
+		end
+		row.stroke.Enabled = isEquipped
+		row.label.TextColor3 = if isUnlocked then Theme.Text else Theme.TextMuted
+		row.status.TextColor3 = if isEquipped then Theme.Text else Theme.TextMuted
+		row.status.Text = statusText or ""
+		row.status.Visible = statusText ~= nil
+		row.equip.Visible = statusText == nil
+	end
+
+	-- Footer: the server's next unlock, else the first paint not yet unlocked.
+	local nextId: string? = nil
+	local nextAt: number? = nil
+	if progress ~= nil and typeof(progress.nextPaintId) == "string" and typeof(progress.nextUnlockAt) == "number" then
+		nextId, nextAt = progress.nextPaintId, progress.nextUnlockAt
+	else
+		for _, paint in GameConfig.Paints do
+			if not unlocked[paint.id] then
+				nextId, nextAt = paint.id, paint.unlockAt
+				break
+			end
+		end
+	end
+	local fill = 1
+	if progress == nil then
+		locker.footer.Text = "Loading bolts"
+		fill = 0
+	elseif nextId ~= nil and nextAt ~= nil and nextAt > 0 then
+		local label = PAINT_LABELS[nextId] or nextId
+		local at = count(nextAt)
+		locker.footer.Text = string.format("Next: %s at %d lifetime bolts (%d of %d)", label, at, lifetime, at)
+		fill = math.clamp(lifetime / nextAt, 0, 1)
+	else
+		locker.footer.Text = "All paints unlocked"
+	end
+	locker.barFill.Size = UDim2.fromScale(fill, 1)
 end
 
 function HUD._renderCrane(self: HUD)
@@ -1159,6 +1721,7 @@ function HUD._renderDebrief(self: HUD, snapshot: Snapshot)
 		DOT,
 		formatClock(debrief.durationSeconds, false)
 	)
+	self:_renderEarnings(snapshot, debrief)
 	local lines: { string } = {}
 	local credits = debrief.credits
 	for index, credit in credits do
@@ -1169,6 +1732,62 @@ function HUD._renderDebrief(self: HUD, snapshot: Snapshot)
 		table.insert(lines, credit.name .. " - " .. credit.text)
 	end
 	ui.debriefCredits.Text = if #lines > 0 then table.concat(lines, "\n") else "No credits this run"
+end
+
+function HUD._stopCountUp(self: HUD)
+	local connection = self._countUp
+	if connection ~= nil then
+		connection:Disconnect()
+		self._countUp = nil
+	end
+end
+
+-- The bolts line. The first time a debrief shows with this player's entry, the numbers count up over
+-- COUNT_UP_SECONDS (text only); a debrief that is already old when it arrives shows the final numbers.
+function HUD._renderEarnings(self: HUD, snapshot: Snapshot, debrief: RoundTypes.Debrief)
+	local label = self._ui.debriefEarnings
+	local entry = myEarning(debrief)
+	if entry == nil then
+		label.Visible = false
+		return
+	end
+	label.Visible = true
+	local bolts, total = count(entry.bolts), count(entry.total)
+	local endedAt: any = debrief.endedAt
+	local key = string.format("%d:%s", snapshot.roundId, tostring(endedAt))
+	if key == self._earningsKey then
+		if self._countUp == nil then
+			label.Text = earningsText(entry, bolts, total)
+		end
+		return
+	end
+	self._earningsKey = key
+	self:_stopCountUp()
+	local fresh = typeof(endedAt) == "number" and self._state:serverNow() - endedAt <= COUNT_UP_STALE_SECONDS
+	if not fresh or bolts <= 0 then
+		label.Text = earningsText(entry, bolts, total)
+		return
+	end
+	local fromTotal = math.max(0, total - bolts)
+	local startedAt = os.clock()
+	label.Text = earningsText(entry, 0, fromTotal)
+	self._countUp = RunService.Heartbeat:Connect(function()
+		if not self._alive then
+			self:_stopCountUp()
+			return
+		end
+		local alpha = math.clamp((os.clock() - startedAt) / COUNT_UP_SECONDS, 0, 1)
+		local eased = TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local shownBolts = math.floor(bolts * eased + 0.5)
+		local shownTotal = math.floor(fromTotal + (total - fromTotal) * eased + 0.5)
+		local text = earningsText(entry, shownBolts, shownTotal)
+		if label.Text ~= text then
+			label.Text = text
+		end
+		if alpha >= 1 then
+			self:_stopCountUp()
+		end
+	end)
 end
 
 -- Updates the clock texts. Returns how long to sleep until the shown second next changes.
@@ -1209,11 +1828,17 @@ function HUD._tick(self: HUD): number
 			local left = math.max(0, endsAt - Workspace:GetServerTimeNow())
 			ui.debriefCountdown.Text = string.format("Back to dock in %ds", math.ceil(left))
 			if left > 0 then
-				untilChange = left - math.floor(left)
+				untilChange = math.min(untilChange, left - math.floor(left))
 			end
 		else
 			ui.debriefCountdown.Text = ""
 		end
+		-- After a failed run the Invite button waits InviteDelayAfterFailSeconds; wake right when it may show.
+		local inviteLeft = self._input:inviteDelayLeft()
+		if inviteLeft ~= nil then
+			untilChange = math.min(untilChange, inviteLeft)
+		end
+		self:_setShown(self._groups.invite, self._input:inviteVisible())
 	end
 	return math.clamp(untilChange + 0.02, 0.05, 1)
 end
@@ -1229,18 +1854,8 @@ function HUD.destroy(self: HUD)
 	cancelThread(self._toastThread)
 	self._toastThread = nil
 	table.clear(self._toastQueue)
-	local groups = self._groups
-	local all = {
-		groups.objective,
-		groups.run,
-		groups.timer,
-		groups.start,
-		groups.spectator,
-		groups.crane,
-		groups.debrief,
-		groups.toast,
-	}
-	for _, group in all do
+	self:_stopCountUp()
+	for _, group in self:_allGroups() do
 		cancelThread(group.hideThread)
 		group.hideThread = nil
 	end

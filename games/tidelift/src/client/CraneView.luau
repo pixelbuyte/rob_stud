@@ -1,7 +1,7 @@
 --!strict
 -- CraneView: this client's one visible rendering of the crane rig and every rescue pod, posed each frame from the plan.
--- Owns the local rig and pod copies, pod flood labels, the operator's target preview, ping beacons, and cue sounds
--- and pulses.
+-- Owns the local rig and pod copies, the operator's crane paint on them, pod flood labels, the operator's target
+-- preview, ping beacons, the motor hum, the delivery burst, and cue sounds and pulses.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -84,11 +84,38 @@ local PAD_FADE_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirec
 local DEFAULT_PAD_NAME = "FerryLandingPad"
 local SOUND_PREFIX = "TideliftCue"
 
+-- Crane paint (Milestone 3): the operator's paint on the local bridge and trolley only; hook and frame stay yellow.
+local PAINT_INFO = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local PAINT_COLORS: { [string]: Color3 } = {}
+for _, paint in GameConfig.Paints do
+	local color: any = (Theme :: any)[paint.themeKey]
+	if typeof(color) == "Color3" then
+		PAINT_COLORS[paint.id] = color
+	end
+end
+
+-- Delivery burst (Milestone 3): one short particle burst on the pod top at the drop pad. The pad flash stays the
+-- silent cue; this is extra. Built-in texture only.
+local BURST_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local BURST_COUNT = 24
+local BURST_MIN_INTERVAL = 1 -- seconds, per drop target
+local BURST_NAME = "TideliftDeliveryBurst"
+
+-- Motor hum (Milestone 3): one looped positional sound on the local trolley while the hook moves.
+-- Candidate from GAME.md; judge it by ear in Studio (docs/playtest.md "Motor hum sound choice").
+local HUM_SOUND_ID = "rbxasset://sounds/action_falling.mp3"
+local HUM_VOLUME = 0.25
+local HUM_SPEED = 0.4
+local HUM_ROLLOFF = 160 -- studs
+local HUM_FADE_INFO = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local HUM_KINDS: { [string]: boolean } = { Raise = true, Travel = true, Lower = true, Recover = true }
+
 type CueSound = { id: string, volume: number, speed: number? }
 
 -- Built-in client sounds only (no external asset ids).
 local CUE_SOUNDS: { [string]: CueSound } = {
-	Latch = { id = "rbxasset://sounds/clickfast.wav", volume = 0.6 },
+	-- Milestone 3: a heavier clunk (the light pulse stays the silent cue). LeverPulled keeps 0.8 so they differ.
+	Latch = { id = "rbxasset://sounds/clickfast.wav", volume = 0.8, speed = 0.6 },
 	Seated = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.7 },
 	Denied = { id = "rbxasset://sounds/button.wav", volume = 0.25 }, -- quiet: a nudge, not an alarm
 	Ping = { id = "rbxasset://sounds/swoosh.wav", volume = 0.5 },
@@ -186,6 +213,15 @@ type CraneViewFields = {
 	_padTween: Tween?,
 	_padToken: number,
 	_sounds: { [string]: Sound },
+	_paintColor: Color3, -- bridge and trolley colour for the current operator's paint
+	_paintTweens: { Tween },
+	_burstAttachment: Attachment,
+	_burstEmitter: ParticleEmitter,
+	_burstAt: { [string]: number }, -- drop target id -> os.clock() of its last burst
+	_hum: Sound?, -- on the local trolley copy; destroyed with it
+	_humOn: boolean,
+	_humTween: Tween?,
+	_humToken: number, -- bumped on every hum change; a stale delayed stop does nothing
 }
 
 local CraneView = {}
@@ -344,6 +380,23 @@ local function finishedRelease(plan: { Segment }, t: number): Segment?
 	return found
 end
 
+-- Bridge and trolley colour: the operator's equipped paint, or CraneYellow with no operator or an unknown id.
+local function paintColor(snapshot: Snapshot?): Color3
+	local paintId: any = if snapshot ~= nil then snapshot.crane.operatorPaint else nil
+	local color: Color3? = if typeof(paintId) == "string" then PAINT_COLORS[paintId] else nil
+	return color or Theme.CraneYellow
+end
+
+-- True while the plan segment at server time `t` moves the hook (the hum plays only then).
+local function hookMoving(plan: { Segment }, t: number): boolean
+	for _, segment in plan do
+		if t >= segment.t0 and t < segment.t0 + segment.duration then
+			return HUM_KINDS[segment.kind] == true
+		end
+	end
+	return false
+end
+
 -- The pod the crane is working on: the one the running hook plan will latch or the one on the hook.
 local function activePodId(snapshot: Snapshot): string?
 	local hookedPodId = snapshot.crane.hookedPodId
@@ -470,6 +523,39 @@ function CraneView.new(state: ClientState.ClientState, input: InputController.In
 		sounds[name] = sound
 	end
 
+	-- One emitter on a client-only attachment in the Terrain, moved to each landing (emitted particles stay
+	-- where they spawned), so a rebuilt runtime never takes it.
+	local staleBurst = Workspace.Terrain:FindFirstChild(BURST_NAME)
+	if staleBurst then
+		staleBurst:Destroy()
+	end
+	local burstAttachment = Instance.new("Attachment")
+	burstAttachment.Name = BURST_NAME
+	burstAttachment.Parent = Workspace.Terrain
+	local burstEmitter = Instance.new("ParticleEmitter")
+	burstEmitter.Name = "Burst"
+	burstEmitter.Enabled = false
+	burstEmitter.Rate = 0
+	burstEmitter.Texture = BURST_TEXTURE
+	burstEmitter.Color = ColorSequence.new(Theme.PodShell, Theme.SignalGood)
+	burstEmitter.LightEmission = 0
+	burstEmitter.Lifetime = NumberRange.new(0.5, 0.9)
+	burstEmitter.Speed = NumberRange.new(8, 14)
+	burstEmitter.SpreadAngle = Vector2.new(35, 35)
+	burstEmitter.EmissionDirection = Enum.NormalId.Top
+	burstEmitter.Acceleration = Vector3.new(0, -18, 0)
+	burstEmitter.Drag = 2
+	burstEmitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.6),
+		NumberSequenceKeypoint.new(1, 0.15),
+	})
+	burstEmitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.7, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	burstEmitter.Parent = burstAttachment
+
 	local self = setmetatable(
 		{
 			_state = state,
@@ -493,6 +579,15 @@ function CraneView.new(state: ClientState.ClientState, input: InputController.In
 			_padTween = nil,
 			_padToken = 0,
 			_sounds = sounds,
+			_paintColor = Theme.CraneYellow,
+			_paintTweens = {},
+			_burstAttachment = burstAttachment,
+			_burstEmitter = burstEmitter,
+			_burstAt = {},
+			_hum = nil,
+			_humOn = false,
+			_humTween = nil,
+			_humToken = 0,
 		} :: CraneViewFields,
 		CraneView
 	)
@@ -631,6 +726,7 @@ function CraneView._bind(self: CraneView, parts: ServerParts)
 	rig.trolley.Parent = self._folder
 	rig.cable.Parent = self._folder
 	rig.hook.Parent = self._folder
+	self:_dressRig(rig)
 
 	forTree(parts.rigModel, hideLocally)
 
@@ -838,6 +934,8 @@ function CraneView._unbind(self: CraneView)
 	self._binding = nil
 	self:_restorePads()
 	table.clear(self._padOriginals)
+	self:_cancelPaintTweens()
+	self:_detachHum()
 	-- Hand drawing back to the server rig (harmless for parts that are already gone).
 	forTree(binding.serverRig, restoreLocally)
 	binding.rig.bridge:Destroy()
@@ -882,6 +980,7 @@ function CraneView._render(self: CraneView)
 		end
 		rig.cable.CFrame = frames.cable
 	end
+	self:_updateHum(hookMoving(crane.plan, t))
 
 	local activeId = activePodId(snapshot)
 	for _, pod in snapshot.pods do
@@ -934,8 +1033,109 @@ function CraneView._onChanged(self: CraneView)
 		self._roundId = snapshot.roundId
 		self:_endEffects()
 	end
+	self:_applyPaint(snapshot)
 	self:_refreshPreview(false)
 	self:_refreshPings(snapshot)
+end
+
+-- Crane paint and motor hum ---------------------------------------------------------------------------
+
+function CraneView._cancelPaintTweens(self: CraneView)
+	for _, tween in self._paintTweens do
+		tween:Cancel()
+	end
+	table.clear(self._paintTweens)
+end
+
+-- The crew sees the operator's paint on the bridge and trolley: one short colour tween per change.
+function CraneView._applyPaint(self: CraneView, snapshot: Snapshot)
+	local color = paintColor(snapshot)
+	if color == self._paintColor then
+		return
+	end
+	self._paintColor = color
+	self:_cancelPaintTweens()
+	local binding = self._binding
+	if binding == nil then
+		return
+	end
+	for _, part in { binding.rig.bridge, binding.rig.trolley } do
+		local tween = TweenService:Create(part, PAINT_INFO, { Color = color })
+		table.insert(self._paintTweens, tween)
+		tween:Play()
+	end
+end
+
+-- A fresh set of local rig copies: the current operator's paint at once (no tween), and the motor hum on the
+-- trolley. The hook keeps the server's yellow.
+function CraneView._dressRig(self: CraneView, rig: RigParts)
+	rig.bridge.Color = self._paintColor
+	rig.trolley.Color = self._paintColor
+	self:_attachHum(rig.trolley)
+end
+
+function CraneView._attachHum(self: CraneView, trolley: BasePart)
+	local hum = Instance.new("Sound")
+	hum.Name = "MotorHum"
+	hum.SoundId = HUM_SOUND_ID
+	hum.Looped = true
+	hum.Volume = 0
+	hum.PlaybackSpeed = HUM_SPEED
+	hum.RollOffMaxDistance = HUM_ROLLOFF
+	hum.Parent = trolley
+	self._hum = hum
+	self._humOn = false
+	self._humToken += 1
+end
+
+-- The sound goes with the trolley copy it lives on.
+function CraneView._detachHum(self: CraneView)
+	local tween = self._humTween
+	if tween ~= nil then
+		tween:Cancel()
+		self._humTween = nil
+	end
+	self._hum = nil
+	self._humOn = false
+	self._humToken += 1
+end
+
+-- Fades the hum in while the hook moves and out (then stops it) while it waits. The moving hook is the
+-- silent cue; the hum is extra.
+function CraneView._updateHum(self: CraneView, moving: boolean)
+	if moving == self._humOn then
+		return
+	end
+	self._humOn = moving
+	self._humToken += 1
+	local hum = self._hum
+	if hum == nil then
+		return
+	end
+	local previous = self._humTween
+	if previous ~= nil then
+		previous:Cancel()
+	end
+	if moving then
+		if not hum.IsPlaying then
+			hum.Volume = 0
+			hum:Play()
+		end
+		local fadeIn = TweenService:Create(hum, HUM_FADE_INFO, { Volume = HUM_VOLUME })
+		self._humTween = fadeIn
+		fadeIn:Play()
+		return
+	end
+	local fadeOut = TweenService:Create(hum, HUM_FADE_INFO, { Volume = 0 })
+	self._humTween = fadeOut
+	fadeOut:Play()
+	local token = self._humToken
+	task.delay(HUM_FADE_INFO.Time, function()
+		if self._alive and self._humToken == token and self._hum == hum then
+			self._humTween = nil
+			hum:Stop()
+		end
+	end)
 end
 
 -- Target preview -------------------------------------------------------------------------------------
@@ -1118,6 +1318,7 @@ function CraneView._onCue(self: CraneView, name: RoundTypes.CueName, payload: Pa
 		self:_play("Seated")
 		self:_pulsePod(self:_cuePodId(payload), Theme.SignalGood, SEATED_HOLD_SECONDS, SEATED_FADE_INFO)
 		self:_flashPad(targetId)
+		self:_burst(targetId)
 	elseif name == "PodFlooded" then
 		self:_play("PodFlooded")
 		self:_pulsePod(self:_cuePodId(payload), Theme.SignalBad, FLOODED_HOLD_SECONDS, FLOODED_FADE_INFO)
@@ -1255,6 +1456,22 @@ function CraneView._flashPad(self: CraneView, targetId: string?)
 	end)
 end
 
+-- One particle burst on the delivered pod's top at that drop pad, at most once per pad per BURST_MIN_INTERVAL.
+function CraneView._burst(self: CraneView, targetId: string?)
+	local target = if targetId ~= nil then TARGETS[targetId] else nil
+	if target == nil or target.kind ~= "Drop" then
+		return
+	end
+	local now = os.clock()
+	local last: number? = self._burstAt[target.id]
+	if last ~= nil and now - last < BURST_MIN_INTERVAL then
+		return
+	end
+	self._burstAt[target.id] = now
+	self._burstAttachment.WorldPosition = target.socket + POD_HANG
+	self._burstEmitter:Emit(BURST_COUNT)
+end
+
 function CraneView._endEffects(self: CraneView)
 	self:_stopHighlight(nil)
 	self:_restorePads()
@@ -1286,6 +1503,8 @@ function CraneView.destroy(self: CraneView)
 	self._ringTween:Cancel()
 	self:_endEffects()
 	self:_unbind()
+	self:_cancelPaintTweens()
+	self._burstAttachment:Destroy()
 
 	for _, slot in self._pingSlots do
 		slot.beacon:Destroy()
