@@ -146,15 +146,25 @@ function CraneService._deny(self: CraneService, player: Player, reason: string)
 	self._broadcaster:cueTo(player, "Denied", { reason = reason })
 end
 
-function CraneService._setPromptsEnabled(self: CraneService, enabled: boolean)
+-- Console: open whenever nobody operates. Reset crane: open only when nobody operates and the crane is
+-- stalled (_needsReset). Both prompts use E with OnePerButton exclusivity, so an idle reset prompt,
+-- nearer than the console from its east side, would take the key and a tap could not claim the console.
+function CraneService._refreshPrompts(self: CraneService)
+	local free = self._operator == nil
 	local consolePrompt = self._consolePrompt
 	if consolePrompt then
-		consolePrompt.Enabled = enabled
+		consolePrompt.Enabled = free
 	end
 	local resetPrompt = self._resetPrompt
 	if resetPrompt then
-		resetPrompt.Enabled = enabled
+		resetPrompt.Enabled = free and self:_needsReset()
 	end
+end
+
+-- Every crane state change ends here: prompt availability follows the state, then clients get a snapshot.
+function CraneService._markDirty(self: CraneService)
+	self:_refreshPrompts()
+	self._broadcaster:markDirty()
 end
 
 function CraneService._anchorPosition(self: CraneService, promptId: string): Vector3?
@@ -256,7 +266,7 @@ function CraneService._settle(self: CraneService)
 			self._pods:setCarriedPose(hooked.id, self._restPosition)
 		end
 	end
-	self._broadcaster:markDirty()
+	self:_markDirty()
 end
 
 -- Starts `plan` (which begins at hook point `start` at server time `now`) as the busy plan.
@@ -287,7 +297,7 @@ function CraneService._startPlan(
 	self._plan = plan
 	self._busy = true
 	self._restPosition = plan[#plan].to
-	self._broadcaster:markDirty()
+	self:_markDirty()
 
 	local thread = task.spawn(function()
 		if commitAt ~= nil and commit ~= nil then
@@ -336,7 +346,7 @@ function CraneService._startHook(self: CraneService, player: Player, targetId: s
 		self._loaded = true
 		self._pods:setCarriedPose(podId, latchPoint)
 		self._broadcaster:cue("Latch", { targetId = targetId })
-		self._broadcaster:markDirty()
+		self:_markDirty()
 		-- The planId check guarantees `player` still holds the console.
 		self.Hooked:Fire(player, targetId)
 	end)
@@ -347,7 +357,7 @@ function CraneService._startDrop(self: CraneService, player: Player, targetId: s
 	if not hooked then
 		-- Loaded flag without a hooked pod: heal the flag instead of moving.
 		self._loaded = false
-		self._broadcaster:markDirty()
+		self:_markDirty()
 		self:_deny(player, "Hook is empty")
 		return
 	end
@@ -370,7 +380,7 @@ function CraneService._startDrop(self: CraneService, player: Player, targetId: s
 		end
 		self._loaded = false
 		self._broadcaster:cue("Seated", { targetId = targetId })
-		self._broadcaster:markDirty()
+		self:_markDirty()
 		self.Landed:Fire(player, targetId)
 	end)
 end
@@ -411,10 +421,9 @@ function CraneService._onConsoleTriggered(self: CraneService, player: Player)
 		return
 	end
 	self._operator = player
-	self:_setPromptsEnabled(false)
 	self:_startOperatorWatch(player)
 	self._broadcaster:cueTo(player, "Claimed")
-	self._broadcaster:markDirty()
+	self:_markDirty()
 end
 
 function CraneService._onReleaseRequest(self: CraneService, player: Player)
@@ -510,7 +519,7 @@ function CraneService._onResetTriggered(self: CraneService, player: Player)
 	self._busy = false
 	MapBuilder.placeRig(self._map.craneRig, self._restPosition)
 	self._broadcaster:cue("Released", { reason = "Crane reset" })
-	self._broadcaster:markDirty()
+	self:_markDirty()
 end
 
 -- Operator watch ------------------------------------------------------------------------------------
@@ -650,7 +659,6 @@ end
 function CraneService.release(self: CraneService, reason: string)
 	local operator = self._operator
 	self._operator = nil
-	self:_setPromptsEnabled(true)
 	if operator then
 		self._claimReadyAt[operator] = os.clock() + GameConfig.ClaimCooldown
 	end
@@ -676,20 +684,19 @@ function CraneService.release(self: CraneService, reason: string)
 	if operator and reason ~= "Left" and reason ~= "RoundEnd" and operator.Parent == Players then
 		self._broadcaster:cueTo(operator, "Released", { reason = RELEASE_TEXT[reason] or "Crane released" })
 	end
-	self._broadcaster:markDirty()
+	self:_markDirty()
 end
 
 -- Fresh crane for a new run: no plan, no operator, unloaded, hook at home.
 function CraneService.reset(self: CraneService)
 	self:_cancelPlan()
 	self._operator = nil
-	self:_setPromptsEnabled(true)
 	self._loaded = false
 	self._plan = {}
 	self._busy = false
 	self._restPosition = MapSpec.CraneRig.hookHome
 	MapBuilder.placeRig(self._map.craneRig, self._restPosition)
-	self._broadcaster:markDirty()
+	self:_markDirty()
 end
 
 function CraneService.getSnapshot(self: CraneService): RoundTypes.CraneSnapshot
@@ -805,7 +812,7 @@ function CraneService.new(deps: CraneDeps): CraneService
 		self:_watchPlayer(player)
 	end
 
-	self:_setPromptsEnabled(true)
+	self:_refreshPrompts()
 	MapBuilder.placeRig(map.craneRig, self._restPosition)
 	return self
 end

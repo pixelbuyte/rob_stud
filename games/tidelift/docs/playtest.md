@@ -105,6 +105,10 @@ Reading the code is not a pass. Expected values come from `GAME.md` and `src/sha
     No prompt fires (not **Operate crane**, not **Reset crane**). Esc still opens the Roblox menu.
 11. **Two runs in a row.** Play three runs back to back. Each starts clean: one pod, one ferry pad,
     no extra markers, and no rising count of warnings in the Output.
+12. **Console prompt is reachable.** With the crane at rest (pod on the training pad, hook home), the
+    **Reset crane** prompt is hidden. Stand on the east side of the console, between it and the
+    small yellow reset block, and tap E: you become the operator. Then make the crane stall (hook
+    the pod and **Exit**) and check that **Reset crane** appears.
 
 ## 4. Mobile emulation (Test → Device)
 
@@ -133,45 +137,55 @@ A real phone is still needed after emulation passes. Record it as a separate row
 
 ## Results
 
-Studio version: ______ Commit tested: ______ Tester: ______ Date: ______
+Studio version: 0.749.0.7491426 Commit tested: 299ed06, then the 3.12 fix on top Tester: Claude (Claude Code), driving Studio through the Roblox Studio MCP Date: 2026-12-06
+
+This pass was run by Claude, not by the owner. Claude could start only solo **Test → Play**: the MCP
+cannot open **Clients and Servers**, the Device emulator or the Script Analysis window. "Seen" means
+Claude watched it happen in Studio (HUD text, instance positions recorded every frame on the client,
+Output, screenshots). It does not replace the owner's pass. Rows marked **Not run** still need a
+person in Studio or on a device.
 
 | Check | Result | Notes |
 |---|---|---|
-| 1.1 Boot, no Output errors | Pending | |
-| 1.2 Spawn sees the goal | Pending | |
-| 1.3 Start | Pending | |
-| 1.4 Claim console | Pending | |
-| 1.5 Hook | Pending | |
-| 1.6 Carry | Pending | |
-| 1.7 Drop | Pending | |
-| 1.8 Win and debrief | Pending | |
-| 1.9 Exactly one delivery | Pending | |
-| 1.10 Run again | Pending | |
-| 1.11 Debrief returns to Dock | Pending | |
-| 2.1 Matching state | Pending | |
-| 2.2 One owner | Pending | |
-| 2.3 Matching crane and pod | Pending | |
-| 2.4 Partner ping | Pending | |
-| 2.5 Exit handoff (idle) | Pending | |
-| 2.6 Exit during motion | Pending | |
-| 2.7 Disconnect handoff | Pending | |
-| 2.8 Remaining player finishes | Pending | |
-| 2.9 Leaving range releases | Pending | |
-| 3.1 Double activation | Pending | |
-| 3.2 Console race | Pending | |
-| 3.3 Timeout during travel | Pending | |
-| 3.4 Disconnect during latch | Pending | |
-| 3.5 Disconnect during drop | Pending | |
-| 3.6 Late join | Pending | |
-| 3.7 Replay keeps the HUD in sync | Pending | |
-| 3.8 Fall into water resets after 3 s | Pending | |
-| 3.9 Reset crane prompt | Pending | |
-| 3.10 Keys while operating | Pending | |
-| 3.11 Two runs in a row | Pending | |
-| 4 iPhone SE emulation | Pending | |
-| 4 Tablet emulation | Pending | |
-| 4 Real phone | Pending | |
-| 5 Gamepad | Pending | |
+| 1.1 Boot, no Output errors | Seen | No red errors. `Workspace.TideliftRuntime` exists, one `TideliftNet`. The first session printed 3 lines "ContentId rbxassetid://81504106 ... not found"; that ID is not in TIDELIFT code (likely the avatar) and did not appear in later sessions. |
+| 1.2 Spawn sees the goal | Partial | Objective **Start rescue**. Screenshot from spawn shows the gantry and the pod; the ferry could not be picked out and the scene looks very dark in the capture. Needs a human look. |
+| 1.3 Start | Seen | HUD **Start** button: timer from 6:00 counting down, **Hook the pod**. The board prompt was not tried. |
+| 1.4 Claim console | Partial | Buttons appear, target labelled "Training pad". In-world pad highlight not checked. Found the E-key conflict fixed in 3.12. |
+| 1.5 Hook | Seen | Client local view recorded per frame: travel 1.2 s, lower, 0.23 s pause on the latch (Latch cue arrived), lift to carry height. Objective **Drop on the ferry**, target "Ferry pad". Sound and light pulse not judged. |
+| 1.6 Carry | Seen | Pod horizontal offset to hook 0.00; cable length follows the hook (3.3 → 18.3 → 5.1). The only jumps came after two 200 ms Studio frame stalls and caught up in one frame (the pose is time-based). |
+| 1.7 Drop | Seen | Pod rests on the ferry pad at (64, 12, 0); hook retracts; pod stays visible. |
+| 1.8 Win and debrief | Seen | **Rescue complete**, "Pods delivered 1/1 · Time", credits lines, **Run again**, "Back to dock in Ns". Debrief appeared about 1.5 s after the hook arrived. |
+| 1.9 Exactly one delivery | Seen | 1/1 every run; pod only on the ferry. |
+| 1.10 Run again | Seen | Fresh run: 5:57 shortly after, **Hook the pod**, crane free, pod on the training pad. |
+| 1.11 Debrief returns to Dock | Seen | Returned to Dock with **Start rescue** and a free crane. |
+| 2.1 Matching state | Not run | Needs two clients. |
+| 2.2 One owner | Not run | Needs two clients. |
+| 2.3 Matching crane and pod | Not run | Needs two clients. |
+| 2.4 Partner ping | Not run | Needs two clients. |
+| 2.5 Exit handoff (idle) | Partial | Solo only: idle **Exit** (Backspace) kept the pod on the hook and freed the console; re-claiming and dropping worked. No second client. |
+| 2.6 Exit during motion | Seen (solo) | Exit 0.1 s into a hook: pod stayed on the training pad, hook recovered upward, console free. |
+| 2.7 Disconnect handoff | Not run | Needs two clients. |
+| 2.8 Remaining player finishes | Not run | Needs two clients. |
+| 2.9 Leaving range releases | Seen (solo) | Walked to 19 studs: "Too far from the console", crane buttons gone, walking normal. |
+| 3.1 Double activation | Seen | F twice 120 ms apart, and **Hook/Drop** clicked twice 90 ms apart plus once mid-motion: one motion each time, pod hooked and not dropped. Blocked presses fire a local Denied cue by design; the toast and sound were not judged. |
+| 3.2 Console race | Not run | Needs two clients. |
+| 3.3 Timeout during travel | Seen | `RoundSeconds = 30` set in Studio's copy of `GameConfig` only (repo file never changed), restored to 360 and checksum-matched to the file afterwards. Drop sent at 0:03: hook stopped at (58.3, 25.6, 4.3) short of the ferry, pod back on the training pad, **Out of time**, "Pods delivered 0/1". The 60-seconds-left toast was not checked (a 30 s run is shorter than `TimeWarningSeconds`). |
+| 3.4 Disconnect during latch | Not run | Needs two clients. |
+| 3.5 Disconnect during drop | Not run | Needs two clients. |
+| 3.6 Late join | Not run | Needs two clients. |
+| 3.7 Replay keeps the HUD in sync | Not run | Needs two clients. |
+| 3.8 Fall into water resets after 3 s | Seen | Moved the operator into the water at (-4, 8, 16): console released, new character on the safe dock 5.1 s later (3 s timer plus respawn load in Studio). Death by `Health = 0` also released the console and kept the idle pod on the hook. |
+| 3.9 Reset crane prompt | Seen | Idle Exit with the pod hooked, hold E 1.4 s on **Reset crane**: pod back on the training pad, hook home. Prompt disabled while operating. |
+| 3.10 Keys while operating | Seen | Tapping E next to both prompts while operating fired no prompt; still operator. Esc not tried. |
+| 3.11 Two runs in a row | Seen | Five runs across sessions, each clean; Output held only the "Server ready" line. |
+| 3.12 Console prompt is reachable | Partial (fixed for the at-rest case) | **Failed first:** both prompts use E with `OnePerButton`, and from the east side the reset block is nearer, so a tap of E did nothing. Fix: `CraneService` now enables **Reset crane** only when nobody operates and a reset would change something. Retested: at rest, a tap from the east side claims. **Still open:** when the crane is stalled (after a mid-motion Exit or an idle Exit with the pod hooked), Reset reappears and still takes E from the east side. Needs an owner decision: see the done report. |
+| 4 iPhone SE emulation | Not run | Device emulator needs the Studio UI. |
+| 4 Tablet emulation | Not run | Device emulator needs the Studio UI. |
+| 4 Real phone | Not run | Needs a phone. |
+| 5 Gamepad | Partial | Simulated gamepad key codes through the MCP (they arrive as `UserInputType.Keyboard`): X at the console claims, X hooks, R1 accepted, B exits and walking returns. A real controller, gamepad button hints and UI navigation to **Start** / **Run Again** were not tested. |
+
+Script Analysis warnings: not collected (the MCP cannot read the Script Analysis window).
+`selene src` reported 0 errors and 0 warnings.
 
 ## Tuning log
 
