@@ -43,6 +43,8 @@ Again. 360 s server deadline. One delivery completes the run.
    the hook so a teammate can take over (role handoff). **Round end** always returns an
    undelivered hooked pod to its pickup socket (project-notes rule 4).
 6. Reset crane (prompt) only works with no operator: cancels, returns a hooked pod, hook to home.
+   The prompt is shown only during a run while a reset would change something, and it uses its own key (R / Y)
+   so it never hides the console prompt next to it.
 7. Replay gives a fresh pod, clock, operator and cleared pings.
 8. All runtime geometry lives under `Workspace.TideliftRuntime`; rebuilding replaces only that.
 9. Every connection made for a round or a player is disconnected when it ends.

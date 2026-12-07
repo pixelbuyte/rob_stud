@@ -146,9 +146,10 @@ function CraneService._deny(self: CraneService, player: Player, reason: string)
 	self._broadcaster:cueTo(player, "Denied", { reason = reason })
 end
 
--- Console: open whenever nobody operates. Reset crane: open only when nobody operates and the crane is
--- stalled (_needsReset). Both prompts use E with OnePerButton exclusivity, so an idle reset prompt,
--- nearer than the console from its east side, would take the key and a tap could not claim the console.
+-- Console: open whenever nobody operates. Reset crane: open only during a run, with nobody operating and
+-- the crane stalled (_needsReset), so it never offers a reset that _onResetTriggered would deny. Phase
+-- changes reach here too: RoundService sets Debrief before crane:release("RoundEnd"), and Running only
+-- after crane:reset(), when nothing is stalled.
 function CraneService._refreshPrompts(self: CraneService)
 	local free = self._operator == nil
 	local consolePrompt = self._consolePrompt
@@ -157,7 +158,7 @@ function CraneService._refreshPrompts(self: CraneService)
 	end
 	local resetPrompt = self._resetPrompt
 	if resetPrompt then
-		resetPrompt.Enabled = free and self:_needsReset()
+		resetPrompt.Enabled = free and self._round.getPhase() == "Running" and self:_needsReset()
 	end
 end
 
