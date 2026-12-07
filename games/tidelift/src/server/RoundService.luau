@@ -370,7 +370,13 @@ function RoundService._onPlayerRemoving(self: RoundService, player: Player)
 	end
 	self._participants[userId] = nil
 	if self._phase == "Running" and next(self._participants) == nil then
-		self:finish("Cancelled")
+		-- A delivery that already committed stays a rescue (same rule as the deadline).
+		local services = self._services
+		local result: RoundResult = "Cancelled"
+		if services and allDelivered(services.pods) then
+			result = "Rescued"
+		end
+		self:finish(result)
 		return
 	end
 	self._broadcaster:markDirty()

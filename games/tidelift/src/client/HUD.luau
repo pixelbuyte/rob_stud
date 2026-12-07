@@ -108,6 +108,7 @@ type Ui = {
 }
 
 type Roots = {
+	objective: GuiObject,
 	timer: GuiObject,
 	start: GuiObject,
 	spectator: GuiObject,
@@ -117,6 +118,7 @@ type Roots = {
 }
 
 type Groups = {
+	objective: Group,
 	timer: Group,
 	start: Group,
 	spectator: Group,
@@ -133,7 +135,6 @@ type HUDFields = {
 	_connections: { RBXScriptConnection },
 	_signalConnections: { Signal.Connection },
 	_inputMode: InputMode,
-	_canPrimary: boolean,
 	_alive: boolean,
 	_loopThread: thread?,
 	_toastThread: thread?,
@@ -320,12 +321,13 @@ local function buildUi(): (Ui, Roots)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 10
 
-	-- Objective pill, top centre. Always visible.
+	-- Objective pill, top centre. Hidden only while the debrief (which repeats its result) is up.
+	local pillMin, pillMax = Vector2.new(260, 60), Vector2.new(600, 92)
 	local pill = newPanel("Objective", gui)
 	pill.AnchorPoint = Vector2.new(0.5, 0)
 	pill.Position = UDim2.new(0.5, 0, 0, 8)
 	pill.Size = UDim2.fromScale(0.46, 0.12)
-	addSizeLimit(pill, Vector2.new(260, 60), Vector2.new(600, 92))
+	addSizeLimit(pill, pillMin, pillMax)
 	local pillContent = Instance.new("Frame")
 	pillContent.Name = "Content"
 	pillContent.BackgroundTransparency = 1
@@ -339,8 +341,18 @@ local function buildUi(): (Ui, Roots)
 	status.Size = UDim2.fromScale(1, 0.38)
 	status.Text = "Connecting to the dock"
 
-	-- Toast, a short line hanging under the pill.
-	local toast = newPanel("Toast", pill)
+	-- Toast, a short line hanging under the pill. Its invisible anchor copies the pill's slot but is a
+	-- top-level sibling drawn above the debrief, so toasts stay readable while the debrief is up.
+	local toastAnchor = Instance.new("Frame")
+	toastAnchor.Name = "ToastAnchor"
+	toastAnchor.BackgroundTransparency = 1
+	toastAnchor.AnchorPoint = pill.AnchorPoint
+	toastAnchor.Position = pill.Position
+	toastAnchor.Size = pill.Size
+	toastAnchor.ZIndex = 2
+	addSizeLimit(toastAnchor, pillMin, pillMax)
+	toastAnchor.Parent = gui
+	local toast = newPanel("Toast", toastAnchor)
 	toast.AnchorPoint = Vector2.new(0.5, 0)
 	toast.Position = UDim2.new(0.5, 0, 1, 8)
 	toast.Size = UDim2.fromScale(1, 0.55)
@@ -417,17 +429,18 @@ local function buildUi(): (Ui, Roots)
 	debriefList.FillDirection = Enum.FillDirection.Vertical
 	debriefList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	debriefList.SortOrder = Enum.SortOrder.LayoutOrder
-	debriefList.Padding = UDim.new(0.03, 0)
+	debriefList.Padding = UDim.new(0.02, 0)
 	debriefList.Parent = debriefContent
+	-- Heights sum to 1 with the padding. Credits get the most room: 8 lines at 12 px fit a 270 px panel.
 	local debriefTitle = newLabel("Title", debriefContent, Theme.FontHeading, Theme.Text, 22, 38)
 	debriefTitle.LayoutOrder = 1
-	debriefTitle.Size = UDim2.fromScale(1, 0.16)
+	debriefTitle.Size = UDim2.fromScale(1, 0.12)
 	local debriefStats = newLabel("Stats", debriefContent, Theme.FontBody, Theme.Text, 13, 20)
 	debriefStats.LayoutOrder = 2
-	debriefStats.Size = UDim2.fromScale(1, 0.1)
+	debriefStats.Size = UDim2.fromScale(1, 0.09)
 	local debriefCredits = newLabel("Credits", debriefContent, Theme.FontBody, Theme.TextMuted, 12, 18)
 	debriefCredits.LayoutOrder = 3
-	debriefCredits.Size = UDim2.fromScale(1, 0.34)
+	debriefCredits.Size = UDim2.fromScale(1, 0.43)
 	debriefCredits.TextYAlignment = Enum.TextYAlignment.Top
 	local runAgain = newButton("RunAgainButton", debriefContent, Theme.CraneYellow, 0)
 	runAgain.LayoutOrder = 4
@@ -457,6 +470,7 @@ local function buildUi(): (Ui, Roots)
 		toastLabel = toastLabel,
 	}
 	local roots: Roots = {
+		objective = pill,
 		timer = timer,
 		start = startButton,
 		spectator = spectator,
@@ -593,6 +607,12 @@ local function cueText(name: RoundTypes.CueName, payload: Payload?): string?
 		local label = if typeof(targetId) == "string" then TARGET_LABELS[targetId] else nil
 		local where = if label then "the " .. string.lower(label) else "a target"
 		return string.format("%s marked %s", pingName(payload), where)
+	elseif name == "TimeWarning" then
+		local secondsLeft = if payload then payload.secondsLeft else nil
+		if typeof(secondsLeft) == "number" and secondsLeft > 0 then
+			return string.format("%d seconds left", math.floor(secondsLeft))
+		end
+		return "1 minute left"
 	end
 	return nil
 end
@@ -602,6 +622,7 @@ end
 function HUD.new(state: ClientState.ClientState, input: InputController.InputController): HUD
 	local ui, roots = buildUi()
 	local groups: Groups = {
+		objective = newGroup(roots.objective),
 		timer = newGroup(roots.timer),
 		start = newGroup(roots.start),
 		spectator = newGroup(roots.spectator),
@@ -619,7 +640,6 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 			_connections = {},
 			_signalConnections = {},
 			_inputMode = initialMode(),
-			_canPrimary = false,
 			_alive = true,
 			_loopThread = nil,
 			_toastThread = nil,
@@ -637,9 +657,6 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 		input:perform("CycleNext")
 	end)
 	self:_wireButton(ui.primary.button, function()
-		if not self._canPrimary then
-			self:_toast(self:_primaryBlockedText())
-		end
 		input:perform("Primary")
 	end)
 	self:_wireButton(ui.exit.button, function()
@@ -798,17 +815,6 @@ function HUD._toast(self: HUD, text: string)
 	end)
 end
 
-function HUD._primaryBlockedText(self: HUD): string
-	local snapshot = self._state.snapshot
-	if snapshot and snapshot.crane.busy then
-		return "Crane is moving"
-	end
-	if snapshot and snapshot.crane.loaded then
-		return "No free landing pad"
-	end
-	return "No pod to hook"
-end
-
 function HUD._onInputType(self: HUD, inputType: Enum.UserInputType)
 	local mode = modeFor(inputType)
 	if mode == nil or mode == self._inputMode then
@@ -840,6 +846,7 @@ function HUD._render(self: HUD)
 	if not snapshot then
 		ui.objective.Text = "Tidelift"
 		ui.status.Text = "Connecting to the dock"
+		self:_setShown(groups.objective, true)
 		return
 	end
 
@@ -861,6 +868,8 @@ function HUD._render(self: HUD)
 	local debriefWasShown = groups.debrief.shown
 	self:_renderDebrief(snapshot)
 	self:_setShown(groups.debrief, showDebrief)
+	-- On short screens the centred debrief overlaps the pill; the debrief title already says the result.
+	self:_setShown(groups.objective, not showDebrief)
 	if showDebrief and not debriefWasShown and self._inputMode == "Gamepad" then
 		GuiService.SelectedObject = ui.runAgain
 	elseif not showDebrief and debriefWasShown then
@@ -884,7 +893,6 @@ function HUD._renderCrane(self: HUD)
 	local busy = crane ~= nil and crane.busy
 	local valid = crane ~= nil and selected ~= nil and table.find(crane.validTargets, selected) ~= nil
 	local canAct = valid and not busy
-	self._canPrimary = canAct
 
 	ui.target.text.Text = "Target: " .. (label or "none")
 	ui.primary.text.Text = if loaded then "Drop" else "Hook"
@@ -986,7 +994,9 @@ function HUD.destroy(self: HUD)
 	cancelThread(self._toastThread)
 	self._toastThread = nil
 	local groups = self._groups
-	for _, group in { groups.timer, groups.start, groups.spectator, groups.crane, groups.debrief, groups.toast } do
+	local all =
+		{ groups.objective, groups.timer, groups.start, groups.spectator, groups.crane, groups.debrief, groups.toast }
+	for _, group in all do
 		cancelThread(group.hideThread)
 		group.hideThread = nil
 	end

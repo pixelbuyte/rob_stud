@@ -44,8 +44,9 @@ local RING_EXTRA_DIAMETER = 2
 local RING_LIFT = 0.13 + RING_THICKNESS / 2
 local DEFAULT_DISC_DIAMETER = 10
 local RING_TRANSPARENCY = 0.35
-local RING_PULSE_TRANSPARENCY = 0.6
-local RING_PULSE_INFO = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+-- Selection acknowledgement: one short fade from this value back to RING_TRANSPARENCY, then the ring is static.
+local RING_ACK_TRANSPARENCY = 0.6
+local RING_ACK_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local RING_LABEL_HEIGHT = 5
 local TARGET_LABEL_SIZE = UDim2.fromOffset(220, 40)
 
@@ -75,7 +76,7 @@ local PAD_FADE_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirec
 local DEFAULT_PAD_NAME = "FerryLandingPad"
 local SOUND_PREFIX = "TideliftCue"
 
-type CueSound = { id: string, volume: number }
+type CueSound = { id: string, volume: number, speed: number? }
 
 -- Built-in client sounds only (no external asset ids).
 local CUE_SOUNDS: { [string]: CueSound } = {
@@ -83,6 +84,8 @@ local CUE_SOUNDS: { [string]: CueSound } = {
 	Seated = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.7 },
 	Denied = { id = "rbxasset://sounds/button.wav", volume = 0.25 }, -- quiet: a nudge, not an alarm
 	Ping = { id = "rbxasset://sounds/swoosh.wav", volume = 0.5 },
+	-- Final-minute warning: the Seated ping pitched down so the two never read as the same event.
+	TimeWarning = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.8, speed = 0.7 },
 }
 
 local TARGETS: { [string]: MapSpec.TargetSpec } = {}
@@ -350,7 +353,7 @@ function CraneView.new(state: ClientState.ClientState, input: InputController.In
 	local ringBillboard, ringLabel = newLabel("TargetLabel", TARGET_LABEL_SIZE, Theme.FontHeading)
 	ringBillboard.StudsOffset = Vector3.new(0, RING_LABEL_HEIGHT, 0)
 	ringBillboard.Parent = ring
-	local ringTween = TweenService:Create(ring, RING_PULSE_INFO, { Transparency = RING_PULSE_TRANSPARENCY })
+	local ringTween = TweenService:Create(ring, RING_ACK_INFO, { Transparency = RING_TRANSPARENCY })
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "PodCue"
@@ -374,6 +377,7 @@ function CraneView.new(state: ClientState.ClientState, input: InputController.In
 		end
 		sound.SoundId = spec.id
 		sound.Volume = spec.volume
+		sound.PlaybackSpeed = spec.speed or 1
 		sound.Looped = false
 		sounds[name] = sound
 	end
@@ -427,13 +431,13 @@ function CraneView.new(state: ClientState.ClientState, input: InputController.In
 	table.insert(
 		self._signalConnections,
 		input.SelectionChanged:Connect(function()
-			-- Also fires when a cycle press keeps the same target: restart the pulse as an acknowledgement.
+			-- Also fires when a cycle press keeps the same target: replay the ring fade as an acknowledgement.
 			self:_refreshPreview(true)
 		end)
 	)
 	table.insert(
 		self._connections,
-		RunService.RenderStepped:Connect(function()
+		RunService.Heartbeat:Connect(function()
 			self:_render()
 		end)
 	)
@@ -751,7 +755,7 @@ function CraneView._refreshPreview(self: CraneView, acknowledge: boolean)
 	end
 	if restart then
 		self._ringTween:Cancel()
-		self._ring.Transparency = RING_TRANSPARENCY
+		self._ring.Transparency = RING_ACK_TRANSPARENCY
 		self._ringTween:Play()
 	end
 end
@@ -868,6 +872,8 @@ function CraneView._onCue(self: CraneView, name: RoundTypes.CueName, payload: Pa
 		self:_play("Denied")
 	elseif name == "Ping" then
 		self:_play("Ping")
+	elseif name == "TimeWarning" then
+		self:_play("TimeWarning")
 	end
 end
 

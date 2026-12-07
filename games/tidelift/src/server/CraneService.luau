@@ -170,8 +170,9 @@ function CraneService._anchorPosition(self: CraneService, promptId: string): Vec
 	return nil
 end
 
--- Alive, with a HumanoidRootPart within ConsoleRange (+ RangeSlack for position lag) of the prompt's anchor.
-function CraneService._inRangeOf(self: CraneService, player: Player, promptId: string): boolean
+-- Alive, with a HumanoidRootPart within `range` (+ RangeSlack for position lag) of the prompt's anchor.
+-- The console uses GameConfig.ConsoleRange; the reset block uses its own prompt's activation distance.
+function CraneService._inRangeOf(self: CraneService, player: Player, promptId: string, range: number?): boolean
 	local root = aliveRoot(player)
 	if not root then
 		return false
@@ -180,7 +181,7 @@ function CraneService._inRangeOf(self: CraneService, player: Player, promptId: s
 	if not anchor then
 		return false
 	end
-	return (root.Position - anchor).Magnitude <= GameConfig.ConsoleRange + GameConfig.RangeSlack
+	return (root.Position - anchor).Magnitude <= (range or GameConfig.ConsoleRange) + GameConfig.RangeSlack
 end
 
 -- Target ids the primary action accepts right now, in MapSpec order (stable for client cycling).
@@ -462,6 +463,20 @@ function CraneService._onPrimaryAction(self: CraneService, player: Player, rawTa
 	end
 end
 
+-- The ResetCrane prompt's own activation distance (falls back to ConsoleRange if the prompt is missing).
+function CraneService._resetRange(self: CraneService): number
+	local prompt = self._resetPrompt
+	return if prompt then prompt.MaxActivationDistance else GameConfig.ConsoleRange
+end
+
+-- True if a reset would change anything. A no-op reset must not toast "Crane reset" to every client.
+function CraneService._needsReset(self: CraneService): boolean
+	return self._busy
+		or self._loaded
+		or self._pods:getHookedPod() ~= nil
+		or self._restPosition ~= MapSpec.CraneRig.hookHome
+end
+
 -- Reset prompt (invariant 6): only with no operator. Cancels, returns a hooked pod, hook to home.
 function CraneService._onResetTriggered(self: CraneService, player: Player)
 	if not self:_passRate("ResetCrane", player, GameConfig.RequestCooldown) then
@@ -474,8 +489,10 @@ function CraneService._onResetTriggered(self: CraneService, player: Player)
 		problem = "Start the rescue first"
 	elseif not self._round.isParticipant(player) then
 		problem = "Wait for the next run"
-	elseif not self:_inRangeOf(player, "ResetCrane") then
+	elseif not self:_inRangeOf(player, "ResetCrane", self:_resetRange()) then
 		problem = "Move closer to reset"
+	elseif not self:_needsReset() then
+		problem = "Crane is already clear"
 	end
 	if problem then
 		self:_deny(player, problem)

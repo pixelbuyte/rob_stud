@@ -46,6 +46,7 @@ type PingFields = {
 	_round: RoundAccess,
 	_pings: { [Player]: PingRecord },
 	_lastPingAt: { [Player]: number }, -- os.clock() of the player's last accepted ping
+	_lastTriggerAt: { [Player]: number }, -- os.clock() of the player's last trigger (accepted or denied)
 	_called: { [string]: { [Player]: boolean } }, -- targetId -> players who pinged it this run
 	_nextToken: number,
 	_connections: { RBXScriptConnection },
@@ -92,6 +93,13 @@ end
 
 -- Spotter-post prompt. No yield between the checks and writing the ping.
 function PingService._onPingTriggered(self: PingService, player: Player, promptId: string, targetId: string)
+	-- Per-player request throttle before any deny, like every other request handler.
+	local now = os.clock()
+	local lastTrigger = self._lastTriggerAt[player]
+	if lastTrigger ~= nil and now - lastTrigger < GameConfig.RequestCooldown then
+		return
+	end
+	self._lastTriggerAt[player] = now
 	if self._round.getPhase() ~= "Running" then
 		self:_deny(player, "Start the rescue first")
 		return
@@ -153,6 +161,7 @@ function PingService._onPlayerRemoving(self: PingService, player: Player)
 	local had = self._pings[player] ~= nil
 	self._pings[player] = nil
 	self._lastPingAt[player] = nil
+	self._lastTriggerAt[player] = nil
 	for _, callers in self._called do
 		callers[player] = nil
 	end
@@ -225,6 +234,7 @@ function PingService.destroy(self: PingService)
 	table.clear(self._connections)
 	table.clear(self._pings)
 	table.clear(self._lastPingAt)
+	table.clear(self._lastTriggerAt)
 	table.clear(self._called)
 end
 
@@ -237,6 +247,7 @@ function PingService.new(deps: PingDeps): PingService
 			_round = deps.round,
 			_pings = {},
 			_lastPingAt = {},
+			_lastTriggerAt = {},
 			_called = {},
 			_nextToken = 0,
 			_connections = {},

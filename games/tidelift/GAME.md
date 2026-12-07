@@ -81,7 +81,7 @@ MapBuilder.placeRig(rig: CraneRigParts, hookPoint: Vector3)  -- snaps rig parts 
 -- Broadcaster.luau
 Broadcaster.new(remotes): Broadcaster
 broadcaster:setBuilder(fn: () -> RoundTypes.Snapshot)
-broadcaster:markDirty()          -- coalesced: at most one FireAllClients per frame (task.defer)
+broadcaster:markDirty()          -- coalesced: at most one FireAllClients per resumption cycle (task.defer)
 broadcaster:sendTo(player)       -- immediate snapshot to one player
 broadcaster:cue(name, payload?)  -- Cue to all
 broadcaster:cueTo(player, name, payload?)
@@ -180,7 +180,7 @@ CraneView.new(state, input): CraneView  -- hides the server rig and server pod a
 | `Claimed` | the new operator | none |
 | `Latch`, `Seated` | all | `{ targetId }` |
 | `Ping` | all | `{ name, targetId }` |
-| `Denied` | one player | `{ reason }` |
+| `Denied` | one player | `{ reason }` (InputController also fires it locally on `state.Cue` for a blocked Hook/Drop press; no request is sent) |
 | `Released` | operator (or all for a crane reset) | `{ reason }` |
 
 ## Objective text (one next action)

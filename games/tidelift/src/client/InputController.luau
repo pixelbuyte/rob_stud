@@ -220,14 +220,18 @@ function InputController.perform(self: InputController, action: Action)
 	elseif action == "CyclePrev" then
 		self:_cycle(-1)
 	elseif action == "Primary" then
-		if not snapshot then
+		if not snapshot or not self:_operating() then
 			return
 		end
-		if not self:_operating() or snapshot.crane.busy then
+		-- A blocked press sends nothing; a local cosmetic Denied gives every input path the same toast and sound.
+		local crane = snapshot.crane
+		if crane.busy then
+			state.Cue:Fire("Denied", { reason = "Crane is moving" })
 			return
 		end
 		local selected = self._selected
-		if selected == nil or table.find(snapshot.crane.validTargets, selected) == nil then
+		if selected == nil or table.find(crane.validTargets, selected) == nil then
+			state.Cue:Fire("Denied", { reason = if crane.loaded then "No free landing pad" else "No pod to hook" })
 			return
 		end
 		state:request("PrimaryAction", selected)

@@ -25,6 +25,9 @@ Net.ServerToClient = table.freeze({
 
 export type Remotes = { [string]: RemoteEvent }
 
+-- Server -> client remotes that already have a no-op OnServerEvent sink (see createServer).
+local sunk: { [RemoteEvent]: boolean } = {}
+
 -- Server only. Creates (or reuses) the folder and every RemoteEvent. Idempotent.
 function Net.createServer(): Remotes
 	local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
@@ -53,6 +56,13 @@ function Net.createServer(): Remotes
 	end
 	for _, name in Net.ServerToClient do
 		ensure(name)
+		-- Nobody listens to these on the server. Without a connection, Roblox queues every exploit
+		-- FireServer on them for the server's lifetime; a no-op sink drops them instead.
+		local remote = remotes[name]
+		if not sunk[remote] then
+			sunk[remote] = true
+			remote.OnServerEvent:Connect(function() end)
+		end
 	end
 	return remotes
 end
