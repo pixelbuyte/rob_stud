@@ -1,0 +1,82 @@
+# TIDELIFT checks: StyLua format check, Selene lint, a Rojo build of the place file, a strict Luau type
+# check and the mocked server simulation tests. None of this proves gameplay; that needs Studio (docs/playtest.md).
+
+name: TIDELIFT checks
+
+on:
+  push:
+    paths:
+      - "games/tidelift/**"
+      - ".github/workflows/tidelift-checks.yml"
+  pull_request:
+    paths:
+      - "games/tidelift/**"
+      - ".github/workflows/tidelift-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Format, lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games/tidelift
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Actions run from the repository root, so paths in this step start at the root.
+      - name: StyLua format check
+        uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: 2.0.2
+          args: --check games/tidelift/src
+
+      - name: Install cargo-binstall
+        uses: cargo-bins/cargo-binstall@main
+
+      - name: Install selene and rojo
+        run: cargo binstall --no-confirm --locked selene@0.27.1 rojo@7.4.4
+
+      - name: Selene lint
+        run: |
+          selene generate-roblox-std
+          selene src
+
+      - name: Rojo build
+        run: rojo build default.project.json -o Tidelift.rbxlx
+
+      # Pinned release builds: luau-lsp (strict type check) and the Luau CLI (simulation tests).
+      - name: Install luau-lsp and the Luau CLI
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL -o /tmp/luau-lsp.zip https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.70.1/luau-lsp-linux-x86_64.zip
+          curl -sSfL -o /tmp/luau.zip https://github.com/luau-lang/luau/releases/download/0.700/luau-ubuntu.zip
+          curl -sSfL -o /tmp/globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.None.d.luau
+          unzip -o -q /tmp/luau-lsp.zip -d "$HOME/.local/bin"
+          unzip -o -q /tmp/luau.zip -d "$HOME/.local/bin"
+          chmod +x "$HOME/.local/bin/luau-lsp" "$HOME/.local/bin/luau"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Strict type check (luau-lsp)
+        run: |
+          rojo sourcemap default.project.json -o sourcemap.json
+          luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=/tmp/globalTypes.d.luau src
+
+      # Real server modules under mocked Roblox APIs (tests/sim/README.md). Not a Studio test.
+      - name: Server simulation tests
+        run: |
+          python3 tests/sim/build.py src
+          luau tests/sim/harness.luau | tee sim.log
+          grep -Eq "^RESULT [0-9]+ pass, 0 fail$" sim.log
+
+      - name: Upload place file
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tidelift-place
+          path: games/tidelift/Tidelift.rbxlx
+          if-no-files-found: error

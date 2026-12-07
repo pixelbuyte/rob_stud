@@ -1,0 +1,11 @@
+# TIDELIFT toolchain. Install with `aftman install` from this folder.
+# Owner: verify each pin against the official release page before relying on it:
+#   https://github.com/rojo-rbx/rojo/releases
+#   https://github.com/JohnnyMorganz/StyLua/releases
+#   https://github.com/Kampfkarren/selene/releases
+# Keep these versions in step with .github/workflows/tidelift-checks.yml.
+
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+stylua = "JohnnyMorganz/StyLua@2.0.2"
+selene = "Kampfkarren/selene@0.27.1"
