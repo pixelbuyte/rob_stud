@@ -707,7 +707,12 @@ function RoundService.attach(self: RoundService, services: Services)
 		self:_onDelivered(podId, byUserId)
 	end))
 	self:_trackSignal(services.pods.Flooded:Connect(function(podId: string, targetId: string)
-		self._broadcaster:cue("PodFlooded", { podId = podId, targetId = targetId })
+		-- Only during a run: at round end a hooked pod returns to its socket, which may already be under
+		-- water, and that toast would land on the debrief (playtest 6.20). The snapshot still shows it.
+		local phase: RoundTypes.Phase = self._phase
+		if phase == "Running" then
+			self._broadcaster:cue("PodFlooded", { podId = podId, targetId = targetId })
+		end
 		self._broadcaster:markDirty()
 	end))
 	-- Hooked / Landed fire right after their commit, so the pod they moved is the hooked / landed one.

@@ -434,21 +434,21 @@ advance(2.5)
 check((alice.LOADS or 0) == loads, "not reset before 3 s")
 advance(1.0)
 check((alice.LOADS or 0) == loads + 1, "reset after 3 s in water", alice.LOADS)
--- jump does not clear: bob wet 2 s, airborne 1 s (no floor), wet again 1.1 s -> reset
+-- jumping neither clears nor pauses the timer (playtest 6.15): bob wet 1.5 s, then airborne with no
+-- floor below; the reset comes once 3 s have passed in total, while still in the air
 standAt(bob, 34, 4, 66)
 local bobLoads = bob.LOADS or 0
-advance(2.0)
+advance(1.5)
 bob.Character.HumanoidRootPart.CFrame = CFrame.new(Vector3.new(34, 4 + 3 + 3, 66)) -- airborne, feet 7 > 4.75
 bob.Character.Humanoid.FloorMaterial = "Enum.Material.Air"
 FLOOR_AT_SAVE = FLOOR_AT
 FLOOR_AT = function() return nil end
 advance(1.0)
-check((bob.LOADS or 0) == bobLoads, "airborne holds timer")
+check((bob.LOADS or 0) == bobLoads, "airborne: not reset before 3 s")
+advance(0.6)
+check((bob.LOADS or 0) == bobLoads + 1, "airborne time counts toward the reset", bob.LOADS)
 FLOOR_AT = FLOOR_AT_SAVE
 bob.Character.Humanoid.FloorMaterial = "Enum.Material.Concrete"
-standAt(bob, 34, 4, 66)
-advance(1.1)
-check((bob.LOADS or 0) == bobLoads + 1, "jumping did not clear timer", bob.LOADS)
 -- dry dock clears
 standAt(bob, 34, 4, 66)
 advance(1.0)
@@ -622,7 +622,7 @@ advance(newStart + 360 - NOW + 0.1)
 s = snap()
 check(s.phase == "Debrief" and s.debrief.result == "OutOfTime", "carol run times out")
 check(pod(s, "Pod3").state == "Ground" and pod(s, "Pod3").targetId == "PierEnd" and pod(s, "Pod3").flooded, "returned onto flooded socket floods")
-check(#cues(m, "PodFlooded") == 1, "flood cue on return")
+check(#cues(m, "PodFlooded") == 0, "no flood toast on the debrief for the returned pod (playtest 6.20)")
 local ec5 = earningOf(s, carol.UserId)
 check(#s.debrief.earnings == 1 and ec5 and ec5.bolts == 0 and ec5.total == 0, "carol's 0-pod run pays 0")
 

@@ -298,7 +298,8 @@ All geometry is in `MapSpec`; the numbers below are a summary. Floors are top-su
   `feetY < waterY(now) - Tide.ResetDepth` or `root.Position.Y < FallResetY`, where
   `feetY = root.Position.Y - humanoid.HipHeight - root.Size.Y / 2` (an R6 rig reports HipHeight 0,
   so SafetyService uses its 2-stud leg height instead). After `FallResetSeconds` in the water they
-  respawn on the dock. Jumping does not clear the timer. It clears only when the player is out of
+  respawn on the dock. Jumping neither clears nor pauses the timer: time in the air counts too
+  (playtest 6.15). It clears only when the player is out of
   the water and standing on a dry floor: a short downward ray from the feet (character excluded,
   water ignored) hits a queryable part whose hit point is at or above `waterY(now) - Tide.ResetDepth`.
   Only when that ray hits nothing (for example on a ledge) does `humanoid.FloorMaterial ~=
@@ -574,7 +575,7 @@ Sounds use built-in `rbxasset://sounds/...` only (no new asset IDs).
 | `Released` | operator (or all for a crane reset) | `{ reason }` |
 | `TideWarning` | all | `{ stage, atServerTime, waterY, floods }` |
 | `TideRise` | all | `{ stage, waterY, floods }` |
-| `PodFlooded` | all | `{ podId, targetId }` |
+| `PodFlooded` | all, Running only | `{ podId, targetId }` |
 | `GateMoved` | all | `{ gateId, state, name? }` (`name` = DisplayName of the player who triggered it; nil for auto-close and tide) |
 | `TwoSaved` | all | `{ delivered }` |
 | `LeverPulled` | all | `{ name }` |
