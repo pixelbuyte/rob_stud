@@ -95,6 +95,7 @@ type PlayerDataFields = {
 	_sessionId: string,
 	_sessions: { [Player]: Session }, -- players in the server
 	_releasing: { [number]: { Session } }, -- userId -> sessions whose release has not finished
+	_carry: { [number]: { RunGrant } }, -- userId -> grants a finished release left unsaved, for the next session
 	_lastEquip: { [Player]: number }, -- os.clock() of the last EquipPaint that passed the rate check
 	_connections: { RBXScriptConnection },
 	_warnedMemory: boolean,
@@ -366,6 +367,54 @@ function PlayerData._hasPending(_self: PlayerData, session: Session, runKey: str
 	return false
 end
 
+-- A release that ends with grants still pending (its writes failed, the lock was lost, or the load never
+-- succeeded) leaves them for this userId's next session on this server. Grant order is kept.
+function PlayerData._keepCarry(self: PlayerData, session: Session)
+	if #session.pending == 0 then
+		return
+	end
+	local carry = self._carry[session.userId]
+	if carry == nil then
+		carry = {}
+		self._carry[session.userId] = carry
+	end
+	for _, grant in session.pending do
+		local seen = false
+		for _, kept in carry do
+			if kept.runKey == grant.runKey then
+				seen = true
+				break
+			end
+		end
+		if not seen then
+			table.insert(carry, grant)
+		end
+	end
+end
+
+-- The new session takes the carried grants once, ahead of its own (merged by run key). No double grant: the view
+-- rebuild, the save transform and the post-save filter all skip a key the stored record already holds, so a
+-- release write that committed but lost its reply grants nothing twice.
+function PlayerData._takeCarry(self: PlayerData, session: Session)
+	local carry = self._carry[session.userId]
+	if carry == nil then
+		return
+	end
+	self._carry[session.userId] = nil
+	local merged: { RunGrant } = {}
+	for _, grant in carry do
+		if not self:_hasPending(session, grant.runKey) then
+			table.insert(merged, grant)
+		end
+	end
+	for _, grant in session.pending do
+		table.insert(merged, grant)
+	end
+	session.pending = merged
+	self:_rebuildView(session)
+	self._broadcaster:markDirty()
+end
+
 function PlayerData._isReleasing(self: PlayerData, userId: number, except: Session): boolean
 	local list = self._releasing[userId]
 	if not list then
@@ -392,6 +441,18 @@ function PlayerData._giveUp(self: PlayerData, session: Session, reason: string)
 	self.Loaded:Fire(session.player, "NotSaving")
 end
 
+-- grantRun cues no unlocks before a base is known (its view counted this session only). A load that merges this
+-- session's grants into the stored record cues each paint the merge unlocked: unlockAt in (storedLifetime,
+-- view.lifetimeBolts]. Grants the record already holds are skipped by the merge, so they cue nothing.
+function PlayerData._cueMergedUnlocks(self: PlayerData, session: Session, storedLifetime: number)
+	local lifetime = session.view.lifetimeBolts
+	for _, paint in PAINTS do
+		if paint.unlockAt > storedLifetime and paint.unlockAt <= lifetime then
+			self._broadcaster:cueTo(session.player, "Unlocked", { paintId = paint.id, label = paint.label })
+		end
+	end
+end
+
 -- A claim succeeded: `data` is the record as stored with this server's lock.
 function PlayerData._onClaimed(self: PlayerData, session: Session, data: ProfileData)
 	session.base = data
@@ -400,11 +461,13 @@ function PlayerData._onClaimed(self: PlayerData, session: Session, data: Profile
 		session.state = "Ready"
 		return
 	end
+	local storedLifetime = data.lifetimeBolts
 	self:_rebuildView(session)
 	session.state = "Ready"
 	self._broadcaster:markDirty() -- the view changed even when the state did not (a late load)
 	self.Loaded:Fire(session.player, "Ready")
 	if #session.pending > 0 then
+		self:_cueMergedUnlocks(session, storedLifetime)
 		self:_requestSave(session)
 	end
 end
@@ -466,6 +529,10 @@ function PlayerData._load(self: PlayerData, session: Session)
 			return
 		end
 	end
+	if self:_loadStopped(session) then
+		return -- the carry stays for the next session
+	end
+	self:_takeCarry(session)
 	while self._mode == "Pending" do
 		task.wait(WAIT_STEP)
 		if self:_loadStopped(session) then
@@ -478,6 +545,7 @@ function PlayerData._load(self: PlayerData, session: Session)
 
 	if self._mode == "Memory" then
 		local base = PlayerData.defaultProfile()
+		local merged = #session.pending > 0
 		for _, grant in session.pending do
 			PlayerData.applyGrant(base, grant)
 		end
@@ -486,6 +554,9 @@ function PlayerData._load(self: PlayerData, session: Session)
 		self:_rebuildView(session)
 		self:_setState(session, "Memory")
 		self.Loaded:Fire(session.player, "Memory")
+		if merged then
+			self:_cueMergedUnlocks(session, 0)
+		end
 		return
 	end
 	if self._mode ~= "Store" then
@@ -559,7 +630,9 @@ function PlayerData._startSession(self: PlayerData, player: Player)
 		return
 	end
 	task.spawn(function()
-		local ok, err = pcall(self._load, self, session)
+		local ok, err = pcall(function()
+			self:_load(session)
+		end)
 		session.claimInFlight = false
 		if not ok then
 			warn("[PlayerData] load failed: " .. tostring(err))
@@ -678,12 +751,15 @@ end
 
 -- Runs one save, then one more if a request arrived during it.
 function PlayerData._saveThenQueued(self: PlayerData, session: Session)
-	local ok, err = pcall(self._save, self, session, false)
+	local ok, err = pcall(function()
+		self:_save(session, false)
+	end)
 	if not ok then
 		session.writing = false
 		warn("[PlayerData] save error: " .. tostring(err))
 	end
-	if session.queued then
+	-- One write applies at most GrantedRunsMax grants: run again while an overflow is still pending.
+	if session.queued or #session.pending > 0 and session.state == "Ready" then
 		session.queued = false
 		self:_requestSave(session)
 	end
@@ -753,7 +829,22 @@ function PlayerData._runRelease(self: PlayerData, session: Session)
 	while session.writing do
 		task.wait(WAIT_STEP)
 	end
-	if (session.state == "Ready" or session.state == "Retrying") and self._mode == "Store" then
+	if self._mode ~= "Store" then
+		return
+	end
+	-- One write applies at most GrantedRunsMax grants: flush an overflow first (keeping the lock), while it helps.
+	while
+		#session.pending > SAVE.GrantedRunsMax
+		and (session.state == "Ready" or session.state == "Retrying")
+		and not session.stopWrites
+	do
+		local before = #session.pending
+		self:_save(session, false)
+		if #session.pending >= before then
+			break
+		end
+	end
+	if session.state == "Ready" or session.state == "Retrying" then
 		self:_save(session, true)
 	end
 end
@@ -775,11 +866,14 @@ function PlayerData._beginRelease(self: PlayerData, session: Session)
 	table.insert(list, session)
 	self._broadcaster:markDirty()
 	task.spawn(function()
-		local ok, err = pcall(self._runRelease, self, session)
+		local ok, err = pcall(function()
+			self:_runRelease(session)
+		end)
 		if not ok then
 			warn("[PlayerData] release failed for " .. session.key .. ": " .. tostring(err))
 		end
 		session.writing = false
+		self:_keepCarry(session) -- before `released`, so a session waiting for this release finds it
 		session.released = true
 		local current = self._releasing[session.userId]
 		if current then
@@ -802,7 +896,7 @@ function PlayerData._onPlayerRemoving(self: PlayerData, player: Player)
 	end
 end
 
--- game:BindToClose: release every loaded (or loading) session in parallel, wait within the budget.
+-- game:BindToClose: release every loaded (or loading, or claiming) session in parallel, wait within the budget.
 function PlayerData._onClose(self: PlayerData)
 	if not self._alive or self._closing then
 		return
@@ -818,7 +912,9 @@ function PlayerData._onClose(self: PlayerData)
 	end
 	for _, session in live do
 		local state = session.state
-		if state == "Ready" or state == "Retrying" or state == "Loading" then
+		-- claimInFlight: a NotSaving session's late claim may land after close began; its release waits for the
+		-- claim and writes once (clearing the lock it took, with its pending grants) only if the claim landed.
+		if state == "Ready" or state == "Retrying" or state == "Loading" or session.claimInFlight then
 			self:_beginRelease(session)
 			table.insert(waiting, session)
 		end
@@ -880,7 +976,13 @@ function PlayerData._onEquipPaint(self: PlayerData, player: Player, rawPaintId: 
 		return
 	end
 	if session.view.lifetimeBolts < paint.unlockAt then
-		self:_deny(player, string.format("Locked: %d lifetime bolts", paint.unlockAt))
+		-- Without a base (NotSaving after a failed or refused load) the view counts this session only, so the
+		-- saved record may own this paint: never call it locked.
+		if session.base == nil then
+			self:_deny(player, "Your progress did not load")
+		else
+			self:_deny(player, string.format("Locked: %d lifetime bolts", paint.unlockAt))
+		end
 		return
 	end
 	if self:_equippedOf(session) == paintId then
@@ -946,10 +1048,14 @@ function PlayerData.grantRun(self: PlayerData, player: Player, grant: RunGrant):
 			self:_requestSave(session)
 		end
 	end
+	-- Unlocks only from a known base: a view without one (Loading, or NotSaving after a failed load) counts this
+	-- session only, so its crossings say nothing about the saved record. The load cues what the merge unlocks.
 	local unlocked: { string } = {}
-	for _, paint in PAINTS do
-		if paint.unlockAt > before and paint.unlockAt <= view.lifetimeBolts then
-			table.insert(unlocked, paint.id)
+	if session.base ~= nil then
+		for _, paint in PAINTS do
+			if paint.unlockAt > before and paint.unlockAt <= view.lifetimeBolts then
+				table.insert(unlocked, paint.id)
+			end
 		end
 	end
 	self._broadcaster:markDirty()
@@ -1005,6 +1111,7 @@ function PlayerData.getProgressSnapshot(self: PlayerData): { RoundTypes.PlayerPr
 			bolts = view.bolts,
 			lifetimeBolts = lifetime,
 			unsavedBolts = unsaved,
+			baseLoaded = session.base ~= nil,
 			equippedPaint = self:_equippedOf(session),
 			unlockedPaints = PlayerData.unlockedPaints(lifetime),
 			nextPaintId = if nextPaint then nextPaint.id else nil,
@@ -1054,6 +1161,7 @@ function PlayerData.new(deps: PlayerDataDeps): PlayerData
 			_sessionId = if jobId ~= "" then jobId else HttpService:GenerateGUID(false),
 			_sessions = {},
 			_releasing = {},
+			_carry = {},
 			_lastEquip = {},
 			_connections = {},
 			_warnedMemory = false,
@@ -1132,7 +1240,9 @@ function PlayerData.new(deps: PlayerDataDeps): PlayerData
 			if not self._alive or self._closing then
 				break
 			end
-			local ok, err = pcall(self._autosaveTick, self)
+			local ok, err = pcall(function()
+				self:_autosaveTick()
+			end)
 			if not ok then
 				warn("[PlayerData] autosave failed: " .. tostring(err))
 			end

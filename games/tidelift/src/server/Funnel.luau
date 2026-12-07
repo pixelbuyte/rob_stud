@@ -49,7 +49,7 @@ export type Funnel = typeof(setmetatable({} :: FunnelFields, Funnel))
 
 -- One analytics call in pcall. The first failure per step name is warned; nothing is retried.
 function Funnel._call(self: Funnel, stepName: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(fn :: () -> any)
 	if not ok and not self._warned[stepName] then
 		self._warned[stepName] = true
 		warn(string.format("[Funnel] %s not logged: %s", stepName, tostring(err)))

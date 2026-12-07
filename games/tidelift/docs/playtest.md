@@ -327,7 +327,10 @@ These need real Roblox servers and DataStores. The owner publishes privately; Cl
 2. **Two servers.** Temporarily set the place's max players to 1. Play on server A, then join from a
    second device with the same account while A is still open, so the account moves to a new server
    B. B shows "Loading bolts", then either the right total or "Progress is not saving right now",
-   which clears within about 2.5 minutes. Bolts are never doubled and never lost. Restore max players.
+   which clears within about 2.5 minutes. Bolts are never doubled and never lost. While it is not
+   saving, the Locker shows "Progress did not load" (not "Locked") on paints this session has not
+   unlocked, and a run gives no "Unlocked" toast for a paint the account already owned. Restore max
+   players.
 3. **Server shutdown.** Finish a run, then shut down all servers from the Creator Dashboard. Rejoin:
    that run's bolts are there.
 4. **Invite on PC.** **Invite friends** opens the Roblox invite prompt. A friend who accepts can
@@ -418,11 +421,12 @@ footprint, clearance and the gate. It does not replace sections 6–9.
 ### Milestone 3 results
 
 Nothing in sections 10–13 has run. These rows were added with the Milestone 3 shared contracts
-(2026-12-07), before the server and client code for Milestone 3 existed.
+(2026-12-07). The Milestone 3 server and client code now exists and passes the static checks and the
+mocked server simulation (`tests/sim`); none of it has run in Studio.
 
 | Check | Result | Notes |
 |---|---|---|
-| 10.1–10.9 One client, Studio API access off | Not run | Needs the Milestone 3 server and client steps, then Studio |
+| 10.1–10.9 One client, Studio API access off | Not run | Needs Studio (Test → Play) |
 | 10.10–10.12 One client, Studio API access on | Not run | Needs a published private place with Studio API access on |
 | 11.1–11.4 Two clients | Not run | Needs Clients and Servers in Studio |
 | 12.1–12.6 Published private place | Not run | Needs the owner to publish privately; real servers, phone and PC |

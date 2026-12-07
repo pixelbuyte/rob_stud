@@ -743,8 +743,12 @@ warning.
 connected later in Bootstrap's same resumption still see every `Loaded`.
 
 1. Create the session in `Loading` and `markDirty`. If this userId's previous session on this server
-   is still releasing, wait for that release to finish first.
-2. `Memory` mode: `base` = default, state `Memory`, fire `Loaded(player, "Memory")`. Done.
+   is still releasing, wait for that release to finish first. Then take this userId's carried grants, if
+   any (see **Release**): they go ahead of the session's own `pending`, merged by run key, and `view` is
+   rebuilt.
+2. `Memory` mode: `base` = default plus any `pending` grants (then `pending` is emptied), state
+   `Memory`, fire `Loaded(player, "Memory")`, and cue `Unlocked` for each paint those grants unlocked.
+   Done.
 3. Make up to `LoadAttempts` claims, waiting `min(RetryBaseSeconds * 2^(n - 1), RetryMaxSeconds)`
    between them and stopping if the player has left. A claim is
    `pcall(store.UpdateAsync, store, key, claim)`, where `claim(stored)`:
@@ -759,7 +763,9 @@ connected later in Bootstrap's same resumption still see every `Loaded`.
 4. `Claimed`: if the player has left, run one release save and drop the session. Otherwise
    `base` = the result, rebuild `view` (merge `pending` grants earned while Loading, by run key, then
    this session's equip if it is unlocked), state `Ready`, fire `Loaded(player, "Ready")`,
-   `markDirty`, and save at once if `pending` is not empty.
+   `markDirty`. If `pending` is not empty: cue `Unlocked` for each paint with
+   `result.lifetimeBolts < unlockAt <= view.lifetimeBolts` (what the merge unlocked; a grant the record
+   already holds is skipped by the merge and cues nothing), and save at once.
 5. `Unreadable` or `TooNew`: stop at once, state `NotSaving`, fire `Loaded(player, "NotSaving")`. No
    late loads.
 6. `Locked` or a pcall error on every attempt: state `NotSaving`, fire `Loaded(player, "NotSaving")`,
@@ -775,6 +781,10 @@ connected later in Bootstrap's same resumption still see every `Loaded`.
 - `Loading` or `NotSaving`: append to `pending` and apply to `view` (which started from the default, so
   the HUD shows this session's bolts). Nothing is written.
 - `Memory`: apply to `view` and `base`. `pending` stays empty.
+- `unlocked` lists the paints the grant crossed only when the session has a `base` (`Ready`, `Retrying`,
+  `Memory`, or `NotSaving` after a lost lock). Without one (`Loading`, or `NotSaving` after a failed or
+  refused load) the view counts this session only, so `unlocked` is empty; a load that later merges the
+  grant cues what it unlocks (Load steps 2 and 4).
 
 **Save.** At most one write per key at a time. A request during a write sets a queued flag, and one
 more save runs after it.
@@ -801,6 +811,10 @@ more save runs after it.
   `markDirty`.
 - Every attempt failed: state `Retrying`, `pending` kept. Outcome `TooNew` or `LockLost`: state
   `NotSaving`, and no more writes for the rest of the session.
+- Overflow (more than `GrantedRunsMax` grants pending, e.g. after a long outage): after a successful
+  save that leaves grants pending, the session requests one more save (the `MinSaveGapSeconds` gap
+  still applies). A release first writes the overflow with the lock kept, while each write makes
+  progress, then runs its release write.
 
 **Release** (PlayerRemoving, and from close; one per session, and a second request waits for the
 first):
@@ -811,12 +825,21 @@ first):
   the session. If the release fails, the lock goes stale after `LockStaleSeconds`, and the next
   server's late loads take it.
 - `NotSaving` or `Memory`: drop the session without writing.
+- Carry: a release that ends with grants still in `pending` (its writes failed, the lock was lost, or
+  the load never succeeded) keeps them on this server for the same userId. That userId's next session
+  on this server takes them once (Load step 1), so a rejoin to the same server after a DataStore outage
+  saves them. No double grant: the view rebuild, the save transform and the post-save filter all skip a
+  key the stored record already holds, so a release write that committed but lost its reply grants
+  nothing twice. A rejoin to another server does not get them: they are lost with this server.
 
 **Close** (`game:BindToClose`, bound once in `PlayerData.new` unless `deps.bindToClose == false`):
 
 1. Set `closing`. No new loads or late loads start, and the autosave loop exits.
-2. Start a release for every `Ready` or `Retrying` session in parallel (`task.spawn`). Sessions
-   already releasing are waited for, not restarted.
+2. Start a release for every `Ready`, `Retrying` or `Loading` session, and every `NotSaving` session
+   whose late claim is in flight, in parallel (`task.spawn`). A `Loading` or claiming release writes
+   only if its in-flight claim lands (to clear the lock it just took, with its `pending` grants);
+   otherwise it drops the session without writing. Sessions already releasing are waited for, not
+   restarted.
 3. Wait (polling with `task.wait`) until every release finishes or `CloseBudgetSeconds` pass
    (`StudioCloseBudgetSeconds` in Studio). In `Memory` mode, return at once. Never error.
 
@@ -832,7 +855,7 @@ export type GrantResult = {
 	applied: boolean,                  -- false: this runKey was already granted; nothing changed
 	bolts: number,                     -- view.bolts after the grant
 	lifetimeBolts: number,
-	unlocked: { string },              -- paint ids this grant unlocked, in unlock order
+	unlocked: { string },              -- paint ids this grant unlocked, in unlock order; empty without a base
 	saveState: RoundTypes.SaveState,
 }
 PlayerData.new(deps: {
@@ -918,20 +941,23 @@ failure:
 4. **Session.** The player has a session that is not `Loading`. Otherwise Denied
    `Your progress is still loading`.
 5. **Phase.** The phase is `Dock` or `Debrief`. Otherwise Denied `Change paint at the dock`.
-6. **Unlocked.** `view.lifetimeBolts >= unlockAt`. Otherwise Denied `Locked: <unlockAt> lifetime bolts`.
+6. **Unlocked.** `view.lifetimeBolts >= unlockAt`. Otherwise Denied `Locked: <unlockAt> lifetime bolts`,
+   or Denied `Your progress did not load` when the session has no `base` (`NotSaving` after a failed or
+   refused load: the saved record may own the paint, so it is never called locked).
 7. **Already equipped.** Nothing happens: no cue, no write.
 8. **Apply.** `view.equippedPaint = paintId`; remember that this session equipped a paint;
    `markDirty`; cueTo `PaintEquipped { paintId, label }`. The next autosave, release or close saves
    it; equipping never starts a write on its own.
 
-Equipping also works in `NotSaving` and `Memory`, for this session only. No other new remote exists:
+Equipping also works in `NotSaving` and `Memory`, for this session only (without a `base`, only the
+default paint and paints this session's own bolts unlocked). No other new remote exists:
 invites are client-only, and the Locker opens locally.
 
 ### Snapshot fields (Milestone 3)
 
 | Field | Meaning |
 |---|---|
-| `progress` | One `PlayerProgress` per player with a session, sorted by userId: `userId`, `saveState`, `bolts`, `lifetimeBolts`, `unsavedBolts` (the sum of `pending`), `equippedPaint`, `unlockedPaints`, `nextPaintId?`, `nextUnlockAt?`. While `Loading` or `NotSaving` without a loaded base, the view starts from the default, so `bolts` and `lifetimeBolts` count this session only. |
+| `progress` | One `PlayerProgress` per player with a session, sorted by userId: `userId`, `saveState`, `bolts`, `lifetimeBolts`, `unsavedBolts` (the sum of `pending`), `baseLoaded`, `equippedPaint`, `unlockedPaints`, `nextPaintId?`, `nextUnlockAt?`. `baseLoaded` is false while `Loading`, or `NotSaving` after a failed or refused load: the view then starts from the default, so `bolts`, `lifetimeBolts` and `unlockedPaints` count this session only. |
 | `crane.operatorPaint` | The operator's equipped paint id; nil when nobody operates |
 | `debrief.endedAt` | Server time the run finished |
 | `debrief.earnings` | One `BoltEarning` per paid participant, sorted by userId: `userId`, `name`, `bolts`, `total`, `saveState`; empty when nobody was paid |
@@ -941,9 +967,9 @@ invites are client-only, and the Locker opens locally.
 | Cue | Sent to | Payload |
 |---|---|---|
 | `BoltsEarned` | the paid player | `{ roundId, bolts, total }`; only when `bolts > 0` and the grant applied |
-| `Unlocked` | that player | `{ paintId, label }`; one per paint the grant unlocked, in unlock order, right after `BoltsEarned` |
+| `Unlocked` | that player | `{ paintId, label }`; one per paint the grant unlocked, in unlock order, right after `BoltsEarned`. Also one per paint a load unlocked by merging grants earned before it (Load steps 2 and 4) |
 | `PaintEquipped` | that player | `{ paintId, label }` |
-| `Denied` | one player | adds `Your progress is still loading`, `Change paint at the dock`, `Locked: <n> lifetime bolts` |
+| `Denied` | one player | adds `Your progress is still loading`, `Change paint at the dock`, `Locked: <n> lifetime bolts`, `Your progress did not load` |
 
 ### Funnel events (AnalyticsService)
 
@@ -961,7 +987,9 @@ player ever (names in `GameConfig.Analytics.OnboardingSteps`):
 - Funnel calls `playerData:advanceOnboarding(player, step)` and logs only when it returns true. So
   each step logs once ever and in order: a step whose previous step has not been logged is skipped,
   and is logged the next time it happens in order. The step is saved in `funnel.onboardingStep` with
-  the next write; a server crash before that write can repeat one step once.
+  the next write; a server crash before that write can repeat one step once. The step is recorded
+  before the `AnalyticsService` call, so a call that fails is warned (once per step name) and is not
+  retried: that step counts as logged.
 - A profile that is `Loading` or `NotSaving` logs nothing, because its flags are unknown.
 
 Per-run funnel (optional in M3; if built, exactly this):
@@ -976,7 +1004,8 @@ they log whatever the save state. Studio calls do not reach the Creator Dashboar
 -- ClientState.luau
 -- KNOWN_CUES adds BoltsEarned, Unlocked, PaintEquipped. looksLikeSnapshot also requires progress (table).
 state:myProgress(): RoundTypes.PlayerProgress?   -- the progress entry with LocalPlayer.UserId
--- state:request("EquipPaint", paintId) goes through the usual per-remote client cooldown.
+-- state:request("EquipPaint", paintId) goes through the per-remote client cooldown, which for EquipPaint is
+-- EquipCooldown + EquipClientMargin (the server measures its limit on arrival; jitter can bunch two sends).
 
 -- InputController.luau: new action perform("Invite") (the SocialService flow below) and
 -- input:equipPaint(paintId: string) for the Locker rows. No new key bindings.
@@ -1001,11 +1030,13 @@ its **Close** button, on the Locker button, and by itself when the phase becomes
 | Note | `Shows on the crane while you operate` |
 | Row, equipped | swatch, `<label>`, `Equipped` |
 | Row, unlocked | swatch, `<label>`, button `Equip` (calls `input:equipPaint(id)`) |
+| Row, not equipped, own progress still `Loading` | swatch, `<label>`, `Loading` (no button: the server refuses an equip until the profile loads, and the saved record may own a paint the entry shows as locked) |
+| Row, locked, own entry has `baseLoaded == false` (`NotSaving`) | swatch, `<label>`, `Progress did not load` (no button) |
 | Row, locked | swatch, `<label>`, `Locked · <unlockAt> lifetime bolts` (no button) |
 | Footer | `Next: <label> at <unlockAt> lifetime bolts (<lifetimeBolts> of <unlockAt>)`, or `All paints unlocked` |
 
-- Every row states Equipped, Equip or Locked in text; the swatch is extra. A plain progress bar (one
-  flat fill) under the footer is allowed.
+- Every row states Equipped, Equip, Loading, Locked or Progress did not load in text; the swatch is
+  extra. A plain progress bar (one flat fill) under the footer is allowed.
 - Buttons are at least 44 px tall, Selectable for gamepad UI navigation, and clear of the thumbstick,
   the jump button, the objective pill and the debrief.
 
@@ -1014,7 +1045,8 @@ entry:
 
 - `+<bolts> bolts · Total <total>` when `bolts > 0`;
 - `No bolts this run · Total <total>` when `bolts == 0`;
-- `+<bolts> bolts · <total> this session, not saved` when its `saveState` is `Loading` or `NotSaving`;
+- `+<bolts> bolts · <total> this session, not saved` when its `saveState` is `Loading` or `NotSaving`
+  (`No bolts this run · <total> this session, not saved` when `bolts == 0`);
 - no line when the local player has no entry (a spectator).
 
 Count-up: when the debrief first shows with an entry, `<bolts>` counts from 0 and `<total>` from
@@ -1129,6 +1161,14 @@ Scenarios, each a named check:
 - Studio store name (`PlayerData.storeName` and the name the mock saw with `IS_STUDIO`); Studio
   memory mode (`DATASTORE_DISABLED`: one warning, `Memory`, grants and equip work, no error).
 - Unlock thresholds at 39, 40, 120 and 240 lifetime bolts, with one `Unlocked` cue per crossing.
+- Unlocks without a base: a veteran who is `NotSaving` (fresh foreign lock) gets no `Unlocked` cue for
+  session-only crossings, and EquipPaint of an owned paint is Denied `Your progress did not load`; a
+  late load that merges a crossing (stored 30 + 20) cues it exactly once, and one that crosses nothing
+  new (stored 300 + 40) cues nothing; grants earned while `Loading` cue their unlocks when the claim lands.
+- Carry: a grant whose save and release both failed is saved by a rejoin to the same server, once; a
+  release whose writes committed but lost every reply does not grant twice after the rejoin.
+- Close with a `NotSaving` late claim in flight: close waits for it, and the record ends with the lock
+  cleared and the session's grant written.
 - EquipPaint validation: unowned, wrong phase, still loading, spam inside the cooldown, a non-string,
   a too-long string, an unknown id.
 - Paint in the snapshot for the operator only: equip in Dock, claim in a run → `crane.operatorPaint`;

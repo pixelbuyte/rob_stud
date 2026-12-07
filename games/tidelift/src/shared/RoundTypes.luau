@@ -117,6 +117,9 @@ export type PlayerProgress = {
 	bolts: number, -- balance shown in the HUD; includes unsavedBolts
 	lifetimeBolts: number, -- never decreases; drives the paint unlocks; includes unsavedBolts
 	unsavedBolts: number, -- earned but not yet confirmed by a save (every bolt this session while Loading / NotSaving)
+	-- false while Loading, or NotSaving after a failed or refused load: bolts and unlocks then count this session
+	-- only, and the saved record may hold more
+	baseLoaded: boolean,
 	equippedPaint: string, -- a GameConfig.Paints id the player has unlocked
 	unlockedPaints: { string }, -- unlocked ids in GameConfig.Paints order; the default paint is always first
 	nextPaintId: string?, -- the next paint to unlock; nil once every paint is unlocked

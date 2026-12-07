@@ -14,8 +14,9 @@ invariants are in [`GAME.md`](GAME.md). Studio-wide rules are in [`/CLAUDE.md`](
 Studio pass (two-client and device rows still open). Results go in [`docs/playtest.md`](docs/playtest.md).
 
 **Milestone 3, "Make it come back"** (bolts, saved progress, free crane paints, friend invites,
-onboarding analytics, polish) is in progress: the shared contracts are written (`GAME.md`,
-"Milestone 3 contracts"); the server and client code is not yet.
+onboarding analytics, polish) is built to the contracts in `GAME.md` ("Milestone 3 contracts") and
+passes the static checks and the mocked server simulation; it has not run in Studio (sections 10–13
+of `docs/playtest.md` are all Not run).
 
 ## One-time setup
 
@@ -148,15 +149,15 @@ Ask the owner before publishing.
 | `src/server/CraneService.luau` | Console claim and release, crane plans, hook and drop commits |
 | `src/server/PingService.luau` | Partner pings from spotter posts |
 | `src/server/SafetyService.luau` | Tide-following water reset, WalkSpeed |
-| `src/server/PlayerData.luau` | Milestone 3 (planned): saved profiles, session lock, autosave, `BindToClose`, `EquipPaint` |
-| `src/server/Rewards.luau` | Milestone 3 (planned): bolts at run end, once per run |
-| `src/server/Funnel.luau` | Milestone 3 (planned): onboarding funnel analytics |
+| `src/server/PlayerData.luau` | Saved profiles (the only DataStore user), session lock, autosave, `BindToClose`, `EquipPaint` |
+| `src/server/Rewards.luau` | Bolts at run end, once per run key |
+| `src/server/Funnel.luau` | Onboarding and RunFlow funnel analytics (the only AnalyticsService user) |
 | `src/client/` | `StarterPlayer.StarterPlayerScripts.TideliftClient` |
 | `src/client/Bootstrap.client.luau` | The only LocalScript; wires the client modules |
 | `src/client/ClientState.luau` | Latest snapshot, cues, rate-limited requests |
-| `src/client/InputController.luau` | The one action handler and crane key bindings |
-| `src/client/HUD.luau` | The one ScreenGui: objective, timer, crane buttons, debrief |
-| `src/client/CraneView.luau` | Local crane and pod rendering, target preview, pings |
-| `src/client/WorldView.luau` | Local water level and gate panel poses, tide and gate sounds |
+| `src/client/InputController.luau` | The one action handler, crane key bindings, Locker equip and friend invites |
+| `src/client/HUD.luau` | The one ScreenGui: objective, timer, crane buttons, debrief, bolts, Locker, save banner |
+| `src/client/CraneView.luau` | Local crane and pod rendering, operator paint, target preview, pings, hum, burst |
+| `src/client/WorldView.luau` | Local water level and gate panel poses, tide and gate sounds, water splash |
 | `docs/playtest.md` | Studio checklist, results table, tuning log |
 | `docs/design-board.html` | Plan drawing and HUD board for Milestone 1 |

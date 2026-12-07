@@ -97,6 +97,9 @@ local GameConfig = table.freeze({
 		table.freeze({ id = "paint_storm_grey", label = "Storm Grey", unlockAt = 240, themeKey = "PaintStormGrey" }),
 	}),
 	EquipCooldown = 0.5, -- per player, EquipPaint remote
+	-- The client waits this much longer than EquipCooldown between EquipPaint sends: the server measures the gap
+	-- on arrival, and network jitter can bring two sends closer together than they left.
+	EquipClientMargin = 0.15,
 	MaxPaintIdLength = 40, -- EquipPaint drops longer strings without a reply
 
 	-- Friend invites (Milestone 3). The Invite friends button shows in Dock and Debrief only, and not until

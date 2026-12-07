@@ -269,7 +269,8 @@ function InputController.getSelectedTarget(self: InputController): string?
 end
 
 -- Locker rows. Only skips requests that cannot help (wrong phase, already worn); the server validates the rest
--- (GAME.md "EquipPaint") and answers with PaintEquipped or Denied.
+-- (GAME.md "EquipPaint") and answers with PaintEquipped or Denied, except a request inside its rate limit,
+-- which it drops silently.
 function InputController.equipPaint(self: InputController, paintId: string)
 	if not self._alive or typeof(paintId) ~= "string" then
 		return

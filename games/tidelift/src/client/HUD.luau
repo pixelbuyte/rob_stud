@@ -1567,12 +1567,15 @@ function HUD._renderProgress(self: HUD, between: boolean)
 	self:_setShown(groups.banner, between and banner ~= nil)
 end
 
--- Locker rows, footer and bar from this player's progress entry. Every row says Equipped, Equip or Locked in
--- words; the swatch and the outline are extra.
+-- Locker rows, footer and bar from this player's progress entry. Every row says Equipped, Equip, Loading, Locked
+-- or Progress did not load in words; the swatch and the outline are extra.
 function HUD._renderLocker(self: HUD)
 	local locker = self._ui.locker
 	local progress = self._state:myProgress()
 	local loading = progress == nil or progress.saveState == "Loading"
+	-- NotSaving after a failed or refused load: the entry counts this session only, so a paint it shows as
+	-- locked may be owned in the saved record. Such rows say so instead of Locked.
+	local notLoaded = progress ~= nil and not loading and progress.baseLoaded == false
 	local lifetime = if progress then count(progress.lifetimeBolts) else 0
 	local equipped = GameConfig.DefaultPaint
 	local unlocked: { [string]: boolean } = { [GameConfig.DefaultPaint] = true }
@@ -1602,9 +1605,12 @@ function HUD._renderLocker(self: HUD)
 		local statusText: string? = nil
 		if isEquipped then
 			statusText = "Equipped"
-		elseif isUnlocked then
-			-- The server refuses an equip until the profile has loaded, so no button until then.
+		elseif isUnlocked or loading then
+			-- The server refuses an equip until the profile has loaded, so no button until then; a locked row
+			-- also reads Loading, because the saved record may already own it.
 			statusText = if loading then "Loading" else nil
+		elseif notLoaded then
+			statusText = "Progress did not load"
 		else
 			statusText = string.format("Locked%s%d lifetime bolts", DOT, row.unlockAt)
 		end

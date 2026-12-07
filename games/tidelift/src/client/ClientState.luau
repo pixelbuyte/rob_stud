@@ -15,12 +15,13 @@ local Signal = require(Shared:WaitForChild("Signal"))
 
 type Payload = { [string]: any }
 
--- Client-side spam guard only. Matches the server's per-remote limit so the client never sends a request
--- the server would silently drop; the server still enforces its own limits.
+-- Client-side spam guard only, so the client rarely sends a request the server would silently drop; the
+-- server still enforces its own limits.
 local REQUEST_COOLDOWN = GameConfig.RequestCooldown
--- Remotes whose server limit differs from RequestCooldown (Milestone 3, GAME.md "EquipPaint").
+-- Remotes whose server limit differs from RequestCooldown (Milestone 3, GAME.md "EquipPaint"). EquipPaint adds a
+-- margin: the server measures its limit on arrival, and jitter can bring two sends closer than they left.
 local REQUEST_COOLDOWNS: { [string]: number } = {
-	EquipPaint = GameConfig.EquipCooldown,
+	EquipPaint = GameConfig.EquipCooldown + GameConfig.EquipClientMargin,
 }
 
 local LocalPlayer = Players.LocalPlayer

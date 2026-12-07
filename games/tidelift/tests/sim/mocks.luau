@@ -406,17 +406,19 @@ local HttpService = {
 }
 
 -- DataStoreService (Milestone 3) ------------------------------------------------------------------------
--- Values are deep-copied in and out. UpdateAsync waits DS_LATENCY, runs the transform in a coroutine (an error
--- if it yields), and writes unless it returned nil. DS_FAIL is a queue of injected failures: "before" throws
--- without writing; "after" writes, then throws (a lost reply). A table entry { key = k, mode = m } only matches
--- key k. DS_FAIL_ALL makes every call throw.
+-- Values are deep-copied in and out. UpdateAsync waits the latency, runs the transform in a coroutine (an error
+-- if it yields), and writes unless it returned nil. The fail list is a queue of injected failures, decided when a
+-- call starts: "before" throws without writing; "after" writes, then throws (a lost reply). A table entry
+-- { key = k, mode = m, store = s? } only matches key k (and store s). failAll makes every call throw.
+-- The game's service (game:GetService) is driven by the globals below; newDataStoreService() makes a separate
+-- one with its own storage and flags, for a second simulated server or an isolated PlayerData.
 DATASTORE_DISABLED = false -- GetDataStore throws (Studio without API access)
 DATASTORES = {} -- store name -> key -> value
 DS_LATENCY = 0.1
 DS_FAIL = {}
 DS_FAIL_ALL = false
 DS_GET_FAIL = false -- GetAsync throws (the Studio probe fails)
-DS_CALLS = {} -- { op, store, key, wrote }
+DS_CALLS = {} -- { op, store, key, wrote, done, at = start time, doneAt = reply time }
 DS_BUDGET = 100
 DS_STORE_NAMES = {} -- every name GetDataStore was asked for
 
@@ -448,76 +450,124 @@ local function dsCopy(value, path)
 end
 DS_COPY = dsCopy
 
-local function takeFailure(key)
-	for i, f in DS_FAIL do
-		if type(f) == "string" then
-			table.remove(DS_FAIL, i)
-			return f
-		elseif f.key == key then
-			table.remove(DS_FAIL, i)
-			return f.mode
+-- env fields: stores, calls, names, fail, failAll, getFail, disabled, budget, latency.
+local function makeDataStoreService(env)
+	local function takeFailure(storeName, key)
+		local list = env.fail
+		for i, f in list do
+			if type(f) == "string" then
+				table.remove(list, i)
+				return f
+			elseif f.key == key and (f.store == nil or f.store == storeName) then
+				table.remove(list, i)
+				return f.mode
+			end
 		end
+		return nil
 	end
-	return nil
+
+	local storeCache = {}
+	local function makeStore(name)
+		if storeCache[name] then return storeCache[name] end
+		env.stores[name] = env.stores[name] or {}
+		local store = {}
+		function store:UpdateAsync(key, fn)
+			local call = { op = "UpdateAsync", store = name, key = key, wrote = false, done = false, at = NOW }
+			table.insert(env.calls, call)
+			local failure = takeFailure(name, key) -- decided at call start: a call already in flight never takes it
+			task.wait(env.latency)
+			call.done = true
+			call.doneAt = NOW
+			if env.failAll then error("mock DataStore outage") end
+			if failure == "before" then error("mock DataStore failure before write") end
+			local data = env.stores[name]
+			local co = coroutine.create(fn)
+			local ok, result = coroutine.resume(co, dsCopy(data[key]), nil)
+			if not ok then error("UpdateAsync transform errored: " .. tostring(result)) end
+			if coroutine.status(co) ~= "dead" then error("UpdateAsync transform yielded") end
+			if result ~= nil then
+				data[key] = dsCopy(result)
+				call.wrote = true
+			end
+			if failure == "after" then error("mock DataStore lost reply after write") end
+			if result == nil then return nil end
+			return dsCopy(data[key]), {}
+		end
+		function store:GetAsync(key)
+			local call = { op = "GetAsync", store = name, key = key, wrote = false, done = false, at = NOW }
+			table.insert(env.calls, call)
+			task.wait(env.latency)
+			call.done = true
+			call.doneAt = NOW
+			if env.getFail or env.failAll then error("mock GetAsync failure") end
+			return dsCopy(env.stores[name][key])
+		end
+		function store:SetAsync(key, value)
+			table.insert(env.calls, { op = "SetAsync", store = name, key = key, wrote = true, done = true })
+			task.wait(env.latency)
+			env.stores[name][key] = dsCopy(value)
+		end
+		function store:RemoveAsync(key)
+			table.insert(env.calls, { op = "RemoveAsync", store = name, key = key, wrote = true, done = true })
+			task.wait(env.latency)
+			env.stores[name][key] = nil
+		end
+		storeCache[name] = store
+		return store
+	end
+
+	return {
+		GetDataStore = function(_, name)
+			table.insert(env.names, name)
+			if env.disabled then
+				error("You must publish this place to the web to access DataStore. Studio access to APIs is not allowed.")
+			end
+			return makeStore(name)
+		end,
+		GetRequestBudgetForRequestType = function(_, _requestType)
+			return env.budget
+		end,
+	}
 end
 
-local storeCache = {}
-local function makeStore(name)
-	if storeCache[name] then return storeCache[name] end
-	DATASTORES[name] = DATASTORES[name] or {}
-	local store = {}
-	function store:UpdateAsync(key, fn)
-		local call = { op = "UpdateAsync", store = name, key = key, wrote = false }
-		table.insert(DS_CALLS, call)
-		local failure = takeFailure(key) -- decided when the call starts, so a call already in flight never takes it
-		task.wait(DS_LATENCY)
-		if DS_FAIL_ALL then error("mock DataStore outage") end
-		if failure == "before" then error("mock DataStore failure before write") end
-		local data = DATASTORES[name]
-		local co = coroutine.create(fn)
-		local ok, result = coroutine.resume(co, dsCopy(data[key]), nil)
-		if not ok then error("UpdateAsync transform errored: " .. tostring(result)) end
-		if coroutine.status(co) ~= "dead" then error("UpdateAsync transform yielded") end
-		if result ~= nil then
-			data[key] = dsCopy(result)
-			call.wrote = true
+-- The game's service reads the globals at every call, so tests can reassign them.
+local GLOBAL_DS_ENV = setmetatable({}, {
+	__index = function(_, k)
+		if k == "stores" then return DATASTORES
+		elseif k == "calls" then return DS_CALLS
+		elseif k == "names" then return DS_STORE_NAMES
+		elseif k == "fail" then return DS_FAIL
+		elseif k == "failAll" then return DS_FAIL_ALL
+		elseif k == "getFail" then return DS_GET_FAIL
+		elseif k == "disabled" then return DATASTORE_DISABLED
+		elseif k == "budget" then return DS_BUDGET
+		elseif k == "latency" then return DS_LATENCY
 		end
-		if failure == "after" then error("mock DataStore lost reply after write") end
-		if result == nil then return nil end
-		return dsCopy(data[key]), {}
-	end
-	function store:GetAsync(key)
-		table.insert(DS_CALLS, { op = "GetAsync", store = name, key = key, wrote = false })
-		task.wait(DS_LATENCY)
-		if DS_GET_FAIL or DS_FAIL_ALL then error("mock GetAsync failure") end
-		return dsCopy(DATASTORES[name][key])
-	end
-	function store:SetAsync(key, value)
-		table.insert(DS_CALLS, { op = "SetAsync", store = name, key = key, wrote = true })
-		task.wait(DS_LATENCY)
-		DATASTORES[name][key] = dsCopy(value)
-	end
-	function store:RemoveAsync(key)
-		table.insert(DS_CALLS, { op = "RemoveAsync", store = name, key = key, wrote = true })
-		task.wait(DS_LATENCY)
-		DATASTORES[name][key] = nil
-	end
-	storeCache[name] = store
-	return store
-end
+		return nil
+	end,
+})
+local DataStoreService = makeDataStoreService(GLOBAL_DS_ENV)
 
-local DataStoreService = {
-	GetDataStore = function(_, name)
-		table.insert(DS_STORE_NAMES, name)
-		if DATASTORE_DISABLED then
-			error("You must publish this place to the web to access DataStore. Studio access to APIs is not allowed.")
-		end
-		return makeStore(name)
-	end,
-	GetRequestBudgetForRequestType = function(_, _requestType)
-		return DS_BUDGET
-	end,
-}
+-- A separate DataStoreService (another simulated server's view of its own data, or an isolated test). Its
+-- storage and flags are fields of the returned table: stores, calls, names, fail, failAll, getFail, disabled,
+-- budget, latency.
+function newDataStoreService()
+	local env = {
+		stores = {},
+		calls = {},
+		names = {},
+		fail = {},
+		failAll = false,
+		getFail = false,
+		disabled = false,
+		budget = 100,
+		latency = 0.1,
+	}
+	local service = makeDataStoreService(env)
+	env.GetDataStore = service.GetDataStore
+	env.GetRequestBudgetForRequestType = service.GetRequestBudgetForRequestType
+	return env
+end
 
 -- AnalyticsService (Milestone 3) -------------------------------------------------------------------------
 ANALYTICS = {} -- { kind = "Onboarding" | "Funnel", userId, step, stepName, funnelName?, sessionId? }

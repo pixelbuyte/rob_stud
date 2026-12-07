@@ -55,7 +55,8 @@ round:attach({
 	playerData = playerData,
 	rewards = rewards,
 })
-local _funnel = Funnel.new({ round = round, crane = crane, pods = pods, playerData = playerData }) -- lives as long as the server
+-- The funnel only listens to signals; it lives as long as the server.
+local _funnel = Funnel.new({ round = round, crane = crane, pods = pods, playerData = playerData })
 broadcaster:setBuilder(function()
 	return round:buildSnapshot()
 end)
