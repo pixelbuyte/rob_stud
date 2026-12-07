@@ -73,14 +73,14 @@ type CraneFields = {
 
 local MAX_TARGET_ID_LENGTH = 32
 
--- Text shown to the released operator, keyed by release reason. No entry for "Left" (nobody to tell).
+-- Text shown to the released operator, keyed by release reason. No cue for "Left" (nobody to tell) or
+-- "RoundEnd" (the debrief already says the run is over, and a toast would cover it on short screens).
 local RELEASE_TEXT: { [string]: string } = {
 	Exit = "You left the crane",
 	OutOfRange = "Too far from the console",
 	Died = "Crane released",
 	CharacterRemoving = "Crane released",
 	NotParticipant = "Crane released",
-	RoundEnd = "Run over",
 }
 
 local CraneService = {}
@@ -673,7 +673,7 @@ function CraneService.release(self: CraneService, reason: string)
 		self._loaded = false
 	end
 
-	if operator and reason ~= "Left" and operator.Parent == Players then
+	if operator and reason ~= "Left" and reason ~= "RoundEnd" and operator.Parent == Players then
 		self._broadcaster:cueTo(operator, "Released", { reason = RELEASE_TEXT[reason] or "Crane released" })
 	end
 	self._broadcaster:markDirty()
