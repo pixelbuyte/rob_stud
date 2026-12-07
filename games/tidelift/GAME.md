@@ -11,6 +11,7 @@ Active game. Current milestone: **1 — One rescue.** Brief: `docs/ideas/tidelif
 | Palette | `src/shared/Theme.luau` (crane yellow = interactable, blue = high path / UI accent, red = danger) |
 | Players | 1–4, one server per crew |
 | Not in M1 | Tide/flooding, warehouse, pier, high loop, multiple pods, persistence, shop, invites, matchmaking |
+| Shop (later) | Draft design and ProductCatalog table in `docs/shop.md`; nothing paid before the phase gates |
 
 ## Milestone 1 scope
 
