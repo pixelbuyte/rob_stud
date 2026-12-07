@@ -82,6 +82,10 @@ Both agents follow the same rules in this file so their output can be compared s
 | `studio-art` | Building parts, lighting, signs or UI |
 | `studio-money` | Designing, pricing or implementing anything players pay for |
 | `studio-playtest` | Testing, fixing Output errors, writing test checklists |
+| `studio-environment` | Blocking out or dressing a map: reference read, routes, props, kits, lighting, materials, VFX |
+| `studio-map-qa` | Checking map geometry, safety and part budgets from the map data, without Studio |
+| `studio-visual-review` | Judging a build from owner screenshots or a reference image |
+| `studio-blender-pipeline` | Deciding on, making or importing a custom Blender mesh (local sessions only) |
 | `wao-*` | Only when Wrong Answer Only is the active game |
 
 ## Which model to use
