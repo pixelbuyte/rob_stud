@@ -203,5 +203,6 @@ CraneView.new(state, input): CraneView  -- hides the server rig and server pod a
 | Cycle target | Q / E | L1 / R1 | **Target** button |
 | Hook / Drop | F | X | **Hook/Drop** button |
 | Exit crane | Backspace | B | **Exit** button |
+| Reset crane (stalled, nobody operating) | Hold R | Hold Y | Hold the prompt |
 | Start / Run Again | Prompt or HUD button | HUD button (UI nav) | HUD button |
 | Ping | Prompt at spotter post | Prompt | Prompt tap |

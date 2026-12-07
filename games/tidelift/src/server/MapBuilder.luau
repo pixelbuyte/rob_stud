@@ -48,7 +48,7 @@ local POD_LUG_HEIGHT = 0.4
 local POD_LUG_WIDTH = 1.6
 
 -- Scene lighting. Colours come from Theme; the rest are named constants.
-local LIGHT_CLOCK_TIME = 17.8
+local LIGHT_CLOCK_TIME = 14.5 -- was 17.8; the first Studio pass looked very dark (tuning log)
 local LIGHT_BRIGHTNESS = 2
 local LIGHT_ENVIRONMENT_DIFFUSE = 0.5
 local ATMOSPHERE_DENSITY = 0.3
@@ -414,6 +414,12 @@ local function buildPrompt(spec: MapSpec.PromptSpec, parent: Instance): (BasePar
 	prompt.ObjectText = spec.objectText
 	prompt.HoldDuration = spec.holdSeconds
 	prompt.MaxActivationDistance = spec.maxDistance
+	if spec.keyboardKey then
+		prompt.KeyboardKeyCode = spec.keyboardKey
+	end
+	if spec.gamepadKey then
+		prompt.GamepadKeyCode = spec.gamepadKey
+	end
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = anchor
 	return anchor, prompt

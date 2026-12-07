@@ -90,6 +90,8 @@ export type PromptSpec = {
 	holdSeconds: number,
 	maxDistance: number,
 	visibleBlock: Vector3?, -- size of a visible yellow block, or nil for an invisible anchor
+	keyboardKey: Enum.KeyCode?, -- default E; set when a nearby prompt must not share E
+	gamepadKey: Enum.KeyCode?, -- default ButtonX
 }
 
 -- A crane target: a socket on a floor where a pod rests (pickup) or lands (drop).
@@ -333,6 +335,10 @@ MapSpec.Prompts = {
 		holdSeconds = 1,
 		maxDistance = 8,
 		visibleBlock = Vector3.new(1.5, 1.5, 1.5),
+		-- Not E: from the east side of the console the reset block is nearer, and both prompts are
+		-- OnePerButton, so a shared key let Reset take the console's E (playtest row 3.12).
+		keyboardKey = Enum.KeyCode.R,
+		gamepadKey = Enum.KeyCode.ButtonY,
 	},
 	{
 		id = "StartBoard",

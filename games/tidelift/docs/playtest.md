@@ -98,7 +98,7 @@ Reading the code is not a pass. Expected values come from `GAME.md` and `src/sha
 8. **Fall into the water.** Jump over a rail into the water. About 3 s later you are back on the
    safe dock. If the operator falls in, the console releases.
 9. **Reset crane prompt.** Hook the pod, wait for the motion to finish, then press **Exit** (the pod
-   stays on the hook). Hold **Reset crane** for 1 s. The pod returns to the training pad and the
+   stays on the hook). Hold **R** (gamepad Y) on **Reset crane** for 1 s. The pod returns to the training pad and the
    hook returns home. While someone is operating, the **Reset crane** prompt is hidden or does
    nothing.
 10. **Keys while operating.** While operating near the console, tap E: it only cycles the target.
@@ -108,7 +108,8 @@ Reading the code is not a pass. Expected values come from `GAME.md` and `src/sha
 12. **Console prompt is reachable.** With the crane at rest (pod on the training pad, hook home), the
     **Reset crane** prompt is hidden. Stand on the east side of the console, between it and the
     small yellow reset block, and tap E: you become the operator. Then make the crane stall (hook
-    the pod and **Exit**) and check that **Reset crane** appears.
+    the pod and **Exit**) and check that **Reset crane** appears with the key **R** (not E), and that
+    a tap of E from the same spot still claims the console.
 
 ## 4. Mobile emulation (Test → Device)
 
@@ -178,7 +179,7 @@ person in Studio or on a device.
 | 3.9 Reset crane prompt | Seen | Idle Exit with the pod hooked, hold E 1.4 s on **Reset crane**: pod back on the training pad, hook home. Prompt disabled while operating. |
 | 3.10 Keys while operating | Seen | Tapping E next to both prompts while operating fired no prompt; still operator. Esc not tried. |
 | 3.11 Two runs in a row | Seen | Five runs across sessions, each clean; Output held only the "Server ready" line. |
-| 3.12 Console prompt is reachable | Partial (fixed for the at-rest case) | **Failed first:** both prompts use E with `OnePerButton`, and from the east side the reset block is nearer, so a tap of E did nothing. Fix: `CraneService` now enables **Reset crane** only when nobody operates and a reset would change something. Retested: at rest, a tap from the east side claims. **Still open:** when the crane is stalled (after a mid-motion Exit or an idle Exit with the pod hooked), Reset reappears and still takes E from the east side. Needs an owner decision: see the done report. |
+| 3.12 Console prompt is reachable | Partial (fixed for the at-rest case) | **Failed first:** both prompts use E with `OnePerButton`, and from the east side the reset block is nearer, so a tap of E did nothing. Fix: `CraneService` now enables **Reset crane** only when nobody operates and a reset would change something. Retested: at rest, a tap from the east side claims. **Still open:** when the crane is stalled (after a mid-motion Exit or an idle Exit with the pod hooked), Reset reappears and still takes E from the east side. Follow-up fix (not yet retested): **Reset crane** now uses R / gamepad Y, so it never shares E with the console. |
 | 4 iPhone SE emulation | Not run | Device emulator needs the Studio UI. |
 | 4 Tablet emulation | Not run | Device emulator needs the Studio UI. |
 | 4 Real phone | Not run | Needs a phone. |
@@ -194,4 +195,4 @@ reason, and record the change here in the same commit.
 
 | Date | Setting | Old | New | Why (what the playtest showed) | Tester |
 |---|---|---|---|---|---|
-| | | | | | |
+| 2026-12-07 | `MapBuilder` LIGHT_CLOCK_TIME | 17.8 | 14.5 | First Studio pass (row 1.2): the spawn screenshot looked very dark and the ferry was hard to pick out. Owner to confirm by eye. | Claude (Studio MCP pass) |
