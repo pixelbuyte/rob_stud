@@ -688,10 +688,11 @@ function CraneView._tryBindPod(self: CraneView, binding: Binding, instance: Inst
 	end
 	local model = instance :: Model
 	if model:FindFirstChild(POD_PIVOT_PART) == nil then
-		if binding.waiting[model] == nil then
+		local pending: RBXScriptConnection? = binding.waiting[model]
+		if pending == nil then
 			binding.waiting[model] = model.ChildAdded:Connect(function(child: Instance)
 				if child.Name == POD_PIVOT_PART then
-					local waiting = binding.waiting[model]
+					local waiting: RBXScriptConnection? = binding.waiting[model]
 					binding.waiting[model] = nil
 					if waiting ~= nil then
 						waiting:Disconnect()
@@ -1066,7 +1067,7 @@ end
 -- Cues -----------------------------------------------------------------------------------------------
 
 function CraneView._play(self: CraneView, name: string)
-	local sound = self._sounds[name]
+	local sound: Sound? = self._sounds[name]
 	if sound == nil then
 		return
 	end
@@ -1232,7 +1233,8 @@ function CraneView._flashPad(self: CraneView, targetId: string?)
 		return
 	end
 	self:_restorePads()
-	if self._padOriginals[pad] == nil then
+	local saved: Color3? = self._padOriginals[pad]
+	if saved == nil then
 		self._padOriginals[pad] = pad.Color
 	end
 	local token = self._padToken
@@ -1243,7 +1245,7 @@ function CraneView._flashPad(self: CraneView, targetId: string?)
 		if not self._alive or self._padToken ~= token or self._roundId ~= roundId then
 			return
 		end
-		local original = self._padOriginals[pad]
+		local original: Color3? = self._padOriginals[pad]
 		if original == nil then
 			return
 		end

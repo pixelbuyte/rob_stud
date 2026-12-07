@@ -249,8 +249,9 @@ function RoundService._creditLines(self: RoundService): { RoundTypes.Credit }
 		if not entry then
 			continue
 		end
-		for _, key in CREDIT_ORDER do
-			local count = entry.counts[key]
+		for index = 1, #CREDIT_ORDER do
+			local key = CREDIT_ORDER[index]
+			local count = entry.counts[key :: RoundTypes.CreditKey]
 			if count and count > 0 then
 				local text = CREDIT_TEXT[key]
 				local line = if count == 1 then text.one else string.format(text.many, count)
@@ -419,13 +420,15 @@ function RoundService.startRun(self: RoundService, requester: Player)
 
 	if GameConfig.RoundSeconds > GameConfig.TimeWarningSeconds then
 		self:_schedule(GameConfig.RoundSeconds - GameConfig.TimeWarningSeconds, function()
-			if self._roundId == roundId and self._phase == "Running" then
+			local phase: RoundTypes.Phase = self._phase
+			if self._roundId == roundId and phase == "Running" then
 				self._broadcaster:cue("TimeWarning", { secondsLeft = GameConfig.TimeWarningSeconds })
 			end
 		end)
 	end
 	self:_schedule(GameConfig.RoundSeconds, function()
-		if self._roundId ~= roundId or self._phase ~= "Running" then
+		local phase: RoundTypes.Phase = self._phase
+		if self._roundId ~= roundId or phase ~= "Running" then
 			return
 		end
 		-- Deliveries that committed before the deadline count: two or more is still a rescue.
@@ -484,7 +487,8 @@ function RoundService.finish(self: RoundService, result: RoundResult)
 
 	local roundId = self._roundId
 	self:_schedule(GameConfig.DebriefSeconds, function()
-		if self._roundId == roundId and self._phase == "Debrief" then
+		local phase: RoundTypes.Phase = self._phase
+		if self._roundId == roundId and phase == "Debrief" then
 			self:_enterDock()
 		end
 	end)

@@ -243,7 +243,7 @@ function ClientState.request(self: ClientState, name: string, ...: any)
 		warn(string.format("[Tidelift] Unknown request %q", name))
 		return
 	end
-	local remote = self._remotes[name]
+	local remote: RemoteEvent? = self._remotes[name]
 	if remote == nil then
 		return
 	end

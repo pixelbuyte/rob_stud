@@ -317,7 +317,7 @@ function CraneService._startPlan(
 			end
 			if self._round.getRoundId() == roundId and self._round.getPhase() == "Running" then
 				-- pcall so a failing commit can never skip the settle below and leave the crane busy.
-				local ok, err = pcall(commit)
+				local ok, err = pcall(commit :: () -> any)
 				if not ok then
 					warn("[CraneService] plan commit failed: " .. tostring(err))
 				end

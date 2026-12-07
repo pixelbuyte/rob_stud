@@ -139,7 +139,7 @@ function InputController._faceSelected(self: InputController)
 	if targetId == nil then
 		return
 	end
-	local socket = SOCKETS[targetId]
+	local socket: Vector3? = SOCKETS[targetId]
 	local camera = Workspace.CurrentCamera
 	if socket == nil or camera == nil then
 		return

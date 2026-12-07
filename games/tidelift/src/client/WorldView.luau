@@ -270,7 +270,7 @@ end
 -- Cues -----------------------------------------------------------------------------------------------
 
 function WorldView._play(self: WorldView, name: string)
-	local sound = self._sounds[name]
+	local sound: Sound? = self._sounds[name]
 	if sound == nil then
 		return
 	end
@@ -290,7 +290,7 @@ function WorldView._onCue(self: WorldView, name: RoundTypes.CueName, payload: Pa
 		-- The clank marks the start of a motion; the toast (HUD) covers the end states.
 		local gateId, gateState = payload.gateId, payload.state
 		if typeof(gateId) == "string" and (gateState == "Opening" or gateState == "Closing") then
-			local sound = self._gateSounds[gateId]
+			local sound: Sound? = self._gateSounds[gateId]
 			if sound ~= nil then
 				sound.TimePosition = 0
 				sound:Play()

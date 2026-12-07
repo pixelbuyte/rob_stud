@@ -77,12 +77,17 @@ stylua --check src
 selene generate-roblox-std
 selene src
 rojo build default.project.json -o Tidelift.rbxlx
+# strict type check: luau-lsp 1.70.1 and its globalTypes.None.d.luau definitions
+rojo sourcemap default.project.json -o sourcemap.json
+luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=globalTypes.None.d.luau src
+# mocked server simulation (tests/sim/README.md)
+python3 tests/sim/build.py src && luau tests/sim/harness.luau
 ```
 
 `selene generate-roblox-std` writes `roblox.yml` here; do not hand-edit it. CI
 (`.github/workflows/tidelift-checks.yml`) runs these steps on every push and pull request that
-touches `games/tidelift/**` and uploads the built place as an artifact. CI only proves that the
-place assembles. Gameplay is proven in Studio.
+touches `games/tidelift/**` and uploads the built place as an artifact. CI proves that the place
+assembles, type-checks and passes the mocked server scenarios. Gameplay is proven in Studio.
 
 ## Where the map lives
 

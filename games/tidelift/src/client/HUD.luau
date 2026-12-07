@@ -214,7 +214,7 @@ end
 local function initialMode(): InputMode
 	local mode = modeFor(UserInputService:GetLastInputType())
 	if mode then
-		return mode
+		return mode :: InputMode
 	end
 	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
 		return "Touch"
@@ -575,16 +575,22 @@ local function newGroup(root: GuiObject): Group
 	local function consider(instance: Instance)
 		if instance:IsA("GuiObject") and instance.BackgroundTransparency < 1 then
 			table.insert(props, {
-				instance = instance,
+				instance = instance :: Instance,
 				prop = "BackgroundTransparency",
 				base = instance.BackgroundTransparency,
 			})
 		end
 		if instance:IsA("TextLabel") or instance:IsA("TextButton") then
 			local text = instance :: TextLabel | TextButton
-			table.insert(props, { instance = instance, prop = "TextTransparency", base = text.TextTransparency })
+			table.insert(
+				props,
+				{ instance = instance :: Instance, prop = "TextTransparency", base = text.TextTransparency }
+			)
 		elseif instance:IsA("UIStroke") then
-			table.insert(props, { instance = instance, prop = "Transparency", base = instance.Transparency })
+			table.insert(
+				props,
+				{ instance = instance :: Instance, prop = "Transparency", base = instance.Transparency }
+			)
 		end
 	end
 	consider(root)
@@ -1012,7 +1018,7 @@ function HUD._onInputType(self: HUD, inputType: Enum.UserInputType)
 	if mode == nil or mode == self._inputMode then
 		return
 	end
-	self._inputMode = mode
+	self._inputMode = mode :: InputMode
 	self:_renderCrane()
 	if mode == "Gamepad" and self._groups.debrief.shown and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = self._ui.runAgain
