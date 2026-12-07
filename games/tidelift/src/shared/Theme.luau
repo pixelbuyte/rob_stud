@@ -9,6 +9,7 @@ local Theme = table.freeze({
 	SurfaceLight = Color3.fromRGB(140, 146, 152), -- trim, edges, curbs
 	Seabed = Color3.fromRGB(66, 62, 54),
 	Water = Color3.fromRGB(38, 92, 120),
+	WarehouseWall = Color3.fromRGB(96, 78, 68), -- muted brick, darker than Surface in greyscale (Milestone 2)
 
 	-- Text
 	Text = Color3.fromRGB(236, 239, 242),

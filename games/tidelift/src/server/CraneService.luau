@@ -1,6 +1,6 @@
 --!strict
 -- CraneService: server authority for the dock crane: console claim/release, motion plans and commits.
--- Owns operator, loaded flag, plan, planId and rest pose; validates every crane request from clients.
+-- Owns operator, loaded flag, hooked pod id, plan, planId and rest pose; validates every crane request.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,7 +28,7 @@ type RoundAccess = {
 	getPhase: () -> RoundTypes.Phase,
 	getRoundId: () -> number,
 	isParticipant: (player: Player) -> boolean,
-	credit: (player: Player, text: string) -> (),
+	credit: (player: Player, key: RoundTypes.CreditKey) -> (),
 }
 
 -- Only the Broadcaster methods this module calls (the Broadcaster module is written separately).
@@ -55,6 +55,7 @@ type CraneFields = {
 	_round: RoundAccess,
 	_operator: Player?,
 	_loaded: boolean,
+	_planPodId: string?, -- pod the running hook plan will latch; cleared at plan end or cancel
 	_plan: { Segment },
 	_planId: number,
 	_restPosition: Vector3, -- hook point once the current plan ends (the hook point now, when idle)
@@ -72,6 +73,7 @@ type CraneFields = {
 }
 
 local MAX_TARGET_ID_LENGTH = 32
+local UNDER_WATER_TEXT = "That pod is under water"
 
 -- Text shown to the released operator, keyed by release reason. No cue for "Left" (nobody to tell) or
 -- "RoundEnd" (the debrief already says the run is over, and a toast would cover it on short screens).
@@ -196,6 +198,7 @@ function CraneService._inRangeOf(self: CraneService, player: Player, promptId: s
 end
 
 -- Target ids the primary action accepts right now, in MapSpec order (stable for client cycling).
+-- Loaded: drop pads with no pod on them. Empty: pickups holding a hookable (Ground, unflooded) pod.
 function CraneService._validTargets(self: CraneService): { string }
 	local list: { string } = {}
 	if self._round.getPhase() ~= "Running" then
@@ -205,8 +208,9 @@ function CraneService._validTargets(self: CraneService): { string }
 	local wantKind = if loaded then "Drop" else "Pickup"
 	local occupied: { [string]: boolean } = {}
 	if loaded then
-		for _, pod in self._pods:getSnapshot() do
-			if pod.state == "Delivered" then
+		for _, podId in MapSpec.PodIds do
+			local pod = self._pods:getPod(podId)
+			if pod and pod.state == "Delivered" then
 				occupied[pod.targetId] = true
 			end
 		end
@@ -218,8 +222,11 @@ function CraneService._validTargets(self: CraneService): { string }
 				if not occupied[target.id] then
 					table.insert(list, target.id)
 				end
-			elseif self._pods:getPodAt(target.id) ~= nil then
-				table.insert(list, target.id)
+			else
+				local pod = self._pods:getPodAt(target.id)
+				if pod and self._pods:isHookable(pod.id) then
+					table.insert(list, target.id)
+				end
 			end
 		end
 	end
@@ -243,6 +250,7 @@ end
 -- A thread that is running right now (a commit that led here) is skipped; the planId check stops it.
 function CraneService._cancelPlan(self: CraneService)
 	self._planId += 1
+	self._planPodId = nil
 	local running = coroutine.running()
 	for _, thread in self._planThreads do
 		if thread ~= running and coroutine.status(thread) == "suspended" then
@@ -260,6 +268,7 @@ function CraneService._settle(self: CraneService)
 	end
 	self._plan = {}
 	self._busy = false
+	self._planPodId = nil
 	MapBuilder.placeRig(self._map.craneRig, self._restPosition)
 	if self._loaded then
 		local hooked = self._pods:getHookedPod()
@@ -323,11 +332,25 @@ function CraneService._startPlan(
 	table.insert(self._planThreads, thread)
 end
 
+-- Latch commit failed (the pod flooded or vanished on the way down): cancel, tell the operator, lift the
+-- empty hook. The operator keeps the console (GAME.md three-pod invariant 5).
+function CraneService._abortLatch(self: CraneService, player: Player, reason: string)
+	local now = Workspace:GetServerTimeNow()
+	local current = CraneMath.poseAt(self._plan, self._restPosition, now)
+	self:_cancelPlan()
+	self:_startPlan(CraneMath.buildRecoverPlan(current, now), current, now)
+	self:_deny(player, reason)
+end
+
 function CraneService._startHook(self: CraneService, player: Player, targetId: string)
 	local pod = self._pods:getPodAt(targetId)
 	local target = self._map.targets[targetId]
 	if not pod or pod.state ~= "Ground" or not target or target.kind ~= "Pickup" then
 		self:_deny(player, "No pod there")
+		return
+	end
+	if not self._pods:isHookable(pod.id) then
+		self:_deny(player, UNDER_WATER_TEXT)
 		return
 	end
 	local podId = pod.id
@@ -339,18 +362,22 @@ function CraneService._startHook(self: CraneService, player: Player, targetId: s
 	self:_startPlan(plan, self._restPosition, now, CraneMath.segmentEnd(plan, latchIndex), function()
 		local resting = self._pods:getPodAt(targetId)
 		if not resting or resting.id ~= podId then
+			self:_abortLatch(player, "No pod there")
 			return
 		end
 		if not self._pods:tryHook(podId, roundId) then
+			self:_abortLatch(player, if resting.flooded then UNDER_WATER_TEXT else "No pod there")
 			return
 		end
 		self._loaded = true
 		self._pods:setCarriedPose(podId, latchPoint)
-		self._broadcaster:cue("Latch", { targetId = targetId })
+		self._broadcaster:cue("Latch", { targetId = targetId, podId = podId })
 		self:_markDirty()
 		-- The planId check guarantees `player` still holds the console.
 		self.Hooked:Fire(player, targetId)
 	end)
+	-- After _startPlan: it bumps planId but only _cancelPlan / _settle clear this.
+	self._planPodId = podId
 end
 
 function CraneService._startDrop(self: CraneService, player: Player, targetId: string)
@@ -380,7 +407,7 @@ function CraneService._startDrop(self: CraneService, player: Player, targetId: s
 			return
 		end
 		self._loaded = false
-		self._broadcaster:cue("Seated", { targetId = targetId })
+		self._broadcaster:cue("Seated", { targetId = targetId, podId = podId })
 		self:_markDirty()
 		self.Landed:Fire(player, targetId)
 	end)
@@ -461,6 +488,13 @@ function CraneService._onPrimaryAction(self: CraneService, player: Player, rawTa
 	if self._busy then
 		self:_deny(player, "Crane is moving")
 		return
+	end
+	if not self._loaded then
+		local resting = self._pods:getPodAt(targetId)
+		if resting and resting.flooded then
+			self:_deny(player, UNDER_WATER_TEXT)
+			return
+		end
 	end
 	if table.find(self:_validTargets(), targetId) == nil then
 		self:_deny(player, "Not a valid target")
@@ -693,6 +727,7 @@ function CraneService.reset(self: CraneService)
 	self:_cancelPlan()
 	self._operator = nil
 	self._loaded = false
+	self._planPodId = nil
 	self._plan = {}
 	self._busy = false
 	self._restPosition = MapSpec.CraneRig.hookHome
@@ -702,10 +737,16 @@ end
 
 function CraneService.getSnapshot(self: CraneService): RoundTypes.CraneSnapshot
 	local operator = self._operator
+	local hookedPodId = self._planPodId
+	if hookedPodId == nil then
+		local hooked = self._pods:getHookedPod()
+		hookedPodId = if hooked then hooked.id else nil
+	end
 	return {
 		operatorUserId = if operator then operator.UserId else nil,
 		operatorName = if operator then operator.DisplayName else nil,
 		loaded = self._loaded,
+		hookedPodId = hookedPodId,
 		busy = self._busy,
 		plan = table.clone(self._plan),
 		restPosition = self._restPosition,
@@ -716,6 +757,11 @@ end
 
 function CraneService.getOperator(self: CraneService): Player?
 	return self._operator
+end
+
+-- A pod hangs from the hook (the ferry lever refuses while this is true).
+function CraneService.isLoaded(self: CraneService): boolean
+	return self._loaded
 end
 
 -- Server shutdown or tests only: stops the operator loop and drops every connection and listener.
@@ -753,6 +799,7 @@ function CraneService.new(deps: CraneDeps): CraneService
 			_round = deps.round,
 			_operator = nil,
 			_loaded = false,
+			_planPodId = nil,
 			_plan = {},
 			_planId = 0,
 			_restPosition = MapSpec.CraneRig.hookHome,

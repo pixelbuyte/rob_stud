@@ -1,6 +1,7 @@
 --!strict
--- CraneView: this client's one visible rendering of the crane rig and rescue pod, posed every frame from the plan.
--- Owns the local rig and pod copies, the operator's target preview, ping beacons, and cue sounds and pulses.
+-- CraneView: this client's one visible rendering of the crane rig and every rescue pod, posed each frame from the plan.
+-- Owns the local rig and pod copies, pod flood labels, the operator's target preview, ping beacons, and cue sounds
+-- and pulses.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,7 +28,8 @@ type Payload = { [string]: any }
 -- Visual detail only. Gameplay tuning lives in GameConfig; layout lives in MapSpec.
 local LOCAL_FOLDER_NAME = "TideliftLocalView"
 local RIG_PART_NAMES = { "Bridge", "Trolley", "Cable", "Hook" }
-local POD_ID = MapSpec.Pod.id
+local PODS_FOLDER = "Pods"
+local POD_PIVOT_PART = "Base" -- the pod's PrimaryPart; a copy made before it arrives has no pivot
 local ORIGINAL_ATTRIBUTE = "TideliftLocalOriginal" -- client-only attribute: what a hidden server instance looked like
 local STRIP_CLASSES = { "ProximityPrompt", "ClickDetector", "BaseScript" } -- never carried into local copies
 local WAIT_STEP_SECONDS = 5 -- WaitForChild timeout per try (no infinite-yield warnings, notices a removed parent)
@@ -66,12 +68,18 @@ local LABEL_TEXT_MAX = 22
 local LABEL_PADDING_X = UDim.new(0, 10)
 local LABEL_PADDING_Y = UDim.new(0, 4)
 
+-- Pod flood labels ("Floods at tide 3", "Floods in 12 s", "Flooded")
+local POD_LABEL_SIZE = UDim2.fromOffset(170, 30)
+local POD_LABEL_GAP = 2 -- studs between the pod top and the label
+
 -- Cues
 local HIGHLIGHT_FILL_TRANSPARENCY = 0.5
 local LATCH_HOLD_SECONDS = 0.1
 local LATCH_FADE_INFO = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SEATED_HOLD_SECONDS = 1
 local SEATED_FADE_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local FLOODED_HOLD_SECONDS = 1
+local FLOODED_FADE_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local PAD_FADE_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local DEFAULT_PAD_NAME = "FerryLandingPad"
 local SOUND_PREFIX = "TideliftCue"
@@ -86,7 +94,16 @@ local CUE_SOUNDS: { [string]: CueSound } = {
 	Ping = { id = "rbxasset://sounds/swoosh.wav", volume = 0.5 },
 	-- Final-minute warning: the Seated ping pitched down so the two never read as the same event.
 	TimeWarning = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.8, speed = 0.7 },
+	-- Milestone 2. TideWarning and TideRise sounds belong to WorldView.
+	PodFlooded = { id = "rbxasset://sounds/button.wav", volume = 0.5, speed = 0.6 }, -- a low thunk
+	TwoSaved = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.8, speed = 1.3 },
+	LeverPulled = { id = "rbxasset://sounds/clickfast.wav", volume = 0.8, speed = 0.8 },
 }
+
+local POD_IDS: { [string]: boolean } = {}
+for _, podId in MapSpec.PodIds do
+	POD_IDS[podId] = true
+end
 
 local TARGETS: { [string]: MapSpec.TargetSpec } = {}
 local TARGET_DISCS: { [string]: MapSpec.DiscSpec } = {}
@@ -105,17 +122,38 @@ type ServerParts = {
 	runtime: Instance,
 	rigModel: Instance,
 	rig: RigParts,
-	podModel: Model,
+	podsFolder: Instance,
+}
+
+-- One server pod we hide and the local copy we draw for it.
+type PodBinding = {
+	server: Model,
+	copy: Model,
+	connections: { RBXScriptConnection },
+	lastPivot: CFrame?,
 }
 
 -- One bound copy of the server runtime: the server instances we hide and the local copies we draw.
+-- Pods bind one by one as they arrive, so a missing pod never stops the rig from drawing.
 type Binding = {
 	runtime: Instance,
 	serverRig: Instance,
-	serverPod: Model,
+	podsFolder: Instance,
 	rig: RigParts, -- local copies
-	pod: Model, -- local copy
+	pods: { [string]: PodBinding }, -- pod id -> its server model and local copy
+	waiting: { [Model]: RBXScriptConnection }, -- pod models still waiting for their pivot part
 	connections: { RBXScriptConnection },
+}
+
+-- Per pod id, for the life of the view: the cue highlight and the flood label (re-parented on rebind).
+type PodFx = {
+	highlight: Highlight,
+	tween: Tween?,
+	token: number, -- bumped by every new pulse or stop; stale delayed steps do nothing
+	billboard: BillboardGui,
+	label: TextLabel,
+	stroke: UIStroke,
+	text: string?, -- the label text now shown, nil while hidden
 }
 
 type PingSlot = {
@@ -138,15 +176,12 @@ type CraneViewFields = {
 	_roundId: number?,
 	_lastPose: Vector3?,
 	_lastCableLength: number,
-	_lastPodPivot: CFrame?,
 	_ring: Part,
 	_ringLabel: TextLabel,
 	_ringTween: Tween,
 	_previewTargetId: string?, -- non-nil while the preview is shown
 	_pingSlots: { PingSlot },
-	_highlight: Highlight,
-	_highlightTween: Tween?,
-	_highlightToken: number, -- bumped by every new pulse or stop; stale delayed steps do nothing
+	_podFx: { [string]: PodFx },
 	_padOriginals: { [BasePart]: Color3 },
 	_padTween: Tween?,
 	_padToken: number,
@@ -254,7 +289,7 @@ local function newLocalPart(name: string, color: Color3, transparency: number): 
 end
 
 -- A world label: BaseDark panel, one 1 px Accent stroke, Theme font, always readable on top.
-local function newLabel(name: string, size: UDim2, font: Enum.Font): (BillboardGui, TextLabel)
+local function newLabel(name: string, size: UDim2, font: Enum.Font): (BillboardGui, TextLabel, UIStroke)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = name
 	billboard.Size = size
@@ -295,7 +330,7 @@ local function newLabel(name: string, size: UDim2, font: Enum.Font): (BillboardG
 	textSize.MaxTextSize = LABEL_TEXT_MAX
 	textSize.Parent = label
 
-	return billboard, label
+	return billboard, label, stroke
 end
 
 -- The last Release segment of `plan` that has finished by server time `t`, if any.
@@ -309,22 +344,46 @@ local function finishedRelease(plan: { Segment }, t: number): Segment?
 	return found
 end
 
--- Where the local pod belongs at server time `t`, given the hook pose and carrying flag from the plan.
-local function podPivot(snapshot: Snapshot, pose: Vector3, carrying: boolean, t: number): CFrame?
-	local pod: RoundTypes.PodSnapshot? = nil
-	for _, entry in snapshot.pods do
-		if entry.id == POD_ID then
-			pod = entry
-			break
+-- The pod the crane is working on: the one the running hook plan will latch or the one on the hook.
+local function activePodId(snapshot: Snapshot): string?
+	local hookedPodId = snapshot.crane.hookedPodId
+	if typeof(hookedPodId) == "string" then
+		return hookedPodId
+	end
+	for _, pod in snapshot.pods do
+		if pod.state == "Hooked" then
+			return pod.id
 		end
 	end
-	if pod == nil then
+	return nil
+end
+
+local function restingPivot(pod: RoundTypes.PodSnapshot): CFrame?
+	local target = TARGETS[pod.targetId] or TARGETS[pod.pickupTargetId]
+	if target == nil then
 		return nil
 	end
+	return RigPose.restingPodPivot(target.socket)
+end
+
+-- Where one local pod belongs at server time `t`, given the hook pose and carrying flag from the plan.
+-- Only the active pod ever follows the hook; every other pod rests on its socket.
+local function podPivot(
+	snapshot: Snapshot,
+	pod: RoundTypes.PodSnapshot,
+	active: boolean,
+	pose: Vector3,
+	carrying: boolean,
+	t: number
+): CFrame?
+	-- A delivered pod is never carried again, and a flooded pod can never be latched (the server refuses it).
+	if pod.state == "Delivered" or pod.flooded or not active then
+		return restingPivot(pod)
+	end
 	local plan = snapshot.crane.plan
-	-- A delivered pod is never carried again; otherwise the plan leads (it knows the latch before the
-	-- Hooked snapshot arrives) and an idle loaded hook keeps the pod.
-	if pod.state ~= "Delivered" and (carrying or (pod.state == "Hooked" and #plan == 0)) then
+	-- The plan leads (it knows the latch before the Hooked snapshot arrives) and an idle loaded hook
+	-- keeps the pod (role handoff).
+	if carrying or (pod.state == "Hooked" and #plan == 0) then
 		return RigPose.carriedPodPivot(pose)
 	end
 	-- Bridges the gap between the end of the Release pause and the Delivered snapshot.
@@ -332,11 +391,25 @@ local function podPivot(snapshot: Snapshot, pose: Vector3, carrying: boolean, t:
 	if release ~= nil then
 		return CFrame.new(release.to - POD_HANG)
 	end
-	local target = TARGETS[pod.targetId]
-	if target == nil then
+	return restingPivot(pod)
+end
+
+-- Flood label text for a pod, or nil when it has none: only Ground pods whose socket the tide reaches.
+local function floodText(state: ClientState.ClientState, snapshot: Snapshot, pod: RoundTypes.PodSnapshot): string?
+	local floodStage = pod.floodStage
+	if pod.state ~= "Ground" or typeof(floodStage) ~= "number" then
 		return nil
 	end
-	return RigPose.restingPodPivot(target.socket)
+	if pod.flooded then
+		return "Flooded"
+	end
+	if snapshot.tide.stage + 1 == floodStage and state:tideWarningActive() then
+		local countdown = state:tideCountdown()
+		if countdown ~= nil then
+			return string.format("Floods in %d s", math.ceil(countdown))
+		end
+	end
+	return string.format("Floods at tide %d", floodStage)
 end
 
 function CraneView.new(state: ClientState.ClientState, input: InputController.InputController): CraneView
@@ -355,13 +428,28 @@ function CraneView.new(state: ClientState.ClientState, input: InputController.In
 	ringBillboard.Parent = ring
 	local ringTween = TweenService:Create(ring, RING_ACK_INFO, { Transparency = RING_TRANSPARENCY })
 
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "PodCue"
-	highlight.Enabled = false
-	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	highlight.FillTransparency = 1
-	highlight.OutlineTransparency = 1
-	highlight.Parent = folder
+	-- One cue highlight and one flood label per pod, kept for the life of the view.
+	local podFx: { [string]: PodFx } = {}
+	for _, podId in MapSpec.PodIds do
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "PodCue" .. podId
+		highlight.Enabled = false
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.FillTransparency = 1
+		highlight.OutlineTransparency = 1
+		highlight.Parent = folder
+		local billboard, label, stroke = newLabel("FloodLabel", POD_LABEL_SIZE, Theme.FontBody)
+		billboard.Enabled = false
+		podFx[podId] = {
+			highlight = highlight,
+			tween = nil,
+			token = 0,
+			billboard = billboard,
+			label = label,
+			stroke = stroke,
+			text = nil,
+		}
+	end
 
 	local sounds: { [string]: Sound } = {}
 	for name, spec in CUE_SOUNDS do
@@ -395,15 +483,12 @@ function CraneView.new(state: ClientState.ClientState, input: InputController.In
 			_roundId = nil,
 			_lastPose = nil,
 			_lastCableLength = -1,
-			_lastPodPivot = nil,
 			_ring = ring,
 			_ringLabel = ringLabel,
 			_ringTween = ringTween,
 			_previewTargetId = nil,
 			_pingSlots = {},
-			_highlight = highlight,
-			_highlightTween = nil,
-			_highlightToken = 0,
+			_podFx = podFx,
 			_padOriginals = {},
 			_padTween = nil,
 			_padToken = 0,
@@ -485,27 +570,15 @@ function CraneView._waitForServerParts(self: CraneView): ServerParts?
 		end
 		found[name] = part :: BasePart
 	end
-	local podsFolder = self:_waitChild(runtime, "Pods")
+	local podsFolder = self:_waitChild(runtime, PODS_FOLDER)
 	if podsFolder == nil then
-		return nil
-	end
-	local podModel = self:_waitChild(podsFolder, POD_ID)
-	if podModel == nil then
-		return nil
-	end
-	if not podModel:IsA("Model") then
-		warnOnce("Pods." .. POD_ID .. " is not a Model")
-		return nil
-	end
-	-- The pivot part: a copy made before it arrives would have no PrimaryPart.
-	if self:_waitChild(podModel, "Base") == nil then
 		return nil
 	end
 	return {
 		runtime = runtime,
 		rigModel = rigModel,
 		rig = { bridge = found.Bridge, trolley = found.Trolley, cable = found.Cable, hook = found.Hook },
-		podModel = podModel :: Model,
+		podsFolder = podsFolder,
 	}
 end
 
@@ -544,9 +617,8 @@ function CraneView._bind(self: CraneView, parts: ServerParts)
 	local trolley = cloneLocal(parts.rig.trolley)
 	local cable = cloneLocal(parts.rig.cable)
 	local hook = cloneLocal(parts.rig.hook)
-	local pod = cloneLocal(parts.podModel)
-	if bridge == nil or trolley == nil or cable == nil or hook == nil or pod == nil then
-		warnOnce("server rig or pod is not Archivable; cannot draw local copies")
+	if bridge == nil or trolley == nil or cable == nil or hook == nil then
+		warnOnce("server rig is not Archivable; cannot draw local copies")
 		return
 	end
 	local rig: RigParts = {
@@ -555,33 +627,28 @@ function CraneView._bind(self: CraneView, parts: ServerParts)
 		cable = cable :: BasePart,
 		hook = hook :: BasePart,
 	}
-	local podCopy = pod :: Model
 	rig.bridge.Parent = self._folder
 	rig.trolley.Parent = self._folder
 	rig.cable.Parent = self._folder
 	rig.hook.Parent = self._folder
-	podCopy.Parent = self._folder
 
 	forTree(parts.rigModel, hideLocally)
-	forTree(parts.podModel, hideLocally)
 
 	local binding: Binding = {
 		runtime = parts.runtime,
 		serverRig = parts.rigModel,
-		serverPod = parts.podModel,
+		podsFolder = parts.podsFolder,
 		rig = rig,
-		pod = podCopy,
+		pods = {},
+		waiting = {},
 		connections = {},
 	}
+	self._binding = binding
+	self._lastPose = nil
+	self._lastCableLength = -1
 
 	-- Parts that (re)arrive later, e.g. through streaming, are hidden too.
 	table.insert(binding.connections, parts.rigModel.DescendantAdded:Connect(hideLocally))
-	table.insert(
-		binding.connections,
-		parts.podModel.DescendantAdded:Connect(function(descendant: Instance)
-			self:_onServerPodDescendant(binding, descendant)
-		end)
-	)
 	-- A rebuilt runtime (MapBuilder.build replaces the whole folder) means new server instances.
 	local function onAncestryChanged()
 		if self._binding ~= binding then
@@ -589,34 +656,154 @@ function CraneView._bind(self: CraneView, parts: ServerParts)
 		end
 		local inWorld = binding.runtime:IsDescendantOf(Workspace)
 			and binding.serverRig:IsDescendantOf(Workspace)
-			and binding.serverPod:IsDescendantOf(Workspace)
+			and binding.podsFolder:IsDescendantOf(Workspace)
 		if not inWorld then
 			self:_rebind()
 		end
 	end
 	table.insert(binding.connections, parts.runtime.AncestryChanged:Connect(onAncestryChanged))
 	table.insert(binding.connections, parts.rigModel.AncestryChanged:Connect(onAncestryChanged))
-	table.insert(binding.connections, parts.podModel.AncestryChanged:Connect(onAncestryChanged))
+	table.insert(binding.connections, parts.podsFolder.AncestryChanged:Connect(onAncestryChanged))
 
-	self._binding = binding
-	self._lastPose = nil
-	self._lastPodPivot = nil
-	self._lastCableLength = -1
+	-- Pods bind as they arrive (or come back after a server rebuild of one pod).
+	table.insert(
+		binding.connections,
+		parts.podsFolder.ChildAdded:Connect(function(child: Instance)
+			self:_tryBindPod(binding, child)
+		end)
+	)
+	for _, child in parts.podsFolder:GetChildren() do
+		self:_tryBindPod(binding, child)
+	end
+end
+
+-- Binds one server pod model: copies it, hides the original and attaches that pod's highlight and label.
+function CraneView._tryBindPod(self: CraneView, binding: Binding, instance: Instance)
+	if self._binding ~= binding or not self._alive or not instance:IsA("Model") then
+		return
+	end
+	local podId = instance.Name
+	if not POD_IDS[podId] or binding.pods[podId] ~= nil then
+		return
+	end
+	local model = instance :: Model
+	if model:FindFirstChild(POD_PIVOT_PART) == nil then
+		if binding.waiting[model] == nil then
+			binding.waiting[model] = model.ChildAdded:Connect(function(child: Instance)
+				if child.Name == POD_PIVOT_PART then
+					local waiting = binding.waiting[model]
+					binding.waiting[model] = nil
+					if waiting ~= nil then
+						waiting:Disconnect()
+					end
+					self:_tryBindPod(binding, model)
+				end
+			end)
+		end
+		return
+	end
+	local copy = cloneLocal(model)
+	if copy == nil or not copy:IsA("Model") then
+		warnOnce("server pod " .. podId .. " is not Archivable; cannot draw a local copy")
+		if copy ~= nil then
+			copy:Destroy()
+		end
+		return
+	end
+	local podCopy = copy :: Model
+	podCopy.Parent = self._folder
+	forTree(model, hideLocally)
+
+	local podBinding: PodBinding = {
+		server = model,
+		copy = podCopy,
+		connections = {},
+		lastPivot = nil,
+	}
+	binding.pods[podId] = podBinding
+	table.insert(
+		podBinding.connections,
+		model.DescendantAdded:Connect(function(descendant: Instance)
+			self:_onServerPodDescendant(binding, podBinding, descendant)
+		end)
+	)
+	table.insert(
+		podBinding.connections,
+		model.AncestryChanged:Connect(function()
+			if self._binding == binding and binding.pods[podId] == podBinding then
+				if not model:IsDescendantOf(binding.podsFolder) then
+					self:_unbindPod(binding, podId)
+				end
+			end
+		end)
+	)
+	self:_attachPodFx(podId, podCopy)
+end
+
+-- Puts a pod's flood label just above the local copy and points its highlight at it.
+function CraneView._attachPodFx(self: CraneView, podId: string, copy: Model)
+	local fx = self._podFx[podId]
+	if fx == nil then
+		return
+	end
+	fx.highlight.Adornee = copy
+	local anchor = copy.PrimaryPart or copy:FindFirstChildWhichIsA("BasePart")
+	if anchor == nil then
+		return
+	end
+	-- Offset from the anchor part to the pod top, measured once (the copy keeps its shape).
+	local topY = copy:GetPivot().Position.Y + GameConfig.PodHeight + POD_LABEL_GAP
+	fx.billboard.StudsOffsetWorldSpace = Vector3.new(0, topY - anchor.Position.Y, 0)
+	fx.billboard.Parent = anchor -- a BillboardGui inside a part adorns that part
+end
+
+function CraneView._detachPodFx(self: CraneView, podId: string)
+	local fx = self._podFx[podId]
+	if fx == nil then
+		return
+	end
+	self:_stopHighlight(podId)
+	fx.highlight.Adornee = nil
+	fx.billboard.Enabled = false
+	fx.billboard.Parent = nil
+	fx.text = nil
 end
 
 -- A server pod part that arrives after binding: copy it into the local pod if it is new, then hide it.
-function CraneView._onServerPodDescendant(self: CraneView, binding: Binding, descendant: Instance)
-	if self._binding == binding and descendant:IsA("BasePart") and descendant.Parent == binding.serverPod then
-		if binding.serverPod.PrimaryPart ~= nil and binding.pod:FindFirstChild(descendant.Name) == nil then
+function CraneView._onServerPodDescendant(
+	self: CraneView,
+	binding: Binding,
+	podBinding: PodBinding,
+	descendant: Instance
+)
+	local server = podBinding.server
+	if self._binding == binding and descendant:IsA("BasePart") and descendant.Parent == server then
+		if server.PrimaryPart ~= nil and podBinding.copy:FindFirstChild(descendant.Name) == nil then
 			local copy = cloneLocal(descendant)
 			if copy ~= nil and copy:IsA("BasePart") then
-				local relative = binding.serverPod:GetPivot():ToObjectSpace(descendant.CFrame)
-				copy.CFrame = binding.pod:GetPivot() * relative
-				copy.Parent = binding.pod
+				local relative = server:GetPivot():ToObjectSpace(descendant.CFrame)
+				copy.CFrame = podBinding.copy:GetPivot() * relative
+				copy.Parent = podBinding.copy
 			end
 		end
 	end
 	hideLocally(descendant)
+end
+
+function CraneView._unbindPod(self: CraneView, binding: Binding, podId: string)
+	local podBinding = binding.pods[podId]
+	if podBinding == nil then
+		return
+	end
+	binding.pods[podId] = nil
+	for _, connection in podBinding.connections do
+		connection:Disconnect()
+	end
+	table.clear(podBinding.connections)
+	self:_detachPodFx(podId)
+	-- Hand drawing back to the server instance (harmless if it is already gone).
+	forTree(podBinding.server, restoreLocally)
+	podBinding.copy:Destroy()
 end
 
 function CraneView._rebind(self: CraneView)
@@ -632,31 +819,37 @@ function CraneView._unbind(self: CraneView)
 	if binding == nil then
 		return
 	end
-	self._binding = nil
 	for _, connection in binding.connections do
 		connection:Disconnect()
 	end
 	table.clear(binding.connections)
-	self:_stopHighlight()
-	self._highlight.Adornee = nil
+	for _, connection in binding.waiting do
+		connection:Disconnect()
+	end
+	table.clear(binding.waiting)
+	local podIds: { string } = {}
+	for podId in binding.pods do
+		table.insert(podIds, podId)
+	end
+	for _, podId in podIds do
+		self:_unbindPod(binding, podId)
+	end
+	self._binding = nil
 	self:_restorePads()
 	table.clear(self._padOriginals)
-	-- Hand drawing back to the server instances (harmless for ones that are already gone).
+	-- Hand drawing back to the server rig (harmless for parts that are already gone).
 	forTree(binding.serverRig, restoreLocally)
-	forTree(binding.serverPod, restoreLocally)
 	binding.rig.bridge:Destroy()
 	binding.rig.trolley:Destroy()
 	binding.rig.cable:Destroy()
 	binding.rig.hook:Destroy()
-	binding.pod:Destroy()
 	self._lastPose = nil
-	self._lastPodPivot = nil
 	self._lastCableLength = -1
 end
 
 -- Per frame ------------------------------------------------------------------------------------------
 
--- Poses the local rig and pod for the current server time. Writes only when something moved.
+-- Poses the local rig and every pod for the current server time. Writes only when something moved.
 function CraneView._render(self: CraneView)
 	if not self._alive then
 		return
@@ -689,11 +882,39 @@ function CraneView._render(self: CraneView)
 		rig.cable.CFrame = frames.cable
 	end
 
-	local pivot = podPivot(snapshot, pose, carrying, t)
-	if pivot ~= nil and pivot ~= self._lastPodPivot then
-		self._lastPodPivot = pivot
-		binding.pod:PivotTo(pivot)
+	local activeId = activePodId(snapshot)
+	for _, pod in snapshot.pods do
+		local podBinding = binding.pods[pod.id]
+		if podBinding ~= nil then
+			local pivot = podPivot(snapshot, pod, pod.id == activeId, pose, carrying, t)
+			if pivot ~= nil and pivot ~= podBinding.lastPivot then
+				podBinding.lastPivot = pivot
+				podBinding.copy:PivotTo(pivot)
+			end
+		end
+		self:_renderFloodLabel(snapshot, pod, podBinding ~= nil)
 	end
+end
+
+-- Shows, updates or hides one pod's flood label. Writes only when the text changes.
+function CraneView._renderFloodLabel(self: CraneView, snapshot: Snapshot, pod: RoundTypes.PodSnapshot, bound: boolean)
+	local fx = self._podFx[pod.id]
+	if fx == nil then
+		return
+	end
+	local text = if bound then floodText(self._state, snapshot, pod) else nil
+	if text == fx.text then
+		return
+	end
+	fx.text = text
+	if text == nil then
+		fx.billboard.Enabled = false
+		return
+	end
+	fx.label.Text = text
+	-- The words carry the meaning; the stroke colour only repeats it.
+	fx.stroke.Color = if pod.flooded then Theme.SignalBad else Theme.SignalWarn
+	fx.billboard.Enabled = true
 end
 
 -- Snapshot -------------------------------------------------------------------------------------------
@@ -853,51 +1074,96 @@ function CraneView._play(self: CraneView, name: string)
 	sound:Play()
 end
 
+-- The pod a Latch, Seated or PodFlooded cue is about: its podId, else the active pod, else the pod on
+-- the cue's target.
+function CraneView._cuePodId(self: CraneView, payload: Payload?): string?
+	if payload ~= nil then
+		local podId = payload.podId
+		if typeof(podId) == "string" and POD_IDS[podId] then
+			return podId
+		end
+	end
+	local snapshot = self._state.snapshot
+	if snapshot == nil then
+		return nil
+	end
+	local activeId = activePodId(snapshot)
+	if activeId ~= nil then
+		return activeId
+	end
+	local targetId = if payload ~= nil then payload.targetId else nil
+	if typeof(targetId) == "string" then
+		for _, pod in snapshot.pods do
+			if pod.targetId == targetId then
+				return pod.id
+			end
+		end
+	end
+	return nil
+end
+
 function CraneView._onCue(self: CraneView, name: RoundTypes.CueName, payload: Payload?)
 	if not self._alive then
 		return
 	end
 	if name == "Latch" then
 		self:_play("Latch")
-		self:_pulsePod(Theme.Text, LATCH_HOLD_SECONDS, LATCH_FADE_INFO)
+		self:_pulsePod(self:_cuePodId(payload), Theme.Text, LATCH_HOLD_SECONDS, LATCH_FADE_INFO)
 	elseif name == "Seated" then
 		local targetId: string? = nil
 		if payload ~= nil and typeof(payload.targetId) == "string" then
 			targetId = payload.targetId
 		end
 		self:_play("Seated")
-		self:_pulsePod(Theme.SignalGood, SEATED_HOLD_SECONDS, SEATED_FADE_INFO)
+		self:_pulsePod(self:_cuePodId(payload), Theme.SignalGood, SEATED_HOLD_SECONDS, SEATED_FADE_INFO)
 		self:_flashPad(targetId)
+	elseif name == "PodFlooded" then
+		self:_play("PodFlooded")
+		self:_pulsePod(self:_cuePodId(payload), Theme.SignalBad, FLOODED_HOLD_SECONDS, FLOODED_FADE_INFO)
 	elseif name == "Denied" then
 		self:_play("Denied")
 	elseif name == "Ping" then
 		self:_play("Ping")
 	elseif name == "TimeWarning" then
 		self:_play("TimeWarning")
+	elseif name == "TwoSaved" then
+		self:_play("TwoSaved")
+	elseif name == "LeverPulled" then
+		self:_play("LeverPulled")
 	end
 end
 
-function CraneView._stopHighlight(self: CraneView)
-	self._highlightToken += 1
-	local tween = self._highlightTween
-	if tween ~= nil then
-		tween:Cancel()
-		self._highlightTween = nil
+-- Stops one pod's pulse, or every pod's when `podId` is nil.
+function CraneView._stopHighlight(self: CraneView, podId: string?)
+	for id, fx in self._podFx do
+		if podId == nil or id == podId then
+			fx.token += 1
+			local tween = fx.tween
+			if tween ~= nil then
+				tween:Cancel()
+				fx.tween = nil
+			end
+			fx.highlight.Enabled = false
+		end
 	end
-	self._highlight.Enabled = false
 end
 
--- Lights the local pod in `color`, holds, then fades out. A newer pulse or a new round cancels it.
-function CraneView._pulsePod(self: CraneView, color: Color3, holdSeconds: number, fade: TweenInfo)
+-- Lights one local pod in `color`, holds, then fades out. A newer pulse on that pod or a new round cancels it.
+function CraneView._pulsePod(self: CraneView, podId: string?, color: Color3, holdSeconds: number, fade: TweenInfo)
 	local binding = self._binding
-	if binding == nil then
+	if binding == nil or podId == nil then
 		return
 	end
-	self:_stopHighlight()
-	local token = self._highlightToken
+	local podBinding = binding.pods[podId]
+	local fx = self._podFx[podId]
+	if podBinding == nil or fx == nil then
+		return
+	end
+	self:_stopHighlight(podId)
+	local token = fx.token
 	local roundId = self._roundId
-	local highlight = self._highlight
-	highlight.Adornee = binding.pod
+	local highlight = fx.highlight
+	highlight.Adornee = podBinding.copy
 	highlight.FillColor = color
 	highlight.OutlineColor = color
 	highlight.FillTransparency = HIGHLIGHT_FILL_TRANSPARENCY
@@ -905,18 +1171,18 @@ function CraneView._pulsePod(self: CraneView, color: Color3, holdSeconds: number
 	highlight.Enabled = true
 
 	task.delay(holdSeconds, function()
-		if not self._alive or self._highlightToken ~= token or self._roundId ~= roundId then
+		if not self._alive or fx.token ~= token or self._roundId ~= roundId then
 			return
 		end
 		local tween = TweenService:Create(highlight, fade, { FillTransparency = 1, OutlineTransparency = 1 })
-		self._highlightTween = tween
+		fx.tween = tween
 		tween:Play()
 		task.delay(fade.Time, function()
-			if not self._alive or self._highlightToken ~= token or self._roundId ~= roundId then
+			if not self._alive or fx.token ~= token or self._roundId ~= roundId then
 				return
 			end
 			highlight.Enabled = false
-			self._highlightTween = nil
+			fx.tween = nil
 		end)
 	end)
 end
@@ -988,13 +1254,13 @@ function CraneView._flashPad(self: CraneView, targetId: string?)
 end
 
 function CraneView._endEffects(self: CraneView)
-	self:_stopHighlight()
+	self:_stopHighlight(nil)
 	self:_restorePads()
 end
 
 -- Teardown -------------------------------------------------------------------------------------------
 
--- Stops drawing, disconnects everything, gives the server rig and pod their own look back.
+-- Stops drawing, disconnects everything, gives the server rig and pods their own look back.
 function CraneView.destroy(self: CraneView)
 	if not self._alive then
 		return
@@ -1024,7 +1290,11 @@ function CraneView.destroy(self: CraneView)
 	end
 	table.clear(self._pingSlots)
 	self._ring:Destroy()
-	self._highlight:Destroy()
+	for _, fx in self._podFx do
+		fx.highlight:Destroy()
+		fx.billboard:Destroy()
+	end
+	table.clear(self._podFx)
 	self._folder:Destroy()
 	for _, sound in self._sounds do
 		sound:Destroy()

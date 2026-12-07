@@ -1,6 +1,7 @@
 --!strict
--- HUD: the one TIDELIFT ScreenGui: objective pill, timer, Start button, crane buttons, spectator note,
--- debrief and toasts. Built in code from Theme only; every button routes through InputController:perform.
+-- HUD: the one TIDELIFT ScreenGui: objective pill, rescue and tide rows, timer, Start button, crane buttons,
+-- spectator note, debrief and toasts. Built in code from Theme only; every button routes through
+-- InputController:perform.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -10,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("TideliftShared")
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local MapSpec = require(Shared:WaitForChild("MapSpec"))
 local RoundTypes = require(Shared:WaitForChild("RoundTypes"))
 local Signal = require(Shared:WaitForChild("Signal"))
@@ -30,9 +32,23 @@ local PRESS_INFO = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirectio
 local SLIDE_PIXELS = 8
 local PRESSED_SCALE = 0.96
 local TOAST_SECONDS = 2.5
+local TOAST_MIN_SECONDS = 1.2 -- a queued toast waits until the one on screen has been up this long
+local TOAST_QUEUE_MAX = 3
 local MAX_CREDIT_LINES = 8
 local MIN_TAP = 44
 local DOT = " \u{00B7} "
+
+-- Top-centre column (pill, then the rescue and tide rows, then toasts). The pill's width scale keeps the
+-- column clear of the crane panel on an iPhone SE in landscape (667 px wide).
+local PILL_WIDTH_SCALE = 0.44
+local TOP_MARGIN = 8
+local ROW_GAP = 6 -- between the pill, the run rows and the toast
+local RESCUE_ROW_HEIGHT = 24
+local TIDE_ROW_HEIGHT = 28
+local RUN_ROWS_GAP = 4
+local RUN_HEIGHT = RESCUE_ROW_HEIGHT + RUN_ROWS_GAP + TIDE_ROW_HEIGHT
+local BADGE_SIZE = 20
+local WARNING_STROKE = 2 -- tide row border while a warning is up (1 px otherwise)
 
 local TARGET_LABELS: { [string]: string } = {}
 for _, target in MapSpec.Targets do
@@ -82,6 +98,14 @@ type Group = {
 	hideThread: thread?,
 }
 
+-- The tide row: a panel whose border thickens and whose hazard badge shows during a warning.
+type TideRow = {
+	panel: Frame,
+	stroke: UIStroke,
+	badge: Frame,
+	text: TextLabel,
+}
+
 -- A crane button: main label plus a small hint line (key name or state).
 type HintedButton = {
 	button: TextButton,
@@ -93,6 +117,8 @@ type Ui = {
 	gui: ScreenGui,
 	objective: TextLabel,
 	status: TextLabel,
+	rescueLabel: TextLabel,
+	tide: TideRow,
 	timerLabel: TextLabel,
 	startButton: TextButton,
 	spectatorLabel: TextLabel,
@@ -109,6 +135,7 @@ type Ui = {
 
 type Roots = {
 	objective: GuiObject,
+	run: GuiObject,
 	timer: GuiObject,
 	start: GuiObject,
 	spectator: GuiObject,
@@ -119,6 +146,7 @@ type Roots = {
 
 type Groups = {
 	objective: Group,
+	run: Group,
 	timer: Group,
 	start: Group,
 	spectator: Group,
@@ -138,6 +166,10 @@ type HUDFields = {
 	_alive: boolean,
 	_loopThread: thread?,
 	_toastThread: thread?,
+	_toastQueue: { string },
+	_toastText: string?, -- the toast on screen, nil while hidden
+	_toastShownAt: number, -- os.clock() when it appeared
+	_warningShown: boolean,
 }
 
 local HUD = {}
@@ -198,12 +230,13 @@ local function addCorner(parent: GuiObject)
 	corner.Parent = parent
 end
 
-local function addStroke(parent: GuiObject)
+local function addStroke(parent: GuiObject): UIStroke
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Theme.Surface
 	stroke.Thickness = 1
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = parent
+	return stroke
 end
 
 local function addSizeLimit(parent: GuiObject, minSize: Vector2, maxSize: Vector2)
@@ -220,16 +253,16 @@ local function addTextLimit(parent: GuiObject, minTextSize: number, maxTextSize:
 	constraint.Parent = parent
 end
 
-local function newPanel(name: string, parent: Instance): Frame
+local function newPanel(name: string, parent: Instance): (Frame, UIStroke)
 	local frame = Instance.new("Frame")
 	frame.Name = name
 	frame.BackgroundColor3 = Theme.BaseDark
 	frame.BackgroundTransparency = Theme.PanelTransparency
 	frame.BorderSizePixel = 0
 	addCorner(frame)
-	addStroke(frame)
+	local stroke = addStroke(frame)
 	frame.Parent = parent
-	return frame
+	return frame, stroke
 end
 
 local function newLabel(
@@ -313,6 +346,15 @@ local function layoutHint(refs: HintedButton, hintText: string?)
 	end
 end
 
+-- Makes room for the hazard badge at the left of the tide row while a warning is up.
+local function layoutTideRow(row: TideRow, warning: boolean)
+	local left = if warning then 6 + BADGE_SIZE + 6 else 10
+	row.badge.Visible = warning
+	row.text.AnchorPoint = Vector2.new(0, 0.5)
+	row.text.Position = UDim2.new(0, left, 0.5, 0)
+	row.text.Size = UDim2.new(1, -(left + 10), 1, -4)
+end
+
 local function buildUi(): (Ui, Roots)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TideliftHUD"
@@ -325,21 +367,64 @@ local function buildUi(): (Ui, Roots)
 	local pillMin, pillMax = Vector2.new(260, 60), Vector2.new(600, 92)
 	local pill = newPanel("Objective", gui)
 	pill.AnchorPoint = Vector2.new(0.5, 0)
-	pill.Position = UDim2.new(0.5, 0, 0, 8)
-	pill.Size = UDim2.fromScale(0.46, 0.12)
+	pill.Position = UDim2.new(0.5, 0, 0, TOP_MARGIN)
+	pill.Size = UDim2.fromScale(PILL_WIDTH_SCALE, 0.12)
 	addSizeLimit(pill, pillMin, pillMax)
 	local pillContent = Instance.new("Frame")
 	pillContent.Name = "Content"
 	pillContent.BackgroundTransparency = 1
 	inset(pillContent, 12, 5)
 	pillContent.Parent = pill
-	local objective = newLabel("Title", pillContent, Theme.FontHeading, Theme.Text, 18, 34)
+	-- Min 14 so the longest objective ("Two saved: pull the ferry lever or go for the third") wraps to two
+	-- lines inside the phone-size pill instead of spilling over the status line.
+	local objective = newLabel("Title", pillContent, Theme.FontHeading, Theme.Text, 14, 34)
 	objective.Size = UDim2.fromScale(1, 0.62)
 	objective.Text = "Tidelift"
 	local status = newLabel("Status", pillContent, Theme.FontBody, Theme.TextMuted, 12, 18)
 	status.Position = UDim2.fromScale(0, 0.62)
 	status.Size = UDim2.fromScale(1, 0.38)
 	status.Text = "Connecting to the dock"
+
+	-- Rescue and tide rows, Running only, hanging under the pill. An invisible anchor copies the pill's
+	-- slot so the rows match its width at every screen size.
+	local runAnchor = Instance.new("Frame")
+	runAnchor.Name = "RunAnchor"
+	runAnchor.BackgroundTransparency = 1
+	runAnchor.AnchorPoint = pill.AnchorPoint
+	runAnchor.Position = pill.Position
+	runAnchor.Size = pill.Size
+	addSizeLimit(runAnchor, pillMin, pillMax)
+	runAnchor.Parent = gui
+	local run = Instance.new("Frame")
+	run.Name = "RunRows"
+	run.BackgroundTransparency = 1
+	run.AnchorPoint = Vector2.new(0.5, 0)
+	run.Position = UDim2.new(0.5, 0, 1, ROW_GAP)
+	run.Size = UDim2.new(1, 0, 0, RUN_HEIGHT)
+	run.Parent = runAnchor
+	local rescuePanel = newPanel("Rescue", run)
+	rescuePanel.Size = UDim2.new(1, 0, 0, RESCUE_ROW_HEIGHT)
+	local rescueLabel = newLabel("Text", rescuePanel, Theme.FontBody, Theme.Text, 12, 18)
+	inset(rescueLabel, 10, 2)
+	local tidePanel, tideStroke = newPanel("Tide", run)
+	tidePanel.Position = UDim2.new(0, 0, 0, RESCUE_ROW_HEIGHT + RUN_ROWS_GAP)
+	tidePanel.Size = UDim2.new(1, 0, 0, TIDE_ROW_HEIGHT)
+	-- Hazard badge: a filled square holding "!". Shape and text read without colour; SignalWarn is extra.
+	local badge = Instance.new("Frame")
+	badge.Name = "HazardBadge"
+	badge.AnchorPoint = Vector2.new(0, 0.5)
+	badge.Position = UDim2.new(0, 6, 0.5, 0)
+	badge.Size = UDim2.fromOffset(BADGE_SIZE, BADGE_SIZE)
+	badge.BackgroundColor3 = Theme.SignalWarn
+	badge.BackgroundTransparency = 0
+	badge.BorderSizePixel = 0
+	badge.Parent = tidePanel
+	local badgeMark = newLabel("Mark", badge, Theme.FontHeading, Theme.BaseDark, 12, 18)
+	badgeMark.Text = "!"
+	inset(badgeMark, 1, 1)
+	local tideText = newLabel("Text", tidePanel, Theme.FontBody, Theme.Text, 12, 18)
+	local tideRow: TideRow = { panel = tidePanel, stroke = tideStroke, badge = badge, text = tideText }
+	layoutTideRow(tideRow, false)
 
 	-- Toast, a short line hanging under the pill. Its invisible anchor copies the pill's slot but is a
 	-- top-level sibling drawn above the debrief, so toasts stay readable while the debrief is up.
@@ -354,7 +439,7 @@ local function buildUi(): (Ui, Roots)
 	toastAnchor.Parent = gui
 	local toast = newPanel("Toast", toastAnchor)
 	toast.AnchorPoint = Vector2.new(0.5, 0)
-	toast.Position = UDim2.new(0.5, 0, 1, 8)
+	toast.Position = UDim2.new(0.5, 0, 1, ROW_GAP)
 	toast.Size = UDim2.fromScale(1, 0.55)
 	addSizeLimit(toast, Vector2.new(200, 32), Vector2.new(600, 48))
 	local toastLabel = newLabel("Text", toast, Theme.FontBody, Theme.Text, 13, 20)
@@ -456,6 +541,8 @@ local function buildUi(): (Ui, Roots)
 		gui = gui,
 		objective = objective,
 		status = status,
+		rescueLabel = rescueLabel,
+		tide = tideRow,
 		timerLabel = timerLabel,
 		startButton = startButton,
 		spectatorLabel = spectatorLabel,
@@ -471,6 +558,7 @@ local function buildUi(): (Ui, Roots)
 	}
 	local roots: Roots = {
 		objective = pill,
+		run = run,
 		timer = timer,
 		start = startButton,
 		spectator = spectator,
@@ -521,31 +609,6 @@ end
 
 -- Text builders --------------------------------------------------------------------------------------
 
-local function podStatus(snapshot: Snapshot): string?
-	local pods = snapshot.pods
-	local total = #pods
-	if total == 0 then
-		return nil
-	end
-	if total > 1 then
-		local delivered = 0
-		for _, pod in pods do
-			if pod.state == "Delivered" then
-				delivered += 1
-			end
-		end
-		return string.format("Pods delivered %d/%d", delivered, total)
-	end
-	local pod = pods[1]
-	if pod.state == "Hooked" then
-		return "Pod on the hook"
-	elseif pod.state == "Delivered" then
-		return "Pod delivered"
-	end
-	local label = TARGET_LABELS[pod.targetId]
-	return if label then "Pod on " .. string.lower(label) else "Pod waiting"
-end
-
 local function craneStatus(snapshot: Snapshot): string
 	local crane = snapshot.crane
 	local operatorUserId = crane.operatorUserId
@@ -558,17 +621,55 @@ local function craneStatus(snapshot: Snapshot): string
 	return "Crane: " .. (crane.operatorName or "teammate")
 end
 
+local function layoutLabel(snapshot: Snapshot): string?
+	local label = snapshot.layoutLabel
+	if typeof(label) == "string" and label ~= "" then
+		return label
+	end
+	return nil
+end
+
+-- The line under the objective. The rescue and tide rows carry the pod and tide state while Running.
 local function statusLine(snapshot: Snapshot): string
 	local phase = snapshot.phase
 	if phase == "Dock" then
-		local crew = #Players:GetPlayers()
-		return craneStatus(snapshot) .. DOT .. string.format("Crew of %d", crew)
+		local label = layoutLabel(snapshot)
+		return if label then "Next run: " .. label else craneStatus(snapshot)
+	elseif phase == "Running" then
+		return craneStatus(snapshot)
 	end
-	local pods = podStatus(snapshot)
-	if phase == "Running" then
-		return if pods then craneStatus(snapshot) .. DOT .. pods else craneStatus(snapshot)
+	local rescue = snapshot.rescue
+	return string.format("Pods delivered %d of %d", math.floor(rescue.delivered), math.floor(rescue.total))
+end
+
+local function rescueLine(snapshot: Snapshot): string
+	local rescue = snapshot.rescue
+	return string.format(
+		"Pods saved %d of %d%s%d needed",
+		math.floor(rescue.delivered),
+		math.floor(rescue.total),
+		DOT,
+		math.floor(rescue.needed)
+	)
+end
+
+-- The tide row text for a Running snapshot. `countdown` is seconds to the next stage (nil = none left).
+local function tideLine(tide: RoundTypes.TideSnapshot, countdown: number?, warning: boolean): string
+	local stage = math.floor(tide.stage)
+	local stageCount = math.floor(tide.stageCount)
+	if warning and countdown ~= nil then
+		local floods = tide.nextFloods
+		local seconds = string.format("Tide rising in %d s", math.ceil(countdown))
+		return if typeof(floods) == "string" and floods ~= "" then seconds .. ": " .. floods else seconds
 	end
-	return pods or "Run over"
+	if stage >= stageCount then
+		return string.format("Tide %d of %d%shighest", stage, stageCount, DOT)
+	elseif countdown == nil then -- no stage scheduled (not expected while Running)
+		return if stage <= 0 then "Tide calm" else string.format("Tide %d of %d", stage, stageCount)
+	elseif stage <= 0 then
+		return "Tide calm" .. DOT .. "rises in " .. formatClock(countdown, true)
+	end
+	return string.format("Tide %d of %d%snext rise in %s", stage, stageCount, DOT, formatClock(countdown, true))
 end
 
 local function pingName(payload: Payload): string
@@ -589,16 +690,31 @@ local function pingName(payload: Payload): string
 	return "A teammate"
 end
 
+local function payloadString(payload: Payload?, key: string): string?
+	local value = if payload then payload[key] else nil
+	if typeof(value) == "string" and value ~= "" then
+		return value
+	end
+	return nil
+end
+
+local function payloadNumber(payload: Payload?, key: string): number?
+	local value = if payload then payload[key] else nil
+	if typeof(value) == "number" and value == value then
+		return value
+	end
+	return nil
+end
+
 -- Toast text for a cue, or nil when the cue has no toast.
 local function cueText(name: RoundTypes.CueName, payload: Payload?): string?
-	local reason = if payload then payload.reason else nil
-	local hasReason = typeof(reason) == "string" and reason ~= ""
+	local reason = payloadString(payload, "reason")
 	if name == "Denied" then
-		return if hasReason then reason else "Not right now"
+		return reason or "Not right now"
 	elseif name == "Claimed" then
 		return "You have the crane"
 	elseif name == "Released" then
-		return if hasReason then reason else "Crane released"
+		return reason or "Crane released"
 	elseif name == "Ping" then
 		if not payload then
 			return "A teammate marked a target"
@@ -608,14 +724,52 @@ local function cueText(name: RoundTypes.CueName, payload: Payload?): string?
 		local where = if label then "the " .. string.lower(label) else "a target"
 		return string.format("%s marked %s", pingName(payload), where)
 	elseif name == "TimeWarning" then
-		local secondsLeft = if payload then payload.secondsLeft else nil
-		if typeof(secondsLeft) == "number" and secondsLeft > 0 then
+		local secondsLeft = payloadNumber(payload, "secondsLeft")
+		if secondsLeft ~= nil and secondsLeft > 0 then
 			return string.format("%d seconds left", math.floor(secondsLeft))
 		end
 		return "1 minute left"
+	elseif name == "TideWarning" then
+		local atServerTime = payloadNumber(payload, "atServerTime")
+		local seconds = if atServerTime ~= nil
+			then math.max(0, math.ceil(atServerTime - Workspace:GetServerTimeNow()))
+			else GameConfig.Tide.WarningSeconds
+		local floods = payloadString(payload, "floods")
+		local head = string.format("Tide in %d s", seconds)
+		return if floods then head .. ": " .. floods else head
+	elseif name == "TideRise" then
+		local stage = payloadNumber(payload, "stage")
+		local floods = payloadString(payload, "floods")
+		local head = if stage ~= nil then string.format("Tide %d", math.floor(stage)) else "Tide rising"
+		return if floods then head .. ": " .. floods .. " flooding" else head
+	elseif name == "PodFlooded" then
+		local targetId = payloadString(payload, "targetId")
+		local label = if targetId then TARGET_LABELS[targetId] else nil
+		return if label then "A pod went under at " .. label else "A pod went under"
+	elseif name == "GateMoved" then
+		local gateState = payloadString(payload, "state")
+		if gateState == "Open" then
+			local who = payloadString(payload, "name")
+			return if who then who .. " opened the gate" else "Gate open"
+		elseif gateState == "Closed" then
+			return "Gate closed"
+		end
+		return nil
+	elseif name == "TwoSaved" then
+		return "Two saved. Pull the ferry lever or go for the third"
+	elseif name == "LeverPulled" then
+		local who = payloadString(payload, "name")
+		return (who or "A teammate") .. " pulled the ferry lever"
 	end
 	return nil
 end
+
+-- Answers to this player's own presses replace whatever is on screen; everything else waits its turn.
+local URGENT_CUES: { [string]: boolean } = {
+	Denied = true,
+	Released = true,
+	Claimed = true,
+}
 
 -- HUD ------------------------------------------------------------------------------------------------
 
@@ -623,6 +777,7 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 	local ui, roots = buildUi()
 	local groups: Groups = {
 		objective = newGroup(roots.objective),
+		run = newGroup(roots.run),
 		timer = newGroup(roots.timer),
 		start = newGroup(roots.start),
 		spectator = newGroup(roots.spectator),
@@ -643,6 +798,10 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 			_alive = true,
 			_loopThread = nil,
 			_toastThread = nil,
+			_toastQueue = {},
+			_toastText = nil,
+			_toastShownAt = 0,
+			_warningShown = false,
 		} :: HUDFields,
 		HUD
 	)
@@ -674,7 +833,7 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 		state.Cue:Connect(function(name: RoundTypes.CueName, payload: Payload?)
 			local text = cueText(name, payload)
 			if text then
-				self:_toast(text)
+				self:_toast(text, URGENT_CUES[name] == true)
 			end
 		end)
 	)
@@ -688,23 +847,6 @@ function HUD.new(state: ClientState.ClientState, input: InputController.InputCon
 		self._connections,
 		UserInputService.LastInputTypeChanged:Connect(function(inputType: Enum.UserInputType)
 			self:_onInputType(inputType)
-		end)
-	)
-	-- Crew size in the Dock status line.
-	table.insert(
-		self._connections,
-		Players.PlayerAdded:Connect(function()
-			self:_render()
-		end)
-	)
-	table.insert(
-		self._connections,
-		Players.PlayerRemoving:Connect(function()
-			task.defer(function()
-				if self._alive then
-					self:_render()
-				end
-			end)
 		end)
 	)
 
@@ -793,26 +935,76 @@ function HUD._setShown(self: HUD, group: Group, shown: boolean)
 	end
 end
 
-function HUD._toast(self: HUD, text: string)
+-- Shows a toast now, or queues it behind the one on screen until that has been readable for
+-- TOAST_MIN_SECONDS. Bursts (tide rise then a flooded pod, a landing then "Two saved") then read in order.
+function HUD._toast(self: HUD, text: string, urgent: boolean)
 	if not self._alive then
 		return
 	end
+	local current = self._toastText
+	local elapsed = os.clock() - self._toastShownAt
+	if urgent or current == nil or elapsed >= TOAST_MIN_SECONDS then
+		self:_showToast(text)
+		return
+	end
+	local queue = self._toastQueue
+	if text == current or table.find(queue, text) ~= nil then
+		return
+	end
+	if #queue >= TOAST_QUEUE_MAX then
+		table.remove(queue, 1)
+	end
+	table.insert(queue, text)
+	self:_scheduleToast(TOAST_MIN_SECONDS - elapsed)
+end
+
+function HUD._showToast(self: HUD, text: string)
 	local group = self._groups.toast
 	self._ui.toastLabel.Text = text
+	self._toastText = text
+	self._toastShownAt = os.clock()
 	if group.shown then
-		-- Already up: nudge it so a repeated message still reads as new.
+		-- Already up: nudge it so a repeated or replaced message still reads as new.
 		group.root.Position = group.basePosition + UDim2.fromOffset(0, SLIDE_PIXELS / 2)
 		TweenService:Create(group.root, TWEEN_INFO, { Position = group.basePosition }):Play()
 	else
 		self:_setShown(group, true)
 	end
+	self:_scheduleToast(if #self._toastQueue > 0 then TOAST_MIN_SECONDS else TOAST_SECONDS)
+end
+
+-- After `delay`: the next queued toast, or hide.
+function HUD._scheduleToast(self: HUD, delay: number)
 	cancelThread(self._toastThread)
-	self._toastThread = task.delay(TOAST_SECONDS, function()
+	self._toastThread = task.delay(math.max(delay, 0), function()
 		self._toastThread = nil
-		if self._alive then
-			self:_setShown(group, false)
+		if not self._alive then
+			return
+		end
+		local nextText = table.remove(self._toastQueue, 1)
+		if nextText ~= nil then
+			self:_showToast(nextText)
+		else
+			self._toastText = nil
+			self:_setShown(self._groups.toast, false)
 		end
 	end)
+end
+
+-- The toast hangs under the run rows while they show, else under the pill.
+function HUD._placeToast(self: HUD, belowRun: boolean)
+	local group = self._groups.toast
+	local offset = if belowRun then ROW_GAP + RUN_HEIGHT + ROW_GAP else ROW_GAP
+	local basePosition = UDim2.new(0.5, 0, 1, offset)
+	if group.basePosition == basePosition then
+		return
+	end
+	group.basePosition = basePosition
+	if group.shown then
+		TweenService:Create(group.root, TWEEN_INFO, { Position = basePosition }):Play()
+	else
+		group.root.Position = basePosition + UDim2.fromOffset(0, SLIDE_PIXELS)
+	end
 end
 
 function HUD._onInputType(self: HUD, inputType: Enum.UserInputType)
@@ -857,9 +1049,14 @@ function HUD._render(self: HUD)
 	ui.objective.Text = snapshot.objective
 	ui.status.Text = statusLine(snapshot)
 
-	self:_setShown(groups.timer, phase == "Running")
+	local running = phase == "Running"
+	self:_renderRun(snapshot)
+	self:_setShown(groups.run, running)
+	self:_placeToast(running)
+
+	self:_setShown(groups.timer, running)
 	self:_setShown(groups.start, phase == "Dock")
-	self:_setShown(groups.spectator, phase == "Running" and not participant)
+	self:_setShown(groups.spectator, running and not participant)
 
 	self:_renderCrane()
 	self:_setShown(groups.crane, operating)
@@ -915,6 +1112,33 @@ function HUD._renderCrane(self: HUD)
 	layoutHint(ui.exit, if keys then keys.exit else nil)
 end
 
+-- Rescue row and tide row (Running only). Called on every snapshot and every clock tick.
+function HUD._renderRun(self: HUD, snapshot: Snapshot)
+	if snapshot.phase ~= "Running" then
+		return
+	end
+	local ui = self._ui
+	local rescueText = rescueLine(snapshot)
+	if ui.rescueLabel.Text ~= rescueText then
+		ui.rescueLabel.Text = rescueText
+	end
+	local countdown = self._state:tideCountdown()
+	local warning = self._state:tideWarningActive()
+	local tideText = tideLine(snapshot.tide, countdown, warning)
+	local row = ui.tide
+	if row.text.Text ~= tideText then
+		row.text.Text = tideText
+	end
+	if warning ~= self._warningShown then
+		self._warningShown = warning
+		-- No flashing: the badge appears, the border thickens, and the colour eases in once.
+		layoutTideRow(row, warning)
+		row.stroke.Thickness = if warning then WARNING_STROKE else 1
+		TweenService:Create(row.stroke, TWEEN_INFO, { Color = if warning then Theme.SignalWarn else Theme.Surface })
+			:Play()
+	end
+end
+
 function HUD._renderDebrief(self: HUD, snapshot: Snapshot)
 	local debrief = snapshot.debrief
 	if not debrief then
@@ -923,7 +1147,7 @@ function HUD._renderDebrief(self: HUD, snapshot: Snapshot)
 	local ui = self._ui
 	ui.debriefTitle.Text = RESULT_TITLES[debrief.result] or "Run over"
 	ui.debriefStats.Text = string.format(
-		"Pods delivered %d/%d%sTime %s",
+		"Pods delivered %d of %d%sTime %s",
 		math.floor(debrief.delivered),
 		math.floor(debrief.total),
 		DOT,
@@ -953,6 +1177,11 @@ function HUD._tick(self: HUD): number
 	local ui = self._ui
 	local untilChange = 1
 	if snapshot.phase == "Running" then
+		self:_renderRun(snapshot)
+		local tideLeft = self._state:tideCountdown()
+		if tideLeft ~= nil and tideLeft > 0 then
+			untilChange = math.min(untilChange, tideLeft - math.floor(tideLeft))
+		end
 		local left = self._state:timeLeft()
 		if left ~= nil then
 			local shown = math.ceil(left)
@@ -965,7 +1194,7 @@ function HUD._tick(self: HUD): number
 				ui.timerLabel.TextColor3 = Theme.Text
 			end
 			if left > 0 then
-				untilChange = left - math.floor(left)
+				untilChange = math.min(untilChange, left - math.floor(left))
 			end
 		end
 	elseif snapshot.phase == "Debrief" then
@@ -993,9 +1222,18 @@ function HUD.destroy(self: HUD)
 	self._loopThread = nil
 	cancelThread(self._toastThread)
 	self._toastThread = nil
+	table.clear(self._toastQueue)
 	local groups = self._groups
-	local all =
-		{ groups.objective, groups.timer, groups.start, groups.spectator, groups.crane, groups.debrief, groups.toast }
+	local all = {
+		groups.objective,
+		groups.run,
+		groups.timer,
+		groups.start,
+		groups.spectator,
+		groups.crane,
+		groups.debrief,
+		groups.toast,
+	}
 	for _, group in all do
 		cancelThread(group.hideThread)
 		group.hideThread = nil

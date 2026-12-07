@@ -1,4 +1,4 @@
-# TIDELIFT Milestone 1 — playtest checklist
+# TIDELIFT playtest checklist (Milestones 1 and 2)
 
 Run this in Roblox Studio after every change that touches gameplay. Record each result in the
 table at the end. A row is **Passed** only when someone actually ran it in Studio or on a device.
@@ -12,6 +12,19 @@ Reading the code is not a pass. Expected values come from `GAME.md` and `src/sha
    place has no Baseplate part or spare SpawnLocation (see `README.md`).
 3. Open **View → Output**. Any red error at any step is a failure: copy it into the Notes column.
 4. Write the Studio version and the commit you tested at the top of the results table.
+
+## Milestone 2 changes to the Milestone 1 rows
+
+Sections 1–5 are the Milestone 1 rows. Keep running them as regressions, but read them with these
+Milestone 2 changes (`GAME.md`, "Milestone 2 contracts"):
+
+- 1.3, 1.10, 3.4 and 3.7: the objective reads **Hook a pod** (was **Hook the pod**).
+- 1.8, 1.9, 2.8 and 3.3: one delivery no longer ends the run. The debrief reads "Pods delivered
+  n of 3"; the win needs two pods (section 6).
+- 1.4, 1.7, 2.4: there are three ferry pads. The default drop target is still "Ferry pad"
+  (middle). **Mark landing** marks the first empty pad.
+- 3.11: each run has three pods and three ferry pads, and the layout alternates.
+- 3.8: the reset now follows the tide (feet more than 0.25 below the surface for 3 s).
 
 ## 1. One client (Test → Play)
 
@@ -138,6 +151,120 @@ A real phone is still needed after emulation passes. Record it as a separate row
    on the hook, holding Y at the reset block resets the crane.
 4. **Replay.** Reach **Run Again** with UI navigation and start a new run.
 
+## 6. Milestone 2: one client (Test → Play)
+
+Timer values assume `RoundSeconds = 360`: stage 1 starts at 4:30 left, stage 2 at 3:00, stage 3
+at 1:30, each warning 15 s earlier.
+
+1. **Boot.** No red errors. `Workspace.TideliftRuntime` has the `Blocks` and `Gates` folders and
+   three pods (`Pod1`, `Pod2`, `Pod3`), and its `LayoutVersion` attribute is 2.
+2. **Spawn view.** From spawn, without moving the camera, you see the crane, the pod on the
+   training ring, the ferry, and the "2" sign on the gate apron. The HUD reads **Start rescue** and
+   "Next run: Pier run".
+3. **Layout A at the dock.** Pods sit on the training pad, the warehouse floor (west end of the
+   warehouse) and the pier end. The pier head and sunken bay are empty.
+4. **Start.** The HUD shows "Pods saved 0 of 3 · 2 needed", "Tide calm · rises in 1:30" and
+   **Hook a pod**.
+5. **Targets.** Claim the console. **Target** cycles only the three pickups holding a pod. After a
+   hook it cycles only the empty ferry pads.
+6. **Two saved.** Deliver two pods. A "Two saved" toast appears, the objective reads **Two saved:
+   pull the ferry lever or go for the third**, and the **Finish run** prompt appears at the ferry
+   lever by the "FINISH" sign.
+7. **Lever.** Hold E for 1 s at the lever. The debrief shows **Rescue complete** and "Pods
+   delivered 2 of 3", and credits include "Pulled the ferry lever".
+8. **Third pod.** In another run, deliver all three. The objective shows **All three saved**, then
+   about 1.5 s later the debrief shows "Pods delivered 3 of 3".
+9. **Layouts alternate.** **Run Again** gives layout B: "Warehouse run", with pods on the training
+   pad, the pier head and the sunken bay. The run after that is layout A again.
+10. **Stage 1.** At 4:45 the tide row shows the "!" badge and "Tide rising in 15 s: Pier and
+    causeway" (readable with sound off and in greyscale). At 4:30 the water rises for about 8 s
+    and covers the pier deck and causeway. The dock, ferry and loop stay dry.
+11. **Stage 2.** At 3:00 the training deck goes under. In layout B the sunken bay pod's billboard
+    reads "Flooded", it leaves the target list, and the toast reads "A pod went under at Sunken bay".
+12. **Stage 3.** At 1:45 the warehouse gate opens by itself and its prompt disappears. At 1:30 the
+    warehouse floor and apron go under. In layout A the pier end pod floods. The training pod
+    stays hookable, with its top just above the water.
+13. **At-risk billboards.** From the start of a run, the at-risk pod shows "Floods at tide 3"
+    (layout A) or "Floods at tide 2" (layout B), then "Floods in N s" during that warning.
+14. **Water reset.** After the debrief (or on **Run Again**) the water drains back to its start
+    level in about 4 s.
+15. **Standing in water.** Stand on the pier deck when stage 1 starts. About 3 s after the water
+    covers your feet you respawn on the dock. Jumping on the spot does not stop the timer: keep
+    hopping on the flooded deck and you still respawn after about 3 s of wet time.
+16. **Escape ramp.** Stand at the pier end spotter post when the stage 1 warning starts. Walk up
+    the escape ramp to the pier head before the water arrives, and stay dry.
+17. **High loop.** At stage 3, with the gate shut, walk from the dock to the warehouse loft and to
+    the pier head without touching water.
+18. **Gate.** On the apron, use **Open gate**. The panel slides down into the floor in about 1 s,
+    the prompt reads **Close gate**, and you can walk through. About 12 s later it closes by
+    itself. Open and close it again from inside the warehouse.
+19. **Gate never closes on a player.** Stand in the doorway and use **Close gate**: the toast reads
+    "Someone is in the doorway" and the gate stays open. Wait in the doorway past the 12 s: it only
+    closes after you step away.
+20. **Timeout with two delivered.** Deliver two, do not pull the lever, and let the timer reach
+    0:00. The debrief shows **Rescue complete**, "Pods delivered 2 of 3".
+21. **Timeout with one delivered.** Deliver one and let the timer run out: **Out of time**,
+    "Pods delivered 1 of 3".
+22. **Release mid-motion returns that pod.** In layout A, hook the warehouse floor pod and press
+    **Exit** during travel. That pod returns to the warehouse floor, not to the training pad.
+23. **Lever rules.** With 0 or 1 delivered, the lever prompt is hidden. With two delivered and the
+    third pod on the hook, the lever gives "Land the pod first" and the run continues.
+24. **Spotter posts.** The loft post marks this layout's warehouse pod. The ferry post marks the
+    first empty pad. The pier end post shows only in layout A, the pier head post only in layout B.
+
+## 7. Milestone 2: two clients (Local Server, 2 players)
+
+1. **Matching water.** During a rise, both clients show the water at the same height (side by side)
+   and the same pod billboards.
+2. **Matching gate.** Client 1 opens the gate. Client 2 sees the panel move at the same time. While
+   it is still moving, client 2 cannot walk through; once it is fully open, they can.
+3. **Gate from both sides.** Client 1 on the apron and client 2 inside the warehouse can each open
+   and close it.
+4. **Disconnect during a lift.** Client 1 hooks `Pod2` and closes its window during travel. `Pod2`
+   returns to its own socket. Client 2 claims and finishes the run.
+5. **Idle handoff with three pods.** Client 1 hooks the third pod, waits, then presses **Exit**.
+   Client 2 claims and lands it. Delivered counts go up by one only.
+6. **Lever race.** With two delivered, both clients hold the lever at the same moment. One debrief
+   appears, one "pulled the ferry lever" toast, and one player gets the credit.
+7. **Late join during a flood.** Client 2 joins at stage 2. They see the water already at the
+   stage 2 level, the gate in the same state as client 1, the layout label and the spectator note.
+8. **Spotter swept away.** Client 2 stands at the pier end post (layout A) when stage 1 floods.
+   They respawn on the dock about 3 s later. Client 1 keeps the console.
+9. **Last participant leaves after two.** Client 2 joins late as a spectator. Client 1, the only
+   participant, delivers two and closes its window. Client 2 sees **Rescue complete**, "2 of 3".
+10. **Credits.** The debrief gives each player their own lines ("Landed 2 pods", "Opened the gate",
+    "Called a pickup", "Pulled the ferry lever"). No ranking.
+
+## 8. Milestone 2 edge cases
+
+1. **Hook races the flood.** In layout B, start a hook on the sunken bay pod about 1 s before
+   stage 2 (timer 3:01). The latch fails with "That pod is under water", the hook recovers, and the
+   operator keeps the console. On both clients the flooded pod stays on its socket: it never lifts
+   with the hook before snapping back.
+2. **Returned onto a flooded socket.** In layout A, hook the pier end pod just before stage 3. After
+   the stage starts, press **Exit** while the hook is moving. The pod goes back to the pier end
+   and shows "Flooded". The objective still counts the other two pods.
+3. **Run Again after stage 3.** The gate unlocks and closes (if the doorway is clear), the water
+   drains, and pods sit on the other layout's sockets.
+4. **Three runs in a row.** Layouts go A, B, A. Each run starts with three pods, dry floors, no
+   extra parts, and no rising count of warnings in the Output.
+5. **Sunken bay.** At base water, jump over the bay rail into the bay. Climb out by the step in the
+   south-west corner with two short jumps.
+6. **Under the ramps.** Walk under the loft ramp and the pier escape ramp: no stuck spots, and the
+   camera does not get trapped. Orbit the camera along the sides of the loft ramp (west face, by the
+   loft exit) and the shortcut ramp (both ends): no flickering patch where a ramp side meets a slab.
+7. **Wall tops.** From the west loop arm, try to jump onto the warehouse wall top (5 studs up). Note
+   whether players can walk the walls (known risk).
+8. **Clearance.** Watch the carried pod on the longest trip (warehouse floor to the right ferry
+   pad, about 9 s). It never touches a wall, sign, rail or gauge.
+
+## 9. Milestone 2 on touch and gamepad
+
+1. **Hold prompts.** The ferry lever (hold 1 s) and the gate prompt work on touch and with a
+   gamepad.
+2. **HUD fits.** On an iPhone SE in emulation, the rescue row, tide row and warning badge fit
+   without overlapping the crane buttons, the thumbstick or the jump button.
+
 ## Results
 
 Studio version: 0.749.0.7491426 Commit tested: 299ed06, then the two 3.12 fixes on top (3.9, 3.10, 3.12, 5 and a full run retested on the final code) Tester: Claude (Claude Code), driving Studio through the Roblox Studio MCP Date: 2026-12-06
@@ -190,6 +317,23 @@ person in Studio or on a device.
 Script Analysis warnings: not collected (the MCP cannot read the Script Analysis window).
 `selene src` reported 0 errors and 0 warnings.
 
+### Milestone 2 results
+
+Nothing in sections 6–9 has run yet. The server and client code for Milestone 2 had not been written
+when these rows were added (2026-12-07, shared contracts only). Fill in a row only from a real
+Studio or device run.
+
+| Check | Result | Notes |
+|---|---|---|
+| 6.1–6.24 One client | Not run | Needs the Milestone 2 server and client steps, then Studio |
+| 7.1–7.10 Two clients | Not run | Needs Clients and Servers in Studio |
+| 8.1–8.8 Edge cases | Not run | Needs Studio |
+| 9.1–9.2 Touch and gamepad | Not run | Needs the Device emulator, a controller and a real phone |
+
+Map geometry was checked without Studio by a throwaway script (`m2geom.py` in the session scratchpad):
+185 pass and 0 fail. That covers ramps, connections, flood exits, recoverable pods per stage, the crane
+footprint, clearance and the gate. It does not replace sections 6–9.
+
 ## Tuning log
 
 Every number in `GameConfig.luau` is a starting hypothesis. Change it only after a playtest shows a
@@ -198,3 +342,6 @@ reason, and record the change here in the same commit.
 | Date | Setting | Old | New | Why (what the playtest showed) | Tester |
 |---|---|---|---|---|---|
 | 2026-12-07 | `MapBuilder` LIGHT_CLOCK_TIME | 17.8 | 14.5 | First Studio pass (row 1.2): the spawn screenshot looked very dark and the ferry was hard to pick out. Owner to confirm by eye. | Claude (Studio MCP pass) |
+| 2026-12-07 | `GameConfig.CraneFootprint` | X -20..72, Z 0..55 | X -74..72, Z -14..114 | Milestone 2 map design, not a playtest result: covers the warehouse, pier and three ferry pads inside the larger frame | Claude (contracts step) |
+| 2026-12-07 | `MapSpec` HighCatwalk width (Z) | 8 | 12 | Milestone 2 map design, not a playtest result: the catwalk is part of the 12-wide high route | Claude (contracts step) |
+| 2026-12-07 | `MapSpec` FerryLandingPad diameter | 12 | 8 | Milestone 2 map design, not a playtest result: three pads 9 studs apart | Claude (contracts step) |

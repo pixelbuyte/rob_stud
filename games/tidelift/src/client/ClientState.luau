@@ -1,6 +1,7 @@
 --!strict
 -- ClientState: the client's copy of the latest server Snapshot and the stream of one-shot Cues.
--- Owns the only path to the server (request), with a small per-remote cooldown. Holds no authority.
+-- Owns the only path to the server (request), with a small per-remote cooldown, and the shared tide maths
+-- (water level and countdowns from Snapshot.tide). Holds no authority.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,6 +36,12 @@ local KNOWN_CUES: { [string]: boolean } = {
 	Ping = true,
 	RoundStart = true,
 	TimeWarning = true,
+	TideWarning = true,
+	TideRise = true,
+	PodFlooded = true,
+	GateMoved = true,
+	TwoSaved = true,
+	LeverPulled = true,
 }
 
 type ClientStateFields = {
@@ -53,22 +60,37 @@ ClientState.__index = ClientState
 export type ClientState = typeof(setmetatable({} :: ClientStateFields, ClientState))
 
 -- Shape check for an incoming snapshot. The server is trusted; this only guards against a half-built
--- table so the HUD never indexes nil.
+-- table so the HUD and views never index nil. The tide fields are the ones the water formula reads.
 local function looksLikeSnapshot(value: any): boolean
 	if typeof(value) ~= "table" then
 		return false
 	end
 	local crane = value.crane
+	local rescue = value.rescue
+	local tide = value.tide
 	return typeof(value.serverTime) == "number"
 		and typeof(value.roundId) == "number"
 		and typeof(value.phase) == "string"
 		and typeof(value.objective) == "string"
+		and typeof(value.layoutId) == "string"
 		and typeof(value.participants) == "table"
 		and typeof(value.pods) == "table"
 		and typeof(value.pings) == "table"
+		and typeof(value.gates) == "table"
 		and typeof(crane) == "table"
 		and typeof(crane.validTargets) == "table"
 		and typeof(crane.plan) == "table"
+		and typeof(rescue) == "table"
+		and typeof(rescue.delivered) == "number"
+		and typeof(rescue.needed) == "number"
+		and typeof(rescue.total) == "number"
+		and typeof(tide) == "table"
+		and typeof(tide.stage) == "number"
+		and typeof(tide.stageCount) == "number"
+		and typeof(tide.fromY) == "number"
+		and typeof(tide.toY) == "number"
+		and typeof(tide.riseStartedAt) == "number"
+		and typeof(tide.riseSeconds) == "number"
 end
 
 function ClientState.new(remotes: Net.Remotes): ClientState
@@ -145,6 +167,10 @@ function ClientState.isParticipant(self: ClientState): boolean
 	return table.find(snapshot.participants, LocalPlayer.UserId) ~= nil
 end
 
+function ClientState.serverNow(_self: ClientState): number
+	return Workspace:GetServerTimeNow()
+end
+
 -- Seconds until the server deadline, or nil outside Running.
 function ClientState.timeLeft(self: ClientState): number?
 	local snapshot = self.snapshot
@@ -155,7 +181,56 @@ function ClientState.timeLeft(self: ClientState): number?
 	if deadline == nil then
 		return nil
 	end
-	return math.max(0, deadline - Workspace:GetServerTimeNow())
+	return math.max(0, deadline - self:serverNow())
+end
+
+-- Water surface Y at server time `t`: the RoundTypes.TideSnapshot formula, the same one the server's
+-- safety check uses (GAME.md invariant 10).
+function ClientState.tideWaterYAt(tide: RoundTypes.TideSnapshot, t: number): number
+	local fromY, toY = tide.fromY, tide.toY
+	local startedAt, seconds = tide.riseStartedAt, tide.riseSeconds
+	if t <= startedAt or seconds <= 0 then
+		return if t <= startedAt then fromY else toY
+	elseif t >= startedAt + seconds then
+		return toY
+	end
+	return fromY + (toY - fromY) * (t - startedAt) / seconds
+end
+
+-- Water surface Y now (BaseWaterY until the first snapshot arrives).
+function ClientState.waterY(self: ClientState): number
+	local snapshot = self.snapshot
+	if not snapshot then
+		return GameConfig.Tide.BaseWaterY
+	end
+	return ClientState.tideWaterYAt(snapshot.tide, self:serverNow())
+end
+
+-- Seconds until the next tide stage starts (clamped at 0), or nil when no stage is scheduled.
+function ClientState.tideCountdown(self: ClientState): number?
+	local snapshot = self.snapshot
+	if not snapshot then
+		return nil
+	end
+	local nextStageAt = snapshot.tide.nextStageAt
+	if typeof(nextStageAt) ~= "number" then
+		return nil
+	end
+	return math.max(0, nextStageAt - self:serverNow())
+end
+
+-- True while the next stage is inside its warning window. The snapshot flag is set when the server
+-- builds it; the local countdown covers the gap until the warning snapshot arrives.
+function ClientState.tideWarningActive(self: ClientState): boolean
+	local snapshot = self.snapshot
+	if not snapshot or snapshot.phase ~= "Running" then
+		return false
+	end
+	local countdown = self:tideCountdown()
+	if countdown == nil then
+		return false
+	end
+	return snapshot.tide.warning == true or countdown <= GameConfig.Tide.WarningSeconds
 end
 
 -- Fires a client-to-server remote. Requests closer than REQUEST_COOLDOWN to the last one of the same

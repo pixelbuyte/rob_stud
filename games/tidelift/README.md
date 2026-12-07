@@ -4,13 +4,14 @@ A 1–4 player co-op crane rescue game for Roblox. A crew runs a shared dock cra
 rescue pod and lands it on the ferry. One friend calls the landing while another drops the pod; a
 solo player can do everything with the assisted controls.
 
-This folder holds **Milestone 1, "One rescue"**: safe dock, training platform and ramp, crane gantry
-and console, high catwalk, ferry landing pad and one pod. One delivery completes the run, and the
-server ends it at 360 s. Scope, contracts and invariants are in [`GAME.md`](GAME.md). Studio-wide
-rules are in [`/CLAUDE.md`](../../CLAUDE.md).
+This folder holds **Milestone 2, "Complete run"**: the Milestone 1 dock, crane and ferry plus a
+warehouse shortcut with a sliding gate, an outer pier, a low causeway and a high loop, three tide
+stages, two alternating layouts with three pods per run, three ferry pads, and a ferry lever that
+finishes the run after two deliveries. The server ends a run at 360 s. Scope, contracts and
+invariants are in [`GAME.md`](GAME.md). Studio-wide rules are in [`/CLAUDE.md`](../../CLAUDE.md).
 
-**Status: statically reviewed; not yet run in Studio.** No Studio, multi-client or device test has
-been run. Results go in [`docs/playtest.md`](docs/playtest.md).
+**Status: Milestone 2 is statically checked only; it has not run in Studio.** Milestone 1 had a solo
+Studio pass (two-client and device rows still open). Results go in [`docs/playtest.md`](docs/playtest.md).
 
 ## One-time setup
 
@@ -122,15 +123,18 @@ Ask the owner before publishing.
 | `src/server/MapBuilder.luau` | Builds `Workspace.TideliftRuntime` from MapSpec |
 | `src/server/Broadcaster.luau` | Coalesced snapshots and cues to clients |
 | `src/server/RoundService.luau` | Phase, round ID, deadline, participants, credits, debrief |
-| `src/server/PodService.luau` | Pod lifecycle `Ground → Hooked → Delivered` |
+| `src/server/TideService.luau` | Tide clock: stages, warnings, water level |
+| `src/server/GateService.luau` | Warehouse gate state, collider and flood lock |
+| `src/server/PodService.luau` | Pod lifecycle `Ground → Hooked → Delivered`, layouts, flooding |
 | `src/server/CraneService.luau` | Console claim and release, crane plans, hook and drop commits |
 | `src/server/PingService.luau` | Partner pings from spotter posts |
-| `src/server/SafetyService.luau` | Fall-into-water reset |
+| `src/server/SafetyService.luau` | Tide-following water reset, WalkSpeed |
 | `src/client/` | `StarterPlayer.StarterPlayerScripts.TideliftClient` |
 | `src/client/Bootstrap.client.luau` | The only LocalScript; wires the client modules |
 | `src/client/ClientState.luau` | Latest snapshot, cues, rate-limited requests |
 | `src/client/InputController.luau` | The one action handler and crane key bindings |
 | `src/client/HUD.luau` | The one ScreenGui: objective, timer, crane buttons, debrief |
 | `src/client/CraneView.luau` | Local crane and pod rendering, target preview, pings |
+| `src/client/WorldView.luau` | Local water level and gate panel poses, tide and gate sounds |
 | `docs/playtest.md` | Studio checklist, results table, tuning log |
 | `docs/design-board.html` | Plan drawing and HUD board for Milestone 1 |

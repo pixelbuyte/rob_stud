@@ -1,6 +1,6 @@
 --!strict
 -- PingService: server-owned partner pings from the spotter-post prompts, one active ping per player.
--- Validates each ping, expires it after PingSeconds and reports who called a target this run (for credits).
+-- Shows the posts the current layout uses, validates and expires pings, reports who called a target (credits).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,9 +13,11 @@ local RoundTypes = require(Shared:WaitForChild("RoundTypes"))
 
 local Broadcaster = require(script.Parent.Broadcaster)
 local MapBuilder = require(script.Parent.MapBuilder)
+local PodService = require(script.Parent.PodService)
 
 type MapHandles = MapBuilder.MapHandles
 type Caster = Broadcaster.Broadcaster
+type Pods = PodService.PodService
 
 -- Structural copy of RoundService.RoundAccess from GAME.md. RoundService is not required here because
 -- it requires this module for its attach() type; requiring it back would create a require cycle.
@@ -23,13 +25,14 @@ type RoundAccess = {
 	getPhase: () -> RoundTypes.Phase,
 	getRoundId: () -> number,
 	isParticipant: (player: Player) -> boolean,
-	credit: (player: Player, text: string) -> (),
+	credit: (player: Player, key: RoundTypes.CreditKey) -> (),
 }
 
 type PingDeps = {
 	map: MapHandles,
 	broadcaster: Caster,
 	round: RoundAccess,
+	pods: Pods,
 }
 
 type PingRecord = {
@@ -44,6 +47,8 @@ type PingFields = {
 	_map: MapHandles,
 	_broadcaster: Caster,
 	_round: RoundAccess,
+	_pods: Pods,
+	_posts: { [string]: { string } }, -- ping prompt id -> candidate target ids (MapSpec.PingPromptTargets)
 	_pings: { [Player]: PingRecord },
 	_lastPingAt: { [Player]: number }, -- os.clock() of the player's last accepted ping
 	_lastTriggerAt: { [Player]: number }, -- os.clock() of the player's last trigger (accepted or denied)
@@ -82,6 +87,25 @@ function PingService._deny(self: PingService, player: Player, reason: string)
 	self._broadcaster:cueTo(player, "Denied", { reason = reason })
 end
 
+-- True if `targetId` can be marked right now: a pickup holding a hookable pod, or an empty drop pad.
+function PingService._markable(self: PingService, targetId: string): boolean
+	local target = self._map.targets[targetId]
+	if not target then
+		return false
+	end
+	if target.kind == "Pickup" then
+		local pod = self._pods:getPodAt(targetId)
+		return pod ~= nil and self._pods:isHookable(pod.id)
+	end
+	for _, podId in MapSpec.PodIds do
+		local pod = self._pods:getPod(podId)
+		if pod and pod.state == "Delivered" and pod.targetId == targetId then
+			return false
+		end
+	end
+	return true
+end
+
 function PingService._inRange(self: PingService, root: BasePart, promptId: string): boolean
 	local anchor = self._map.promptAnchors[promptId]
 	local prompt = self._map.prompts[promptId]
@@ -92,7 +116,7 @@ function PingService._inRange(self: PingService, root: BasePart, promptId: strin
 end
 
 -- Spotter-post prompt. No yield between the checks and writing the ping.
-function PingService._onPingTriggered(self: PingService, player: Player, promptId: string, targetId: string)
+function PingService._onPingTriggered(self: PingService, player: Player, promptId: string)
 	-- Per-player request throttle before any deny, like every other request handler.
 	local now = os.clock()
 	local lastTrigger = self._lastTriggerAt[player]
@@ -100,6 +124,11 @@ function PingService._onPingTriggered(self: PingService, player: Player, promptI
 		return
 	end
 	self._lastTriggerAt[player] = now
+	local prompt = self._map.prompts[promptId]
+	local candidates = self._posts[promptId]
+	if not prompt or not prompt.Enabled or not candidates then
+		return -- a hidden post (not used by this layout)
+	end
 	if self._round.getPhase() ~= "Running" then
 		self:_deny(player, "Start the rescue first")
 		return
@@ -119,6 +148,17 @@ function PingService._onPingTriggered(self: PingService, player: Player, promptI
 	local clock = os.clock()
 	local last = self._lastPingAt[player]
 	if last ~= nil and clock - last < GameConfig.PingCooldown then
+		return
+	end
+	local targetId: string? = nil
+	for _, candidate in candidates do
+		if self:_markable(candidate) then
+			targetId = candidate
+			break
+		end
+	end
+	if targetId == nil then
+		self:_deny(player, "Nothing to mark here")
 		return
 	end
 	self._lastPingAt[player] = clock
@@ -171,6 +211,36 @@ function PingService._onPlayerRemoving(self: PingService, player: Player)
 end
 
 -- Public API ----------------------------------------------------------------------------------------
+
+-- Shows the posts this layout uses: a post with a candidate that is one of the layout's pickups or a drop
+-- pad is shown (prompt on, block visible and solid); any other post is hidden (prompt off, block gone).
+function PingService.refreshPosts(self: PingService, layout: MapSpec.LayoutSpec)
+	local layoutPickups: { [string]: boolean } = {}
+	for _, targetId in layout.starts do
+		layoutPickups[targetId] = true
+	end
+	for promptId, candidates in self._posts do
+		local shown = false
+		for _, targetId in candidates do
+			local target = self._map.targets[targetId]
+			if layoutPickups[targetId] or (target ~= nil and target.kind == "Drop") then
+				shown = true
+				break
+			end
+		end
+		local prompt = self._map.prompts[promptId]
+		if prompt then
+			prompt.Enabled = shown
+		end
+		local anchor = self._map.promptAnchors[promptId]
+		if anchor then
+			anchor.Transparency = if shown then 0 else 1
+			anchor.CanCollide = shown
+			anchor.CanQuery = shown
+			anchor.CanTouch = shown
+		end
+	end
+end
 
 -- Clears every ping (new run, run end). Pending expiry callbacks find no matching token and do nothing.
 function PingService.reset(self: PingService)
@@ -245,6 +315,8 @@ function PingService.new(deps: PingDeps): PingService
 			_map = map,
 			_broadcaster = deps.broadcaster,
 			_round = deps.round,
+			_pods = deps.pods,
+			_posts = {},
 			_pings = {},
 			_lastPingAt = {},
 			_lastTriggerAt = {},
@@ -256,10 +328,9 @@ function PingService.new(deps: PingDeps): PingService
 	)
 
 	-- Ping prompts are the MapSpec.Prompts entries listed in MapSpec.PingPromptTargets.
-	local pingTargets = (MapSpec.PingPromptTargets :: any) :: { [string]: string }
 	for _, spec in MapSpec.Prompts do
-		local targetId = pingTargets[spec.id]
-		if targetId == nil then
+		local listed = MapSpec.PingPromptTargets[spec.id]
+		if listed == nil then
 			continue
 		end
 		local promptId = spec.id
@@ -268,12 +339,20 @@ function PingService.new(deps: PingDeps): PingService
 			warn(string.format("[PingService] map has no %s prompt", promptId))
 			continue
 		end
-		if map.targets[targetId] == nil then
-			warn(string.format("[PingService] prompt %s marks unknown target %s", promptId, targetId))
+		local candidates: { string } = {}
+		for _, targetId in listed do
+			if map.targets[targetId] == nil then
+				warn(string.format("[PingService] prompt %s marks unknown target %s", promptId, targetId))
+			else
+				table.insert(candidates, targetId)
+			end
+		end
+		if #candidates == 0 then
 			continue
 		end
+		self._posts[promptId] = candidates
 		self:_track(prompt.Triggered:Connect(function(player: Player)
-			self:_onPingTriggered(player, promptId, targetId)
+			self:_onPingTriggered(player, promptId)
 		end))
 	end
 

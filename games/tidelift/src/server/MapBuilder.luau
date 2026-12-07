@@ -1,6 +1,6 @@
 --!strict
--- MapBuilder: builds Workspace.TideliftRuntime (the whole Milestone 1 graybox) from MapSpec.
--- Owns runtime geometry, prompt anchors, the crane rig parts, the pod model, the spawn and scene lighting.
+-- MapBuilder: builds Workspace.TideliftRuntime (the whole Milestone 2 graybox) from MapSpec.
+-- Owns runtime geometry, prompt anchors, gates, water, the crane rig parts, the pod models, spawn and lighting.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,19 +15,29 @@ type ColorKey = MapSpec.ColorKey
 
 export type CraneRigParts = { root: Model, bridge: BasePart, trolley: BasePart, cable: BasePart, hook: BasePart }
 
+export type GateParts = {
+	panel: BasePart, -- "<id>Panel": visible, never collides; the server snaps it at Closed / Open only
+	collider: BasePart, -- "<id>Collider": invisible, CanCollide true at build (gates start Closed), never moves
+	closedCFrame: CFrame, -- CFrame.new(spec.closedCenter)
+	openCFrame: CFrame, -- closedCFrame - Vector3.new(0, spec.travel, 0)
+}
+
 export type MapHandles = {
 	root: Folder, -- Workspace.TideliftRuntime
 	spawn: SpawnLocation,
 	prompts: { [string]: ProximityPrompt }, -- keyed by PromptSpec.id
 	promptAnchors: { [string]: BasePart }, -- keyed by PromptSpec.id
 	targets: { [string]: MapSpec.TargetSpec }, -- keyed by TargetSpec.id
-	pod: Model, -- "Pod1", PrimaryPart "Base", WorldPivot = bottom centre
+	pods: { [string]: Model }, -- one per MapSpec.PodIds, named by id, PrimaryPart "Base", pivot = bottom centre
+	gates: { [string]: GateParts }, -- keyed by GateSpec.id, under folder "Gates"
+	water: BasePart, -- Structure/Water (the server never moves it; clients pose it from Snapshot.tide)
 	craneRig: CraneRigParts,
 }
 
 -- Build detail only. Gameplay tuning lives in GameConfig; layout lives in MapSpec.
 local EPSILON = 1e-3
 local RAMP_OVERLAP = 0.5 -- extra ramp length so both ends tuck into the floors they join
+local RAMP_SIDE_INSET = 0.05 -- side faces sit inside a flush slab's faces (no coplanar z-fight)
 local POST_SPACING = 8 -- max studs between rail posts
 local POST_WIDTH = 0.5
 local BAR_THICKNESS = 0.4
@@ -138,7 +148,7 @@ function MapBuilder.placeRig(rig: CraneRigParts, hookPoint: Vector3)
 	rig.cable.CFrame = pose.cable
 end
 
-local function buildSlab(spec: MapSpec.SlabSpec, parent: Instance)
+local function buildSlab(spec: MapSpec.SlabSpec, parent: Instance): Part
 	local size = Vector3.new(spec.sizeX, spec.depth, spec.sizeZ)
 	local center = spec.topCenter - Vector3.new(0, spec.depth / 2, 0)
 	local part = newPart(spec.name, size, CFrame.new(center), spec.color, spec.material, spec.collide, parent)
@@ -147,6 +157,7 @@ local function buildSlab(spec: MapSpec.SlabSpec, parent: Instance)
 	if transparency > 0 then
 		part.CastShadow = false
 	end
+	return part
 end
 
 -- The top surface contains the from->to line: the part is centred on that line, then moved down by
@@ -160,7 +171,7 @@ local function buildRamp(spec: MapSpec.RampSpec, parent: Instance)
 	local cframe = lineFrame(spec.from, spec.to) * CFrame.new(0, -spec.thickness / 2, 0)
 	newPart(
 		spec.name,
-		Vector3.new(spec.width, spec.thickness, length + RAMP_OVERLAP),
+		Vector3.new(spec.width - 2 * RAMP_SIDE_INSET, spec.thickness, length + RAMP_OVERLAP),
 		cframe,
 		spec.color,
 		spec.material,
@@ -294,15 +305,15 @@ end
 -- `facing` turns pod space so the face looks along MapSpec.Pod.faceDirection while the pivot itself
 -- stays unrotated (RigPose pivots carry no rotation). The lug top is exactly MapSpec.Pod.size.Y above
 -- the pivot, which is where the hook latches.
-local function buildPod(parent: Instance, socket: Vector3): Model
+local function buildPod(parent: Instance, podId: string, socket: Vector3): Model
 	local spec = MapSpec.Pod
 	local width, height, depth = spec.size.X, spec.size.Y, spec.size.Z
 	local shellHeight = math.max(height - POD_BASE_HEIGHT - POD_LUG_HEIGHT, 0.5)
 
 	local model = Instance.new("Model")
-	model.Name = spec.id
+	model.Name = podId
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	model:SetAttribute("PodId", spec.id)
+	model:SetAttribute("PodId", podId)
 
 	local facing = CFrame.lookAt(Vector3.zero, flatUnit(spec.faceDirection, -Vector3.zAxis))
 
@@ -387,6 +398,34 @@ local function buildPod(parent: Instance, socket: Vector3): Model
 	model.Parent = parent
 	model:PivotTo(RigPose.restingPodPivot(socket))
 	return model
+end
+
+-- A sliding gate: a visible panel that never collides (clients animate it from Snapshot.gates) and an
+-- invisible collider that never moves. GateService flips the collider's CanCollide at Closed / Open only.
+local function buildGate(spec: MapSpec.GateSpec, parent: Instance): GateParts
+	local closedCFrame = CFrame.new(spec.closedCenter)
+	local panel =
+		newPart(spec.id .. "Panel", spec.panelSize, closedCFrame, spec.color, Enum.Material.Metal, false, parent)
+	local collider = newPart(
+		spec.id .. "Collider",
+		spec.colliderSize,
+		closedCFrame,
+		"BaseDark",
+		Enum.Material.SmoothPlastic,
+		true,
+		parent
+	)
+	collider.Transparency = 1
+	collider.CastShadow = false
+	collider.CanTouch = false
+	collider:SetAttribute("GateId", spec.id)
+	panel:SetAttribute("GateId", spec.id)
+	return {
+		panel = panel,
+		collider = collider,
+		closedCFrame = closedCFrame,
+		openCFrame = closedCFrame - Vector3.new(0, spec.travel, 0),
+	}
 end
 
 local function buildPrompt(spec: MapSpec.PromptSpec, parent: Instance): (BasePart, ProximityPrompt)
@@ -555,9 +594,46 @@ local function applyLighting()
 	end
 end
 
+-- Map data errors that would break a run are caught before anything is built.
+local function validateSpec(targets: { [string]: MapSpec.TargetSpec }, promptIds: { [string]: boolean })
+	if #MapSpec.Layouts == 0 then
+		error("[Tidelift] MapBuilder: MapSpec.Layouts is empty")
+	end
+	for _, layout in MapSpec.Layouts do
+		for _, podId in MapSpec.PodIds do
+			local targetId = layout.starts[podId]
+			if targetId == nil then
+				error(string.format("[Tidelift] MapBuilder: layout %s has no start for %s", layout.id, podId))
+			end
+			local target = targets[targetId]
+			if target == nil then
+				error(string.format("[Tidelift] MapBuilder: layout %s start target %q missing", layout.id, targetId))
+			end
+			if target.kind ~= "Pickup" then
+				error(string.format("[Tidelift] MapBuilder: layout %s start %q is not a Pickup", layout.id, targetId))
+			end
+		end
+	end
+	for _, gate in MapSpec.Gates do
+		if not promptIds[gate.promptId] then
+			error(string.format("[Tidelift] MapBuilder: gate %s prompt %q has no PromptSpec", gate.id, gate.promptId))
+		end
+	end
+end
+
 -- Destroys any old runtime folder, builds everything from MapSpec and returns the handles.
 -- Builds into an unparented folder and parents it once at the end (one replication burst, no yields).
 function MapBuilder.build(): MapHandles
+	local targets: { [string]: MapSpec.TargetSpec } = {}
+	for _, target in MapSpec.Targets do
+		targets[target.id] = target
+	end
+	local promptIds: { [string]: boolean } = {}
+	for _, spec in MapSpec.Prompts do
+		promptIds[spec.id] = true
+	end
+	validateSpec(targets, promptIds)
+
 	for _, child in Workspace:GetChildren() do
 		if child.Name == MapSpec.RuntimeFolderName then
 			child:Destroy()
@@ -570,6 +646,8 @@ function MapBuilder.build(): MapHandles
 	root:SetAttribute("LayoutVersion", MapSpec.LayoutVersion)
 
 	local structureFolder = newFolder("Structure", root)
+	local blocksFolder = newFolder("Blocks", root)
+	local gatesFolder = newFolder("Gates", root)
 	local railsFolder = newFolder("Rails", root)
 	local markersFolder = newFolder("Markers", root)
 	local craneFolder = newFolder("Crane", root)
@@ -577,11 +655,25 @@ function MapBuilder.build(): MapHandles
 	local promptsFolder = newFolder("Prompts", root)
 	local podsFolder = newFolder("Pods", root)
 
+	local water: BasePart? = nil
 	for _, slab in MapSpec.Slabs do
-		buildSlab(slab, structureFolder)
+		local part = buildSlab(slab, structureFolder)
+		if slab.name == "Water" then
+			water = part
+		end
+	end
+	if water == nil then
+		error("[Tidelift] MapBuilder: MapSpec.Slabs has no Water slab")
 	end
 	for _, ramp in MapSpec.Ramps do
 		buildRamp(ramp, structureFolder)
+	end
+	for _, block in MapSpec.Blocks do
+		buildBlock(block, blocksFolder)
+	end
+	local gates: { [string]: GateParts } = {}
+	for _, gate in MapSpec.Gates do
+		gates[gate.id] = buildGate(gate, gatesFolder)
 	end
 
 	local placedPosts: { [string]: boolean } = {}
@@ -617,16 +709,13 @@ function MapBuilder.build(): MapHandles
 		promptAnchors[spec.id] = anchor
 	end
 
-	local targets: { [string]: MapSpec.TargetSpec } = {}
-	for _, target in MapSpec.Targets do
-		targets[target.id] = target
+	-- Pods start on the first layout's sockets; RoundService moves them to each run's layout.
+	local firstLayout = MapSpec.Layouts[1]
+	local pods: { [string]: Model } = {}
+	for _, podId in MapSpec.PodIds do
+		local target = targets[firstLayout.starts[podId]]
+		pods[podId] = buildPod(podsFolder, podId, target.socket)
 	end
-
-	local startTarget = targets[MapSpec.Pod.startTarget]
-	if not startTarget then
-		error(string.format("[Tidelift] MapBuilder: pod start target %q missing", MapSpec.Pod.startTarget))
-	end
-	local pod = buildPod(podsFolder, startTarget.socket)
 
 	local spawnLocation = buildSpawn(root)
 
@@ -641,7 +730,9 @@ function MapBuilder.build(): MapHandles
 		prompts = prompts,
 		promptAnchors = promptAnchors,
 		targets = targets,
-		pod = pod,
+		pods = pods,
+		gates = gates,
+		water = water,
 		craneRig = craneRig,
 	}
 end
