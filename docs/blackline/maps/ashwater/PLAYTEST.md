@@ -2,7 +2,40 @@
 
 Place: BlackLine (placeId 97244264754755), edit mode plus Play (solo with bots: `/cwmap ashwater`, `/cwsolo`).
 Build: `node tools/studio/build-ashwater.mjs --graybox`, giving 1,097 shell parts and 54 lights. No kit or props
-yet; see "Not done".
+yet; see "Not done". The owner-feedback rebuild below changed the count to 1,105 parts and moved the arena to
+world X -6000. Route lengths are distances, so they're unchanged.
+
+## Owner feedback fixes (2026-12-08)
+
+The owner's screenshot showed a white multi-storey building floating tilted in the bay, and flat teal part water.
+
+* **Floating tilted building: `Workspace.ApartmentBuilding`.**
+  * What it is: a free model that nothing in the repo uses. It has 2,568 parts and 7,701 welds, and every part
+    was unanchored.
+  * Where it was: in edit mode it stood level, but embedded in Floodline's plaza. Its 52 x 66 x 52 block cut
+    through PlatformDeck (Y 105.6), TerraceTeal and PlazaTeal, with its base at Y 80.
+  * What happened in Play: physics pushed it out of that geometry. 2.6 s in, its base was tilted about 11° and
+    resting in mid-air. When Floodline unloaded, it dropped onto whatever arena sat at the origin, which was
+    Ashwater's bay in the screenshot, or fell out of the world.
+  * Fix, as the owner chose: all 2,568 parts anchored, PrimaryPart set to the base slab, pivot at the slab's
+    bottom centre, level. Parked in `ServerStorage.Unused.ApartmentBuilding`, with a `ParkedReason` attribute,
+    so it shows on no map. Place it later with `PivotTo`.
+* **Unanchored parts in the arena: 0** out of 1,105 BaseParts. Every builder part is created anchored.
+* **Arena moved off the origin.** The builder moves the finished model by (-6000, 0, 0), so nothing that sits
+  at the world origin can show up in Ashwater again. All 12 SpawnLocations stand on their pads, at
+  X -6186..-5814.
+* **Water.**
+  * The part water is replaced with Terrain: sand floor at Y -20..-16, water at Y -16..0.
+  * A downward ray over the bay hits Water at Y 0.0.
+  * Screens: `screens/water_terrain_edit.jpg` (relay island and causeways) and
+    `screens/overview_terrain_water_edit.jpg` (spectator view, no building). Both were taken in edit mode with
+    `ArenaLighting` applied.
+  * Pitfall: with a part floor under the water, Studio kept the Water voxels but rendered only the floor. That
+    is why the floor is Terrain now.
+* **Less flat.** New materials and a seeded colour jitter per part, plus a lighter, lifted Atmosphere (see the
+  README, "Water, materials and lighting").
+* **Not re-tested in Play after this change:** swimming across the bay and climbing out on a slipway; bot routes
+  through 16-stud-deep water. Emberisle-map was running its own Play tests.
 
 Screens: `screens/shed_exterior_play.jpg`, `screens/shed_interior_play.jpg`, `screens/overview_play.jpg`,
 `screens/shed_graybox_edit.jpg`.
@@ -99,7 +132,7 @@ buildings and the shore heads block the line. The pads are point reflections of 
 ## Bots
 
 * 7 bots for 60 s: paths of 80–665 studs each. Bots used the causeways, the relay hall and the relay roof
-  stair. A few waded through the shallow bay (it's 4 studs deep and walkable by design).
+  stair. A few waded through the shallow bay (it was 4 studs deep then; it's 16-deep Terrain water now, so they swim).
 * Two bots stood still for 36–39 s next to the relay's cover barriers, at both diagonal causeway landings. Both
   positions sit right behind a barrier, which matches BotSystem's Ambush/Cover behaviour. Neither is boxed in, so
   this doesn't look like a geometry trap, but watch for it in the 4v4.
@@ -107,7 +140,8 @@ buildings and the shore heads block the line. The pads are point reflections of 
 ## Fixed in passing
 
 * **Random props under water.** PropSystem stood crates on the bay floor, under the water at Y -4. The bay floor
-  now lives in a `Bounds` folder, which PropSystem excludes. After the change, 13 of 13 props landed on land.
+  then lived in a `Bounds` folder, which PropSystem excludes; the floor is Terrain now, and `Bounds` keeps an
+  invisible marker part for the map's extent. After the change, 13 of 13 props landed on land.
 * **Interior lighting.** The interiors were black, so I added 54 ceiling lamps: neon panels with a PointLight
   each (range 22, brightness 0.7, no shadows), with no collision and no query.
 
@@ -115,7 +149,7 @@ buildings and the shore heads block the line. The pads are point reflections of 
 
 | Item | Count |
 |---|---|
-| Arena parts | 1,097 |
+| Arena parts | 1,105 |
 | PointLights | 54 |
 | Kit modules, one of each | 5,264 tris |
 | Props as placed (36 instances, once imported) | about 65,400 tris |
@@ -129,10 +163,8 @@ yet.
 * **Kit and prop import.** The Studio importer needs screen control, and the access request timed out twice. The
   map currently plays as a graybox. Steps: `README.md` > "Import the kit and props". It's two files, then
   `node tools/studio/build-ashwater.mjs --templates` and a rebuild.
-* **Workspace.ApartmentBuilding.** Another team's model in Workspace, 69 x 78 x 56 studs at (129, 35, -38). It
-  stands in Ashwater's bay north-east of the island (see `screens/overview_play.jpg`) and would cover any arena
-  at that spot. It isn't mine, so I left it in place; its owner should move it or parent it under an arena.
 * **Two-client test and full 4v4.**
 * **Real phone.**
-* **Not saved.** The place was not saved. Ashwater is in the open Studio's `ServerStorage.CrosswireArenas`;
+* **Play re-test after the water change** (swim, slipway exits, bots in deep water).
+* **Not saved.** The place was not saved; that also covers the parked ApartmentBuilding. Ashwater is in the open Studio's `ServerStorage.CrosswireArenas`;
   rerun `node tools/studio/build-ashwater.mjs` in any session to rebuild it.

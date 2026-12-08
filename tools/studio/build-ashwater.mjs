@@ -3,6 +3,9 @@
 //   node tools/studio/build-ashwater.mjs                     # (re)build ServerStorage.CrosswireArenas.Ashwater
 //   node tools/studio/build-ashwater.mjs --graybox           # ignore the kit / props (shell only)
 //   node tools/studio/build-ashwater.mjs --workspace         # build into Workspace instead (inspection)
+//   node tools/studio/build-ashwater.mjs --no-water          # skip writing the bay's Terrain water
+//   node tools/studio/build-ashwater.mjs --water             # only (re)write the Terrain water
+//   node tools/studio/build-ashwater.mjs --clear-water       # remove the Terrain water
 //   node tools/studio/build-ashwater.mjs --templates         # split imported AW_Kit_All / AW_Props_All into templates
 //   node tools/studio/build-ashwater.mjs --normalize AshwaterKit    # re-pivot a template folder on its bounding boxes
 //   node tools/studio/build-ashwater.mjs --studio <name|id>  # pick a Studio window when several are open
@@ -32,9 +35,13 @@ const source = fs.readFileSync(path.join(here, 'ashwater', 'AshwaterBuilder.luau
 const normalize = option('--normalize');
 const call = flag('--templates')
   ? 'return Builder.templates()'
+  : flag('--water')
+  ? 'return Builder.water()'
+  : flag('--clear-water')
+  ? 'return Builder.clearWater()'
   : normalize
   ? `return Builder.normalize(game:GetService("ServerStorage"):WaitForChild(${JSON.stringify(normalize)}))`
-  : `return Builder.build({ graybox = ${flag('--graybox')}, workspace = ${flag('--workspace')} })`;
+  : `return Builder.build({ graybox = ${flag('--graybox')}, workspace = ${flag('--workspace')}, noWater = ${flag('--no-water')} })`;
 // loadstring keeps the module's own `return` intact; fall back to an inline function if unavailable.
 const code = `
 local src = ${longString(source)}

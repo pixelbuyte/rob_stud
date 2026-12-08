@@ -18,7 +18,11 @@ Reference images: `ref/` (layout plan, user reference, coast sheet, shipyard cut
 | FISHERY | x 40..300, z 160..262 | 6 | Two enterable warehouses (one with roof access), stall square |
 | NORTH ROAD | x -440..440, z -262..-206 | 30 (shelf) | Cliff road with two tunnels (x -120 and 150), ramps down at both ends |
 
-Coordinates are Roblox studs, +Z is south, the map is centred on the relay island.
+Coordinates are layout studs, +Z is south, centred on the relay island. **The built arena is offset by
+(-6000, 0, 0)**: world X = layout X - 6000, so the relay island is at world (-6000, 6, 0) and the bay spans world
+X -6470..-5530. That keeps Ashwater and its Terrain water clear of the arenas at the world origin (Floodline,
+the gem 1.0 maps, and stray Workspace models) and of EmberIsle at +6000. All route lengths in `PLAYTEST.md`
+are distances, so the offset doesn't change them.
 
 **Size: about 960 x 600 overall, about 880 x 520 playable** (cliff ring at x +-440..480, z +-300). The layout
 plan's scale implies up to about 1500 x 850. I picked the smaller size because:
@@ -28,6 +32,48 @@ plan's scale implies up to about 1500 x 850. I picked the smaller size because:
 * At this size all five zones from the plan still fit, with real flank routes: the North Road shelf and
   tunnels, the Shipyard and Resort sides, and the Fishery's south loop.
 * It keeps the shell at about 1,100 parts, which matters on phones.
+
+## Water, materials and lighting
+
+* **Water is Roblox Terrain**, not a part. `Builder.water()` writes Terrain over the bay at the offset:
+  * a sand floor at Y -20..-16 (`FLOOR` = -16);
+  * water from Y -16 to the surface at Y 0.
+
+  It's written in 64-stud tiles, and the region is cleared first, so re-running is safe. `build()` calls it
+  unless `--no-water` is given.
+* **Why the water is 16 deep with a Terrain floor.** Both are needed for the water to show:
+  * Studio doesn't render Terrain water over a big part floor. With the old sand parts under it, the voxels
+    read as Water but the bay just showed the floor.
+  * Shallow water looks nearly clear, because Roblox tints water by depth.
+
+  Quay walls, islets, causeway piers, piles and cliffs all go down to `FLOOR`. `Bounds` keeps one
+  invisible marker part 64 studs below the floor, only so PropSystem can read the map's X/Z extent.
+* The Terrain water is permanent in the place. It isn't per-arena: because Ashwater has its own slot at
+  X -6000, the water never shows on another map, and ArenaSystem needs no unload hook. Remove it with
+  `--clear-water`.
+* Players crossing the bay now swim instead of wading. The slipways still come up out of the water to the quays.
+* **Water look.** These are the global `workspace.Terrain` properties:
+
+  | Property | Value |
+  |---|---|
+  | WaterColor | (16, 88, 112) |
+  | WaterTransparency | 0.4 |
+  | WaterReflectance | 0.62 |
+  | WaterWaveSize | 0.12 |
+  | WaterWaveSpeed | 8 |
+
+  They're identical to `tools/emberisle/write_terrain.mjs` (EmberIsle is the only other arena with
+  Terrain water), so whichever map is written last leaves the place looking the same.
+* **Materials.**
+  * Quays are cobblestone walls with a paved 0.4-stud top cap.
+  * The headlands are rock with grass tops.
+  * The North Road shelf and the shipyard spit have scrub ground tops.
+  * The resort terrace has a sandstone seawall and a limestone tile top.
+  * Most styles carry a small, seeded per-part brightness and warmth jitter, so long quay walls, cliffs,
+    cladding and paving read as weathered patches instead of one flat tone.
+* **Lighting.** `ArenaLighting` sets a late-afternoon sun (ClockTime 17.3) and a light Atmosphere (Density 0.3,
+  Offset 0.3, Haze 1.8). The Offset lifts the haze band off the horizon, so the cliff ring and the volcano
+  fade into the sky instead of ending at a hard edge.
 
 ## Deviations from the plan
 
@@ -84,6 +130,7 @@ skins with `CFrame.lookAt(base, base + outwardNormal)`.
 node tools/studio/sync.mjs
 node tools/studio/build-ashwater.mjs            # uses ServerStorage.AshwaterKit / AshwaterProps when present
 node tools/studio/build-ashwater.mjs --graybox  # shell only
+node tools/studio/build-ashwater.mjs --water    # only (re)write the bay's Terrain water
 ```
 
 Save the place in Studio afterwards (Ctrl+S). Don't publish.
@@ -112,7 +159,7 @@ The builder works without them (graybox). To skin the map:
 
 | Item | Count |
 |---|---|
-| Shell parts (graybox) | 1,097 |
+| Shell parts (graybox) | 1,105 |
 | PointLights (ceiling lamps, no shadows) | 54 |
 | Kit, one of each module | 5,264 tris |
 | Props, one of each | 23,911 tris |

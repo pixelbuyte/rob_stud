@@ -18,36 +18,60 @@
 -- bottom centre of its bounding box with identity rotation, its front (Blender -Y, the exterior face) facing
 -- world -Z, i.e. the pivot's LookVector. Place with CFrame.lookAt(base, base + outwardNormal).
 --
--- Coordinates: +X east, +Z south, water surface Y = 0, bay floor Y = -4, quays and yards Y = 6,
+-- Coordinates: +X east, +Z south, water surface Y = 0, bay floor Y = -16 (FLOOR), quays and yards Y = 6,
 -- resort terrace Y = 14, North Road Y = 30. Map footprint about 960 x 600 studs (playable ~880 x 520).
+-- These are layout coordinates. The finished model is moved by ORIGIN (-6000, 0, 0), so the arena and its
+-- Terrain water sit at world X -6480..-5520 and never overlap the arenas at the world origin (EmberIsle
+-- uses +6000). The bay water is permanent Terrain (Builder.water), written by build() at the same offset.
 
 local ServerStorage = game:GetService("ServerStorage")
 
 local Builder = {}
 
+local ORIGIN = Vector3.new(-6000, 0, 0)
+-- Bay rectangle in layout coordinates (x0, x1, z0, z1): bay floor, Terrain water, the cliff ring sits on its rim.
+local BAY = { -470, 470, -290, 290 }
+-- Bay floor top. 16 studs of Terrain water over it: shallow water over a part floor renders almost clear
+-- (Roblox tints water by depth), so the bay needs real depth to read as sea. Everything that stands in the
+-- bay (quay walls, islets, causeway piers, piles, cliffs) goes down to FLOOR.
+local FLOOR = -16
+-- Global Terrain water look. Same values as tools/emberisle/write_terrain.mjs (the only other arena with
+-- Terrain water), so whichever map is written last leaves the place looking the same.
+local WATER_LOOK = {
+	WaterColor = Color3.fromRGB(16, 88, 112),
+	WaterTransparency = 0.4,
+	WaterReflectance = 0.62,
+	WaterWaveSize = 0.12,
+	WaterWaveSpeed = 8,
+}
+
 local PANEL = 8
 local COURSE = 12
 local T = 1 -- wall thickness
 
+-- { colour, material, jitter }: jitter (0..1) is a per-part brightness / warmth variation, so long runs of
+-- the same style (quay walls, cliffs, paving, shed cladding) read as weathered patches instead of one flat tone.
 local S = {
-	Concrete = { Color3.fromRGB(132, 132, 128), Enum.Material.Concrete },
-	Quay = { Color3.fromRGB(150, 146, 138), Enum.Material.Concrete },
-	Asphalt = { Color3.fromRGB(58, 58, 62), Enum.Material.Asphalt },
-	Steel = { Color3.fromRGB(112, 120, 126), Enum.Material.CorrodedMetal },
-	Rust = { Color3.fromRGB(146, 80, 44), Enum.Material.CorrodedMetal },
-	Grate = { Color3.fromRGB(88, 94, 100), Enum.Material.DiamondPlate },
+	Concrete = { Color3.fromRGB(138, 134, 126), Enum.Material.Concrete, 0.06 },
+	Quay = { Color3.fromRGB(118, 112, 102), Enum.Material.Cobblestone, 0.07 }, -- quay walls (sides)
+	Paving = { Color3.fromRGB(150, 144, 132), Enum.Material.Pavement, 0.05 }, -- quay and yard tops
+	Asphalt = { Color3.fromRGB(52, 52, 56), Enum.Material.Asphalt, 0.04 },
+	Steel = { Color3.fromRGB(104, 116, 122), Enum.Material.CorrodedMetal, 0.08 },
+	Rust = { Color3.fromRGB(150, 78, 40), Enum.Material.CorrodedMetal, 0.1 },
+	Grate = { Color3.fromRGB(82, 88, 94), Enum.Material.DiamondPlate, 0.04 },
 	Dark = { Color3.fromRGB(34, 36, 40), Enum.Material.Metal },
-	Stucco = { Color3.fromRGB(228, 216, 192), Enum.Material.Plaster },
-	Terracotta = { Color3.fromRGB(178, 92, 60), Enum.Material.Brick },
-	Tile = { Color3.fromRGB(214, 196, 168), Enum.Material.Limestone },
-	Wood = { Color3.fromRGB(118, 82, 54), Enum.Material.WoodPlanks },
-	Teal = { Color3.fromRGB(38, 108, 116), Enum.Material.SmoothPlastic },
+	Stucco = { Color3.fromRGB(232, 218, 190), Enum.Material.Plaster, 0.05 },
+	Terracotta = { Color3.fromRGB(176, 88, 56), Enum.Material.Brick, 0.06 },
+	Tile = { Color3.fromRGB(212, 192, 160), Enum.Material.Limestone, 0.04 },
+	Seawall = { Color3.fromRGB(186, 170, 142), Enum.Material.Sandstone, 0.06 }, -- resort terrace sides
+	Wood = { Color3.fromRGB(116, 80, 52), Enum.Material.WoodPlanks, 0.08 },
+	Teal = { Color3.fromRGB(32, 112, 120), Enum.Material.Metal },
 	Hazard = { Color3.fromRGB(240, 170, 30), Enum.Material.SmoothPlastic },
-	Basalt = { Color3.fromRGB(54, 52, 54), Enum.Material.Basalt },
-	Rock = { Color3.fromRGB(76, 70, 66), Enum.Material.Rock },
-	Moss = { Color3.fromRGB(84, 102, 60), Enum.Material.Grass },
-	Sand = { Color3.fromRGB(96, 88, 76), Enum.Material.Sand },
-	Water = { Color3.fromRGB(34, 104, 116), Enum.Material.SmoothPlastic },
+	Basalt = { Color3.fromRGB(50, 48, 52), Enum.Material.Basalt, 0.08 },
+	Rock = { Color3.fromRGB(86, 76, 68), Enum.Material.Rock, 0.1 },
+	Moss = { Color3.fromRGB(78, 100, 54), Enum.Material.LeafyGrass, 0.1 },
+	Scrub = { Color3.fromRGB(104, 96, 72), Enum.Material.Ground, 0.08 }, -- shelf and headland tops
+	Sand = { Color3.fromRGB(122, 108, 84), Enum.Material.Sand, 0.05 },
 	Lava = { Color3.fromRGB(255, 104, 24), Enum.Material.Neon },
 	BlueTeam = { Color3.fromRGB(52, 138, 255), Enum.Material.SmoothPlastic },
 	RedTeam = { Color3.fromRGB(236, 62, 58), Enum.Material.SmoothPlastic },
@@ -78,6 +102,18 @@ local function boxPart(parent: Instance, name: string, cf: CFrame, size: Vector3
 	p.Size = size
 	p.CFrame = cf
 	p.Color = style[1]
+	if style[3] then
+		-- Seeded per build, so a rebuild gives the same patchwork.
+		local j = style[3]
+		local k = 1 + ctx.rng:NextNumber(-j, j)
+		local w = ctx.rng:NextNumber(-j, j) * 0.5
+		local c = style[1]
+		p.Color = Color3.new(
+			math.clamp(c.R * k * (1 + w), 0, 1),
+			math.clamp(c.G * k, 0, 1),
+			math.clamp(c.B * k * (1 - w), 0, 1)
+		)
+	end
 	p.Material = style[2]
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
@@ -531,7 +567,7 @@ local function deck(parent, name, p0: Vector3, p1: Vector3, width, y, thick, sty
 	local k = 12
 	while k < len - 4 do
 		local p = flat0 + dir * k
-		aabb(parent, name .. "_Pier", p.X - 2, p.X + 2, -4, y - thick, p.Z - 2, p.Z + 2, S.Concrete)
+		aabb(parent, name .. "_Pier", p.X - 2, p.X + 2, FLOOR, y - thick, p.Z - 2, p.Z + 2, S.Concrete)
 		k += 24
 	end
 end
@@ -580,37 +616,42 @@ local function buildTerrain(root: Instance)
 	-- The shipyard dry dock is carved out of the bay floor and the shipyard land (DOCK_CUT).
 	-- It lives in a "Bounds" folder: PropSystem never stands random props on a Bounds part (they landed under
 	-- the water) and clamps its search to the Bounds box (the whole map).
+	-- The bay floor and the water are Terrain (Builder.water: sand FLOOR - 4..FLOOR, water FLOOR..0 over BAY).
+	-- The floor must not be a part: Studio does not render Terrain water above a big part floor (the voxels
+	-- are there, the bay just shows the floor). Bounds keeps one invisible marker part, far under the floor,
+	-- only for its X/Z extent.
 	local bounds = folder(f, "Bounds")
-	for _, r in subtract({ -470, 470, -290, 290 }, { DOCK_CUT }) do
-		aabb(bounds, "BayFloor", r[1], r[2], -8, -4, r[3], r[4], S.Sand)
-	end
-	aabb(f, "Water", -470, 470, -0.6, 0, -290, 290, S.Water, {
-		transparency = 0.35,
+	aabb(bounds, "BoundsMarker", BAY[1], BAY[2], FLOOR - 64, FLOOR - 63, BAY[3], BAY[4], S.Sand, {
+		transparency = 1,
 		collide = false,
 		query = false,
 		shadow = false,
-		reflect = 0.08,
 	})
 	local Y = 6
-	-- Land masses (quay walls go down to the bay floor).
+	-- Land masses (quay walls go down to the bay floor). Each is a body in its side style with a 0.4-stud cap
+	-- in its top style (paving on quays, scrub and grass on the headlands), so a quay reads as a cobbled wall
+	-- with a paved top instead of one grey block. Heights are unchanged: the cap ends at the old top.
 	local land = {
-		{ "Shipyard", -440, -160, -170, 56, Y, S.Quay },
-		{ "ShipyardSpit", -440, -336, 56, 140, Y, S.Rock },
-		{ "BlueShore", -200, -150, 56, 150, Y, S.Quay },
-		{ "BlueHead", -260, -200, 110, 210, Y, S.Rock },
+		{ "Shipyard", -440, -160, -170, 56, Y, S.Quay, S.Paving },
+		{ "ShipyardSpit", -440, -336, 56, 140, Y, S.Rock, S.Scrub },
+		{ "BlueShore", -200, -150, 56, 150, Y, S.Quay, S.Paving },
+		{ "BlueHead", -260, -200, 110, 210, Y, S.Rock, S.Moss },
 		-- Red is the point reflection of blue through the island centre.
-		{ "RedShore", 150, 200, -150, -56, Y, S.Quay },
-		{ "RedHead", 200, 260, -210, -110, Y, S.Rock },
-		{ "Relay", -56, 56, -48, 48, Y, S.Quay },
-		{ "Fishery", 40, 300, 160, 262, Y, S.Quay },
+		{ "RedShore", 150, 200, -150, -56, Y, S.Quay, S.Paving },
+		{ "RedHead", 200, 260, -210, -110, Y, S.Rock, S.Moss },
+		{ "Relay", -56, 56, -48, 48, Y, S.Quay, S.Paving },
+		{ "Fishery", 40, 300, 160, 262, Y, S.Quay, S.Paving },
 		{ "Boardwalk", 200, 244, -110, 160, Y, S.Wood },
-		{ "Resort", 244, 440, -150, 190, 14, S.Tile },
-		{ "NorthShelf", -440, 440, -262, -206, 30, S.Rock },
+		{ "Resort", 244, 440, -150, 190, 14, S.Seawall, S.Tile },
+		{ "NorthShelf", -440, 440, -262, -206, 30, S.Rock, S.Scrub },
 	}
 	for _, l in land do
-		local name, x0, x1, z0, z1, top, style = l[1], l[2], l[3], l[4], l[5], l[6], l[7]
+		local name, x0, x1, z0, z1, top, style, cap = l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8]
 		for _, r in subtract({ x0, x1, z0, z1 }, { DOCK_CUT }) do
-			aabb(f, name, r[1], r[2], -4, top, r[3], r[4], style)
+			aabb(f, name, r[1], r[2], FLOOR, if cap then top - 0.4 else top, r[3], r[4], style)
+			if cap then
+				aabb(f, name .. "Top", r[1], r[2], top - 0.4, top, r[3], r[4], cap)
+			end
 		end
 	end
 	-- North Road asphalt on the shelf, with crash barriers on the bay edge.
@@ -620,16 +661,16 @@ local function buildTerrain(root: Instance)
 	end
 	-- West ramp: shipyard (Y 6) up to the road (Y 30) along -Z at x -420..-396.
 	ramp(f, "RoadRampWest", Vector3.new(-408, Y, -170), -Vector3.zAxis, 24, 36, 24, S.Asphalt)
-	aabb(f, "RampFill", -420, -396, -4, Y, -206, -170, S.Rock)
+	aabb(f, "RampFill", -420, -396, FLOOR, Y, -206, -170, S.Rock)
 	-- East ramp: resort terrace (Y 14) up to the road along -Z.
 	ramp(f, "RoadRampEast", Vector3.new(404, 14, -150), -Vector3.zAxis, 16, 56, 24, S.Asphalt)
-	aabb(f, "RampFill", 392, 416, -4, 14, -206, -150, S.Rock)
+	aabb(f, "RampFill", 392, 416, FLOOR, 14, -206, -150, S.Rock)
 	-- Red footpath: red shore (Y 6) up to the road.
 	ramp(f, "RedRoadRamp", Vector3.new(230, Y, -150), -Vector3.zAxis, 24, 56, 12, S.Concrete)
 	-- Yard ramp: shipyard yard (Y 6) up to the road at x -230, the blue-side counterpart of the red footpath
 	-- (without it blue's nearest way up is the far-west ramp: 889 studs from the blue pad to mid-road).
 	ramp(f, "YardRoadRamp", Vector3.new(-230, Y, -170), -Vector3.zAxis, 24, 36, 12, S.Concrete)
-	aabb(f, "RampFill", -236, -224, -4, Y, -206, -170, S.Rock)
+	aabb(f, "RampFill", -236, -224, FLOOR, Y, -206, -170, S.Rock)
 	-- Resort seawall stairs: boardwalk (Y 6) to terrace (Y 14), three flights facing the bay.
 	for _, z in { -60, 20, 120 } do
 		ramp(f, "TerraceSteps", Vector3.new(232, Y, z), Vector3.xAxis, 8, 12, 12, S.Tile)
@@ -669,9 +710,9 @@ local function buildTerrain(root: Instance)
 		end
 	end
 	cliffRun(-480, 480, -300, -262, 30, 40, 70) -- behind the North Road
-	cliffRun(-480, -440, -262, 300, -4, 70, 100) -- west
-	cliffRun(440, 480, -262, 300, -4, 70, 100) -- east
-	cliffRun(-440, 440, 262, 300, -4, 44, 70) -- south
+	cliffRun(-480, -440, -262, 300, FLOOR, 70, 100) -- west
+	cliffRun(440, 480, -262, 300, FLOOR, 70, 100) -- east
+	cliffRun(-440, 440, 262, 300, FLOOR, 44, 70) -- south
 	-- Tunnels: two rock spurs over the North Road, each a 40-long tunnel 20 wide x 15 tall.
 	for _, tx in { -120, 150 } do
 		aabb(f, "TunnelRock", tx - 20, tx + 20, 45, 70, -262, -206, S.Basalt)
@@ -685,7 +726,7 @@ local function buildTerrain(root: Instance)
 	end
 	-- Rocky islets in the bay (cover for waders), tetrapods and buoys are props.
 	for _, r in { { -110, -90, 10 }, { 90, 90, 9 }, { 100, -40, 12 }, { -100, 110, 8 } } do
-		aabb(f, "Islet", r[1] - r[3], r[1] + r[3], -4, 5, r[2] - r[3] * 0.7, r[2] + r[3] * 0.7, S.Basalt)
+		aabb(f, "Islet", r[1] - r[3], r[1] + r[3], FLOOR, 5, r[2] - r[3] * 0.7, r[2] + r[3] * 0.7, S.Basalt)
 		aabb(f, "IsletMoss", r[1] - r[3] + 2, r[1] + r[3] - 2, 5, 6, r[2] - r[3] * 0.7 + 1, r[2] + r[3] * 0.7 - 1, S.Moss)
 	end
 	-- Volcano backdrop (decoration only, far beyond the north cliffs).
@@ -952,7 +993,7 @@ local function buildSpawn(parent: Instance, spawnsFolder: Folder, team: string)
 	end
 	for x = px0 + 4, px1 - 4, 16 do
 		for _, z in { pz0 + 4, pz1 - 4 } do
-			aabb(f, "Pile", x - 0.8, x + 0.8, -4, Y - 1, z - 0.8, z + 0.8, S.Wood)
+			aabb(f, "Pile", x - 0.8, x + 0.8, FLOOR, Y - 1, z - 0.8, z + 0.8, S.Wood)
 			skin(f, "AW_Bollard", CFrame.new(x, Y, z))
 		end
 	end
@@ -1037,13 +1078,15 @@ local function buildLighting(model: Model)
 	cfg:SetAttribute("FogStart", 0)
 	cfg:SetAttribute("FogEnd", 100000)
 	cfg:SetAttribute("FogColor", Color3.fromRGB(190, 170, 160))
+	-- Light haze: Offset lifts the fog band off the horizon so the cliff ring and the volcano fade into the
+	-- sky instead of ending at a hard edge; Density stays low so the far side of the bay is still readable.
 	local atm = Instance.new("Atmosphere")
-	atm.Density = 0.32
-	atm.Offset = 0.08
-	atm.Color = Color3.fromRGB(205, 176, 156)
-	atm.Decay = Color3.fromRGB(112, 86, 80)
-	atm.Glare = 0.35
-	atm.Haze = 1.6
+	atm.Density = 0.3
+	atm.Offset = 0.3
+	atm.Color = Color3.fromRGB(214, 190, 170)
+	atm.Decay = Color3.fromRGB(120, 98, 92)
+	atm.Glare = 0.25
+	atm.Haze = 1.8
 	atm.Parent = cfg
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Brightness = 0.02
@@ -1182,6 +1225,42 @@ function Builder.templates(kitName: string?, propsName: string?): string
 	return table.concat(out, "\n")
 end
 
+-- Terrain for the bay: a sand floor (FLOOR - 4..FLOOR) and water FLOOR..0 (surface at Y 0, voxel-aligned)
+-- over BAY at ORIGIN. Land masses, islets and causeway piers are opaque parts, so water voxels inside them
+-- never show. Written in 64-stud tiles, yielding per row. The region is cleared first
+-- (FLOOR - 4 .. 8), so re-running is safe. Permanent in the place: the arena sits at its own offset, so the water
+-- never shows on another map and ArenaSystem needs no unload hook. Builder.clearWater() removes it.
+local function fillBay(material: Enum.Material, y0: number, y1: number)
+	local T = workspace.Terrain
+	local step = 64
+	for x = BAY[1], BAY[2] - 1, step do
+		for z = BAY[3], BAY[4] - 1, step do
+			local sx = math.min(step, BAY[2] - x)
+			local sz = math.min(step, BAY[4] - z)
+			local c = ORIGIN + Vector3.new(x + sx / 2, (y0 + y1) / 2, z + sz / 2)
+			T:FillBlock(CFrame.new(c), Vector3.new(sx, y1 - y0, sz), material)
+		end
+		-- Yield per row: without it Studio keeps the voxels but never re-meshes most of the bay, so the water
+		-- exists (ReadVoxels says Water) yet doesn't render.
+		task.wait()
+	end
+end
+
+function Builder.water(): string
+	fillBay(Enum.Material.Air, FLOOR - 4, 8)
+	fillBay(Enum.Material.Sand, FLOOR - 4, FLOOR)
+	fillBay(Enum.Material.Water, FLOOR, 0)
+	for k, v in WATER_LOOK do
+		(workspace.Terrain :: any)[k] = v
+	end
+	return string.format("Ashwater Terrain water written: X %d..%d, Z %d..%d, Y %d..0", ORIGIN.X + BAY[1], ORIGIN.X + BAY[2], BAY[3], BAY[4], FLOOR)
+end
+
+function Builder.clearWater(): string
+	fillBay(Enum.Material.Air, FLOOR - 4, 8)
+	return "Ashwater Terrain water cleared"
+end
+
 function Builder.build(opts: any?): string
 	local o = opts or {}
 	local arenas = ServerStorage:FindFirstChild("CrosswireArenas")
@@ -1200,6 +1279,7 @@ function Builder.build(opts: any?): string
 		skins = 0,
 		props = 0,
 		missing = {},
+		rng = Random.new(1207),
 		kit = ServerStorage:FindFirstChild("AshwaterKit"),
 		propsFolder = ServerStorage:FindFirstChild("AshwaterProps"),
 	}
@@ -1234,20 +1314,25 @@ function Builder.build(opts: any?): string
 	view.Size = Vector3.new(1, 1, 1)
 	view.CFrame = CFrame.lookAt(Vector3.new(-40, 210, 330), Vector3.new(0, 0, -20))
 	view.Parent = model
+	-- Everything above is in layout coordinates; move the whole arena to its world slot.
+	model:PivotTo(model:GetPivot() + ORIGIN)
 	model.Parent = if o.workspace then workspace else arenas
+	local waterNote = if o.noWater then "Terrain water skipped" else Builder.water()
 	local missing = {}
 	for k in ctx.missing do
 		table.insert(missing, k)
 	end
 	table.sort(missing)
 	local summary = string.format(
-		"Ashwater built in %s: %d shell parts, %d lights, %d skin modules, %d props; missing templates: %s",
+		"Ashwater built in %s at X offset %d: %d shell parts, %d lights, %d skin modules, %d props; missing templates: %s; %s",
 		model.Parent:GetFullName(),
+		ORIGIN.X,
 		ctx.parts,
 		ctx.lights,
 		ctx.skins,
 		ctx.props,
-		if #missing > 0 then table.concat(missing, ", ") else "none"
+		if #missing > 0 then table.concat(missing, ", ") else "none",
+		waterNote
 	)
 	model:SetAttribute("BuildSummary", summary)
 	return summary
