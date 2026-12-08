@@ -1,0 +1,405 @@
+{
+  "unit": "stud",
+  "blender_up": "+Z",
+  "front": "-Y (exterior face)",
+  "origin": "bottom-center",
+  "skin_only": "place with CanCollide=false, CanQuery=false over the Studio-part shell",
+  "total_triangles": 5264,
+  "modules": {
+    "AW_WallCorr": {
+      "file": "AW_WallCorr.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Steel",
+        "Rust",
+        "Concrete"
+      ],
+      "triangles": 240,
+      "tiles_x": true
+    },
+    "AW_WallCorrDoor": {
+      "file": "AW_WallCorrDoor.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Steel",
+        "Rust",
+        "Concrete",
+        "Dark"
+      ],
+      "triangles": 372,
+      "tiles_x": true,
+      "opening_xz": [
+        -3.0,
+        3.0,
+        0.0,
+        8.0
+      ]
+    },
+    "AW_WallCorrWindow": {
+      "file": "AW_WallCorrWindow.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Steel",
+        "Rust",
+        "Concrete",
+        "Dark"
+      ],
+      "triangles": 496,
+      "tiles_x": true,
+      "opening_xz": [
+        -2.0,
+        2.0,
+        4.0,
+        7.0
+      ]
+    },
+    "AW_WallConc": {
+      "file": "AW_WallConc.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Concrete",
+        "Dark",
+        "Teal"
+      ],
+      "triangles": 120,
+      "tiles_x": true
+    },
+    "AW_WallConcDoor": {
+      "file": "AW_WallConcDoor.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Concrete",
+        "Dark",
+        "Teal",
+        "Hazard"
+      ],
+      "triangles": 312,
+      "tiles_x": true,
+      "opening_xz": [
+        -3.0,
+        3.0,
+        0.0,
+        8.0
+      ]
+    },
+    "AW_WallConcWindow": {
+      "file": "AW_WallConcWindow.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Concrete",
+        "Dark",
+        "Teal"
+      ],
+      "triangles": 328,
+      "tiles_x": true,
+      "opening_xz": [
+        -2.0,
+        2.0,
+        4.0,
+        7.0
+      ]
+    },
+    "AW_WallStucco": {
+      "file": "AW_WallStucco.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Stucco",
+        "Terracotta",
+        "Wood"
+      ],
+      "triangles": 76,
+      "tiles_x": true
+    },
+    "AW_WallStuccoDoor": {
+      "file": "AW_WallStuccoDoor.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Stucco",
+        "Terracotta",
+        "Wood"
+      ],
+      "triangles": 220,
+      "tiles_x": true,
+      "opening_xz": [
+        -3.0,
+        3.0,
+        0.0,
+        8.0
+      ]
+    },
+    "AW_WallStuccoWindow": {
+      "file": "AW_WallStuccoWindow.glb",
+      "size": [
+        8,
+        12,
+        1
+      ],
+      "roles": [
+        "Stucco",
+        "Terracotta",
+        "Wood"
+      ],
+      "triangles": 260,
+      "tiles_x": true,
+      "opening_xz": [
+        -2.0,
+        2.0,
+        4.0,
+        7.0
+      ]
+    },
+    "AW_FloorGrate": {
+      "file": "AW_FloorGrate.glb",
+      "size": [
+        8,
+        0.5,
+        8
+      ],
+      "roles": [
+        "Steel",
+        "Hazard",
+        "Grate"
+      ],
+      "triangles": 216,
+      "tiles_x": true
+    },
+    "AW_FloorTile": {
+      "file": "AW_FloorTile.glb",
+      "size": [
+        8,
+        0.5,
+        8
+      ],
+      "roles": [
+        "Dark",
+        "Stucco",
+        "Terracotta"
+      ],
+      "triangles": 204,
+      "tiles_x": true
+    },
+    "AW_Stair": {
+      "file": "AW_Stair.glb",
+      "size": [
+        4,
+        15.5,
+        16
+      ],
+      "roles": [
+        "Steel",
+        "Hazard",
+        "Grate"
+      ],
+      "triangles": 520,
+      "tiles_x": false
+    },
+    "AW_Rail": {
+      "file": "AW_Rail.glb",
+      "size": [
+        8,
+        3.5,
+        0.5
+      ],
+      "roles": [
+        "Steel",
+        "Hazard"
+      ],
+      "triangles": 88,
+      "tiles_x": true
+    },
+    "AW_RoofCorr": {
+      "file": "AW_RoofCorr.glb",
+      "size": [
+        8,
+        1,
+        8
+      ],
+      "roles": [
+        "Steel",
+        "Rust",
+        "Concrete"
+      ],
+      "triangles": 108,
+      "tiles_x": true
+    },
+    "AW_RoofHatch": {
+      "file": "AW_RoofHatch.glb",
+      "size": [
+        6,
+        5,
+        6
+      ],
+      "roles": [
+        "Steel",
+        "Rust",
+        "Concrete",
+        "Dark",
+        "Hazard"
+      ],
+      "triangles": 176,
+      "tiles_x": false
+    },
+    "AW_Ladder": {
+      "file": "AW_Ladder.glb",
+      "size": [
+        2,
+        12,
+        0.6
+      ],
+      "roles": [
+        "Steel",
+        "Hazard"
+      ],
+      "triangles": 360,
+      "tiles_x": false
+    },
+    "AW_RollerDoor": {
+      "file": "AW_RollerDoor.glb",
+      "size": [
+        12,
+        12,
+        1.5
+      ],
+      "roles": [
+        "Steel",
+        "Rust",
+        "Dark",
+        "Hazard"
+      ],
+      "triangles": 204,
+      "tiles_x": false,
+      "opening_xz": [
+        -5.0,
+        5.0,
+        0.0,
+        9.0
+      ]
+    },
+    "AW_Column": {
+      "file": "AW_Column.glb",
+      "size": [
+        1,
+        12,
+        1
+      ],
+      "roles": [
+        "Steel",
+        "Rust",
+        "Dark"
+      ],
+      "triangles": 48,
+      "tiles_x": false
+    },
+    "AW_PierDeck": {
+      "file": "AW_PierDeck.glb",
+      "size": [
+        16,
+        1,
+        16
+      ],
+      "roles": [
+        "Dark",
+        "Wood"
+      ],
+      "triangles": 228,
+      "tiles_x": true
+    },
+    "AW_PierPile": {
+      "file": "AW_PierPile.glb",
+      "size": [
+        1.6,
+        14,
+        1.6
+      ],
+      "roles": [
+        "Dark",
+        "Wood"
+      ],
+      "triangles": 56,
+      "tiles_x": false
+    },
+    "AW_Bollard": {
+      "file": "AW_Bollard.glb",
+      "size": [
+        1,
+        1.5,
+        1
+      ],
+      "roles": [
+        "Dark"
+      ],
+      "triangles": 144,
+      "tiles_x": false
+    },
+    "AW_TunnelPortal": {
+      "file": "AW_TunnelPortal.glb",
+      "size": [
+        28,
+        22,
+        4
+      ],
+      "roles": [
+        "Concrete",
+        "Dark",
+        "Hazard",
+        "Basalt"
+      ],
+      "triangles": 364,
+      "tiles_x": false,
+      "opening_xz": [
+        -10.0,
+        10.0,
+        0.0,
+        15.0
+      ]
+    },
+    "AW_Parasol": {
+      "file": "AW_Parasol.glb",
+      "size": [
+        7,
+        7,
+        7
+      ],
+      "roles": [
+        "Dark",
+        "Stucco",
+        "Terracotta",
+        "Wood"
+      ],
+      "triangles": 124,
+      "tiles_x": false
+    }
+  }
+}

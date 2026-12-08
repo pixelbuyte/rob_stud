@@ -1,0 +1,108 @@
+{
+  "unit": "stud",
+  "up": "+Z (Blender)",
+  "front": "-Y",
+  "origin": "bottom-center",
+  "props": {
+    "aw_boat_hull": {
+      "file": "props/aw_boat_hull.glb",
+      "size_whd": [
+        20.407,
+        15.93,
+        44.0
+      ],
+      "triangles": 4109,
+      "source": "tripo_raw/aw_boat_hull.glb"
+    },
+    "aw_winch": {
+      "file": "props/aw_winch.glb",
+      "size_whd": [
+        7.499,
+        5.245,
+        8.0
+      ],
+      "triangles": 2812,
+      "source": "tripo_raw/aw_winch.glb"
+    },
+    "aw_relay_tower": {
+      "file": "props/aw_relay_tower.glb",
+      "size_whd": [
+        10.239,
+        48.0,
+        7.796
+      ],
+      "triangles": 3490,
+      "source": "tripo_raw/aw_relay_tower.glb"
+    },
+    "aw_reception_desk": {
+      "file": "props/aw_reception_desk.glb",
+      "size_whd": [
+        12.0,
+        7.068,
+        6.599
+      ],
+      "triangles": 2461,
+      "source": "tripo_raw/aw_reception_desk.glb"
+    },
+    "aw_lobby_sofa": {
+      "file": "props/aw_lobby_sofa.glb",
+      "size_whd": [
+        2.552,
+        2.865,
+        8.0
+      ],
+      "triangles": 1978,
+      "source": "tripo_raw/aw_lobby_sofa.glb"
+    },
+    "aw_market_stall": {
+      "file": "props/aw_market_stall.glb",
+      "size_whd": [
+        5.734,
+        9.452,
+        10.0
+      ],
+      "triangles": 2656,
+      "source": "tripo_raw/aw_market_stall.glb"
+    },
+    "aw_rock_a": {
+      "file": "props/aw_rock_a.glb",
+      "size_whd": [
+        11.941,
+        14.689,
+        18.0
+      ],
+      "triangles": 1839,
+      "source": "tripo_raw/aw_rock_a.glb"
+    },
+    "aw_rock_b": {
+      "file": "props/aw_rock_b.glb",
+      "size_whd": [
+        15.937,
+        6.106,
+        16.0
+      ],
+      "triangles": 1694,
+      "source": "tripo_raw/aw_rock_b.glb"
+    },
+    "aw_tetrapod": {
+      "file": "props/aw_tetrapod.glb",
+      "size_whd": [
+        7.0,
+        6.616,
+        7.0
+      ],
+      "triangles": 1366,
+      "source": "tripo_raw/aw_tetrapod.glb"
+    },
+    "aw_buoy": {
+      "file": "props/aw_buoy.glb",
+      "size_whd": [
+        3.112,
+        6.0,
+        3.205
+      ],
+      "triangles": 1506,
+      "source": "tripo_raw/aw_buoy.glb"
+    }
+  }
+}

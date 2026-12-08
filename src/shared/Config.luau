@@ -75,7 +75,7 @@ Config.Shop = {
 -- ServerStorage.CrosswireArenas (team deathmatch). Missing arenas are skipped.
 Config.Arenas = {
 	Rotate = true, -- false keeps every match on Floodline
-	Rotation = { "Floodline", "Blacksite", "Frostline", "District09", "CanalWard" },
+	Rotation = { "Floodline", "Blacksite", "Frostline", "District09", "CanalWard", "Ashwater", "EmberIsle" },
 }
 
 -- Shared combat rules. Per-weapon numbers (damage, rpm, magazine, spread, recoil, ADS) live in
