@@ -38,9 +38,9 @@ local FLOOR = -16
 -- Global Terrain water look. Same values as tools/emberisle/write_terrain.mjs (the only other arena with
 -- Terrain water), so whichever map is written last leaves the place looking the same.
 local WATER_LOOK = {
-	WaterColor = Color3.fromRGB(16, 88, 112),
-	WaterTransparency = 0.4,
-	WaterReflectance = 0.62,
+	WaterColor = Color3.fromRGB(28, 112, 138),
+	WaterTransparency = 0.3,
+	WaterReflectance = 0.55,
 	WaterWaveSize = 0.12,
 	WaterWaveSpeed = 8,
 }

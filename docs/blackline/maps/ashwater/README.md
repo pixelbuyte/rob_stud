@@ -56,9 +56,9 @@ plan's scale implies up to about 1500 x 850. I picked the smaller size because:
 
   | Property | Value |
   |---|---|
-  | WaterColor | (16, 88, 112) |
-  | WaterTransparency | 0.4 |
-  | WaterReflectance | 0.62 |
+  | WaterColor | (28, 112, 138) |
+  | WaterTransparency | 0.3 |
+  | WaterReflectance | 0.55 |
   | WaterWaveSize | 0.12 |
   | WaterWaveSpeed | 8 |
 
