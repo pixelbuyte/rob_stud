@@ -26,7 +26,7 @@ Config.Vote = {
 	Seconds = 20,
 	Options = 3, -- maps offered each time (the map just played is left out when there are enough)
 	-- The session vote (docs/blackline/FLOW_SPEC.md) offers these, filtered to arenas that exist.
-	Pool = { "Blacksite", "District09", "Frostline" },
+	Pool = { "Blacksite", "District09", "Frostline", "Ashwater" },
 	CastCooldown = 0.25, -- seconds between accepted VoteCast requests per player
 	RevealSeconds = 3.5, -- how long the winner reveal stays up
 }
@@ -46,6 +46,7 @@ Config.Maps = {
 	District09 = { DisplayName = "DISTRICT 09", Description = "Brick warehouse district with tight alleys and a sky bridge.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://118202104054380" },
 	Frostline = { DisplayName = "FROSTLINE", Description = "Snowbound mountain outpost with long sightlines.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://90620878671060" },
 	CanalWard = { DisplayName = "CANAL WARD", Description = "Old town canals, bridges and courtyards.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://82089019530137" },
+	Ashwater = { DisplayName = "ASHWATER CALDERA", Description = "Flooded caldera harbour. Enterable sheds, piers and a relay island.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "" },
 } :: { [string]: { DisplayName: string, Description: string, Objective: string, Thumbnail: string } }
 
 -- Shop (Credits only; never Robux) and daily supplies.
