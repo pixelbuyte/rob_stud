@@ -1,0 +1,53 @@
+{
+  "_doc": "Ember Isle layout, local studs: +X east, +Z south, Y up, sea level Y=0. Read by terrain_gen.py (Python) and the Studio builder (Luau). Map footprint 1200 x 800. The arena origin in the place is 'origin'.",
+  "origin": [6000, 0, 0],
+  "size": [1200, 800],
+  "cell": 4,
+  "ref": { "image": "docs/blackline/maps/emberisle/ref/island_topdown.png", "studs_per_px": 0.78125 },
+  "sea_floor": -36,
+  "pads": [
+    { "id": "red_base",      "c": [-430, 190], "s": [190, 150], "h": 26, "mat": "Concrete", "blend": 40 },
+    { "id": "blue_base",     "c": [430, 190],  "s": [190, 150], "h": 26, "mat": "Concrete", "blend": 40 },
+    { "id": "relay",         "c": [0, 62],     "s": [150, 100], "h": 20, "mat": "Grass",    "blend": 26 },
+    { "id": "south_isle",    "c": [0, 245],    "s": [200, 80],  "h": 12, "mat": "Grass",    "blend": 30 },
+    { "id": "port",          "c": [-330, -70], "s": [230, 150], "h": 6,  "mat": "Concrete", "blend": 16, "force": false },
+    { "id": "town",          "c": [330, -50],  "s": [210, 170], "h": 12, "mat": "Grass",    "blend": 34 , "force": false },
+    { "id": "resort",        "c": [365, -185], "s": [130, 90],  "h": 10, "mat": "Grass",    "blend": 30 , "force": false },
+    { "id": "red_ridge",     "c": [-515, 52],  "s": [70, 90],   "h": 44, "mat": "Rock",     "blend": 36, "ridge": true },
+    { "id": "blue_ridge",    "c": [515, 52],   "s": [70, 90],   "h": 44, "mat": "Rock",     "blend": 36, "ridge": true },
+    { "id": "nw_ridge",      "c": [-205, -255], "s": [80, 70],  "h": 54, "mat": "Rock",     "blend": 40, "ridge": true },
+    { "id": "industrial",    "c": [-105, -190], "s": [120, 80], "h": 16, "mat": "Concrete", "blend": 24 , "force": false },
+    { "id": "lighthouse",    "c": [517, -306], "s": [70, 60],   "h": 18, "mat": "Rock",     "blend": 20 }
+  ],
+  "water_cuts": [
+    { "id": "bridge_w_gap", "c": [-178, 92],  "s": [70, 60] },
+    { "id": "bridge_e_gap", "c": [178, 92],   "s": [70, 60] },
+    { "id": "bridge_sw_gap", "c": [-214, 228], "s": [60, 40] },
+    { "id": "bridge_se_gap", "c": [214, 228],  "s": [60, 40] },
+    { "id": "ship_berth",   "c": [-466, -10], "s": [44, 130] }
+  ],
+  "volcano": { "c": [115, -283], "r": 205, "h": 180, "crater_r": 34, "crater_depth": 40 },
+  "roads": [
+    { "id": "red_to_bridge",  "w": 22, "pts": [[-400, 160], [-340, 130], [-262, 116]] },
+    { "id": "relay_loop",     "w": 20, "pts": [[-96, 72], [-40, 90], [40, 90], [96, 72]] },
+    { "id": "blue_to_bridge", "w": 22, "pts": [[400, 160], [340, 130], [262, 116]] },
+    { "id": "red_to_port",    "w": 20, "pts": [[-440, 140], [-515, 112], [-515, -8], [-500, -60], [-420, -80], [-340, -60]] },
+    { "id": "blue_to_town",   "w": 20, "pts": [[440, 140], [515, 112], [515, -8], [480, -40], [400, -40], [326, -41]] },
+    { "id": "north_road",     "w": 20, "pts": [[-340, -40], [-300, -150], [-250, -235], [-160, -270], [-110, -215], [-20, -120], [90, -105], [180, -75], [260, -58], [326, -41]] },
+    { "id": "town_resort",    "w": 18, "pts": [[326, -41], [345, -110], [362, -140]] },
+    { "id": "south_isle",     "w": 18, "pts": [[-244, 228], [-150, 240], [0, 250], [150, 240], [244, 228]] },
+    { "id": "red_to_south",   "w": 18, "pts": [[-380, 245], [-300, 236], [-244, 228]] },
+    { "id": "blue_to_south",  "w": 18, "pts": [[380, 245], [300, 236], [244, 228]] }
+  ],
+  "bridges": [
+    { "id": "bridge_w",  "a": [-262, 116, 26], "b": [-96, 72, 20], "w": 22, "arch": 10 },
+    { "id": "bridge_e",  "a": [262, 116, 26],  "b": [96, 72, 20],  "w": 22, "arch": 10 },
+    { "id": "bridge_sw", "a": [-244, 228, 16], "b": [-184, 230, 12], "w": 16, "arch": 4 },
+    { "id": "bridge_se", "a": [244, 228, 16],  "b": [184, 230, 12],  "w": 16, "arch": 4 }
+  ],
+  "tunnels": [
+    { "id": "tunnel_red",  "a": [-515, 112], "b": [-515, -8], "w": 20, "h": 16 },
+    { "id": "tunnel_blue", "a": [515, 112],  "b": [515, -8],  "w": 20, "h": 16 },
+    { "id": "tunnel_nw",   "a": [-262, -212], "b": [-150, -280], "w": 20, "h": 16 }
+  ]
+}

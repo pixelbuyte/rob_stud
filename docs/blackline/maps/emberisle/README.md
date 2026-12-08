@@ -1,0 +1,128 @@
+# Ember Isle (map id `emberisle`)
+
+A volcanic island archipelago for team deathmatch. RED holds the west compound, BLUE the east one. The middle is a
+relay island reached by two long bridges. A south island links both sides with short bridges, and road tunnels
+run through each side's ridge to the port (RED) and the town (BLUE). The volcano fills the north. Its lava is
+visual only.
+
+Reference pictures: `ref/island_topdown.png` (layout), `ref/island_perspective.png` (look), `ref/asset_sheet.png`
+(the props and buildings sent to Tripo).
+
+## Footprint: 1200 x 800 studs (playable land about 1100 x 700)
+
+* The brief asked for 1000 to 1400 studs. The top-down picture is about 1536 px wide, and at 0.78 studs/px the
+  island group comes out at about 1200 x 800.
+* Base to base is about 860 studs along the bridge route. Each base is about 450 studs from the relay island.
+  That's about 28 s at the default walk speed, the same order as the gem 1.0 maps' longest lanes. A full-width
+  map at 1400 would add about 7 s per lane with no new routes, so 1200 was kept.
+* The arena sits at **X = +6000** (layout `origin`), so its terrain never overlaps the other arenas at the world
+  origin. Terrain can't live inside an arena Model, so it stays in Workspace.Terrain for every map. It is 6000
+  studs away and out of sight from the others.
+
+## Layout (layout studs: +X east, +Z south, sea level Y = 0)
+
+| Area | Where | Ground | Notes |
+|---|---|---|---|
+| RED base | (-430, 190) | 26 | 92 x 48 two-storey compound, spawn yard behind it, roof with helipad |
+| BLUE base | (430, 190) | 26 | RED mirrored across x = 0 |
+| Relay island | (0, 62) | 20 | Relay station (two floors + roof), sandbag cover |
+| West / east bridges | (-262,116) to (-96,72) and mirror | 26 to 20 | 22 wide, 10-stud arch, parapets, barriers |
+| South island | (0, 245) | 12 | Flank, short 16-wide bridges to both sides |
+| Port + warehouse | (-395, -115) | 6 | RED's flank: warehouse with mezzanine, crane, berth |
+| Town + resort | (330, -50), (365, -185) | 12 / 10 | BLUE's flank: four houses, resort (lobby + upper floor + roof terrace) |
+| Ridge tunnels | x = +-515, z 112 to -8 | 29 to 16-18 | 20 wide, 16 high, lit |
+| North-west tunnel | (-262,-212) to (-150,-280) | 10 to 16 | Under the NW ridge to the industrial yard |
+| Volcano | (115, -283), r 205, h 180 | | Crater lava pool, three lava streams, smoke (visual only) |
+
+Fairness: the bases, base pads, ridges, bridges and tunnels are mirrored. The reference connects the south island
+to BLUE only, so a RED bridge was added. The flanks differ (port and warehouse for RED, town and resort for BLUE)
+but have the same travel distance to the middle. The RED tunnel's south mouth is 2 studs higher than BLUE's
+(17.9 vs 15.9), traced from the picture.
+
+## Buildings: how they're made
+
+Every building is three layers (the same rules as the Ashwater map):
+
+1. **Gameplay shell:** anchored Studio parts from `tools/emberisle/EmberIsleBuilder.luau`. Walls are 1 stud
+   thick, doorways at least 6 x 8 (main doors 10 x 10), windows are open holes. It has floors, solid stairs (a
+   visible collidable wedge with step treads), roof slabs, parapets and stairwell rails. This is the only
+   collision and raycast geometry, and it is styled (materials, team colours, lamps) so it reads as a finished
+   building on its own.
+2. **Visual skin:** the Tripo building meshes, fitted in Blender (`tools/blender/build_emberisle_kit.py`,
+   `shape_skin`) to the shell spec in `tools/emberisle/shells.json`.
+   * Everything inside the shell's volume is deleted, so no visible wall is ever inside a room.
+   * Everything more than 4 studs outside the shell is deleted, so nothing you can walk through sticks out far.
+   * Each shell opening is cleared through the skin, so a visible doorway is a real doorway.
+   * Skins are CanCollide=false and CanQuery=false.
+   * What's left is trim: window frames, balconies, awnings, cornices, banners, and the warehouse roof. Why:
+     these Tripo facades are stepped. On the bases and the resort most walls sit 5 to 15 studs inside the
+     bounding box, so wrapping them round a box shell put visible walls in the middle of rooms. Scaling them to
+     fit was tried and was worse (`fit_scale` is off).
+3. **Props:** Tripo props cloned from `ServerStorage.EmberIsleKit` and `ServerStorage.SharedKit`. Cover props
+   (barriers, sandbags, containers, tanks, trucks) fall back to Studio boxes of the same size when the kit isn't
+   imported, so cover exists either way.
+
+Enterable: RED base, BLUE base, relay station, warehouse, resort, four town houses, and the three tunnels.
+
+## Rebuild from scratch
+
+Run all of these from the repo root.
+
+```
+# 1. Tripo crops (inputs to the jobs in TRIPO_LEDGER.md)
+py -3 tools/emberisle_crop_sheet.py --sheet
+
+# 2. Terrain heights + materials (writes tools/emberisle/build/*.json, docs/.../terrain_preview.png)
+py -3 tools/emberisle/terrain_gen.py
+
+# 3. Kit: stud-scaled GLBs, skins cut to the shells, .blend, report, previews
+"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python-exit-code 1 --python tools/blender/build_emberisle_kit.py -- --renders
+
+# 4. Studio (edit mode, place open): terrain, then the arena
+node tools/emberisle/write_terrain.mjs
+node tools/emberisle/build_emberisle.mjs            # ServerStorage.CrosswireArenas.EmberIsle
+node tools/emberisle/build_emberisle.mjs --graybox  # same without the imported kit
+```
+
+On this 7 GB machine set `OPENBLAS_NUM_THREADS=1` for the Python steps, and run one Blender or Studio job at a
+time.
+
+Arena registration: `src/shared/Config.luau` `Config.Arenas.Rotation` has `"EmberIsle"`. In a Studio playtest
+use `/cwmap emberisle`.
+
+## Importing the kit into Studio (not done yet, see PLAYTEST.md)
+
+1. Avatar > Import 3D (or File > Import 3D). Pick `assets/kit/emberisle/*.glb`, then `assets/kit/shared/*.glb`,
+   in batches of 24 or fewer.
+2. Use the GemMap preset and keep the hierarchy. Put the models in `ServerStorage.EmberIsleKit` and
+   `ServerStorage.SharedKit`, one Model per module, named as the file.
+3. Check one module against a reference block first. `jersey_barrier` must measure 9 x 4.6 x 2.5, sit on the
+   ground and face -Z. The importer turns modules 180 degrees about Y.
+4. Run `node tools/emberisle/build_emberisle.mjs --normalize EmberIsleKit` and then `--normalize SharedKit`.
+   These undo the 180 degree turn and set each pivot to bottom centre (`--no-turn` if your import didn't turn).
+5. Rebuild the arena with `node tools/emberisle/build_emberisle.mjs`.
+
+## Files
+
+| Path | What |
+|---|---|
+| `tools/emberisle_crop_sheet.py` | Cuts the 24 tiles out of the asset sheet for Tripo |
+| `tools/emberisle/layout.json` | Pads, roads, bridges, tunnels, volcano (shared by terrain and builder) |
+| `tools/emberisle/terrain_gen.py`, `write_terrain.mjs` | Terrain heightmap and the Studio writer |
+| `tools/emberisle/shells.json` | Building shells and openings (shared by Blender and the builder) |
+| `tools/emberisle/EmberIsleBuilder.luau`, `build_emberisle.mjs` | The Studio arena builder and its runner |
+| `tools/blender/build_emberisle_kit.py` | Blender kit build |
+| `assets/blender/emberisle_kit.blend` | Editable kit (textures packed) |
+| `assets/kit/emberisle/*.glb`, `assets/kit/shared/*.glb` | Modules (1 unit = 1 stud, Z up, origin bottom centre, front -Y) |
+| `assets/kit/emberisle/kit_report.json` | Sizes, triangles, materials per module |
+| `assets/kit/*/tripo_raw/*.glb` | Raw Tripo downloads |
+| `docs/blackline/maps/emberisle/TRIPO_LEDGER.md` | Every Tripo job, key, task and model id, credits |
+
+## Asset sources and licences
+
+* Tripo meshes (18 jobs, see the ledger): generated on the owner's Tripo Studio account from crops of
+  `ref/asset_sheet.png`, which the owner supplied. Output belongs to the account owner under Tripo's terms.
+* BLUE base skin, bridge span, bridge pier, planter, hydrant, traffic cone, road barrier, lava strip: made in
+  Blender by `build_emberisle_kit.py` (the BLUE skin is the RED Tripo skin mirrored and recoloured).
+* Terrain, shells, bridges, tunnels, lighting: Studio parts and Terrain built by the scripts above.
+* No third-party store assets.

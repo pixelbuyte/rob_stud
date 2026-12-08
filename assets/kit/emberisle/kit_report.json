@@ -1,0 +1,344 @@
+{
+ "container_stack": {
+  "lane": "shared",
+  "file": "assets/kit/shared/container_stack.glb",
+  "tris": 2486,
+  "size": [
+   40.0,
+   36.56,
+   23.25
+  ],
+  "materials": [
+   "tripo_material_01a25003-5e7e-7a06-b86e-fc8374a2a3f5"
+  ]
+ },
+ "harbor_crane": {
+  "lane": "shared",
+  "file": "assets/kit/shared/harbor_crane.glb",
+  "tris": 5418,
+  "size": [
+   37.66,
+   118.05,
+   70.0
+  ],
+  "materials": [
+   "tripo_material_01a25005-ee41-70f3-a1aa-f4d891f3911d"
+  ]
+ },
+ "patrol_boat": {
+  "lane": "shared",
+  "file": "assets/kit/shared/patrol_boat.glb",
+  "tris": 4618,
+  "size": [
+   14.37,
+   48.0,
+   19.44
+  ],
+  "materials": [
+   "tripo_material_01a25007-1a3e-7911-a7b6-8cfe20bc40ad"
+  ]
+ },
+ "jersey_barrier": {
+  "lane": "shared",
+  "file": "assets/kit/shared/jersey_barrier.glb",
+  "tris": 792,
+  "size": [
+   9.0,
+   2.52,
+   4.6
+  ],
+  "materials": [
+   "tripo_material_01a2500f-39d4-7ed2-aa9e-9a315ae06b37"
+  ]
+ },
+ "sandbags_crates": {
+  "lane": "shared",
+  "file": "assets/kit/shared/sandbags_crates.glb",
+  "tris": 2420,
+  "size": [
+   9.0,
+   8.37,
+   7.17
+  ],
+  "materials": [
+   "tripo_material_01a25010-2f69-74c7-a72d-c2c3c2e3416b"
+  ]
+ },
+ "fuel_tank": {
+  "lane": "shared",
+  "file": "assets/kit/shared/fuel_tank.glb",
+  "tris": 2323,
+  "size": [
+   16.0,
+   12.37,
+   11.05
+  ],
+  "materials": [
+   "tripo_material_01a25011-b32f-74bf-a426-1ef8ef5a2766"
+  ]
+ },
+ "generator": {
+  "lane": "shared",
+  "file": "assets/kit/shared/generator.glb",
+  "tris": 1879,
+  "size": [
+   10.0,
+   6.75,
+   7.69
+  ],
+  "materials": [
+   "tripo_material_01a25012-b38e-7af5-bd1b-3ceafa4e07b1"
+  ]
+ },
+ "floodlight_tower": {
+  "lane": "shared",
+  "file": "assets/kit/shared/floodlight_tower.glb",
+  "tris": 2088,
+  "size": [
+   11.68,
+   7.81,
+   30.0
+  ],
+  "materials": [
+   "tripo_material_01a25013-f504-7ea6-ae33-34d9047f0846"
+  ]
+ },
+ "street_lamp": {
+  "lane": "shared",
+  "file": "assets/kit/shared/street_lamp.glb",
+  "tris": 796,
+  "size": [
+   3.28,
+   7.08,
+   18.0
+  ],
+  "materials": [
+   "tripo_material_01a25015-6b18-7e2b-b44e-8ff152d1188d"
+  ]
+ },
+ "chain_fence": {
+  "lane": "shared",
+  "file": "assets/kit/shared/chain_fence.glb",
+  "tris": 990,
+  "size": [
+   1.71,
+   12.0,
+   8.38
+  ],
+  "materials": [
+   "tripo_material_01a25016-a2c7-79b5-bf9a-17ca9e0b1fe4"
+  ]
+ },
+ "palm": {
+  "lane": "shared",
+  "file": "assets/kit/shared/palm.glb",
+  "tris": 2219,
+  "size": [
+   14.81,
+   22.54,
+   26.0
+  ],
+  "materials": [
+   "tripo_material_01a25017-5eab-72c5-9b60-07c9f6b6a63e"
+  ]
+ },
+ "cable_winch": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/cable_winch.glb",
+  "tris": 2696,
+  "size": [
+   14.0,
+   12.19,
+   9.4
+  ],
+  "materials": [
+   "tripo_material_01a25019-a002-75c3-9876-d4b6bf25b9d0"
+  ]
+ },
+ "armored_truck": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/armored_truck.glb",
+  "tris": 4471,
+  "size": [
+   10.11,
+   16.0,
+   9.8
+  ],
+  "materials": [
+   "tripo_material_01a2501a-c0d3-7596-a920-42583c2e6c16"
+  ]
+ },
+ "red_base": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/red_base.glb",
+  "tris": 1810,
+  "size": [
+   96.0,
+   52.0,
+   28.4
+  ],
+  "materials": [
+   "tripo_material_01a2501b-8053-73cf-bd41-b5f96c5de7ef"
+  ]
+ },
+ "blue_base": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/blue_base.glb",
+  "tris": 1810,
+  "size": [
+   96.0,
+   52.0,
+   28.4
+  ],
+  "materials": [
+   "tripo_material_01a2501b-8053-73cf-bd41-b5f96c5de7ef_blue"
+  ]
+ },
+ "warehouse": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/warehouse.glb",
+  "tris": 1913,
+  "size": [
+   83.99,
+   50.0,
+   30.0
+  ],
+  "materials": [
+   "tripo_material_01a2501c-4bb6-76a1-b71e-b660d4421499"
+  ]
+ },
+ "resort_villa": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/resort_villa.glb",
+  "tris": 1339,
+  "size": [
+   68.0,
+   40.0,
+   28.4
+  ],
+  "materials": [
+   "tripo_material_01a2501d-07fa-7599-b298-fd4b3ffc9d63"
+  ]
+ },
+ "town_house": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/town_house.glb",
+  "tris": 3386,
+  "size": [
+   36.0,
+   27.97,
+   24.4
+  ],
+  "materials": [
+   "tripo_material_01a2501e-2c21-702e-a4a6-58b82bb72f2c"
+  ]
+ },
+ "tunnel_portal": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/tunnel_portal.glb",
+  "tris": 4610,
+  "size": [
+   36.0,
+   14.0,
+   24.0
+  ],
+  "materials": [
+   "tripo_material_01a25020-1fd7-7092-8039-5ea2056574f6"
+  ]
+ },
+ "bridge_span": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/bridge_span.glb",
+  "tris": 228,
+  "size": [
+   22.0,
+   24.0,
+   5.8
+  ],
+  "materials": [
+   "ei_concrete",
+   "ei_concrete_dark",
+   "ei_rail"
+  ]
+ },
+ "bridge_pier": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/bridge_pier.glb",
+  "tris": 36,
+  "size": [
+   20.0,
+   6.0,
+   40.0
+  ],
+  "materials": [
+   "ei_concrete"
+  ]
+ },
+ "planter": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/planter.glb",
+  "tris": 72,
+  "size": [
+   6.0,
+   3.0,
+   3.9
+  ],
+  "materials": [
+   "ei_concrete",
+   "ei_leaf"
+  ]
+ },
+ "hydrant": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/hydrant.glb",
+  "tris": 84,
+  "size": [
+   1.6,
+   1.1,
+   2.5
+  ],
+  "materials": [
+   "ei_red"
+  ]
+ },
+ "traffic_cone": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/traffic_cone.glb",
+  "tris": 48,
+  "size": [
+   1.4,
+   1.4,
+   2.2
+  ],
+  "materials": [
+   "ei_orange"
+  ]
+ },
+ "road_barrier": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/road_barrier.glb",
+  "tris": 36,
+  "size": [
+   6.0,
+   1.6,
+   3.3
+  ],
+  "materials": [
+   "ei_white",
+   "ei_steel"
+  ]
+ },
+ "lava_strip": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/lava_strip.glb",
+  "tris": 12,
+  "size": [
+   8.0,
+   24.0,
+   0.3
+  ],
+  "materials": [
+   "ei_lava"
+  ]
+ }
+}

@@ -1,0 +1,362 @@
+{
+  "volcano": {
+    "box": [
+      4,
+      0,
+      456,
+      238
+    ],
+    "lane": "emberisle",
+    "file": "volcano.png",
+    "px": 1024,
+    "source_px": [
+      452,
+      238
+    ]
+  },
+  "cable_winch": {
+    "box": [
+      470,
+      8,
+      762,
+      216
+    ],
+    "lane": "emberisle",
+    "file": "cable_winch.png",
+    "px": 1024,
+    "source_px": [
+      292,
+      208
+    ]
+  },
+  "patrol_boat": {
+    "box": [
+      790,
+      4,
+      1176,
+      222
+    ],
+    "lane": "shared",
+    "file": "patrol_boat.png",
+    "px": 1024,
+    "source_px": [
+      386,
+      218
+    ]
+  },
+  "warehouse": {
+    "box": [
+      1188,
+      4,
+      1654,
+      212
+    ],
+    "lane": "emberisle",
+    "file": "warehouse.png",
+    "px": 1024,
+    "source_px": [
+      466,
+      208
+    ]
+  },
+  "container_stack": {
+    "box": [
+      6,
+      238,
+      440,
+      456
+    ],
+    "lane": "shared",
+    "file": "container_stack.png",
+    "px": 1024,
+    "source_px": [
+      434,
+      218
+    ]
+  },
+  "harbor_crane": {
+    "box": [
+      446,
+      216,
+      772,
+      486
+    ],
+    "lane": "shared",
+    "file": "harbor_crane.png",
+    "px": 1024,
+    "source_px": [
+      326,
+      270
+    ]
+  },
+  "arched_bridge": {
+    "box": [
+      752,
+      256,
+      1196,
+      462
+    ],
+    "lane": "emberisle",
+    "file": "arched_bridge.png",
+    "px": 1024,
+    "source_px": [
+      444,
+      206
+    ]
+  },
+  "resort_villa": {
+    "box": [
+      1204,
+      240,
+      1652,
+      452
+    ],
+    "lane": "emberisle",
+    "file": "resort_villa.png",
+    "px": 1024,
+    "source_px": [
+      448,
+      212
+    ]
+  },
+  "town_house": {
+    "box": [
+      8,
+      480,
+      372,
+      696
+    ],
+    "lane": "emberisle",
+    "file": "town_house.png",
+    "px": 1024,
+    "source_px": [
+      364,
+      216
+    ]
+  },
+  "red_base": {
+    "box": [
+      384,
+      478,
+      846,
+      678
+    ],
+    "lane": "emberisle",
+    "file": "red_base.png",
+    "px": 1024,
+    "source_px": [
+      462,
+      200
+    ]
+  },
+  "blue_base": {
+    "box": [
+      860,
+      458,
+      1322,
+      678
+    ],
+    "lane": "emberisle",
+    "file": "blue_base.png",
+    "px": 1024,
+    "source_px": [
+      462,
+      220
+    ]
+  },
+  "armored_truck": {
+    "box": [
+      1344,
+      468,
+      1666,
+      672
+    ],
+    "lane": "emberisle",
+    "file": "armored_truck.png",
+    "px": 1024,
+    "source_px": [
+      322,
+      204
+    ]
+  },
+  "tunnel_portal": {
+    "box": [
+      4,
+      700,
+      402,
+      906
+    ],
+    "lane": "emberisle",
+    "file": "tunnel_portal.png",
+    "px": 1024,
+    "source_px": [
+      398,
+      206
+    ]
+  },
+  "jersey_barrier": {
+    "box": [
+      404,
+      800,
+      532,
+      892
+    ],
+    "lane": "shared",
+    "file": "jersey_barrier.png",
+    "px": 1024,
+    "source_px": [
+      128,
+      92
+    ]
+  },
+  "sandbags_crates": {
+    "box": [
+      524,
+      762,
+      698,
+      888
+    ],
+    "lane": "shared",
+    "file": "sandbags_crates.png",
+    "px": 1024,
+    "source_px": [
+      174,
+      126
+    ]
+  },
+  "fuel_tank": {
+    "box": [
+      696,
+      772,
+      862,
+      886
+    ],
+    "lane": "shared",
+    "file": "fuel_tank.png",
+    "px": 1024,
+    "source_px": [
+      166,
+      114
+    ]
+  },
+  "generator": {
+    "box": [
+      868,
+      762,
+      1028,
+      886
+    ],
+    "lane": "shared",
+    "file": "generator.png",
+    "px": 1024,
+    "source_px": [
+      160,
+      124
+    ]
+  },
+  "floodlight_tower": {
+    "box": [
+      1040,
+      704,
+      1128,
+      898
+    ],
+    "lane": "shared",
+    "file": "floodlight_tower.png",
+    "px": 1024,
+    "source_px": [
+      88,
+      194
+    ]
+  },
+  "street_lamp": {
+    "box": [
+      1128,
+      704,
+      1188,
+      896
+    ],
+    "lane": "shared",
+    "file": "street_lamp.png",
+    "px": 1024,
+    "source_px": [
+      60,
+      192
+    ]
+  },
+  "planter": {
+    "box": [
+      1180,
+      814,
+      1292,
+      892
+    ],
+    "lane": "emberisle",
+    "file": "planter.png",
+    "px": 1024,
+    "source_px": [
+      112,
+      78
+    ]
+  },
+  "palm": {
+    "box": [
+      1220,
+      698,
+      1350,
+      892
+    ],
+    "lane": "shared",
+    "file": "palm.png",
+    "px": 1024,
+    "source_px": [
+      130,
+      194
+    ]
+  },
+  "hydrant_cone": {
+    "box": [
+      1338,
+      816,
+      1422,
+      888
+    ],
+    "lane": "emberisle",
+    "file": "hydrant_cone.png",
+    "px": 1024,
+    "source_px": [
+      84,
+      72
+    ]
+  },
+  "road_barrier": {
+    "box": [
+      1420,
+      806,
+      1502,
+      892
+    ],
+    "lane": "emberisle",
+    "file": "road_barrier.png",
+    "px": 1024,
+    "source_px": [
+      82,
+      86
+    ]
+  },
+  "chain_fence": {
+    "box": [
+      1500,
+      734,
+      1670,
+      892
+    ],
+    "lane": "shared",
+    "file": "chain_fence.png",
+    "px": 1024,
+    "source_px": [
+      170,
+      158
+    ]
+  }
+}
