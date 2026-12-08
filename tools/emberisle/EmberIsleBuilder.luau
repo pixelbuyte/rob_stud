@@ -232,16 +232,12 @@ local function stair(parent: Instance, F, x0, x1, zb, zt, yb, yt, style)
 	f.Parent = parent
 end
 
-local function ladder(parent: Instance, F, x, z, y0, y1)
-	local a = W(F, x, y0, z)
-	part(parent, "Ladder", CFrame.new(a + Y * ((y1 - y0) / 2)), Vector3.new(2, y1 - y0, 2), S.Metal, { class = "TrussPart" })
-end
-
 local function lamp(parent: Instance, pos: Vector3, range: number?, color: Color3?)
 	local p = part(parent, "Lamp", CFrame.new(pos), Vector3.new(3, 0.3, 1.2), S.Lamp, { collide = false, query = false, shadow = false })
 	local l = Instance.new("PointLight")
-	l.Range = range or 22
-	l.Brightness = 1.6
+	-- Brightness 1.6 blew interiors out to flat cream in play (overlapping warm lamps on grey concrete).
+	l.Range = (range or 22) * 0.85
+	l.Brightness = 0.55
 	l.Color = color or Color3.fromRGB(255, 220, 170)
 	l.Shadows = false
 	l.Parent = p
@@ -644,26 +640,36 @@ end
 -- ---------------------------------------------------------------------------------------------------------
 local function buildHouse(parent: Instance, name: string, x: number, z: number, front: Vector3)
 	local spec = SHELLS.town_house
-	local floorY = groundAt(x, z) or 12
-	floorY = math.floor(floorY * 2 + 0.5) / 2
+	-- The town pad is flat at Y 12 in the heightmap. A live terrain raycast here drifted up on every rebuild,
+	-- because prepGround raises the terrain under the house (12 -> 14 -> 18).
+	local floorY = 12
 	local F = frame(x, z, floorY, front)
 	local m = Instance.new("Model")
 	m.Name = name
 	prepGround(F, -spec.w / 2, spec.w / 2, -spec.d / 2, spec.d / 2, 3, 50)
 	local up = 12.2
 	local roof = spec.roof
-	local s1 = { 9.5, 15.5, -8.5, 10 }
-	local hatch = { -15.5, -11.5, -11.5, -7.5 }
-	local hw, hd, ys = shell(m, F, spec, S.Sand, { roofHoles = { hatch }, parapet = 3, accent = S.Terracotta, trim = S.Terracotta })
+	-- The ground stair is 10 wide, lands 4.5 studs from the back wall and has one rail (the room side; the outer
+	-- wall guards the other). Narrower versions (5-8 wide, rails both sides, 2.5-stud landing) only worked in some
+	-- houses: the navmesh path hugged the ramp's room-side edge and the climber's shoulders hit the upper floor.
+	local s1 = { 4.5, 15.5, -6.5, 10 }
+	-- Roof access is a stair along the left wall, arriving at the back of the roof. (It was a ladder through a
+	-- roof hatch. Playtests showed neither pathfinding nor a real character could use it, so bots never went up.)
+	local s2 = { -15.5, -8.5, -6.5, 10 }
+	local hw, hd, ys = shell(m, F, spec, S.Sand, { roofHoles = { s2 }, parapet = 3, accent = S.Terracotta, trim = S.Terracotta })
 	local inner = folder(m, "Interior")
 	slab(inner, "UpperFloor", F, up, -hw + T, hw - T, -hd + T, hd - T, { s1 }, S.Wood)
-	stair(inner, F, 10, 15, 10, -8, ys, up, S.Wood)
-	holeRails(inner, F, s1, up, "z0")
-	ladder(inner, F, -13.5, -9.5, up, roof + 2)
-	rail(m, F, -11.5, -11, -11.5, -7.5, roof, 2.5)
-	rail(m, F, -15.5, -11, -7.5, -7, roof, 2.5)
+	stair(inner, F, 5, 15, 9, -6.5, ys, up, S.Wood)
+	rail(inner, F, 4, 4.5, -6.5, 10.5, up)
+	rail(inner, F, 4, 15.5, 10, 10.5, up)
+	stair(inner, F, -15, -9, 9, -6.5, up, roof, S.Wood)
+	-- Roof rails round the stairwell: the front edge and the front half of the +x side. The back end (arrival)
+	-- and the back half of the +x side stay open.
+	rail(m, F, -15.5, -8, 10, 10.5, roof, 2.5)
+	rail(m, F, -8.5, -8, 1, 10.5, roof, 2.5)
 	wallZ(inner, "Partition", F, 0, -hd + T, hd - T, ys, up - 1, { { -4, 2, ys, ys + 8 } }, S.Stucco)
-	wallZ(inner, "Partition", F, 0, -hd + T, hd - T, up, roof - 1, { { 2, 8, up, up + 8 } }, S.Stucco)
+	-- Upper partition door at the back, beside the stair landing (the strip beside the stairwell is too narrow).
+	wallZ(inner, "Partition", F, 0, -hd + T, hd - T, up, roof - 1, { { -10.5, -4.5, up, up + 8 } }, S.Stucco)
 	blk(inner, "Table", F, -9, -3, ys, ys + 3, 2, 6, S.Wood)
 	lamp(inner, W(F, -8, up - 1.2, 0))
 	lamp(inner, W(F, 8, up - 1.2, 0))
@@ -896,13 +902,15 @@ local function buildLighting(model: Model)
 	cfg:SetAttribute("FogStart", 0)
 	cfg:SetAttribute("FogEnd", 100000)
 	cfg:SetAttribute("FogColor", Color3.fromRGB(200, 150, 130))
+	-- Horizon: haze thick enough at sea level to melt the ocean edge into a warm sky, thin up close so the
+	-- lanes stay readable.
 	local atm = Instance.new("Atmosphere")
-	atm.Density = 0.3
-	atm.Offset = 0.12
-	atm.Color = Color3.fromRGB(222, 164, 130)
-	atm.Decay = Color3.fromRGB(120, 70, 60)
-	atm.Glare = 0.5
-	atm.Haze = 1.4
+	atm.Density = 0.34
+	atm.Offset = 0.22
+	atm.Color = Color3.fromRGB(214, 170, 150)
+	atm.Decay = Color3.fromRGB(96, 92, 110)
+	atm.Glare = 0.6
+	atm.Haze = 1.8
 	atm.Parent = cfg
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Brightness = 0.02
@@ -1015,7 +1023,8 @@ function Builder.build(opts: any?): string
 			buildHouse(buildings, "HouseA", 290, -10, -Vector3.zAxis)
 			buildHouse(buildings, "HouseB", 375, -5, -Vector3.zAxis)
 			buildHouse(buildings, "HouseC", 285, -95, Vector3.zAxis)
-			buildHouse(buildings, "HouseD", 392, -82, -Vector3.xAxis)
+			-- Faces +Z (toward the town square). Facing -X, its roof stair had no navmesh path, so bots never used it.
+			buildHouse(buildings, "HouseD", 392, -82, Vector3.zAxis)
 		end,
 		function()
 			local crossings = folder(model, "Bridges")

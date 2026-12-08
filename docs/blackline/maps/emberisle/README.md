@@ -36,7 +36,7 @@ Reference pictures: `ref/island_topdown.png` (layout), `ref/island_perspective.p
 
 Fairness: the bases, base pads, ridges, bridges and tunnels are mirrored. The reference connects the south island
 to BLUE only, so a RED bridge was added. The flanks differ (port and warehouse for RED, town and resort for BLUE)
-but have the same travel distance to the middle. The RED tunnel's south mouth is 2 studs higher than BLUE's
+and their own flank building is a short walk from spawn: 24 s to the warehouse mezzanine for RED, 29 s to the resort for BLUE. The relay roof is 40 s from RED and 39 s from BLUE. These are pathfinding lengths at 16 studs/s; see PLAYTEST.md. The RED tunnel's south mouth is 2 studs higher than BLUE's
 (17.9 vs 15.9), traced from the picture.
 
 ## Buildings: how they're made
@@ -62,7 +62,14 @@ Every building is three layers (the same rules as the Ashwater map):
    (barriers, sandbags, containers, tanks, trucks) fall back to Studio boxes of the same size when the kit isn't
    imported, so cover exists either way.
 
-Enterable: RED base, BLUE base, relay station, warehouse, resort, four town houses, and the three tunnels.
+Enterable: RED base, BLUE base, relay station, warehouse, resort, four town houses, and the three tunnels. Every
+upper floor and roof is reached by a solid stair. There are no ladders: the houses first had roof ladders, and
+neither bots nor a real character could get out at the top. House stairs are 6 to 10 wide and land 4.5 studs from
+a wall, so the navmesh connects them however a house falls on its 4-stud grid. PLAYTEST.md has the details.
+
+**Sea:** real Terrain water: colour 28,112,138, transparency 0.3, reflectance 0.55, wave size 0.12. A 1000-stud
+ocean ring around the grid carries the sea to the hazy horizon. Terrain water settings are global, so they apply
+on every map, and no other arena uses Terrain water.
 
 ## Rebuild from scratch
 
@@ -82,6 +89,9 @@ py -3 tools/emberisle/terrain_gen.py
 node tools/emberisle/write_terrain.mjs
 node tools/emberisle/build_emberisle.mjs            # ServerStorage.CrosswireArenas.EmberIsle
 node tools/emberisle/build_emberisle.mjs --graybox  # same without the imported kit
+
+# 5. Playtest with bots (plays /cwmap emberisle + /cwsolo, writes playtest/report.json; never saves)
+node tools/emberisle/playtest_emberisle.mjs
 ```
 
 On this 7 GB machine set `OPENBLAS_NUM_THREADS=1` for the Python steps, and run one Blender or Studio job at a
@@ -111,6 +121,8 @@ use `/cwmap emberisle`.
 | `tools/emberisle/terrain_gen.py`, `write_terrain.mjs` | Terrain heightmap and the Studio writer |
 | `tools/emberisle/shells.json` | Building shells and openings (shared by Blender and the builder) |
 | `tools/emberisle/EmberIsleBuilder.luau`, `build_emberisle.mjs` | The Studio arena builder and its runner |
+| `tools/emberisle/playtest_emberisle.mjs` | Bot playtest: invisible walls, shot blocking, routes, stair walks, bots |
+| `docs/blackline/maps/emberisle/PLAYTEST.md`, `playtest/` | Playtest notes, report.json, screenshots |
 | `tools/blender/build_emberisle_kit.py` | Blender kit build |
 | `assets/blender/emberisle_kit.blend` | Editable kit (textures packed) |
 | `assets/kit/emberisle/*.glb`, `assets/kit/shared/*.glb` | Modules (1 unit = 1 stud, Z up, origin bottom centre, front -Y) |

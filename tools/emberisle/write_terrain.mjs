@@ -2,7 +2,7 @@
 // Writes the Ember Isle terrain (tools/emberisle/build/terrain.json from terrain_gen.py) into the open Studio
 // place through Studio's MCP server, in 100 x 100-stud chunks.
 //
-//   node tools/emberisle/write_terrain.mjs [--studio <id|name>] [--clear] [--only i,j]
+//   node tools/emberisle/write_terrain.mjs [--studio <id|name>] [--clear] [--only i,j] [--no-ocean | --ocean-only]
 //
 // Each chunk rewrites its full column, so reruns are clean; --clear also empties a 100-stud ring round the grid.
 // The map sits at layout.origin (6000, 0, 0) so its terrain never overlaps the other arenas at the world origin.
@@ -36,6 +36,18 @@ const run = async (code) => {
   }
 };
 
+// Ocean look (owner feedback on Ashwater's flat part-water): real Terrain water, deep blue-teal, a little
+// see-through, reflective, small waves. These are workspace.Terrain properties, so they are global to the
+// place (ArenaSystem only swaps Lighting); no other arena uses Terrain water.
+console.log(await run(`
+local T = workspace.Terrain
+T.WaterColor = Color3.fromRGB(28, 112, 138)
+T.WaterTransparency = 0.3
+T.WaterReflectance = 0.55
+T.WaterWaveSize = 0.12
+T.WaterWaveSpeed = 8
+return "water tuned"`));
+
 // Every chunk below rewrites its whole column (Y -48..200, Air included), so a rebuild is clean without a separate
 // clear. --clear only empties the 24-stud sea ring outside the grid, in 100-stud pieces (one huge FillBlock froze
 // Studio on this machine).
@@ -50,11 +62,12 @@ if (args.includes('--clear')) {
 }
 
 const only = opt('--only')?.split(',').map(Number);
+const oceanOnly = args.includes("--ocean-only");
 const mats = JSON.stringify(T.mats).replace('[', '{').replace(/]$/, '}');
 let n = 0;
 for (let ci = 0; ci < T.nz; ci += CH) {
   for (let cj = 0; cj < T.nx; cj += CH) {
-    if (only && (only[0] !== ci / CH || only[1] !== cj / CH)) continue;
+    if (oceanOnly || (only && (only[0] !== ci / CH || only[1] !== cj / CH))) continue;
     const nzC = Math.min(CH, T.nz - ci), nxC = Math.min(CH, T.nx - cj);
     const H = [], M = [];
     for (let i = ci; i < ci + nzC; i++) for (let j = cj; j < cj + nxC; j++) { H.push(T.h2[i * T.nx + j]); M.push(T.m[i * T.nx + j]); }
@@ -101,4 +114,37 @@ return "ok"`;
   }
 }
 console.log(`wrote ${n} chunks to ${studio.name}`);
+
+// Open ocean round the island grid so the sea runs to the hazy horizon instead of ending at the grid edge:
+// water from Y -38 to 0 over a slate floor (level with the grid edge, so no shallow shelf shows through), 1000 studs out on every side, in 200-stud blocks (skip: --no-ocean).
+if (!args.includes('--no-ocean') && !only) {
+  const [w, d] = layout.size;
+  const R = 1000, B = 200;
+  let k = 0;
+  for (let x = -w / 2 - R; x < w / 2 + R; x += B) {
+    for (let z = -d / 2 - R; z < d / 2 + R; z += B) {
+      const inside = x >= -w / 2 && x + B <= w / 2 && z >= -d / 2 && z + B <= d / 2;
+      if (inside) continue;
+      // blocks that overlap the grid are trimmed to the part outside it
+      const pieces = [];
+      const x0 = x, x1 = x + B, z0 = z, z1 = z + B;
+      const gx0 = -w / 2, gx1 = w / 2, gz0 = -d / 2, gz1 = d / 2;
+      if (x1 <= gx0 || x0 >= gx1 || z1 <= gz0 || z0 >= gz1) pieces.push([x0, x1, z0, z1]);
+      else {
+        if (x0 < gx0) pieces.push([x0, gx0, z0, z1]);
+        if (x1 > gx1) pieces.push([gx1, x1, z0, z1]);
+        const cx0 = Math.max(x0, gx0), cx1 = Math.min(x1, gx1);
+        if (z0 < gz0) pieces.push([cx0, cx1, z0, gz0]);
+        if (z1 > gz1) pieces.push([cx0, cx1, gz1, z1]);
+      }
+      const lua = pieces.map(([a0, a1, b0, b1]) => {
+        const cx = OX + (a0 + a1) / 2, cz = OZ + (b0 + b1) / 2, sx = a1 - a0, sz = b1 - b0;
+        return `T:FillBlock(CFrame.new(${cx}, -42, ${cz}), Vector3.new(${sx}, 8, ${sz}), Enum.Material.Slate)
+T:FillBlock(CFrame.new(${cx}, -19, ${cz}), Vector3.new(${sx}, 38, ${sz}), Enum.Material.Water)`;
+      }).join('\n');
+      if (lua) { await run(`local T = workspace.Terrain\n${lua}\nreturn 1`); k++; }
+    }
+  }
+  console.log(`ocean ring: ${k} blocks`);
+}
 process.exit(0);

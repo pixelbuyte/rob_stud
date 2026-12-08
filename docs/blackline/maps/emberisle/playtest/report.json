@@ -1,0 +1,570 @@
+{
+  "studio": "BlackLine (placeId: 97244264754755)",
+  "date": "2026-12-08T03:56:26.034Z",
+  "checks": {
+    "live": "true Active EmberIsle",
+    "spawn": {
+      "team": "Amber",
+      "arena": true,
+      "bots": 7,
+      "pos": [
+        5524,
+        35,
+        177
+      ]
+    },
+    "static": {
+      "lights": 105,
+      "invisible": [],
+      "meshParts": 0,
+      "shots": {
+        "RelayStation": {
+          "wall": 53,
+          "invisibleHits": 0,
+          "escape": 19,
+          "other": 0
+        },
+        "Resort": {
+          "wall": 49,
+          "invisibleHits": 0,
+          "escape": 23,
+          "other": 0
+        },
+        "RedBase": {
+          "wall": 62,
+          "invisibleHits": 0,
+          "escape": 10,
+          "other": 0
+        },
+        "BlueBase": {
+          "wall": 62,
+          "invisibleHits": 0,
+          "escape": 10,
+          "other": 0
+        },
+        "Warehouse": {
+          "wall": 59,
+          "invisibleHits": 0,
+          "escape": 6,
+          "other": 7
+        },
+        "HouseA": {
+          "wall": 59,
+          "invisibleHits": 0,
+          "escape": 9,
+          "other": 4
+        }
+      },
+      "queryableSkins": [],
+      "parts": 1782
+    },
+    "paths": [
+      {
+        "jumps": 0,
+        "seconds": 5.2,
+        "to": "red_floor",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 83,
+        "endGap": 0,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 7.2,
+        "to": "red_upper",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 116,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 9.2,
+        "to": "red_roof",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 148,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 0,
+        "seconds": 5.2,
+        "to": "blue_floor",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 83,
+        "endGap": 0,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 7.1,
+        "to": "blue_upper",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 114,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 9.9,
+        "to": "blue_roof",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 159,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 40,
+        "to": "relay_roof",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 640,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 39,
+        "to": "relay_roof",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 624,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 0,
+        "seconds": 36.7,
+        "to": "relay_upper",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 587,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 21.7,
+        "to": "wh_floor",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 348,
+        "endGap": 0,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 24,
+        "to": "wh_mezz",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 385,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 62.8,
+        "to": "wh_mezz",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 1005,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 26.1,
+        "to": "resort_lobby",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 418,
+        "endGap": 0,
+        "climbs": 0
+      },
+      {
+        "jumps": 3,
+        "seconds": 29.2,
+        "to": "resort_upper",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 468,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 4,
+        "seconds": 33.4,
+        "to": "resort_roof",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 535,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 66.8,
+        "to": "resort_upper",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 1069,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 17.7,
+        "to": "houseA_floor",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 284,
+        "endGap": 0,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 20.5,
+        "to": "houseA_upper",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 328,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 23.3,
+        "to": "houseA_roof",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 373,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 19.6,
+        "to": "houseB_upper",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 313,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 22.4,
+        "to": "houseB_roof",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 359,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 28.4,
+        "to": "houseC_upper",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 455,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 31.2,
+        "to": "houseC_roof",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 499,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 18.5,
+        "to": "houseD_floor",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 297,
+        "endGap": 0,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 21.4,
+        "to": "houseD_upper",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 343,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 24.4,
+        "to": "houseD_roof",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 391,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 64,
+        "to": "blue_spawn",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 1024,
+        "endGap": 0,
+        "climbs": 0
+      }
+    ],
+    "walks": [
+      {
+        "seconds": 24.6,
+        "to": "red_roof",
+        "gap": 0,
+        "y": 56,
+        "reached": true,
+        "maxOut": 70,
+        "from": "red_spawn",
+        "status": "Success",
+        "stuckAt": [
+          [
+            5572,
+            60,
+            186,
+            5572,
+            54,
+            185
+          ]
+        ],
+        "stuckWaypoints": 1,
+        "targetY": 57
+      },
+      {
+        "seconds": 25.6,
+        "to": "blue_roof",
+        "gap": 0,
+        "y": 56,
+        "reached": true,
+        "maxOut": 70,
+        "from": "blue_spawn",
+        "status": "Success",
+        "stuckAt": [
+          [
+            6432,
+            43,
+            157,
+            6432,
+            41,
+            158
+          ]
+        ],
+        "stuckWaypoints": 1,
+        "targetY": 57
+      },
+      {
+        "seconds": 56.9,
+        "to": "wh_mezz",
+        "gap": 0,
+        "y": 21,
+        "reached": true,
+        "maxOut": 302,
+        "from": "red_spawn",
+        "status": "Success",
+        "stuckAt": [
+          [
+            5594,
+            0,
+            18,
+            5595,
+            3,
+            17
+          ]
+        ],
+        "stuckWaypoints": 1,
+        "targetY": 21
+      },
+      {
+        "seconds": 10.6,
+        "to": "resort_upper",
+        "gap": 0,
+        "y": 27,
+        "reached": true,
+        "maxOut": 26,
+        "from": "resort_lobby",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 27
+      },
+      {
+        "seconds": 14.9,
+        "to": "resort_roof",
+        "gap": 0,
+        "y": 40,
+        "reached": true,
+        "maxOut": 21,
+        "from": "resort_upper",
+        "status": "Success",
+        "stuckAt": [
+          [
+            6347,
+            40,
+            -181,
+            6348,
+            38,
+            -181
+          ]
+        ],
+        "stuckWaypoints": 1,
+        "targetY": 41
+      },
+      {
+        "seconds": 6.9,
+        "to": "houseA_upper",
+        "gap": 0,
+        "y": 27,
+        "reached": true,
+        "maxOut": 11,
+        "from": "houseA_floor",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 27
+      },
+      {
+        "seconds": 6.6,
+        "to": "houseA_roof",
+        "gap": 0,
+        "y": 38,
+        "reached": true,
+        "maxOut": 10,
+        "from": "houseA_upper",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 39
+      },
+      {
+        "seconds": 7,
+        "to": "houseB_upper",
+        "gap": 0,
+        "y": 27,
+        "reached": true,
+        "maxOut": 11,
+        "from": "houseB_floor",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 27
+      },
+      {
+        "seconds": 7.1,
+        "to": "houseB_roof",
+        "gap": 0,
+        "y": 38,
+        "reached": true,
+        "maxOut": 10,
+        "from": "houseB_upper",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 39
+      },
+      {
+        "seconds": 7.8,
+        "to": "houseC_upper",
+        "gap": 0,
+        "y": 27,
+        "reached": true,
+        "maxOut": 13,
+        "from": "houseC_floor",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 27
+      },
+      {
+        "seconds": 6.9,
+        "to": "houseC_roof",
+        "gap": 0,
+        "y": 38,
+        "reached": true,
+        "maxOut": 10,
+        "from": "houseC_upper",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 39
+      },
+      {
+        "seconds": 7.5,
+        "to": "houseD_upper",
+        "gap": 0,
+        "y": 27,
+        "reached": true,
+        "maxOut": 13,
+        "from": "houseD_floor",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 27
+      },
+      {
+        "seconds": 7.2,
+        "to": "houseD_roof",
+        "gap": 0,
+        "y": 38,
+        "reached": true,
+        "maxOut": 10,
+        "from": "houseD_upper",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 39
+      },
+      {
+        "seconds": 8.3,
+        "to": "relay_roof",
+        "gap": 0,
+        "y": 47,
+        "reached": true,
+        "maxOut": 16,
+        "from": "relay_upper",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 47
+      }
+    ],
+    "bots": {
+      "total": 7,
+      "moved": 7,
+      "still": [],
+      "seconds": 229,
+      "stateBefore": {
+        "ScoreToWin": 30,
+        "ScoreTeal": 0,
+        "ScoreAmber": 0
+      },
+      "stateAfter": {
+        "ScoreToWin": 30,
+        "ScoreTeal": 2,
+        "ScoreAmber": 2
+      }
+    }
+  }
+}

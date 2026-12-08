@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+// Ember Isle solo playtest with bots through Studio's MCP server.
+//
+//   node tools/emberisle/playtest_emberisle.mjs [--studio <id|name>] [--keep] [--skip-walk] [--walks-only] [--walks from:to,...]
+//
+// Needs the arena in ServerStorage.CrosswireArenas.EmberIsle (build_emberisle.mjs) and "EmberIsle" in the place's
+// Config.Arenas.Rotation. Starts play, forces the map (/cwmap emberisle), queues a solo match with bots, then checks:
+//   - invisible walls (collidable or queryable parts that are nearly see-through) and queryable skins
+//   - shot blocking: 72 horizontal rays from inside every building, counted as wall hits or escapes (openings)
+//   - pathfinding from each team's spawn to every floor and roof, and spawn to spawn (route lengths and times)
+//   - a real character walking the paths (stairs, ladders, roof hatches) to five targets
+//   - bots moving and fighting over 60+ s
+// Prints a JSON report and writes it to docs/blackline/maps/emberisle/playtest/report.json. Never saves the place.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { StudioMcp } from '../studio/mcp.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.join(HERE, '..', '..', 'docs', 'blackline', 'maps', 'emberisle', 'playtest', process.argv.includes('--walks-only') ? 'report_walks.json' : 'report.json');
+const args = process.argv.slice(2);
+const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const mcp = await new StudioMcp().init();
+let studios = [];
+for (let i = 0; i < 15 && studios.length === 0; i++) {
+  studios = JSON.parse(await mcp.call('list_roblox_studios')).studios ?? [];
+  if (studios.length === 0) await sleep(2000);
+}
+const studio = opt('--studio') ? studios.find((s) => s.id === opt('--studio') || s.name === opt('--studio')) : studios[0];
+if (!studio) { console.error('No Studio connected'); process.exit(1); }
+const run = async (dm, code, timeout = 60000) => {
+  for (let a = 1; ; a++) {
+    try { return await mcp.call('execute_luau', { studio_id: studio.id, datamodel_type: dm, code }, timeout); }
+    catch (e) { if (a >= 4 || !/not reachable|No OnInvoke|timed out|DataModel/i.test(e.message)) throw e; await sleep(2500); }
+  }
+};
+// Runs a server job in a thread (long single calls time out over MCP) and polls _G.__ei[key].
+const job = async (key, body, maxSec = 240) => {
+  await run('Server', `_G.__ei = _G.__ei or {}; _G.__ei.${key} = nil
+task.spawn(function()
+  local ok, res = pcall(function() ${body} end)
+  _G.__ei.${key} = game:GetService("HttpService"):JSONEncode(ok and res or { error = tostring(res) })
+end) return "started"`);
+  for (let t = 0; t < maxSec; t += 3) {
+    await sleep(3000);
+    const r = await run('Server', `return _G.__ei and _G.__ei.${key} or ""`);
+    if (r) return JSON.parse(r);
+  }
+  throw new Error(`${key} timed out`);
+};
+
+// World points (feet), from the built model: floor top + 3.
+const P = {
+  red_floor: [5570, 29.5, 200], red_upper: [5560, 43.5, 200], red_roof: [5575, 57.5, 175],
+  blue_floor: [6430, 29.5, 200], blue_upper: [6440, 43.5, 200], blue_roof: [6425, 57.5, 175],
+  relay_floor: [6000, 23.5, 62], relay_upper: [6004, 35.5, 62], relay_roof: [5995, 47.5, 62],
+  wh_floor: [5605, 9.5, -120], wh_mezz: [5605, 21.5, -99],
+  resort_lobby: [6365, 13.5, -185], resort_upper: [6360, 27.5, -185], resort_roof: [6370, 41.5, -185],
+  houseA_floor: [6290, 15.5, -10], houseA_upper: [6287, 27.5, -10], houseA_roof: [6292, 39.5, -10],
+  houseB_floor: [6375, 15.5, -5], houseC_floor: [6289, 15.5, -95], houseB_upper: [6372, 27.5, -5], houseB_roof: [6379, 39.5, -5], houseC_upper: [6288, 27.5, -95], houseC_roof: [6281, 39.5, -95], houseD_floor: [6396, 15.5, -82], houseD_upper: [6395, 27.5, -82], houseD_roof: [6388, 39.5, -82],
+};
+const v3 = (p) => `Vector3.new(${p.join(',')})`;
+const report = { studio: studio.name, date: new Date().toISOString(), checks: {} };
+
+try {
+  // The arena must sit in ServerStorage for ArenaSystem to register it.
+  console.log(await run('Edit', `
+    local a = workspace:FindFirstChild("EmberIsle")
+    if a then a.Parent = game.ServerStorage.CrosswireArenas end
+    return game.ServerStorage.CrosswireArenas:FindFirstChild("EmberIsle") and "arena ready" or "ARENA MISSING"`));
+
+  if (studio.mode !== 'Play') {
+    await mcp.call('start_stop_play', { studio_id: studio.id, is_start: true }, 120000).catch(() => {});
+    await sleep(10000);
+  }
+  console.log(await run('Server', `
+    local p = game.Players:GetPlayers()[1] or game.Players.PlayerAdded:Wait()
+    local dev = game.ServerStorage:WaitForChild("CrosswireDev")
+    local a = tostring(dev:Invoke("/cwmap emberisle", p.UserId))
+    local b = tostring(dev:Invoke("/cwsolo", p.UserId))
+    return a .. " | " .. b`));
+
+  let live = '';
+  for (let i = 0; i < 50; i++) {
+    live = await run('Server', `
+      local st = game.ReplicatedStorage.CrosswireState
+      local p = game.Players:GetPlayers()[1]
+      local h = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+      return tostring(st:GetAttribute("Phase") == "Active" and h ~= nil and h.Health > 0) .. " " .. tostring(st:GetAttribute("Phase")) .. " " .. tostring(st:GetAttribute("ArenaId"))`);
+    if (live.startsWith('true')) break;
+    await sleep(3000);
+  }
+  report.checks.live = live;
+  console.log('live:', live);
+  if (!live.startsWith('true')) throw new Error('match never went live');
+
+  // Long timer, invulnerable tester, spawn position, team.
+  report.checks.spawn = JSON.parse(await run('Server', `
+    local p = game.Players:GetPlayers()[1]
+    game.ServerStorage.CrosswireDev:Invoke("/cwtime 900", p.UserId)
+    if not p.Character:FindFirstChildOfClass("ForceField") then Instance.new("ForceField", p.Character).Visible = false end
+    local r = p.Character.HumanoidRootPart.Position
+    local bots = workspace:FindFirstChild("CrosswireBots")
+    return game:GetService("HttpService"):JSONEncode({ team = p.Team and p.Team.Name, pos = { math.floor(r.X), math.floor(r.Y), math.floor(r.Z) },
+      bots = bots and #bots:GetChildren() or 0, arena = workspace:FindFirstChild("EmberIsle") ~= nil })`));
+  console.log('spawn:', report.checks.spawn);
+
+  // Bot snapshot 1.
+  const botSnap = `
+    local t = {}
+    for _, b in (workspace:FindFirstChild("CrosswireBots") or Instance.new("Folder")):GetChildren() do
+      local r = b:FindFirstChild("HumanoidRootPart") local h = b:FindFirstChildOfClass("Humanoid")
+      if r and h then t[b.Name] = { r.Position.X, r.Position.Y, r.Position.Z, h.Health, b:GetAttribute("CrosswireTeam") } end
+    end
+    local st = game.ReplicatedStorage.CrosswireState
+    local attrs = {}
+    for k, v in st:GetAttributes() do if typeof(v) == "number" and (k:find("Score") or k:find("Kill")) then attrs[k] = v end end
+    return game:GetService("HttpService"):JSONEncode({ bots = t, state = attrs, clock = os.clock() })`;
+  const bots0 = JSON.parse(await run('Server', botSnap));
+
+  // Static checks.
+  if (!args.includes("--walks-only")) report.checks.static = await job('static', `
+    local a = workspace.EmberIsle
+    local invisible, querySkins, parts, lights, meshes = {}, {}, 0, 0, 0
+    for _, d in a:GetDescendants() do
+      if d:IsA("BasePart") then
+        parts += 1
+        if d:IsA("MeshPart") then meshes += 1 end
+        if d.Transparency >= 0.9 and (d.CanCollide or d.CanQuery) and not d:IsA("SpawnLocation") and d.Name ~= "SpectatorView" then
+          table.insert(invisible, d:GetFullName():gsub("^Workspace%.EmberIsle%.", "") .. (d.CanCollide and " [collide]" or " [query]"))
+        end
+        if d:GetAttribute("Skin") ~= nil or d.Name:find("Skin") then
+          if d.CanQuery or d.CanCollide then table.insert(querySkins, d:GetFullName()) end
+        end
+      elseif d:IsA("Light") then lights += 1 end
+    end
+    -- shot blocking: 72 rays from the middle of each ground floor
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ex = { workspace:FindFirstChild("CrosswireBots") }
+    for _, pl in game.Players:GetPlayers() do if pl.Character then table.insert(ex, pl.Character) end end
+    params.FilterDescendantsInstances = ex
+    params.IgnoreWater = true
+    local shots = {}
+    local origins = { RedBase = ${v3(P.red_floor)}, BlueBase = ${v3(P.blue_floor)}, RelayStation = ${v3(P.relay_floor)},
+      Warehouse = ${v3(P.wh_floor)}, Resort = ${v3(P.resort_lobby)}, HouseA = ${v3(P.houseA_floor)} }
+    for name, o in origins do
+      local b = a.Buildings[name]
+      local own, other, escape, seeThrough = 0, 0, 0, 0
+      for i = 0, 71 do
+        local ang = math.rad(i * 5)
+        local r = workspace:Raycast(o + Vector3.new(0, 1.5, 0), Vector3.new(math.cos(ang), 0, math.sin(ang)) * 90, params)
+        if r == nil then escape += 1
+        elseif r.Instance:IsDescendantOf(b) then own += 1 if r.Instance.Transparency >= 0.9 then seeThrough += 1 end
+        else other += 1 end
+      end
+      shots[name] = { wall = own, other = other, escape = escape, invisibleHits = seeThrough }
+    end
+    return { parts = parts, meshParts = meshes, lights = lights, invisible = invisible, queryableSkins = querySkins, shots = shots }`);
+  console.log('static:', JSON.stringify(report.checks.static));
+
+  // Pathfinding routes.
+  const routes = [
+    ['red_spawn', 'red_floor'], ['red_spawn', 'red_upper'], ['red_spawn', 'red_roof'],
+    ['blue_spawn', 'blue_floor'], ['blue_spawn', 'blue_upper'], ['blue_spawn', 'blue_roof'],
+    ['red_spawn', 'relay_roof'], ['blue_spawn', 'relay_roof'], ['red_spawn', 'relay_upper'],
+    ['red_spawn', 'wh_floor'], ['red_spawn', 'wh_mezz'], ['blue_spawn', 'wh_mezz'],
+    ['blue_spawn', 'resort_lobby'], ['blue_spawn', 'resort_upper'], ['blue_spawn', 'resort_roof'], ['red_spawn', 'resort_upper'],
+    ['blue_spawn', 'houseA_floor'], ['blue_spawn', 'houseA_upper'], ['blue_spawn', 'houseA_roof'],
+    ['blue_spawn', 'houseB_upper'], ['blue_spawn', 'houseB_roof'], ['blue_spawn', 'houseC_upper'], ['blue_spawn', 'houseC_roof'], ['blue_spawn', 'houseD_floor'], ['blue_spawn', 'houseD_upper'], ['blue_spawn', 'houseD_roof'],
+    ['red_spawn', 'blue_spawn'],
+  ];
+  const pts = Object.entries(P).map(([k, p]) => `${k} = ${v3(p)}`).join(', ');
+  if (!args.includes("--walks-only")) report.checks.paths = await job('paths', `
+    local PFS = game:GetService("PathfindingService")
+    local pts = { ${pts} }
+    for _, s in workspace.EmberIsle.Spawns:GetChildren() do
+      local k = if s.TeamColor == BrickColor.new("Deep orange") then "red_spawn" else "blue_spawn"
+      if not pts[k] then pts[k] = s.Position + Vector3.new(0, 3, 0) end
+    end
+    local out = {}
+    for _, r in { ${routes.map(([a, b]) => `{"${a}","${b}"}`).join(',')} } do
+      local path = PFS:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = true, WaypointSpacing = 4 })
+      local ok = pcall(function() path:ComputeAsync(pts[r[1]], pts[r[2]]) end)
+      local len, climbs, jumps = 0, 0, 0
+      local wps = ok and path.Status == Enum.PathStatus.Success and path:GetWaypoints() or {}
+      for i = 2, #wps do len += (wps[i].Position - wps[i-1].Position).Magnitude
+        if wps[i].Action == Enum.PathWaypointAction.Jump then jumps += 1 end
+        if wps[i].Label == "Climb" or wps[i].Action == Enum.PathWaypointAction.Custom then climbs += 1 end end
+      local last = wps[#wps]
+      table.insert(out, { from = r[1], to = r[2], status = ok and path.Status.Name or "error", length = math.floor(len),
+        seconds = math.floor(len / 16 * 10) / 10, endGap = last and math.floor((last.Position - pts[r[2]]).Magnitude) or -1, jumps = jumps, climbs = climbs })
+      task.wait()
+    end
+    return out`, 300);
+  for (const r of report.checks.paths ?? []) console.log(`path ${r.from} -> ${r.to}: ${r.status} ${r.length} studs (${r.seconds}s walk) gap ${r.endGap}`);
+
+  // A real character walks the stairs, the house ladder + roof hatch, the mezzanine and the relay stairs.
+  if (!args.includes('--skip-walk')) {
+    const walks = opt('--walks') ? opt('--walks').split(',').map((w) => w.split(':')) : [['red_spawn', 'red_roof'], ['blue_spawn', 'blue_roof'], ['red_spawn', 'wh_mezz'], ['resort_lobby', 'resort_upper'], ['resort_upper', 'resort_roof'], ['houseA_floor', 'houseA_upper'], ['houseA_upper', 'houseA_roof'], ['houseB_floor', 'houseB_upper'], ['houseB_upper', 'houseB_roof'], ['houseC_floor', 'houseC_upper'], ['houseC_upper', 'houseC_roof'], ['houseD_floor', 'houseD_upper'], ['houseD_upper', 'houseD_roof'], ['relay_upper', 'relay_roof']];
+    report.checks.walks = await job('walks', `
+      local PFS = game:GetService("PathfindingService")
+      local pts = { ${pts} }
+      for _, s in workspace.EmberIsle.Spawns:GetChildren() do
+        local k = if s.TeamColor == BrickColor.new("Deep orange") then "red_spawn" else "blue_spawn"
+        if not pts[k] then pts[k] = s.Position + Vector3.new(0, 3, 0) end
+      end
+      local p = game.Players:GetPlayers()[1]
+      local out = {}
+      for _, w in { ${walks.map(([a, b]) => `{"${a}","${b}"}`).join(',')} } do
+        local ch = p.Character
+        local hum, root = ch:FindFirstChildOfClass("Humanoid"), ch.HumanoidRootPart
+        hum.Health = hum.MaxHealth
+        hum.WalkSpeed = 24
+        ch:PivotTo(CFrame.new(pts[w[1]] + Vector3.new(0, 2, 0)))
+        task.wait(0.5)
+        local path = PFS:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = true, WaypointSpacing = 4 })
+        path:ComputeAsync(root.Position, pts[w[2]])
+        local t0, stuck, stuckAt, maxOut = os.clock(), 0, {}, 0
+        if path.Status == Enum.PathStatus.Success then for _, wp in path:GetWaypoints() do local d = Vector3.new(wp.Position.X - pts[w[1]].X, 0, wp.Position.Z - pts[w[1]].Z).Magnitude if d > maxOut then maxOut = d end end end
+        if path.Status == Enum.PathStatus.Success then
+          for _, wp in path:GetWaypoints() do
+            if wp.Action == Enum.PathWaypointAction.Jump then hum.Jump = true end
+            hum:MoveTo(wp.Position)
+            local done = false
+            local c = hum.MoveToFinished:Connect(function() done = true end)
+            local t = os.clock()
+            while not done and os.clock() - t < 4 do task.wait(0.1) end
+            c:Disconnect()
+            if not done then stuck += 1 hum.Jump = true if #stuckAt < 6 then table.insert(stuckAt, { math.floor(root.Position.X), math.floor(root.Position.Y), math.floor(root.Position.Z), math.floor(wp.Position.X), math.floor(wp.Position.Y), math.floor(wp.Position.Z) }) end end
+            if os.clock() - t0 > 90 then break end
+          end
+        else
+          -- No path (navmesh climbing is unreliable): climb by hand. Walk into the nearest truss, hold the
+          -- climb to its top, then walk toward the target.
+          local best, bd = nil, 40
+          for _, d in workspace.EmberIsle:GetDescendants() do
+            if d:IsA("TrussPart") and (d.Position - root.Position).Magnitude < bd then best, bd = d, (d.Position - root.Position).Magnitude end
+          end
+          if best then
+            local top = best.Position.Y + best.Size.Y / 2
+            local foot = Vector3.new(best.Position.X, root.Position.Y, best.Position.Z)
+            local away = Vector3.new(pts[w[2]].X - foot.X, 0, pts[w[2]].Z - foot.Z)
+            local side = if away.Magnitude > 0.1 then -away.Unit else Vector3.xAxis
+            hum:MoveTo(foot + side * 2.5) hum.MoveToFinished:Wait()
+            local t = os.clock()
+            while os.clock() - t < 12 and root.Position.Y < top + 1 do hum:Move(-side) task.wait(0.1) end
+            local t2 = os.clock()
+            while os.clock() - t2 < 4 do hum:MoveTo(pts[w[2]]) task.wait(0.2) end
+            hum:Move(Vector3.zero)
+            table.insert(stuckAt, { "manual climb", math.floor(top) })
+          end
+        end
+        task.wait(0.5)
+        local gap = (root.Position - pts[w[2]]).Magnitude
+        table.insert(out, { from = w[1], to = w[2], status = path.Status.Name, seconds = math.floor((os.clock() - t0) * 10) / 10,
+          gap = math.floor(gap), y = math.floor(root.Position.Y), targetY = math.floor(pts[w[2]].Y), stuckWaypoints = stuck, stuckAt = stuckAt, maxOut = math.floor(maxOut), reached = gap < 8 })
+      end
+      p.Character.Humanoid.WalkSpeed = 16
+      return out`, 420);
+    for (const w of report.checks.walks) console.log(`walk ${w.from} -> ${w.to}: ${w.reached ? 'REACHED' : 'MISSED'} gap ${w.gap} y ${w.y}/${w.targetY} in ${w.seconds}s (stuck ${w.stuckWaypoints})`);
+  }
+
+  // Bots after the run.
+  const bots1 = JSON.parse(await run('Server', botSnap));
+  let moved = 0, total = 0;
+  const still = [];
+  for (const [n, b] of Object.entries(bots1.bots)) {
+    total++;
+    const a = bots0.bots[n];
+    if (!a) { moved++; continue; } // respawned
+    const d = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    if (d > 10) moved++; else still.push(`${n} ${d.toFixed(1)}`);
+  }
+  report.checks.bots = { total, moved, still, seconds: Math.round(bots1.clock - bots0.clock), stateBefore: bots0.state, stateAfter: bots1.state };
+  console.log('bots:', JSON.stringify(report.checks.bots));
+} catch (e) {
+  report.error = String(e.message || e);
+  console.error('ERROR', report.error);
+} finally {
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, JSON.stringify(report, null, 2));
+  if (!args.includes('--keep')) {
+    await mcp.call('start_stop_play', { studio_id: studio.id, is_start: false }, 120000).catch(() => {});
+  }
+  console.log(`report: ${OUT}`);
+  process.exit(report.error ? 1 : 0);
+}
