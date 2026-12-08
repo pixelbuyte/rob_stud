@@ -46,7 +46,7 @@ Config.Maps = {
 	District09 = { DisplayName = "DISTRICT 09", Description = "Brick warehouse district with tight alleys and a sky bridge.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://118202104054380" },
 	Frostline = { DisplayName = "FROSTLINE", Description = "Snowbound mountain outpost with long sightlines.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://90620878671060" },
 	CanalWard = { DisplayName = "CANAL WARD", Description = "Old town canals, bridges and courtyards.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://82089019530137" },
-	Ashwater = { DisplayName = "ASHWATER CALDERA", Description = "Flooded caldera harbour. Enterable sheds, piers and a relay island.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "" },
+	Ashwater = { DisplayName = "ASHWATER CALDERA", Description = "Flooded caldera harbour with enterable sheds and piers.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://106048173199649" },
 } :: { [string]: { DisplayName: string, Description: string, Objective: string, Thumbnail: string } }
 
 -- Shop (Credits only; never Robux) and daily supplies.

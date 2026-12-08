@@ -1294,22 +1294,29 @@ function Kit.mapCard(parent: Instance?, arenaId: string, opts: MapCardOptions?):
 		zIndex = 2,
 	})
 
-	-- Text block (bottom half)
-	local nameLabel = Kit.text(root, displayName, UDim2.new(0.7, -10, 0, 20), UDim2.new(0, 10, 0.52, 12), nil, {
+	-- Text block (bottom half). The name has the whole row and shrinks to fit long names; the vote
+	-- count sits on its own line just above the vote bar, so the two never overlap.
+	-- Measured in layout units (UITextSizeConstraint counts screen pixels, which a scaled canvas breaks).
+	local nameWidth = (if o.size and o.size.X.Offset > 0 then o.size.X.Offset else UI.MapCardSize.X) - 20
+	local nameSize = 16
+	while nameSize > 10 and game:GetService("TextService"):GetTextSize(displayName, nameSize, FONTS.Heavy, Vector2.new(10000, 100)).X > nameWidth do
+		nameSize -= 1
+	end
+	local nameLabel = Kit.text(root, displayName, UDim2.new(1, -20, 0, 20), UDim2.new(0, 10, 0.52, 12), nil, {
 		name = "MapName",
 		font = FONTS.Heavy,
-		textSize = 16,
+		textSize = nameSize,
 		alignX = Enum.TextXAlignment.Left,
 		truncate = true,
 	})
-	local votesLabel = Kit.text(root, "", UDim2.new(0.3, -10, 0, 20), UDim2.new(1, -10, 0.52, 12), Vector2.new(1, 0), {
+	local votesLabel = Kit.text(root, "", UDim2.new(1, -20, 0, 14), UDim2.new(1, -10, 1, -16), Vector2.new(1, 1), {
 		name = "Votes",
 		font = FONTS.Heavy,
-		textSize = 12,
+		textSize = 11,
 		color = COLORS.Muted,
 		alignX = Enum.TextXAlignment.Right,
 	})
-	local descLabel = Kit.text(root, description, UDim2.new(1, -20, 0.48, -50), UDim2.new(0, 10, 0.52, 34), nil, {
+	local descLabel = Kit.text(root, description, UDim2.new(1, -20, 0.48, -66), UDim2.new(0, 10, 0.52, 34), nil, {
 		name = "Description",
 		font = FONTS.Medium,
 		textSize = 12,
