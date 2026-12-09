@@ -24,7 +24,11 @@ local Environment = require(script.Environment.Environment)
 Environment.init()
 
 local Systems = script.Systems
-local ORDER = { "MapSystem", "ArenaSystem", "DataService", "LeaderboardService", "TeamSystem", "SwitchSystem", "CoreSystem", "WeaponSystem", "ReviveSystem", "HealthSystem", "HazardDamageSystem", "StatusSystem", "MeleeAbilitySystem", "GadgetSystem", "VehicleSystem", "LoadoutSystem", "StatsSystem", "BotSystem", "VoteSystem", "PropSystem", "MatchSystem", "RewardSystem", "ShopSystem", "PurchaseSystem", "ContractSystem", "MasterySystem", "AchievementSystem", "SeasonSystem", "SessionSystem", "DevCommands" }
+local ORDER = { "MapSystem", "ArenaSystem", "DataService", "LeaderboardService", "TeamSystem", "SwitchSystem", "CoreSystem", "WeaponSystem", "ReviveSystem", "HealthSystem", "HazardDamageSystem", "OxygenSystem", "StatusSystem", "MeleeAbilitySystem", "GadgetSystem", "VehicleSystem", "LoadoutSystem", "StatsSystem", "BotSystem", "VoteSystem", "PropSystem", "MatchSystem", "RewardSystem", "ShopSystem", "OwnerPerks", "OutfitSystem", "PurchaseSystem", "ReviveTokenSystem", "ContractSystem", "MasterySystem", "AchievementSystem", "SeasonSystem", "SessionSystem", "DevCommands" }
+-- [Bellvine] Monastery greenhouse encounter: after SessionSystem, before DevCommands (which requires it).
+table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "BellvineSystem")
+-- [RoofGnawer] Monastery rooftop dragon: after the arena / match / weapon / vehicle systems, before DevCommands.
+table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "RoofGnawerSystem")
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

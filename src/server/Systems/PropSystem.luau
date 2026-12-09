@@ -899,6 +899,18 @@ local function buildContext(arena: ArenaSystem.Arena, rng: Random, folder: Folde
 				hi = Vector3.new(math.min(hi.X, b.X), hi.Y, math.min(hi.Z, b.Z))
 			end
 		end
+		-- [Encounters] Keep props out of encounter arenas (Monastery greenhouse / rooftop courtyard), so
+		-- nothing spawns on Bellvine's sweep circle, its root cage or the dragon's landing pad.
+		local encounters = arena.model:FindFirstChild("Encounters")
+		if encounters then
+			local keepNames: { [string]: boolean } = { GreenhouseZone = true, CourtyardZone = true, LandingPad = true }
+			for _, d in encounters:GetDescendants() do
+				if d:IsA("BasePart") and keepNames[d.Name] then
+					local a, b = aabb(d.CFrame, d.Size)
+					table.insert(keepOut, rectAround(a, b, 3))
+				end
+			end
+		end
 		if spawnLo and spawnHi then
 			lo = Vector3.new(math.max(lo.X, spawnLo.X - ARENA_SPAWN_PAD), lo.Y, math.max(lo.Z, spawnLo.Z - ARENA_SPAWN_PAD))
 			hi = Vector3.new(math.min(hi.X, spawnHi.X + ARENA_SPAWN_PAD), hi.Y, math.min(hi.Z, spawnHi.Z + ARENA_SPAWN_PAD))

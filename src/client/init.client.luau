@@ -21,14 +21,23 @@ local ORDER = {
 	"DroneController",
 	"BikeController",
 	"DownedController",
+	"ReviveTokenController",
 	"StatusController",
+	"PowerAnimPlayer",
+	"PowerCinematics",
 	"MeleeAbilityController",
 	"ControlsController",
+	"SwimController",
 	"LoadoutController",
 	"VoteController",
 	"ScoreboardController",
 	"FlowController",
+	"DesignShopPromptHelper",
 }
+-- [Bellvine] Monastery greenhouse trap effects, trapped HUD and rescue ping.
+table.insert(ORDER, "BellvineController")
+-- [RoofGnawer] Monastery rooftop dragon: wingbeats, landing circle, flame, claim prompt, rider HUD and controls.
+table.insert(ORDER, "RoofGnawerController")
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

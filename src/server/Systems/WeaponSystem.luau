@@ -144,7 +144,9 @@ function WeaponSystem.environmentHook(): EnvironmentHook?
 end
 
 -- Other systems (gadgets) can claim world hits first: return true to consume the hit.
-type WorldHandler = (Instance, number) -> boolean
+-- [RoofGnawer] The third argument is the validated shooter (nil for bot bullets); handlers that
+-- don't need it can take two parameters.
+type WorldHandler = (Instance, number, Player?) -> boolean
 local worldHandlers: { WorldHandler } = {}
 
 function WeaponSystem.addWorldHandler(handler: WorldHandler)
@@ -300,7 +302,8 @@ local function aliveCharacter(player: Player): (Model?, Humanoid?, BasePart?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local head = character:FindFirstChild("Head")
 	-- A downed player (ReviveSystem) can't shoot, reload or swing.
-	if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not character:GetAttribute("Downed") then
+	-- [Bellvine] Neither can a player held in Bellvine's root cage (BellvineSystem sets BellvineHeld).
+	if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not character:GetAttribute("Downed") and not character:GetAttribute("BellvineHeld") then
 		return character, humanoid, head
 	end
 	return nil, nil, nil
@@ -494,7 +497,7 @@ local function hitWorld(shooter: Player?, hit: Resolution, amount: number, switc
 		return
 	end
 	for _, handler in worldHandlers do
-		if handler(instance, amount) then
+		if handler(instance, amount, shooter) then -- [RoofGnawer] shooter passed for damage credit
 			confirm(shooter, "Hit")
 			return
 		end
@@ -564,9 +567,11 @@ function WeaponSystem.npcFire(shooterModel: Model, shooterTeam: Types.TeamName, 
 	end
 	local def = Registry.require(Registry.BotWeapon)
 	local dir = direction.Unit
-	local shield = shooterModel:FindFirstChildOfClass("ForceField")
-	if shield then
-		shield:Destroy()
+	-- Firing ends the spawn shield, not the Phase Dash's short invulnerability ("BlacklinePhase").
+	for _, child in shooterModel:GetChildren() do
+		if child:IsA("ForceField") and child.Name ~= "BlacklinePhase" then
+			child:Destroy()
+		end
 	end
 	local params = shotParams(shooterTeam, shooterModel)
 	local hit = resolve(nil, shooterTeam, params, origin, dir, def.range, nil, nil)
@@ -616,10 +621,13 @@ local function unitDirection(direction: any): Vector3?
 	return (direction :: Vector3) / magnitude
 end
 
+-- The spawn shield. The Phase Dash's short invulnerability ("BlacklinePhase", Powers.PhaseShieldName)
+-- is not a spawn shield: attacking doesn't end it.
 local function removeShield(character: Model)
-	local shield = character:FindFirstChildOfClass("ForceField")
-	if shield then
-		shield:Destroy()
+	for _, child in character:GetChildren() do
+		if child:IsA("ForceField") and child.Name ~= "BlacklinePhase" then
+			child:Destroy()
+		end
 	end
 end
 
@@ -628,6 +636,10 @@ local function processFire(player: Player, state: PlayerState, origin: any, dire
 	local character, _, head = aliveCharacter(player)
 	local shooterTeam = TeamUtil.teamOf(player)
 	if not (dir and character and head and shooterTeam and validOrigin(origin, head)) then
+		return
+	end
+	-- [RoofGnawer] The dragon's rider attacks only with Flame Burst (RoofGnawerSystem sets DragonRider).
+	if character:GetAttribute("DragonRider") then
 		return
 	end
 	-- The slot the client fired from (optional): a shot meant for another weapon than the one the
@@ -713,12 +725,17 @@ local function onMelee(player: Player, direction: any)
 	if not (dir and character and head and shooterTeam and held and held.def.melee) then
 		return
 	end
+	if character:GetAttribute("DragonRider") then
+		return -- [RoofGnawer] no melee swings from the dragon's saddle either
+	end
 	local stats = held.def.melee :: Registry.MeleeStats
 	local now = os.clock()
 	if now < state.equipReadyAt - EQUIP_TOLERANCE or now - held.lastSwing < stats.swingSeconds * 0.85 then
 		return
 	end
 	held.lastSwing = now
+	-- Every client plays the third-person swing from this (CharacterRigController).
+	character:SetAttribute("MeleeSwingAt", workspace:GetServerTimeNow())
 	removeShield(character)
 	local params = shotParams(shooterTeam, character)
 	local result = workspace:Spherecast(head.Position, stats.radius, dir * stats.range, params)
@@ -1067,6 +1084,35 @@ function WeaponSystem.damage(attacker: Player, victim: Model, amount: number, so
 		origin = if head and head:IsA("BasePart") then head.Position else victim:GetPivot().Position
 	end
 	return damageCharacter(attacker, attacker.DisplayName, shooterTeam, origin, victim, victimPlayer, victimTeam, math.floor(amount + 0.5), nil, nil, if typeof(sourceId) == "string" then sourceId else nil)
+end
+
+-- [MeleeAbilitySystem] Damage from a bot's melee power: the same rules as a bot's shot (team rules,
+-- shields, live play, kill credit to the bot). `shooterModel` must be a living bot of `shooterTeam`.
+function WeaponSystem.npcDamage(shooterModel: Model, shooterTeam: Types.TeamName, victim: Model, amount: number, sourceId: string, from: Vector3?): boolean
+	if typeof(shooterModel) ~= "Instance" or not shooterModel:IsA("Model") or shooterModel:GetAttribute("CrosswireBot") == nil then
+		return false
+	end
+	if typeof(victim) ~= "Instance" or not victim:IsA("Model") or victim == shooterModel then
+		return false
+	end
+	if typeof(amount) ~= "number" or not Validate.finiteNumber(amount) or amount <= 0 then
+		return false
+	end
+	if from ~= nil and not Validate.finiteVector3(from) then
+		return false
+	end
+	local shooterHumanoid = shooterModel:FindFirstChildOfClass("Humanoid")
+	if shooterHumanoid == nil or shooterHumanoid.Health <= 0 then
+		return false
+	end
+	local probe: Instance? = victim:FindFirstChild("HumanoidRootPart") or victim:FindFirstChildOfClass("Humanoid")
+	local model, victimPlayer, victimTeam = TeamUtil.resolveCharacter(probe)
+	if model ~= victim then
+		return false
+	end
+	local head = shooterModel:FindFirstChild("Head")
+	local origin: Vector3 = from or (if head and head:IsA("BasePart") then head.Position else shooterModel:GetPivot().Position)
+	return damageCharacter(nil, shooterModel.Name, shooterTeam, origin, victim, victimPlayer, victimTeam, math.floor(amount + 0.5), shooterModel, nil, if typeof(sourceId) == "string" then sourceId else nil)
 end
 
 -- [HazardDamageSystem] Environment damage nobody gets kill credit for: a hazard with no attacker

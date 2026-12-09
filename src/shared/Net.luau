@@ -12,8 +12,14 @@
 --   Player flow (docs/blackline/FLOW_SPEC.md): FlowEnterHQ(), FlowReturnHQ(), QueueJoin(), QueueLeave(),
 --     BriefingReady(), ShopBuy(itemIds), ShopEquip(itemId), ShopWishlist(itemId, on), DailyClaim(), SettingsSave(settings),
 --     ResultsRequest()
---   Equipment flow (docs/blackline/EQUIPMENT_SPEC.md): MeleeAbility(), TeamPick("Red" | "Blue"),
+--   Equipment flow (docs/blackline/EQUIPMENT_SPEC.md): MeleeAbility(aim: Vector3?) (SKILLS_V2.md), TeamPick("Red" | "Blue"),
 --     CrouchState(on: boolean), LeaderboardRequest(period, stat); server -> client PowerFx(...), LeaderboardData(...)
+--   Design shop (docs/blackline/DESIGN_SHOP.md): DesignOutfitSet(assetIds: {number}) wears Roblox catalog items
+--     (empty = the player's own avatar), DesignCartBuy(assetIds: {number}) opens Roblox's bulk purchase prompt
+--     (PromptBulkPurchase is server-only); both answer with FlowNotice OutfitSaved / OutfitError / CartError.
+--   Revive tokens (docs/blackline/REVIVE_SHOP.md): ReviveBuy(opId: string, sku: string, shownPrice: number,
+--     priceVersion: number) buys with Credits; ReviveToken(action: "Use" | "Respawn", ticket: number) on the
+--     downed / death panel; answers are FlowNotice ReviveBought / ReviveBuyError / ReviveUsed / ReviveUseError.
 --   VoteCast(arenaId: string)   [post-match map vote; one live vote per player, changeable]
 --   LoadoutSelect(slot: "Primary" | "Secondary" | "Melee", weaponId: string)
 --   GadgetUse(gadgetId: string, look: Vector3)   [using the drone again while it flies recalls it]
@@ -30,6 +36,16 @@
 --   KillFeed(killer: string, killerTeam: string, victim: string, victimTeam: string)
 --   Announce(announcement: Types.Announcement)
 --   ShotFx(shooter: Player | Model, origin: Vector3, hit: Vector3 | { Vector3 }, team: string, weaponId: string)   [unreliable]
+-- [Bellvine] Monastery greenhouse trap (docs/blackline/ENCOUNTERS.md)
+--   BellvineHelp()   client -> server: the held player's Call for Help (rate-limited, only while held)
+--   BellvineRescuePing(active: boolean, position: Vector3?, trappedName: string?, endsAt: number?)
+--     server -> teammates: show / clear the "Rescue at Greenhouse" waypoint
+--   BellvineInvite(message: string)   server -> the held player: open the Roblox friend-invite prompt
+-- [RoofGnawer] Monastery rooftop dragon (docs/blackline/ENCOUNTERS.md)
+--   DragonAction(action: "Claim" | "Flame" | "Dismount")   client -> server (rate-limited; server re-checks all)
+--   DragonControl(position: Vector3, yaw: number)   [unreliable, ~20 Hz; the rider's predicted pose]
+--   DragonFx(kind: string, model: Model, a: any?, b: any?)   server -> clients: "Impact" (centre, radius),
+--     "FlameWindup" (seconds), "FlameBurst" (origin, direction), "Screech"
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -59,6 +75,8 @@ export type EventName =
 	| "ShopBuy"
 	| "ShopEquip"
 	| "ShopWishlist"
+	| "DesignOutfitSet"
+	| "DesignCartBuy"
 	| "DailyClaim"
 	| "SettingsSave"
 	| "FlowNotice"
@@ -70,7 +88,16 @@ export type EventName =
 	| "Damaged"
 	| "KillFeed"
 	| "Announce"
-export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl" | "BikeControl"
+	| "ReviveBuy"
+	| "ReviveToken"
+	-- [Bellvine] Monastery greenhouse trap (BellvineSystem / BellvineController)
+	| "BellvineHelp"
+	| "BellvineRescuePing"
+	| "BellvineInvite"
+	-- [RoofGnawer] Monastery dragon (RoofGnawerSystem / RoofGnawerController)
+	| "DragonAction"
+	| "DragonFx"
+export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl" | "BikeControl" | "DragonControl" -- [RoofGnawer] DragonControl
 
 local EVENTS: { EventName } = {
 	"WeaponFire",
@@ -97,6 +124,8 @@ local EVENTS: { EventName } = {
 	"ShopBuy",
 	"ShopEquip",
 	"ShopWishlist",
+	"DesignOutfitSet",
+	"DesignCartBuy",
 	"DailyClaim",
 	"SettingsSave",
 	"FlowNotice",
@@ -108,8 +137,17 @@ local EVENTS: { EventName } = {
 	"Damaged",
 	"KillFeed",
 	"Announce",
+	"ReviveBuy",
+	"ReviveToken",
+	-- [Bellvine]
+	"BellvineHelp",
+	"BellvineRescuePing",
+	"BellvineInvite",
+	-- [RoofGnawer]
+	"DragonAction",
+	"DragonFx",
 }
-local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "DroneControl", "BikeControl" }
+local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "DroneControl", "BikeControl", "DragonControl" } -- [RoofGnawer] DragonControl
 
 local FOLDER_NAME = "CrosswireNet"
 

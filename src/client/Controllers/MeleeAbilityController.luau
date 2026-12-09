@@ -2,8 +2,15 @@
 -- BLACKLINE melee powers, client side (docs/blackline/EQUIPMENT_SPEC.md section 3).
 --
 -- Input: InputController.PowerRequested (E, pad D-pad down, the touch power diamond) sends
--- MeleeAbility() when the slot-3 melee carries a power, that melee is in hand and the power reads
--- READY. The server decides everything (MeleeAbilitySystem); this module never predicts a hit.
+-- MeleeAbility(aim) (aim = the camera look direction, for the server's aim assist) when the slot-3
+-- melee carries a power, that melee is in hand and the power reads READY. The server decides
+-- everything (MeleeAbilitySystem); this module never predicts a hit. Only the caster's own
+-- animation and camera move start on the press (PowerAnimPlayer.predict, PowerCinematics.windup)
+-- and are re-timed (or called off) when the server answers.
+-- Skills v2 (docs/blackline/SKILLS_V2.md): the windup telegraph is drawn where the server LOCKED
+-- the power (Circle centre, Line start and direction, Dash direction), so enemies see exactly where
+-- it will land; the caster's clip (PowerAnimPlayer) and camera (PowerCinematics) play for players
+-- and bots alike.
 --
 -- HUD contract:
 --   MeleeAbilityController.state(): { id: string?, name: string?,
@@ -21,8 +28,8 @@
 --   MeleeAbilityController.color(id?)  the power's UI colour (Pulse amber, Slam cyan, Dash violet,
 --     Erupt orange)
 --
--- Effects: PowerFx(powerId, stage, userId, origin, direction, hitModels) from the server, played
--- for every player's power (the same impact on every client). Pieces come from
+-- Effects: PowerFx(powerId, stage, userId, origin, direction, hitModels, caster, impactAt) from the
+-- server, played for every caster's power (players and bots; the same impact on every client). Pieces come from
 -- ReplicatedStorage.BlacklineAssets.VFX.<kit>.<Piece> when imported (the template's pivot is the
 -- point where the effect begins, Blender front -Y = Roblox LookVector); until then the same shapes
 -- are built from parts. Rings are sized from Powers with Config.Scale.StudsPerMeter, so the ring a
@@ -38,6 +45,8 @@ local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local Powers = require(Shared.Weapons.Powers)
 local Sfx = require(script.Parent.Parent.Util.Sfx)
+local PowerAnimPlayer = require(script.Parent.PowerAnimPlayer)
+local PowerCinematics = require(script.Parent.PowerCinematics)
 
 type PowerDef = Powers.PowerDef
 
@@ -59,7 +68,6 @@ local fxFolder: Folder = nil :: any
 local REQUEST_HOLD = 0.35 -- seconds a sent request blocks another send (until the server answers)
 local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
-local UP = Vector3.yAxis
 local FLOOR_LIFT = 0.06 -- floor decals float this far above the floor (no z-fighting)
 local RING_SEGMENTS = 36
 local ARC_COUNT = 8
@@ -71,6 +79,7 @@ local ROCK_HEIGHT_METERS = { 0.45, 0.7, 1.0 }
 local ROCK_PIECES = { "Rocks_S", "Rocks_M", "Rocks_L" }
 local ROCK_COLOR = Color3.fromRGB(30, 27, 28)
 local ICE_TRANSPARENCY = 0.45
+local GHOST_FRACTIONS = { 0.1, 0.3, 0.5, 0.7, 0.9 } -- Phase Dash afterimages along the path
 
 local pendingUntil = 0 -- os.clock()
 
@@ -216,12 +225,29 @@ function MeleeAbilityController.request()
 	if activeSlot() ~= "Melee" then
 		return -- the power works only while its melee is in hand
 	end
+	-- The server refuses these (MeleeAbilitySystem): don't play a predicted strike for them.
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if character == nil or humanoid == nil or humanoid.Health <= 0 or character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") then
+		return
+	end
+	local power = Powers.get(s.id)
+	if power and power.shape == "Dash" and humanoid.SeatPart ~= nil then
+		return
+	end
 	local clock = os.clock()
 	if clock < pendingUntil then
 		return
 	end
 	pendingUntil = clock + REQUEST_HOLD
-	Net.event("MeleeAbility"):FireServer()
+	local camera = workspace.CurrentCamera
+	Net.event("MeleeAbility"):FireServer(if camera then camera.CFrame.LookVector else nil)
+	-- The caster's own clip and camera move start now; the server's windup re-times them.
+	local def = Powers.get(s.id)
+	if def then
+		PowerAnimPlayer.predict(def.id)
+		PowerCinematics.windup(def, def.windup, true)
+	end
 end
 
 ----------------------------------------------------------------------------------------------
@@ -621,23 +647,22 @@ local function slashModel(color: Color3): Model
 end
 
 ----------------------------------------------------------------------------------------------
--- Shared bits: following the attacker, the weapon glow, the floor under a point
+-- Shared bits: following the caster, the weapon glow, the floor under a point
 ----------------------------------------------------------------------------------------------
 
-local function rootOf(attacker: Player?): BasePart?
-	local character = if attacker then attacker.Character else nil
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+local function rootOf(caster: Model?): BasePart?
+	local root = if caster then caster:FindFirstChild("HumanoidRootPart") else nil
 	if root and root:IsA("BasePart") then
 		return root
 	end
 	return nil
 end
 
--- During a windup the player may move: the warning follows them (the server resolves from where
--- they are at the impact). Returns the current start point on the floor and the flat facing.
-local function follower(attacker: Player?, origin: Vector3, direction: Vector3, aheadStuds: number): () -> (Vector3, Vector3)
+-- Phase Dash: the server locks the direction but dashes from wherever the caster is at the end of
+-- the windup, so the lane preview follows the caster's position (never its turning).
+local function follower(caster: Model?, origin: Vector3, direction: Vector3): () -> (Vector3, Vector3)
 	local flat0 = flatOf(direction)
-	local root = rootOf(attacker)
+	local root = rootOf(caster)
 	if root == nil then
 		return function()
 			return origin, flat0
@@ -649,10 +674,8 @@ local function follower(attacker: Player?, origin: Vector3, direction: Vector3, 
 		if r.Parent == nil then
 			return origin, flat0
 		end
-		local flat = flatOf(r.CFrame.LookVector)
 		local p = r.Position
-		local start = origin + Vector3.new(p.X - rootStart.X, p.Y - rootStart.Y, p.Z - rootStart.Z) + (flat - flat0) * aheadStuds
-		return start, flat
+		return origin + Vector3.new(p.X - rootStart.X, p.Y - rootStart.Y, p.Z - rootStart.Z), flat0
 	end
 end
 
@@ -670,8 +693,8 @@ end
 
 -- A charge glow on the weapon: the first-person viewmodel for the local player, the right hand
 -- (where the world weapon sits) for everyone else.
-local function chargeGlow(holder: Instance, attacker: Player?, def: PowerDef, seconds: number)
-	if attacker == player then
+local function chargeGlow(holder: Instance, caster: Model?, def: PowerDef, seconds: number)
+	if caster ~= nil and caster == player.Character then
 		local ball = newPart("Charge", Vector3.new(0.3, 0.3, 0.3), viewmodelPoint(), def.color, 0.25, Enum.Material.Neon, Enum.PartType.Ball)
 		ball.Parent = holder
 		local light = Instance.new("PointLight")
@@ -690,7 +713,7 @@ local function chargeGlow(holder: Instance, attacker: Player?, def: PowerDef, se
 		end)
 		return
 	end
-	local character = if attacker then attacker.Character else nil
+	local character = caster
 	local found = if character then (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")) else nil
 	local hand: BasePart? = nil
 	if found and found:IsA("BasePart") then
@@ -778,67 +801,65 @@ end
 -- Windup
 ----------------------------------------------------------------------------------------------
 
-local windups: { [number]: Model } = {}
+-- Keyed by the caster's model (players and bots), or the UserId when the model is unknown.
+local windups: { [any]: Model } = {}
 
-local function stopWindup(userId: number)
-	local holder = windups[userId]
+local function stopWindup(key: any)
+	local holder = windups[key]
 	if holder then
-		windups[userId] = nil
+		windups[key] = nil
 		holder:Destroy()
 	end
 end
 
-local function playWindup(def: PowerDef, attacker: Player?, userId: number, origin: Vector3, direction: Vector3)
-	stopWindup(userId)
-	local seconds = def.windup
-	-- The impact normally replaces it; a windup the server calls off (melee put away, no floor)
-	-- sends no impact, so the warning must not outlive the windup by much.
+-- The telegraph every client sees during the windup, drawn where the server locked the power.
+local function playWindup(def: PowerDef, caster: Model?, key: any, origin: Vector3, direction: Vector3, seconds: number)
+	stopWindup(key)
+	-- The impact normally replaces it; a windup the server calls off (melee put away, Core picked
+	-- up) sends no impact, so the warning must not outlive the windup by much.
 	local holder = newHolder("Windup_" .. def.id, seconds + 0.4)
-	windups[userId] = holder
-	chargeGlow(holder, attacker, def, seconds)
+	windups[key] = holder
+	chargeGlow(holder, caster, def, seconds)
 	Sfx.play("Equip", origin, 0.8)
 
 	if def.shape == "Circle" then
+		-- The exact hit area: a faint fill, a bright edge, and an inner ring that closes on the edge
+		-- as the impact nears (a timer anyone can read).
 		local radius = Powers.studs(def.radius or 0)
-		local follow = follower(attacker, origin, direction, Powers.studs(def.impactAhead))
-		local ring = makeRing(holder, def.kit, "RingStrip", def.color, 0.22, 0.05, def.id == "kinetic_pulse")
+		local edge = makeRing(holder, def.kit, "RingStrip", def.color, 0.4, 0.08, false)
+		local timer = makeRing(holder, nil, nil, def.accent, 0.22, 0.06, true)
+		local fill = newPart("Fill", Vector3.new(0.05, radius * 2, radius * 2), CFrame.new(origin + Vector3.new(0, FLOOR_LIFT * 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), def.color, 0.9, Enum.Material.Neon, Enum.PartType.Cylinder)
+		fill.Parent = holder
 		animate(holder, seconds, function(t)
-			local centre = follow()
 			local pulse = 0.5 + 0.5 * math.sin(t * seconds * 18)
-			ring.set(centre, radius, 0.55 - 0.25 * t - 0.1 * pulse)
+			edge.set(origin, radius, 0.3 - 0.2 * t - 0.1 * pulse)
+			timer.set(origin, math.max(radius * t, 0.2), 0.35)
+			fill.Transparency = 0.9 - 0.15 * t
 		end)
 	elseif def.shape == "Line" then
-		local follow = follower(attacker, origin, direction, Powers.studs(def.impactAhead))
-		local length = math.max(direction.Magnitude, 0.01)
+		-- One ring per eruption, at the server's spacing and size, lighting up in order.
+		local flat = flatOf(direction)
+		local radius = Powers.studs(def.pulseRadius or 1)
 		local pulses = math.max(1, def.pulses or 1)
-		local segment = length / pulses
-		local halfWidth = Powers.studs(def.width or 2) / 2
 		local rings: { Ring } = {}
+		local centres: { Vector3 } = {}
 		for k = 1, pulses do
-			rings[k] = makeRing(holder, def.kit, "Ring", def.color, 0.18, 0.05, false)
+			local at = origin + flat * Powers.pulseAlong(def, k)
+			centres[k] = clientFloor(at) or at
+			rings[k] = makeRing(holder, def.kit, "Ring", def.color, 0.28, 0.06, false)
 		end
-		local railL = newPart("Rail", Vector3.new(0.12, 0.04, length), CFrame.identity, def.color, 1)
-		local railR = newPart("Rail", Vector3.new(0.12, 0.04, length), CFrame.identity, def.color, 1)
-		railL.Parent = holder
-		railR.Parent = holder
 		animate(holder, seconds, function(t)
-			local start, flat = follow()
-			local side = flat:Cross(UP)
-			local alpha = 0.6 - 0.3 * t
 			for k, ring in rings do
-				ring.set(start + flat * ((k - 0.5) * segment), Powers.studs(0.6), alpha)
+				local lit = math.clamp(t * pulses - (k - 1) * 0.5, 0, 1)
+				ring.set(centres[k], radius, 0.75 - 0.45 * lit)
 			end
-			local mid = start + flat * (length / 2) + Vector3.new(0, FLOOR_LIFT, 0)
-			railL.CFrame = CFrame.lookAt(mid - side * halfWidth, mid - side * halfWidth + flat)
-			railR.CFrame = CFrame.lookAt(mid + side * halfWidth, mid + side * halfWidth + flat)
-			railL.Transparency = alpha + 0.1
-			railR.Transparency = alpha + 0.1
 		end)
-	else -- Dash: a dark swirl at the feet and the lane growing ahead
-		local follow = follower(attacker, origin, direction, 0)
+	else -- Dash: a dark swirl at the feet and the lane (fixed direction) growing ahead
+		local follow = follower(caster, origin, direction)
 		local length = math.max(direction.Magnitude, 0.01)
+		local width = Powers.studs(def.width or 1)
 		local swirl = makeRing(holder, nil, nil, def.accent, 0.3, 0.06, true)
-		local lane = newPart("Lane", Vector3.new(1.2, 0.04, 0.1), CFrame.identity, def.color, 1)
+		local lane = newPart("Lane", Vector3.new(width, 0.04, 0.1), CFrame.identity, def.color, 1)
 		lane.Parent = holder
 		burst(holder, CFrame.new(origin + Vector3.new(0, 0.2, 0)), def.accent, 18, NumberRange.new(2, 5), NumberRange.new(0.25, 0.45), 60, 0.4, SPARK_TEXTURE, 4)
 		animate(holder, seconds, function(t)
@@ -846,9 +867,9 @@ local function playWindup(def: PowerDef, attacker: Player?, userId: number, orig
 			swirl.set(start, Powers.studs(0.45 + 0.35 * (1 - t)), 0.25)
 			local reach = length * easeOut(t)
 			local centre = start + flat * (reach / 2) + Vector3.new(0, FLOOR_LIFT, 0)
-			lane.Size = Vector3.new(1.2, 0.04, math.max(reach, 0.05))
+			lane.Size = Vector3.new(width, 0.04, math.max(reach, 0.05))
 			lane.CFrame = CFrame.lookAt(centre, centre + flat)
-			lane.Transparency = 0.75 - 0.2 * t
+			lane.Transparency = 0.8 - 0.25 * t
 		end)
 	end
 end
@@ -1013,10 +1034,10 @@ end
 type GhostPart = { offset: CFrame, size: Vector3 }
 
 -- The dasher's body pose relative to its root (or a plain blocky figure).
-local function ghostShape(attacker: Player?): { GhostPart }
+local function ghostShape(caster: Model?): { GhostPart }
 	local out: { GhostPart } = {}
-	local character = if attacker then attacker.Character else nil
-	local root = rootOf(attacker)
+	local character = caster
+	local root = rootOf(caster)
 	if character and root then
 		for _, child in character:GetChildren() do
 			if child:IsA("BasePart") and child ~= root and child.Transparency < 1 and #out < 16 then
@@ -1037,9 +1058,9 @@ local function ghostShape(attacker: Player?): { GhostPart }
 	return out
 end
 
-local function rootHeight(attacker: Player?): number
-	local root = rootOf(attacker)
-	local character = if attacker then attacker.Character else nil
+local function rootHeight(caster: Model?): number
+	local root = rootOf(caster)
+	local character = caster
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if root and humanoid then
 		return root.Size.Y / 2 + humanoid.HipHeight
@@ -1047,36 +1068,38 @@ local function rootHeight(attacker: Player?): number
 	return 3
 end
 
-local function shadowDash(def: PowerDef, attacker: Player?, origin: Vector3, direction: Vector3)
+local function shadowDash(def: PowerDef, caster: Model?, origin: Vector3, direction: Vector3)
 	local length = direction.Magnitude
 	local flat = flatOf(direction)
 	local total = 0.6
 	local holder = newHolder("ShadowDash", total + 1)
-	local start = origin + Vector3.new(0, rootHeight(attacker), 0)
+	local start = origin + Vector3.new(0, rootHeight(caster), 0)
 	local stop = start + flat * length
 	local base = CFrame.lookAt(start, start + flat)
 	Sfx.play(def.impactSound, start, 1.2)
-	-- Violet ghost afterimages along the path.
+	-- Purple afterimages along the path (Phase Blade sheet): the body's pose, strongest at the end,
+	-- each fading a moment after the one behind it.
 	if length > 1 then
-		local shape = ghostShape(attacker)
-		for index, frac in { 0.2, 0.5, 0.8 } do
+		local shape = ghostShape(caster)
+		for index, frac in GHOST_FRACTIONS do
 			local ghost = Instance.new("Model")
 			ghost.Name = "Ghost"
 			local at = base + flat * (length * frac)
+			local opacity = 0.55 - 0.3 * frac
 			local parts: { Part } = {}
 			for _, g in shape do
-				local p = newPart("Ghost", g.size, at * g.offset, def.color, 0.45)
+				local p = newPart("Ghost", g.size, at * g.offset, if index % 2 == 0 then def.accent else def.color, opacity, Enum.Material.Neon)
 				p.Parent = ghost
 				table.insert(parts, p)
 			end
 			ghost.Parent = holder
-			animate(ghost, 0.45, function(t)
+			animate(ghost, 0.5, function(t)
 				for _, p in parts do
-					p.Transparency = 0.45 + 0.55 * t
+					p.Transparency = opacity + (1 - opacity) * t
 				end
 			end, function()
 				ghost:Destroy()
-			end, (index - 1) * 0.04)
+			end, (index - 1) * 0.035)
 		end
 	end
 	-- The trail strip from start to stop.
@@ -1137,29 +1160,30 @@ local function eruptPulse(holder: Instance, def: PowerDef, at: Vector3, index: n
 			place(rocks, CFrame.new(at) * yaw * CFrame.new(0, -heightStuds * (1 - rise + sink), 0))
 			fade(rocks, sink)
 		end
-		ring.set(at, Powers.studs(0.8 + 0.2 * rise), math.clamp(time / 0.5, 0, 1))
+		ring.set(at, Powers.studs(def.pulseRadius or 1) * (0.75 + 0.25 * rise), math.clamp(time / 0.5, 0, 1))
 		if crack then
-			local r = Powers.studs(1)
+			local r = Powers.studs(def.pulseRadius or 1) * 0.6
 			place(crack, CFrame.new(at + Vector3.new(0, FLOOR_LIFT, 0)) * yaw, Vector3.new(r, 1, r))
 			fade(crack, math.clamp((time - 0.2) / 0.8, 0, 1))
 		end
 	end)
 end
 
+-- The eruptions where the server puts them (Powers.pulseAlong, stopped short of a wall: `direction`
+-- is as long as the line the server kept).
 local function magmaEruption(def: PowerDef, origin: Vector3, direction: Vector3)
 	local length = direction.Magnitude
 	local flat = flatOf(direction)
 	local pulses = math.max(1, def.pulses or 1)
-	local segment = Powers.studs(def.length or 6) / pulses
+	local radius = Powers.studs(def.pulseRadius or 1)
 	local gap = def.pulseGap or 0
 	local holder = newHolder("MagmaEruption", pulses * gap + 2.5)
 	for k = 1, pulses do
-		local a = (k - 1) * segment
-		if a >= length then
+		local along = Powers.pulseAlong(def, k)
+		if along - radius * 0.5 > length then
 			break
 		end
-		local b = math.min(k * segment, length)
-		local centre = origin + flat * ((a + b) / 2)
+		local centre = origin + flat * math.min(along, length)
 		local at = clientFloor(centre) or centre
 		if k == 1 then
 			eruptPulse(holder, def, at, k)
@@ -1169,10 +1193,10 @@ local function magmaEruption(def: PowerDef, origin: Vector3, direction: Vector3)
 	end
 end
 
-local function playImpact(def: PowerDef, attacker: Player?, userId: number, origin: Vector3, direction: Vector3, hits: { Model })
-	stopWindup(userId)
+local function playImpact(def: PowerDef, caster: Model?, key: any, origin: Vector3, direction: Vector3, hits: { Model })
+	stopWindup(key)
 	if def.shape == "Dash" then
-		shadowDash(def, attacker, origin, direction)
+		shadowDash(def, caster, origin, direction)
 	elseif def.shape == "Line" then
 		magmaEruption(def, origin, direction)
 	elseif def.id == "glacial_slam" then
@@ -1182,13 +1206,21 @@ local function playImpact(def: PowerDef, attacker: Player?, userId: number, orig
 	end
 end
 
-local function onPowerFx(powerId: any, stage: any, userId: any, origin: any, direction: any, hitModels: any)
+local function onPowerFx(powerId: any, stage: any, userId: any, origin: any, direction: any, hitModels: any, casterArg: any, impactAt: any)
 	local def = Powers.get(powerId)
 	if def == nil or typeof(userId) ~= "number" or typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
 		return
 	end
-	local attacker = Players:GetPlayerByUserId(userId)
-	if attacker == player then
+	local attacker = if userId ~= 0 then Players:GetPlayerByUserId(userId) else nil
+	local caster: Model? = nil
+	if typeof(casterArg) == "Instance" and casterArg:IsA("Model") then
+		caster = casterArg
+	elseif attacker then
+		caster = attacker.Character
+	end
+	local key: any = caster or userId
+	local casterIsMe = attacker == player
+	if casterIsMe then
 		pendingUntil = 0 -- the server answered
 	end
 	local hits: { Model } = {}
@@ -1201,9 +1233,23 @@ local function onPowerFx(powerId: any, stage: any, userId: any, origin: any, dir
 	end
 	local ok: boolean, err: any = true, nil
 	if stage == "windup" then
-		ok, err = pcall(playWindup, def, attacker, userId, origin, direction)
+		-- Seconds until the server resolves the impact (its windup, minus the trip here).
+		local impactIn = def.windup
+		if typeof(impactAt) == "number" and impactAt > 0 then
+			impactIn = math.clamp(impactAt - workspace:GetServerTimeNow(), 0.05, def.windup)
+		end
+		if caster then
+			PowerAnimPlayer.play(caster, def.id, impactIn)
+		end
+		if casterIsMe then
+			PowerCinematics.windup(def, impactIn, false)
+		end
+		ok, err = pcall(playWindup, def, caster, key, origin, direction, impactIn)
 	elseif stage == "impact" then
-		ok, err = pcall(playImpact, def, attacker, userId, origin, direction, hits)
+		ok, err = pcall(playImpact, def, caster, key, origin, direction, hits)
+		PowerCinematics.impact(def, origin, casterIsMe, hits, true)
+	elseif stage == "hit" then
+		PowerCinematics.impact(def, origin, casterIsMe, hits, false)
 	else
 		return
 	end
@@ -1244,10 +1290,17 @@ function MeleeAbilityController.start()
 	player:GetAttributeChangedSignal("PowerReadyAt"):Connect(function()
 		pendingUntil = 0
 	end)
-	-- The server called our windup off (death, melee put away, no floor): drop the warning now.
+	-- The server called our windup off (death, melee put away, Core picked up): drop the warning,
+	-- the clip and the camera move now.
 	player:GetAttributeChangedSignal("PowerWindupUntil"):Connect(function()
 		if numberAttr("PowerWindupUntil") <= workspace:GetServerTimeNow() then
+			local character = player.Character
+			stopWindup(character or player.UserId)
 			stopWindup(player.UserId)
+			if character and numberAttr("PowerActiveUntil") <= workspace:GetServerTimeNow() then
+				PowerAnimPlayer.cancel(character)
+				PowerCinematics.cancel()
+			end
 		end
 	end)
 end

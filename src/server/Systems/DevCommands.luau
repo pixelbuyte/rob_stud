@@ -22,15 +22,34 @@
 -- Equipment flow (docs/blackline/EQUIPMENT_TESTPLAN.md):
 --   /cwkit [melee id]  owns + equips the test loadout sg12_breaker / p9_sidekick / shadow_tanto /
 --                      ghost_module (or another melee, e.g. frost_axe, tactical_baton)
+--   /cwgadget <id> [1|2]  owns + equips one gadget in Gadget1 (or Gadget2) for free (GADGETS_V2.md)
 --   /cwcr [n]          adds n Credits (default 5000) to your profile
 --   /cwxp [n]          adds n XP (default 650); /cwxp level <L> [into] sets Level L with `into` XP
 --                      (e.g. /cwxp level 4 420 then /cwxp: Level 5 at 70 / 1,250, pouch skin unlocked)
 --   /cwring [glacial_slam|kinetic_pulse]  enemy dummies just inside, on and just outside the power's
 --                      ring from your current impact point, plus one inside the ring behind a wall
---   /cwrecharge        clears every melee power cooldown and windup
+--   /cwrecharge        clears every melee power cooldown and windup, and every gadget cooldown
 --   /cwbike            ride your team's NIGHTSHIFT bike (spawns one in front if none is free); again to get off
 --   /cwhurt [n]        hazard damage to yourself (default 20): armor, regen and damage HUD tests
 --   /cwcap <n|off>     team picker capacity per team (1 lets two clients race for the last spot)
+--   /cwrevive [tokens <n> | receipt <revive_1|revive_3> <purchaseId> | uses]  revive tokens: status,
+--                      set stock, fake Robux receipt (test stub, no Robux), reset this match's allowance
+-- [Bellvine] Monastery greenhouse trap (docs/blackline/ENCOUNTERS.md):
+--   /cwbellvine            state, hold, immunity and the decision log
+--   /cwbellvine here       test Bellvine 14 studs ahead on any arena (attacks only while combat is live)
+--   /cwbellvine grab [now] grab yourself (full windup + warning; `now` holds you at once)
+--   /cwbellvine rescue     a teammate dummy walks to a knot and cuts the roots (server-validated)
+--   /cwbellvine friend <s> [locked|full|enemy]  simulated invited friend arriving after s seconds
+--   /cwbellvine release | clear
+-- [RoofGnawer] Monastery rooftop dragon (docs/blackline/ENCOUNTERS.md):
+--   /cwdragon              state (phase, hp, damage per team, claim team, rider, ride time left, flame)
+--   /cwdragon spawn [here] respawn on the arena perch (`here`: temporary anchors around you, any map)
+--   /cwdragon live on|off  let it fight / take damage while combat is not live
+--   /cwdragon hp <n> | defeat [tie] <me|blue|red>   set hp / defeat crediting a team (tie: final hit wins)
+--   /cwdragon claim | race [me|bot]   claim it yourself / you + a friendly bot claim in the same frame
+--   /cwdragon ride <s|default>   shorter ride (also shortens the ride in progress) for expiry tests
+--   /cwdragon targets [bots]     enemy + friendly targets under the nose (dummies, or moves live bots)
+--   /cwdragon flame | end | clear   Flame Burst with a hit/immunity report / dismount / remove
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -65,6 +84,7 @@ local MasterySystem = require(script.Parent.MasterySystem)
 local SeasonSystem = require(script.Parent.SeasonSystem)
 local Registry = require(Shared.Weapons.Registry)
 local Powers = require(Shared.Weapons.Powers)
+local Gadgets = require(Shared.Weapons.Gadgets)
 local Progression = require(Shared.Progression)
 
 local DevCommands = {}
@@ -82,6 +102,8 @@ local TELEPORTS: { [string]: Vector3 } = {
 }
 
 local LeaderboardService = require(script.Parent.LeaderboardService)
+local PurchaseSystem = require(script.Parent.PurchaseSystem)
+local ReviveTokenSystem = require(script.Parent.ReviveTokenSystem)
 
 local function rootOf(player: Player?): BasePart?
 	local character = if player then player.Character else nil
@@ -121,7 +143,9 @@ local function floorBelow(point: Vector3): Vector3?
 end
 
 -- /cwring [powerId]: test targets for a circle power (EQUIPMENT_SPEC.md section 9, step 3), placed
--- from the floor impact point the power would use right now (Powers.impactAhead in front of you).
+-- from the floor impact point the power would use with no aim assist (Powers.impactAhead in front of
+-- you, MeleeAbilitySystem.previewCentre): look level (not at the floor) when you use the power. The
+-- dummies carry PowerAssistIgnore so the lock-on cone never moves the circle onto one of them.
 -- A target counts when the ring reaches its body (Powers.BodyRadiusStuds), so "on" stands with its
 -- body edge exactly on the ring the player sees. "Walled" stands well inside the ring behind a
 -- solid wall (it must not be hit).
@@ -139,7 +163,7 @@ local function spawnRing(player: Player?, args: { string }): string
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	flat = if flat.Magnitude > 0.05 then flat.Unit else Vector3.new(0, 0, -1)
-	local impact = floorBelow(root.Position + flat * Powers.studs(power.impactAhead))
+	local impact = MeleeAbilitySystem.previewCentre(player :: Player, power.id) or floorBelow(root.Position + flat * Powers.studs(power.impactAhead))
 	if impact == nil then
 		return "No floor in front of you"
 	end
@@ -161,11 +185,11 @@ local function spawnRing(player: Player?, args: { string }): string
 		local floor = floorBelow(spot) or spot
 		return floor + Vector3.new(0, 3, 0) -- R15 dummy root height above its feet
 	end
-	makeDummy(enemy, "RingInside", at(-45, edge - margin))
+	local inside = makeDummy(enemy, "RingInside", at(-45, edge - margin))
 	-- "On": the body overlaps the ring line by a quarter stud, so physics settling can't move it out.
 	local onDistance = edge - 0.25
-	makeDummy(enemy, "RingOn", at(0, onDistance))
-	makeDummy(enemy, "RingOutside", at(45, edge + margin))
+	local on = makeDummy(enemy, "RingOn", at(0, onDistance))
+	local outside = makeDummy(enemy, "RingOutside", at(45, edge + margin))
 	-- Behind cover: a solid wall between the impact point and a target well inside the ring.
 	local wallDir = CFrame.Angles(0, math.rad(100), 0):VectorToWorldSpace(flat)
 	local wall = Instance.new("Part")
@@ -177,16 +201,23 @@ local function spawnRing(player: Player?, args: { string }): string
 	wall.CFrame = CFrame.lookAt(impact + wallDir * (radius * 0.45) + Vector3.new(0, 5, 0), impact + Vector3.new(0, 5, 0))
 	wall.Parent = workspace
 	game:GetService("Debris"):AddItem(wall, 180)
-	makeDummy(enemy, "RingWalled", at(100, radius * 0.7))
+	local walled = makeDummy(enemy, "RingWalled", at(100, radius * 0.7))
+	for _, dummy in { inside, on, outside, walled } do
+		dummy:SetAttribute("PowerAssistIgnore", true) -- the aim-assist lock-on skips test dummies
+	end
 	return string.format(
-		"%s ring %.1f studs (%.1f m) at %s: RingInside/RingOn/RingOutside at %.1f/%.1f/%.1f studs, RingWalled behind CrosswireDevWall. Stand still and use the power.",
+		"%s ring %.1f studs (%.1f m) at %s: RingInside/RingOn/RingOutside at %.1f/%.1f/%.1f studs, RingWalled behind CrosswireDevWall. Expect about %d / %d / no damage / none (falloff %d -> %d). Stand still, look level and use the power.",
 		power.id,
 		radius,
 		power.radius or 0,
 		tostring(impact),
 		edge - margin,
 		onDistance,
-		edge + margin
+		edge + margin,
+		math.floor(Powers.circleDamage(power, math.max(0, edge - margin - Powers.BodyRadiusStuds)) + 0.5),
+		math.floor(Powers.circleDamage(power, math.max(0, onDistance - Powers.BodyRadiusStuds)) + 0.5),
+		power.damage,
+		power.damageEdge or power.damage
 	)
 end
 
@@ -337,6 +368,23 @@ local handlers: { [string]: Handler } = {
 	kit = function(player, args)
 		return giveKit(player or Players:GetPlayers()[1], args)
 	end,
+	-- /cwgadget <id> [1|2]: owns and equips a gadget in Gadget1 (default) or Gadget2, no Credits.
+	gadget = function(player, args)
+		local target = player or Players:GetPlayers()[1]
+		local id = string.lower(args[2] or "")
+		if target == nil or Gadgets.get(id) == nil then
+			return "Usage: /cwgadget <" .. table.concat(Gadgets.ids(), "|") .. "> [1|2]"
+		end
+		if not DataService.isLoaded(target) then
+			return "Profile not loaded"
+		end
+		local slot = if args[3] == "2" then "Gadget2" else "Gadget1"
+		DataService.update(target, function(profile)
+			profile.owned[id] = true
+		end)
+		local ok, note = LoadoutSystem.select(target, slot, id)
+		return string.format("%s=%s%s", slot, id, if ok then (if note then " " .. note else "") else " FAILED " .. tostring(note))
+	end,
 	cr = function(player, args)
 		local target = player or Players:GetPlayers()[1]
 		local amount = math.floor(tonumber(args[2] or "") or 5000)
@@ -349,6 +397,36 @@ local handlers: { [string]: Handler } = {
 			return "Profile not loaded"
 		end
 		return string.format("+%d CR (Studio; saved to this account if Studio has DataStore API access)", amount)
+	end,
+	revive = function(player, args)
+		-- Revive tokens (docs/blackline/REVIVE_SHOP.md). No Robux is ever involved.
+		local target = player or Players:GetPlayers()[1]
+		if target == nil then
+			return "No player"
+		end
+		local sub = string.lower(args[2] or "")
+		if sub == "tokens" then
+			local count = tonumber(args[3] or "")
+			if count == nil or count ~= count or count < 0 then
+				return "Usage: /cwrevive tokens <n>"
+			end
+			return if ReviveTokenSystem.devSetTokens(target, count) then "Revive tokens set to " .. math.floor(count) else "Profile not loaded"
+		elseif sub == "receipt" then
+			-- Test stub: a fake Robux receipt through PurchaseSystem's real handler.
+			return PurchaseSystem.devReceipt(target, args[3] or "", args[4] or "1")
+		elseif sub == "uses" then
+			ReviveTokenSystem.devResetUses(target)
+			return "This match's revive allowance reset"
+		end
+		local profile = DataService.get(target)
+		return string.format(
+			"tokens=%s usesLeft=%s ticket=%s kind=%s offer=%s | /cwrevive tokens <n> | receipt <revive_1|revive_3> <purchaseId> | uses",
+			if profile then tostring(profile.reviveTokens) else "?",
+			tostring(target:GetAttribute("ReviveUsesLeft")),
+			tostring(target:GetAttribute("ReviveTicket")),
+			tostring(target:GetAttribute("ReviveTicketKind")),
+			tostring(target:GetAttribute("ReviveOffer"))
+		)
 	end,
 	xp = function(player, args)
 		-- /cwxp [n]                 adds n XP (default 650, the spec's worked example)
@@ -402,7 +480,13 @@ local handlers: { [string]: Handler } = {
 	end,
 	recharge = function()
 		MeleeAbilitySystem.reset()
-		return "Melee power cooldowns cleared"
+		-- Gadget cooldowns too (GadgetSystem keeps them as Player attributes); a running gadget keeps running.
+		for _, other in Players:GetPlayers() do
+			for id in Gadgets.all() do
+				other:SetAttribute(Gadgets.readyAttribute(id), nil)
+			end
+		end
+		return "Melee power and gadget cooldowns cleared"
 	end,
 	cap = function(_, args)
 		local arg = string.lower(args[2] or "")
@@ -598,6 +682,20 @@ local handlers: { [string]: Handler } = {
 		return table.concat(parts, " ")
 	end,
 }
+
+-- [Bellvine] /cwbellvine [state | here | grab [now] | rescue | friend <s> [locked|full|enemy] | release | clear]
+-- (docs/blackline/ENCOUNTERS.md, Bellvine test steps)
+local BellvineSystem = require(script.Parent.BellvineSystem)
+handlers.bellvine = function(player, args)
+	return BellvineSystem.dev(player, args)
+end
+
+-- [RoofGnawer] /cwdragon [state | spawn [here] | live on|off | hp <n> | defeat [tie] <team> | claim |
+-- race [me|bot] | ride <s|default> | targets [bots] | flame | end | clear] (docs/blackline/ENCOUNTERS.md)
+local RoofGnawerSystem = require(script.Parent.RoofGnawerSystem)
+handlers.dragon = function(player, args)
+	return RoofGnawerSystem.dev(player, args)
+end
 
 function DevCommands.run(player: Player?, text: string): string
 	local args = string.split(text, " ")

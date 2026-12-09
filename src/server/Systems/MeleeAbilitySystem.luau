@@ -1,40 +1,61 @@
 --!strict
--- BLACKLINE melee powers, server side (docs/blackline/EQUIPMENT_SPEC.md section 3).
--- Numbers live in src/shared/Weapons/Powers.luau (metres, converted with Powers.studs).
+-- BLACKLINE melee powers, server side (docs/blackline/EQUIPMENT_SPEC.md section 3,
+-- docs/blackline/SKILLS_V2.md). Numbers live in src/shared/Weapons/Powers.luau (metres, converted
+-- with Powers.studs). The server owns every hit; clients only draw.
 --
--- Request: MeleeAbility() (no arguments). Accepted only when the player is InMatch (a Studio test
--- that never set a FlowState also passes), combat is live (Studio may test outside it), the
--- player is alive on a team, holds a melee that carries a power (WeaponSystem.equippedDef), no
--- power of theirs is winding up or active, that power is off cooldown, the rate limit allows it,
--- and a ray from in front of the player down to the map finds a floor. No floor: no power and no
--- cooldown. Shadow Dash is refused while carrying the Core (the Core's speed check would send it
--- home).
+-- Request: MeleeAbility(aim: Vector3?) — `aim` is the camera look direction (optional; a unit
+-- vector, anything else is ignored and the body's facing is used). Accepted only when the player is
+-- InMatch (a Studio test that never set a FlowState also passes), combat is live (Studio may test
+-- outside it), the player is alive on a team (not Downed, not BellvineHeld), holds a melee that carries a power
+-- (WeaponSystem.equippedDef), no power of theirs is winding up or active, that power is off
+-- cooldown, the rate limit allows it, and the map gives the power somewhere to land (a floor for a
+-- slam or an eruption). Phase Dash is refused while carrying the Core (the Core's speed check would
+-- send it home) and while seated (the teleport would carry the bike through the wall).
 --
--- On accept the cooldown starts (per power id, server time) and the windup runs. The hit resolves
--- once, after the windup, from where the player is then (no floor at that moment: the power
--- fizzles and the cooldown is refunded; the melee put away during the windup: called off, still
--- spent; a Dash whose player picked up the Core during the windup: refunded):
---   Circle (kinetic_pulse, glacial_slam): every exposed enemy whose body is within the radius of the
---     floor impact point. glacial_slam also applies StatusSystem "Slowed".
---   Dash (shadow_dash): a server sweep up to `length` straight ahead, stopping DashGapStuds short of
---     solid cover (sphere + head ray, started behind the body so a wall the player leans on still
---     counts); the root CFrame is set there (no tunnelling); enemies in the lane along the path are
---     hit once.
---   Line (magma_eruption): `pulses` equal segments of the line (stopped short of a wall), resolved
---     `pulseGap` apart; a target takes each pulse at most once (so at most once in total).
--- Every hit needs: an enemy (other team; players, bots, and Studio dummies with CrosswireTeam), alive,
--- feet within Powers.FloorToleranceMeters of the impact floor, and a clear line of sight from
--- Powers.LosLiftStuds above the impact point to the target's root (map geometry that collides).
--- Damage goes through WeaponSystem.damage(attacker, victim, amount, powerId) so kills, credits and
--- stats work (warns once and skips damage while that export is missing). Breakable props take
--- Environment.applyExplosion(centre, radius, damage, attacker) (pcall).
+-- Bots: BotSystem calls MeleeAbilitySystem.botTryCast(model, team, target) a few times a second
+-- while it fights; the bot's power is the model attribute "BotPower" (picked at random per life).
+-- Bots follow the same windups, cooldowns (x Powers.Bot.CooldownScale), hit rules and damage path
+-- (WeaponSystem.npcDamage); a bot draws the melee that carries its power for the windup and gets its
+-- gun back afterwards.
+--
+-- On accept the cooldown starts (per power id, server time), the spawn shield ends, and the plan is
+-- LOCKED, so the telegraph every client draws during the windup is exactly what will hit:
+--   Circle (kinetic_pulse, glacial_slam): the centre = the nearest enemy within Powers.LockConeDegrees
+--     of the aim ray (clamped to aimRange), else the floor under the crosshair within aimRange, else
+--     impactAhead in front. Never through a wall: the centre is pulled back to the caster's side.
+--   Line (magma_eruption): the start (floor impactAhead in front) and the flat aim direction.
+--   Dash (shadow_dash): the flat aim direction (the dash starts from wherever the caster is then).
+-- After the windup the hit resolves once:
+--   Circle: every exposed enemy (line of sight from LosLiftStuds above the centre to its root OR head)
+--     whose body is within the radius and whose feet are on the same floor (FloorToleranceMeters).
+--     Damage falls off from `damage` at the centre to `damageEdge` at the edge. Slow / knockback.
+--   Line: `pulses` eruptions of radius pulseRadius at Powers.pulseAlong, `pulseGap` apart, stopped
+--     short of a wall; each eruption hits a target at most once (a target can take several).
+--   Dash (PHASE DASH): the body box sweeps ahead in DashStepStuds steps. Cover up to PhaseWallStuds
+--     thick is passed through; thicker cover ends the dash before it. The landing must be open floor
+--     (a floor ray, standing clearance, inside the active arena's bounds, no drop deeper than
+--     DashMaxDropStuds) and, after passing a wall, walkable back to the start within
+--     PhasePathMaxStuds (PathfindingService), so a dash never ends in the void or in a sealed room;
+--     otherwise it stops at the last valid point. Enemies are passed THROUGH: every enemy along the
+--     lane takes the damage once (no line of sight needed). The root CFrame is set at the landing and
+--     an invisible ForceField (Powers.PhaseShieldName) makes the caster invulnerable for dashSeconds.
+-- Every hit needs an enemy (other team; players, bots and Studio dummies with CrosswireTeam) that is
+-- alive. Damage goes through WeaponSystem.damage (players) / WeaponSystem.npcDamage (bots), so team
+-- rules (Config.Blaster.FriendlyFire), shields, kills, credits and stats all apply. Breakable props
+-- take Environment.applyExplosion(centre, radius, damage, attacker) (pcall). Knockback: bots and
+-- dummies (server-owned) get the impulse here; a player's own client applies it from the PowerFx
+-- hit list (it owns its character's physics).
 --
 -- Player attributes (replicated): PowerId (the power of the melee in slot 3), PowerReadyAt (server
 -- time that power is ready), PowerWindupUntil, PowerActiveUntil (impact + activeSeconds).
--- Broadcast to every client: PowerFx(powerId, stage, userId, origin, direction, hitModels)
+-- Broadcast to every client: PowerFx(powerId, stage, userId, origin, direction, hitModels, caster, impactAt)
 --   stage "windup"  origin = the floor point the effect starts from, hitModels = {}
 --   stage "impact"  hitModels = the models that took the hit
---   Circle: origin = floor impact point, direction = flat unit facing
+--   stage "hit"     a later eruption hit someone (reactions only; origin = that eruption)
+--   userId = the caster's UserId (0 for a bot); caster = the caster's character Model;
+--   impactAt = windup: the server time the impact resolves (animations land their Impact cue there),
+--   otherwise 0
+--   Circle: origin = the locked centre on the floor, direction = flat unit facing
 --   Dash:   origin = floor under the dash start, direction = flat facing * travelled studs
 --           (windup: * the full length)
 --   Line:   origin = line start on the floor, direction = flat facing * line length in studs
@@ -42,8 +63,10 @@
 -- when live play ends. Cooldowns keep running while another slot is in hand.
 
 local Players = game:GetService("Players")
+local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
@@ -51,11 +74,14 @@ local Registry = require(Shared.Weapons.Registry)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Powers = require(Shared.Weapons.Powers)
+local Gadgets = require(Shared.Weapons.Gadgets) -- EMP Overcharge lockout (Gadgets.empActive)
+local ArenaSystem = require(script.Parent.ArenaSystem)
 local CoreSystem = require(script.Parent.CoreSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local StatusSystem = require(script.Parent.StatusSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
+local WorldWeapon = require(script.Parent.Parent.Weapons.WorldWeapon)
 
 type PowerDef = Powers.PowerDef
 
@@ -68,20 +94,38 @@ type Session = {
 	lastRequest: number, -- os.clock()
 	events: number,
 	eventsAt: number,
+	botThinkAt: number, -- bots: os.clock() of the next power think
+	created: number, -- os.clock()
+}
+
+-- Who casts: a player's character or a bot model.
+type Caster = {
+	key: any, -- Player or bot Model (the session key)
+	player: Player?,
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	team: string,
+}
+
+type Plan = {
+	flat: Vector3, -- locked flat direction
+	centre: Vector3?, -- Circle: locked centre on the floor
+	start: Vector3?, -- Line: locked start on the floor
 }
 
 type Target = { model: Model, root: BasePart, humanoid: Humanoid }
 
 local MeleeAbilitySystem = {}
 
-local sessions: { [Player]: Session } = {}
+local sessions: { [any]: Session } = setmetatable({}, { __mode = "k" }) :: any
 
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
-local function sessionOf(player: Player): Session
-	local s = sessions[player]
+local function sessionOf(key: any): Session
+	local s = sessions[key]
 	if s == nil then
 		s = {
 			readyAt = {},
@@ -92,8 +136,10 @@ local function sessionOf(player: Player): Session
 			lastRequest = 0,
 			events = 0,
 			eventsAt = 0,
+			botThinkAt = 0,
+			created = os.clock(),
 		}
-		sessions[player] = s
+		sessions[key] = s
 	end
 	return s :: Session
 end
@@ -108,17 +154,39 @@ local function combatAllowed(): boolean
 	return State.isCombatLive() or RunService:IsStudio()
 end
 
-local function aliveCharacter(player: Player): (Model?, Humanoid?, BasePart?)
-	local character = player.Character
-	if character == nil then
-		return nil, nil, nil
+local function aliveParts(model: Model?): (Humanoid?, BasePart?)
+	if model == nil or model.Parent == nil then
+		return nil, nil
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart")
 	if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
-		return character, humanoid, root
+		return humanoid, root
 	end
-	return nil, nil, nil
+	return nil, nil
+end
+
+local function playerCaster(player: Player): Caster?
+	local character = player.Character
+	local humanoid, root = aliveParts(character)
+	local team = TeamUtil.teamOf(player)
+	-- Like WeaponSystem's aliveCharacter: a downed player (ReviveSystem) or one held in Bellvine's
+	-- root cage can't use a power (nor finish one that was winding up).
+	if character and (character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld")) then
+		return nil
+	end
+	if character and humanoid and root and team then
+		return { key = player, player = player, model = character, humanoid = humanoid, root = root, team = team }
+	end
+	return nil
+end
+
+local function botCaster(model: Model, team: string): Caster?
+	local humanoid, root = aliveParts(model)
+	if humanoid and root and (team == "Teal" or team == "Amber") then
+		return { key = model, player = nil, model = model, humanoid = humanoid, root = root, team = team }
+	end
+	return nil
 end
 
 -- Height of the feet under a root part (R15: HipHeight + half the root).
@@ -127,13 +195,36 @@ local function feetOffset(humanoid: Humanoid?, root: BasePart): number
 	return root.Size.Y / 2 + hip
 end
 
-local function flatLook(root: BasePart): Vector3
-	local look = root.CFrame.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
+local function flatOf(v: Vector3): Vector3?
+	local flat = Vector3.new(v.X, 0, v.Z)
 	if flat.Magnitude < 0.05 then
-		return Vector3.new(0, 0, -1)
+		return nil
 	end
 	return flat.Unit
+end
+
+local function flatLook(root: BasePart): Vector3
+	return flatOf(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+end
+
+local function horizontal(v: Vector3): number
+	return Vector2.new(v.X, v.Z).Magnitude
+end
+
+local function finite(v: Vector3): boolean
+	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 1e6 and math.abs(v.Y) < 1e6 and math.abs(v.Z) < 1e6
+end
+
+-- A client aim direction: a finite, roughly unit Vector3, else nil.
+local function aimOf(value: any): Vector3?
+	if typeof(value) ~= "Vector3" or not finite(value) then
+		return nil
+	end
+	local m = value.Magnitude
+	if m < 0.5 or m > 1.5 then
+		return nil
+	end
+	return value / m
 end
 
 -- Map geometry that blocks powers: everything that collides, minus characters, bots, dummies,
@@ -146,6 +237,16 @@ local function geometry(): RaycastParams
 	end
 	params.RespectCanCollide = true
 	return params
+end
+
+-- The same filter for box queries (the phase sweep).
+local function overlapFrom(params: RaycastParams): OverlapParams
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = params.FilterDescendantsInstances
+	op.RespectCanCollide = true
+	op.MaxParts = 1
+	return op
 end
 
 -- The floor point: a ray from in front of the player (never through a wall) down to the map.
@@ -163,6 +264,15 @@ local function floorAhead(root: BasePart, flat: Vector3, aheadStuds: number, par
 	return nil
 end
 
+-- The floor under a point (a short ray from above it).
+local function floorAt(point: Vector3, params: RaycastParams): Vector3?
+	local hit = workspace:Raycast(point + Vector3.new(0, 3, 0), Vector3.new(0, -Powers.FloorProbeStuds, 0), params)
+	if hit and hit.Normal.Y > 0.5 then
+		return hit.Position
+	end
+	return nil
+end
+
 local function publish(player: Player, powerId: string?, s: Session?)
 	player:SetAttribute("PowerId", powerId)
 	if powerId == nil or s == nil then
@@ -172,8 +282,16 @@ local function publish(player: Player, powerId: string?, s: Session?)
 		return
 	end
 	player:SetAttribute("PowerReadyAt", s.readyAt[powerId] or 0)
-	player:SetAttribute("PowerWindupUntil", s.windupUntil)
+	-- ActiveUntil before WindupUntil: the client's PowerWindupUntil handler reads ActiveUntil to
+	-- tell a called-off windup, so it must already be current when that signal fires.
 	player:SetAttribute("PowerActiveUntil", s.activeUntil)
+	player:SetAttribute("PowerWindupUntil", s.windupUntil)
+end
+
+local function publishCaster(caster: Caster, powerId: string, s: Session)
+	if caster.player then
+		publish(caster.player, powerId, s)
+	end
 end
 
 -- The power of the melee in the player's hand right now (nil with another slot out).
@@ -226,9 +344,8 @@ local function enemiesOf(team: string, self: Model): { Target }
 			return
 		end
 		local model = instance :: Model
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		local root = model:FindFirstChild("HumanoidRootPart")
-		if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+		local humanoid, root = aliveParts(model)
+		if humanoid and root then
 			seen[model] = true
 			table.insert(out, { model = model, root = root, humanoid = humanoid })
 		end
@@ -244,39 +361,46 @@ local function enemiesOf(team: string, self: Model): { Target }
 	return out
 end
 
-local function sameFloor(target: Target, floorY: number): boolean
-	local feet = target.root.Position.Y - feetOffset(target.humanoid, target.root)
-	return math.abs(feet - floorY) <= Powers.studs(Powers.FloorToleranceMeters)
+local function feetOf(target: Target): number
+	return target.root.Position.Y - feetOffset(target.humanoid, target.root)
 end
 
+local function sameFloor(target: Target, floorY: number): boolean
+	return math.abs(feetOf(target) - floorY) <= Powers.studs(Powers.FloorToleranceMeters)
+end
+
+-- Line of sight from `from` to the target's root or head (either one clear is enough).
 local function exposed(from: Vector3, target: Target, params: RaycastParams): boolean
 	local offset = target.root.Position - from
-	if offset.Magnitude < 0.05 then
+	if offset.Magnitude < 0.05 or workspace:Raycast(from, offset, params) == nil then
 		return true
 	end
-	return workspace:Raycast(from, offset, params) == nil
-end
-
-local function horizontal(v: Vector3): number
-	return Vector2.new(v.X, v.Z).Magnitude
+	local head = target.model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		return workspace:Raycast(from, head.Position - from, params) == nil
+	end
+	return false
 end
 
 local warnedNoDamage = false
-local function damageAvailable(): boolean
-	return typeof((WeaponSystem :: any).damage) == "function"
-end
 
--- WeaponSystem.damage(attacker, victim, amount, sourceId): boolean (the shared damage path).
-local function dealDamage(attacker: Player, victim: Model, amount: number, sourceId: string): boolean
-	local fn = (WeaponSystem :: any).damage
+-- WeaponSystem.damage (players) / WeaponSystem.npcDamage (bots): the shared damage path.
+local function dealDamage(caster: Caster, victim: Model, amount: number, sourceId: string): boolean
+	local ws = WeaponSystem :: any
+	local fn = if caster.player then ws.damage else ws.npcDamage
 	if typeof(fn) ~= "function" then
 		if not warnedNoDamage then
 			warnedNoDamage = true
-			warn("[Blackline] WeaponSystem.damage is missing; melee powers resolve without damage")
+			warn("[Blackline] WeaponSystem.damage / npcDamage is missing; melee powers resolve without damage")
 		end
 		return false
 	end
-	local ok, result = pcall(fn, attacker, victim, amount, sourceId)
+	local ok, result
+	if caster.player then
+		ok, result = pcall(fn, caster.player, victim, amount, sourceId)
+	else
+		ok, result = pcall(fn, caster.model, caster.team, victim, amount, sourceId)
+	end
 	if not ok then
 		warn("[Blackline] melee power damage failed:", result)
 		return false
@@ -284,9 +408,13 @@ local function dealDamage(attacker: Player, victim: Model, amount: number, sourc
 	return result == true
 end
 
--- Breakable props (Environment.applyExplosion); required lazily, never fatal.
+-- Breakable props (Environment.applyExplosion); required lazily, never fatal. Players only (the
+-- environment credits a Player).
 local environment: any = nil
-local function breakProps(centre: Vector3, radius: number, damage: number, attacker: Player)
+local function breakProps(caster: Caster, centre: Vector3, radius: number, damage: number)
+	if caster.player == nil then
+		return
+	end
 	if environment == nil then
 		environment = false
 		local folder = script.Parent.Parent:FindFirstChild("Environment")
@@ -299,234 +427,542 @@ local function breakProps(centre: Vector3, radius: number, damage: number, attac
 		end
 	end
 	if environment and typeof(environment.applyExplosion) == "function" then
-		local ok, err = pcall(environment.applyExplosion, centre, radius, damage, attacker)
+		local ok, err = pcall(environment.applyExplosion, centre, radius, damage, caster.player)
 		if not ok then
 			warn("[Blackline] melee power prop damage failed:", err)
 		end
 	end
 end
 
--- Damages each target once; Slowed for powers that slow. Returns the models that took the hit.
-local function strike(player: Player, power: PowerDef, targets: { Target }): { Model }
+-- Knockback on a server-owned body (bot, dummy). Players' own clients push themselves.
+local function knock(target: Target, power: PowerDef, from: Vector3)
+	if Players:GetPlayerFromCharacter(target.model) then
+		return
+	end
+	local push = power.knockback or 0
+	local up = power.knockUp or 0
+	if push <= 0 and up <= 0 then
+		return
+	end
+	local away = flatOf(target.root.Position - from) or Vector3.zero
+	target.root.AssemblyLinearVelocity += away * push + Vector3.new(0, up, 0)
+end
+
+-- Damages each target once (amountOf gives the amount); Slowed for powers that slow.
+local function strike(caster: Caster, power: PowerDef, targets: { Target }, amountOf: (Target) -> number, from: Vector3): { Model }
 	local hits: { Model } = {}
-	local canDamage = damageAvailable()
 	for _, target in targets do
-		local accepted = dealDamage(player, target.model, power.damage, power.id)
-		if accepted or not canDamage then
+		if dealDamage(caster, target.model, amountOf(target), power.id) then
 			table.insert(hits, target.model)
-			if power.slowFactor and power.slowSeconds and target.humanoid.Health > 0 then
-				StatusSystem.apply(target.model, "Slowed", power.slowSeconds, power.slowFactor)
+			if target.humanoid.Health > 0 then
+				if power.slowFactor and power.slowSeconds then
+					StatusSystem.apply(target.model, "Slowed", power.slowSeconds, power.slowFactor)
+				end
+				knock(target, power, from)
 			end
 		end
 	end
 	return hits
 end
 
-local function fx(power: PowerDef, stage: string, player: Player, origin: Vector3, direction: Vector3, hits: { Model })
-	Net.event("PowerFx"):FireAllClients(power.id, stage, player.UserId, origin, direction, hits)
+local function fx(power: PowerDef, stage: string, caster: Caster, origin: Vector3, direction: Vector3, hits: { Model }, impactAt: number?)
+	local userId = if caster.player then caster.player.UserId else 0
+	Net.event("PowerFx"):FireAllClients(power.id, stage, userId, origin, direction, hits, caster.model, impactAt or 0)
 end
 
-local function refund(player: Player, s: Session, power: PowerDef)
+local function refund(caster: Caster, s: Session, power: PowerDef)
 	s.readyAt[power.id] = now()
 	s.windupUntil = 0
 	s.activeUntil = 0
-	publish(player, power.id, s)
+	publishCaster(caster, power.id, s)
 end
 
 -- The power is called off during its windup but stays spent (the cooldown keeps running).
-local function cancel(player: Player, s: Session, power: PowerDef)
+local function cancel(caster: Caster, s: Session, power: PowerDef)
 	s.windupUntil = 0
 	s.activeUntil = 0
-	publish(player, power.id, s)
+	publishCaster(caster, power.id, s)
 end
 
--- Circle --------------------------------------------------------------------------------------
+-- Aim assist ----------------------------------------------------------------------------------
 
-local function resolveCircle(player: Player, power: PowerDef, character: Model, team: string, floor: Vector3, flat: Vector3, params: RaycastParams)
+local function headOf(caster: Caster): Vector3
+	local head = caster.model:FindFirstChild("Head")
+	return if head and head:IsA("BasePart") then head.Position else caster.root.Position + Vector3.new(0, 1.5, 0)
+end
+
+-- The enemy closest to the aim ray within LockConeDegrees and `reach` studs, in sight.
+local function coneTarget(caster: Caster, aim: Vector3, reach: number, params: RaycastParams): Target?
+	local eye = headOf(caster)
+	local best: Target? = nil
+	local bestCos = math.cos(math.rad(Powers.LockConeDegrees))
+	for _, target in enemiesOf(caster.team, caster.model) do
+		if target.model:GetAttribute("PowerAssistIgnore") ~= true then
+			local offset = target.root.Position - eye
+			if horizontal(offset) <= reach and offset.Magnitude > 0.5 then
+				local c = aim:Dot(offset.Unit)
+				if c > bestCos and workspace:Raycast(eye, offset, params) == nil then
+					best, bestCos = target, c
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Pulls a point on the caster's floor back toward the caster until nothing solid is in between
+-- (a slam never lands on the far side of a wall). Returns the floor there.
+local function reachableFloor(caster: Caster, point: Vector3, params: RaycastParams): Vector3?
+	local from = caster.root.Position
+	local to = Vector3.new(point.X, from.Y, point.Z)
+	local offset = to - from
+	if offset.Magnitude > 0.05 then
+		local wall = workspace:Raycast(from, offset, params)
+		if wall then
+			to = from + offset.Unit * math.max(0, wall.Distance - 0.6)
+		end
+	end
+	return floorAt(to, params)
+end
+
+-- Circle centre on the floor (see the header): lock-on, crosshair floor point, or the fallback.
+local function circleCentre(caster: Caster, power: PowerDef, aim: Vector3?, lock: Model?, params: RaycastParams): Vector3?
+	local root = caster.root
+	local flat = (if aim then flatOf(aim) else nil) or flatLook(root)
+	local fallback = floorAhead(root, flat, Powers.studs(power.impactAhead), params)
+	local range = Powers.studs(power.aimRange or power.impactAhead)
+	local function clampRange(point: Vector3): Vector3
+		local offset = Vector3.new(point.X - root.Position.X, 0, point.Z - root.Position.Z)
+		if offset.Magnitude > range then
+			offset = offset.Unit * range
+		end
+		return root.Position + offset
+	end
+	-- 1) Lock-on: a given target (bots) or the enemy nearest the crosshair.
+	local target: Target? = nil
+	if lock then
+		local humanoid, lroot = aliveParts(lock)
+		if humanoid and lroot then
+			target = { model = lock, root = lroot, humanoid = humanoid }
+		end
+	elseif aim then
+		target = coneTarget(caster, aim, range + Powers.studs(power.radius or 0), params)
+	end
+	if target then
+		local floor = reachableFloor(caster, clampRange(target.root.Position), params)
+		if floor then
+			return floor
+		end
+	end
+	-- 2) The floor under the crosshair, within range.
+	if aim then
+		local eye = headOf(caster)
+		local flatPart = math.max(0.25, math.sqrt(aim.X * aim.X + aim.Z * aim.Z))
+		local hit = workspace:Raycast(eye, aim * math.min(range / flatPart + 2, range * 3), params)
+		if hit and hit.Normal.Y > 0.5 and horizontal(hit.Position - root.Position) <= range + 0.5 then
+			local below = root.Position.Y - hit.Position.Y
+			if below >= -Powers.studs(Powers.FloorToleranceMeters) and below <= Powers.FloorProbeStuds then
+				return hit.Position
+			end
+		end
+	end
+	-- 3) In front of the caster.
+	return fallback
+end
+
+-- Circle ----------------------------------------------------------------------------------------
+
+local function resolveCircle(caster: Caster, power: PowerDef, centre: Vector3, flat: Vector3, params: RaycastParams)
 	local radius = Powers.studs(power.radius or 0)
-	local from = floor + Vector3.new(0, Powers.LosLiftStuds, 0)
+	local from = centre + Vector3.new(0, Powers.LosLiftStuds, 0)
 	local targets: { Target } = {}
-	for _, target in enemiesOf(team, character) do
-		local reach = horizontal(target.root.Position - floor) - Powers.BodyRadiusStuds
-		if reach <= radius and sameFloor(target, floor.Y) and exposed(from, target, params) then
+	local reachOf: { [Model]: number } = {}
+	for _, target in enemiesOf(caster.team, caster.model) do
+		local distance = horizontal(target.root.Position - centre)
+		if distance - Powers.BodyRadiusStuds <= radius and sameFloor(target, centre.Y) and exposed(from, target, params) then
 			table.insert(targets, target)
+			reachOf[target.model] = distance
 		end
 	end
-	local hits = strike(player, power, targets)
-	breakProps(floor, radius, power.damage, player)
-	fx(power, "impact", player, floor, flat, hits)
+	local hits = strike(caster, power, targets, function(target: Target): number
+		return Powers.circleDamage(power, math.max(0, (reachOf[target.model] or 0) - Powers.BodyRadiusStuds))
+	end, centre)
+	breakProps(caster, centre, radius, power.damage)
+	fx(power, "impact", caster, centre, flat, hits)
 end
 
--- Dash ----------------------------------------------------------------------------------------
+-- Dash (phase) ------------------------------------------------------------------------------------
 
--- How far the body can travel straight ahead before solid cover (0 when pressed against it).
-local function dashTravel(root: BasePart, feetY: number, flat: Vector3, maxLen: number, params: RaycastParams): number
-	local radius = Powers.DashSweepRadiusStuds
-	local gap = Powers.DashGapStuds
-	-- Start behind the body (characters are excluded), so a wall the player leans on lies ahead
-	-- of the sweep instead of around its start (shapecasts ignore parts they start inside).
-	local pull = radius + 0.1
-	local travel = maxLen
-	local sphere = workspace:Spherecast(root.Position - flat * pull, radius, flat * (maxLen + pull), params)
-	if sphere then
-		travel = math.min(travel, sphere.Distance - pull - gap)
+local arenaBoxModel: Model? = nil
+local arenaBoxCF: CFrame = CFrame.identity
+local arenaBoxSize: Vector3 = Vector3.zero
+
+-- True inside the active arena's bounding box (or when there is no arena to ask).
+local function insideArena(point: Vector3): boolean
+	local ok, arena = pcall(ArenaSystem.active)
+	local model = if ok and typeof(arena) == "table" then (arena :: any).model else nil
+	if typeof(model) ~= "Instance" or not model:IsA("Model") or not model:IsDescendantOf(workspace) then
+		return true
 	end
-	local headRay = workspace:Raycast(root.Position + Vector3.new(0, 1.5, 0) - flat * pull, flat * (maxLen + pull + radius), params)
-	if headRay then
-		travel = math.min(travel, headRay.Distance - pull - radius - gap)
-	end
-	-- Low cover under the torso sweep (a knee-high wall): the legs must not pass through it. A
-	-- walkable slope (ramp) does not count.
-	local knee = Vector3.new(root.Position.X, feetY + Powers.DashKneeStuds, root.Position.Z)
-	local kneeRay = workspace:Raycast(knee - flat * pull, flat * (maxLen + pull + radius), params)
-	if kneeRay and kneeRay.Normal.Y < 0.7 then
-		travel = math.min(travel, kneeRay.Distance - pull - radius - gap)
-	end
-	travel = math.max(0, travel)
-	-- Never end over a deep drop (off the map): step back until there is ground below.
-	while travel > 0 do
-		local stand = root.Position + flat * travel
-		if workspace:Raycast(stand, Vector3.new(0, -Powers.DashMaxDropStuds, 0), params) then
-			break
+	if model ~= arenaBoxModel then
+		local okBox, cf, size = pcall(function()
+			return model:GetBoundingBox()
+		end)
+		if not okBox then
+			return true
 		end
-		travel = math.max(0, travel - Powers.studs(0.5))
+		arenaBoxModel = model
+		arenaBoxCF, arenaBoxSize = cf, size
 	end
-	return travel
+	local p = arenaBoxCF:PointToObjectSpace(point)
+	local half = arenaBoxSize / 2
+	return math.abs(p.X) <= half.X and math.abs(p.Z) <= half.Z and p.Y <= half.Y + 20 and p.Y >= -half.Y - 5
 end
 
-local function resolveDash(player: Player, power: PowerDef, character: Model, humanoid: Humanoid, root: BasePart, team: string, flat: Vector3, params: RaycastParams)
+-- The floor a dashing body may stand on at `p` (open floor, clearance, inside the arena), or nil.
+local function landingFloor(p: Vector3, feetY: number, params: RaycastParams, op: OverlapParams): number?
+	local knee = Powers.DashKneeStuds
+	local from = Vector3.new(p.X, feetY + knee + 0.1, p.Z)
+	local hit = workspace:Raycast(from, Vector3.new(0, -(knee + 0.1 + Powers.DashMaxDropStuds), 0), params)
+	if hit == nil or hit.Normal.Y < 0.6 then
+		return nil
+	end
+	local floorY = hit.Position.Y
+	local height = Powers.DashBodyHeightStuds
+	local width = Powers.DashBodyWidthStuds * 0.9
+	local box = CFrame.new(p.X, floorY + 0.15 + (height - 0.15) / 2, p.Z)
+	if #workspace:GetPartBoundsInBox(box, Vector3.new(width, height - 0.3, width), op) > 0 then
+		return nil
+	end
+	if not insideArena(Vector3.new(p.X, floorY, p.Z)) then
+		return nil
+	end
+	return floorY
+end
+
+-- Can a body walk from `a` back to `b` (feet positions) within PhasePathMaxStuds?
+local function walkable(a: Vector3, b: Vector3): boolean
+	local path = PathfindingService:CreatePath({ AgentRadius = 1, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 8 })
+	local ok = pcall(function()
+		path:ComputeAsync(a, b)
+	end)
+	if not ok or path.Status ~= Enum.PathStatus.Success then
+		return false
+	end
+	local total = 0
+	local previous: Vector3? = nil
+	for _, waypoint in path:GetWaypoints() do
+		if previous then
+			total += (waypoint.Position - previous).Magnitude
+		end
+		previous = waypoint.Position
+	end
+	return total <= Powers.PhasePathMaxStuds
+end
+
+export type PhaseResult = { travel: number, floorY: number?, crossed: boolean }
+
+-- The phase sweep (see the header). Returns how far the body goes and the floor it lands on.
+local function phaseSweep(start: Vector3, feetY: number, flat: Vector3, maxLen: number, params: RaycastParams): PhaseResult
+	local op = overlapFrom(params)
+	local step = Powers.DashStepStuds
+	local width = Powers.DashBodyWidthStuds
+	local knee = Powers.DashKneeStuds
+	local boxH = Powers.DashBodyHeightStuds - knee
+	local boxSize = Vector3.new(width, boxH, width)
+	local boxY = feetY + knee + boxH / 2
+	local rotation = CFrame.lookAt(Vector3.zero, flat)
+	-- Terrain is not phased through (box queries don't see it): a terrain wall ends the dash.
+	local terrainParams = RaycastParams.new()
+	terrainParams.FilterType = Enum.RaycastFilterType.Include
+	terrainParams.FilterDescendantsInstances = { workspace.Terrain }
+	terrainParams.IgnoreWater = true
+	local chest = Vector3.new(start.X, boxY, start.Z)
+	local terrainHit = workspace:Raycast(chest, flat * (maxLen + width), terrainParams)
+	if terrainHit then
+		maxLen = math.max(0, math.min(maxLen, terrainHit.Distance - width))
+	end
+	-- A blocked stretch longer than the wall plus the body's own depth (plus one step of slack) is
+	-- thicker than PhaseWallStuds.
+	local maxSolid = Powers.PhaseWallStuds + width + step
+	local best: PhaseResult = { travel = 0, floorY = nil, crossed = false }
+	local beforeWall: PhaseResult = { travel = 0, floorY = nil, crossed = false }
+	local solid = 0
+	local crossed = false
+	local d = step
+	while d <= maxLen + 1e-3 do
+		local p = start + flat * d
+		local blocked = #workspace:GetPartBoundsInBox(CFrame.new(p.X, boxY, p.Z) * rotation, boxSize, op) > 0
+		if blocked then
+			solid += step
+			if solid > maxSolid then
+				break
+			end
+		else
+			if solid > 0 then
+				crossed = true
+			end
+			solid = 0
+			local floorY = landingFloor(p, feetY, params, op)
+			if floorY then
+				best = { travel = d, floorY = floorY, crossed = crossed }
+				if not crossed then
+					beforeWall = best
+				end
+			end
+		end
+		d += step
+	end
+	if best.crossed and best.travel > beforeWall.travel and best.floorY then
+		local landing = start + flat * best.travel
+		local landFeet = Vector3.new(landing.X, best.floorY, landing.Z)
+		if not walkable(landFeet, Vector3.new(start.X, feetY, start.Z)) then
+			return beforeWall -- sealed room or the far side of the map: stop before the wall
+		end
+	end
+	return best
+end
+
+local function resolveDash(caster: Caster, s: Session, token: number, power: PowerDef, flat: Vector3, params: RaycastParams)
+	local root, humanoid = caster.root, caster.humanoid
 	local maxLen = Powers.studs(power.length or 0)
 	local start = root.Position
-	local feet = start.Y - feetOffset(humanoid, root)
-	local travel = dashTravel(root, feet, flat, maxLen, params)
-	if travel > 0.05 then
-		root.CFrame = root.CFrame + flat * travel
-		root.AssemblyLinearVelocity = Vector3.new(0, math.min(root.AssemblyLinearVelocity.Y, 0), 0)
-		character:SetAttribute("DashedAt", now())
+	local offset = feetOffset(humanoid, root)
+	local feet = start.Y - offset
+	local result = phaseSweep(start, feet, flat, maxLen, params)
+	-- The path check may have yielded: still the same, living caster?
+	if s.token ~= token or root.Parent == nil or humanoid.Health <= 0 then
+		return
 	end
+	local travel = result.travel
+	if travel > 0.05 and result.floorY then
+		local landing = start + flat * travel
+		root.CFrame = CFrame.new(landing.X, result.floorY + offset, landing.Z) * root.CFrame.Rotation
+		root.AssemblyLinearVelocity = Vector3.zero
+		caster.model:SetAttribute("DashedAt", now())
+	end
+	-- Through the enemies: everyone along the lane takes the hit once.
 	local halfWidth = Powers.studs(power.width or 1) / 2
 	local targets: { Target } = {}
-	for _, target in enemiesOf(team, character) do
-		local offset = target.root.Position - start
-		local along = offset:Dot(flat)
+	for _, target in enemiesOf(caster.team, caster.model) do
+		local rel = target.root.Position - start
+		local along = rel:Dot(flat)
 		local closest = start + flat * math.clamp(along, 0, travel)
 		local lateral = horizontal(target.root.Position - closest)
-		if
-			along >= -Powers.BodyRadiusStuds
-			and along <= travel + Powers.BodyRadiusStuds
-			and lateral <= halfWidth + Powers.BodyRadiusStuds
-			and sameFloor(target, feet)
-			and exposed(closest, target, params)
-		then
+		local onFloor = sameFloor(target, feet) or (result.floorY ~= nil and sameFloor(target, result.floorY :: number))
+		if along >= -Powers.BodyRadiusStuds and along <= travel + Powers.BodyRadiusStuds and lateral <= halfWidth + Powers.BodyRadiusStuds and onFloor then
 			table.insert(targets, target)
 		end
 	end
-	local hits = strike(player, power, targets)
-	local stop = start + flat * travel
-	breakProps(stop, halfWidth + Powers.BodyRadiusStuds, power.damage, player)
-	fx(power, "impact", player, Vector3.new(start.X, feet, start.Z), flat * math.max(travel, 0.01), hits)
+	local hits = strike(caster, power, targets, function(): number
+		return power.damage
+	end, start)
+	-- Invulnerable while dashing (after dealing damage: hitting someone ends a spawn shield).
+	local seconds = power.dashSeconds or 0
+	if seconds > 0 then
+		local phase = Instance.new("ForceField")
+		phase.Name = Powers.PhaseShieldName
+		phase.Visible = false
+		phase.Parent = caster.model
+		Debris:AddItem(phase, seconds)
+		caster.model:SetAttribute("PhaseUntil", now() + seconds)
+	end
+	breakProps(caster, start + flat * travel, halfWidth + Powers.BodyRadiusStuds, power.damage)
+	fx(power, "impact", caster, Vector3.new(start.X, feet, start.Z), flat * math.max(travel, 0.01), hits)
 end
 
 -- Line ----------------------------------------------------------------------------------------
 
-local function resolveLine(player: Player, s: Session, token: number, power: PowerDef, character: Model, team: string, floor: Vector3, flat: Vector3, params: RaycastParams)
+local function resolveLine(caster: Caster, s: Session, token: number, power: PowerDef, start: Vector3, flat: Vector3, params: RaycastParams)
 	local fullLength = Powers.studs(power.length or 0)
-	local halfWidth = Powers.studs(power.width or 2) / 2
+	local radius = Powers.studs(power.pulseRadius or 1)
 	local pulses = math.max(1, power.pulses or 1)
 	local gapSeconds = power.pulseGap or 0
-	local segment = fullLength / pulses
 	-- The line stops short of a wall at knee height.
 	local lift = Vector3.new(0, Powers.LosLiftStuds, 0)
-	local wall = workspace:Raycast(floor + lift, flat * fullLength, params)
+	local wall = workspace:Raycast(start + lift, flat * fullLength, params)
 	local length = if wall then math.max(0, wall.Distance - 0.2) else fullLength
-	local struck: { [Model]: boolean } = {}
 	for pulse = 1, pulses do
 		if pulse > 1 then
 			task.wait(gapSeconds)
-			if s.token ~= token or sessions[player] ~= s or not combatAllowed() then
+			if s.token ~= token or sessions[caster.key] ~= s or not combatAllowed() or caster.model.Parent == nil then
 				return
 			end
 		end
-		local a = (pulse - 1) * segment
-		local b = math.min(pulse * segment, length)
-		if a >= length then
+		local along = Powers.pulseAlong(power, pulse)
+		if along - radius * 0.5 > length then
 			break
 		end
-		local centre = floor + flat * ((a + b) / 2)
-		-- Each pulse sits on its own floor (the line may run over a step).
-		local below = workspace:Raycast(centre + Vector3.new(0, 3, 0), Vector3.new(0, -6, 0), params)
-		local pulseFloor = if below then below.Position else centre
+		local centre = start + flat * math.min(along, length)
+		local pulseFloor = floorAt(centre, params) or centre
 		local from = pulseFloor + lift
 		local targets: { Target } = {}
-		for _, target in enemiesOf(team, character) do
-			if not struck[target.model] then
-				local offset = target.root.Position - floor
-				local along = offset:Dot(flat)
-				local lateral = horizontal(offset - flat * along)
-				if
-					along >= a - Powers.BodyRadiusStuds
-					and along <= b + Powers.BodyRadiusStuds
-					and lateral <= halfWidth + Powers.BodyRadiusStuds
-					and sameFloor(target, pulseFloor.Y)
-					and exposed(from, target, params)
-				then
-					struck[target.model] = true
-					table.insert(targets, target)
-				end
+		for _, target in enemiesOf(caster.team, caster.model) do
+			if horizontal(target.root.Position - pulseFloor) - Powers.BodyRadiusStuds <= radius and sameFloor(target, pulseFloor.Y) and exposed(from, target, params) then
+				table.insert(targets, target)
 			end
 		end
-		local hits = strike(player, power, targets)
-		breakProps(pulseFloor, math.max(halfWidth, (b - a) / 2), power.damage, player)
+		local hits = strike(caster, power, targets, function(): number
+			return power.damage
+		end, pulseFloor)
+		breakProps(caster, pulseFloor, radius, power.damage)
 		if pulse == 1 then
-			fx(power, "impact", player, floor, flat * math.max(length, 0.01), hits)
+			fx(power, "impact", caster, start, flat * math.max(length, 0.01), hits)
+		elseif #hits > 0 then
+			fx(power, "hit", caster, pulseFloor, flat, hits)
 		end
 	end
 end
 
 -- Flow ----------------------------------------------------------------------------------------
 
-local function resolve(player: Player, s: Session, token: number, power: PowerDef)
-	if s.token ~= token or sessions[player] ~= s then
+-- The world weapon a bot holds during its power, and back to the gun afterwards.
+local function botDraw(model: Model, power: PowerDef, seconds: number)
+	local meleeId = Powers.Bot.MeleeByPower[power.id]
+	local def = if meleeId then Registry.get(meleeId) else nil
+	if def == nil then
 		return
 	end
-	local character, humanoid, root = aliveCharacter(player)
-	local team = TeamUtil.teamOf(player)
-	if not inMatch(player) or not combatAllowed() then
+	local ok = pcall(WorldWeapon.attach, model, def)
+	if not ok then
 		return
 	end
-	if not (character and humanoid and root and team) then
+	task.delay(seconds, function()
+		local humanoid = aliveParts(model)
+		if humanoid and model:GetAttribute("BlacklineWeapon") == def.id then
+			pcall(WorldWeapon.attach, model, Registry.require(Registry.BotWeapon))
+		end
+	end)
+end
+
+local function currentCaster(key: any, team: string): Caster?
+	if typeof(key) == "Instance" and key:IsA("Player") then
+		return playerCaster(key)
+	elseif typeof(key) == "Instance" and key:IsA("Model") then
+		return botCaster(key, team)
+	end
+	return nil
+end
+
+local function resolve(key: any, team: string, s: Session, token: number, power: PowerDef, plan: Plan)
+	if s.token ~= token or sessions[key] ~= s then
 		return
 	end
-	-- The power works only while its melee is in hand: put away during the windup, it is called
-	-- off (still spent, so a windup can't be used as a free feint).
-	local held = heldPower(player)
-	if held == nil or held.id ~= power.id then
-		cancel(player, s, power)
+	local caster = currentCaster(key, team)
+	if caster == nil or not combatAllowed() then
+		-- Downed / held during the windup (a death or a round end already cleared it): called off,
+		-- still spent, and the client drops its telegraph, clip and camera move.
+		if typeof(key) == "Instance" and key:IsA("Player") and key.Parent == Players then
+			s.windupUntil = 0
+			s.activeUntil = 0
+			publish(key, power.id, s)
+		end
 		return
 	end
-	local params = geometry()
-	local flat = flatLook(root)
-	if power.shape == "Dash" then
-		if carryingCore(character) then
-			refund(player, s, power) -- picked the Core up during the windup: no dash, no cooldown
+	if caster.player then
+		local player = caster.player :: Player
+		if not inMatch(player) then
 			return
 		end
-		resolveDash(player, power, character, humanoid, root, team, flat, params)
-		return
+		-- The power works only while its melee is in hand: put away during the windup, it is called
+		-- off (still spent, so a windup can't be used as a free feint).
+		local held = heldPower(player)
+		if held == nil or held.id ~= power.id then
+			cancel(caster, s, power)
+			return
+		end
 	end
-	local floor = floorAhead(root, flat, Powers.studs(power.impactAhead), params)
-	if floor == nil then
-		refund(player, s, power) -- mid-air or over a gap at the impact: no power, no cooldown
-		return
-	end
-	if power.shape == "Circle" then
-		resolveCircle(player, power, character, team, floor, flat, params)
+	local params = geometry()
+	if power.shape == "Dash" then
+		if carryingCore(caster.model) or caster.humanoid.SeatPart ~= nil then
+			-- Picked the Core up (or sat on a bike) during the windup: no dash, no cooldown.
+			refund(caster, s, power)
+			return
+		end
+		resolveDash(caster, s, token, power, plan.flat, params)
+	elseif power.shape == "Circle" then
+		local centre = plan.centre
+		if centre == nil then
+			refund(caster, s, power)
+			return
+		end
+		resolveCircle(caster, power, centre, plan.flat, params)
 	else
-		resolveLine(player, s, token, power, character, team, floor, flat, params)
+		local start = plan.start
+		if start == nil then
+			refund(caster, s, power)
+			return
+		end
+		resolveLine(caster, s, token, power, start, plan.flat, params)
 	end
 end
 
-local function onRequest(player: Player)
+-- Locks the plan, starts the cooldown and the windup. False when the power has nowhere to land.
+local function accept(caster: Caster, s: Session, power: PowerDef, aim: Vector3?, lock: Model?, cooldownScale: number): boolean
+	-- Seated (NIGHTSHIFT bike): the root teleport would carry the whole vehicle through the wall.
+	if power.shape == "Dash" and (carryingCore(caster.model) or caster.humanoid.SeatPart ~= nil) then
+		return false
+	end
+	local params = geometry()
+	local root = caster.root
+	local flat = (if aim then flatOf(aim) else nil) or flatLook(root)
+	local plan: Plan = { flat = flat, centre = nil, start = nil }
+	local origin: Vector3
+	local direction: Vector3
+	if power.shape == "Circle" then
+		local centre = circleCentre(caster, power, aim, lock, params)
+		if centre == nil then
+			return false -- no floor, no power (and no cooldown)
+		end
+		plan.centre = centre
+		origin, direction = centre, flat
+	elseif power.shape == "Line" then
+		local start = floorAhead(root, flat, Powers.studs(power.impactAhead), params)
+		if start == nil then
+			return false
+		end
+		plan.start = start
+		origin, direction = start, flat * Powers.studs(power.length or 0)
+	else
+		local feet = root.Position.Y - feetOffset(caster.humanoid, root)
+		if workspace:Raycast(root.Position, Vector3.new(0, -(feetOffset(caster.humanoid, root) + Powers.FloorProbeStuds), 0), params) == nil then
+			return false -- mid-air over nothing: no dash
+		end
+		origin, direction = Vector3.new(root.Position.X, feet, root.Position.Z), flat * Powers.studs(power.length or 0)
+	end
+
+	-- Accepted.
+	for _, child in caster.model:GetChildren() do
+		if child:IsA("ForceField") and child.Name ~= Powers.PhaseShieldName then
+			child:Destroy() -- like firing, using a power ends the spawn shield
+		end
+	end
+	local t = now()
+	s.token += 1
+	local token = s.token
+	s.lifePower = power.id
+	s.readyAt[power.id] = t + power.cooldown * cooldownScale
+	s.windupUntil = t + power.windup
+	s.activeUntil = s.windupUntil + power.activeSeconds
+	publishCaster(caster, power.id, s)
+	if caster.player == nil then
+		-- Face the plan, then draw the melee for the windup.
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
+		botDraw(caster.model, power, power.windup + power.activeSeconds + 0.35)
+	end
+	fx(power, "windup", caster, origin, direction, {}, s.windupUntil)
+
+	local key, team = caster.key, caster.team
+	task.delay(power.windup, function()
+		local ok, err = pcall(resolve, key, team, s, token, power, plan)
+		if not ok then
+			warn("[Blackline] melee power failed:", err)
+		end
+	end)
+	return true
+end
+
+local function onRequest(player: Player, aimArg: any)
 	local s = sessionOf(player)
 	local clock = os.clock()
 	if clock - s.eventsAt >= 1 then
@@ -541,10 +977,9 @@ local function onRequest(player: Player)
 	if not inMatch(player) or not combatAllowed() then
 		return
 	end
-	local character, humanoid, root = aliveCharacter(player)
-	local team = TeamUtil.teamOf(player)
-	if not (character and humanoid and root and team) then
-		return
+	local caster = playerCaster(player)
+	if caster == nil or Gadgets.empActive(caster.model, now()) then
+		return -- an EMP Overcharge shuts powers off for its disableSeconds
 	end
 	local power = heldPower(player)
 	if power == nil then
@@ -554,46 +989,7 @@ local function onRequest(player: Player)
 	if t < s.windupUntil or t < s.activeUntil or t < (s.readyAt[power.id] or 0) then
 		return
 	end
-	if power.shape == "Dash" and carryingCore(character) then
-		return
-	end
-	local params = geometry()
-	local flat = flatLook(root)
-	local floor = floorAhead(root, flat, Powers.studs(power.impactAhead), params)
-	if floor == nil then
-		return -- no floor, no power (and no cooldown)
-	end
-
-	-- Accepted.
-	local shield = character:FindFirstChildOfClass("ForceField")
-	if shield then
-		shield:Destroy() -- like firing, using a power ends the spawn shield
-	end
-	s.token += 1
-	local token = s.token
-	s.lifePower = power.id
-	s.readyAt[power.id] = t + power.cooldown
-	s.windupUntil = t + power.windup
-	s.activeUntil = s.windupUntil + power.activeSeconds
-	publish(player, power.id, s)
-
-	local origin = floor
-	local direction = flat
-	if power.shape == "Dash" then
-		local feet = root.Position.Y - feetOffset(humanoid, root)
-		origin = Vector3.new(root.Position.X, feet, root.Position.Z)
-		direction = flat * Powers.studs(power.length or 0)
-	elseif power.shape == "Line" then
-		direction = flat * Powers.studs(power.length or 0)
-	end
-	fx(power, "windup", player, origin, direction, {})
-
-	task.delay(power.windup, function()
-		local ok, err = pcall(resolve, player, s, token, power)
-		if not ok then
-			warn("[Blackline] melee power failed:", err)
-		end
-	end)
+	accept(caster, s, power, aimOf(aimArg), nil, 1)
 end
 
 -- Cancels a pending windup / remaining pulses. `keepCooldowns` false also clears every cooldown.
@@ -621,14 +1017,99 @@ end
 
 -- Match reset: no windups, no cooldowns.
 function MeleeAbilitySystem.reset()
-	for player in sessions do
-		clearPlayer(player, false)
+	for key, s in sessions do
+		if typeof(key) == "Instance" and key:IsA("Player") then
+			clearPlayer(key, false)
+		else
+			s.token += 1
+			s.windupUntil = 0
+			s.activeUntil = 0
+			table.clear(s.readyAt)
+		end
 	end
 end
 
+-- Where a circle power would land for `player` with no aim (the /cwring test layout).
+function MeleeAbilitySystem.previewCentre(player: Player, powerId: string): Vector3?
+	local power = Powers.get(powerId)
+	local caster = playerCaster(player)
+	if power == nil or caster == nil then
+		return nil
+	end
+	return floorAhead(caster.root, flatLook(caster.root), Powers.studs(power.impactAhead), geometry())
+end
+
+-- Bots ------------------------------------------------------------------------------------------
+
+local function botPower(model: Model): PowerDef?
+	local id = model:GetAttribute("BotPower")
+	local def = Powers.get(id)
+	if def == nil then
+		local pick = Powers.ORDER[math.random(1, #Powers.ORDER)]
+		model:SetAttribute("BotPower", pick)
+		def = Powers.get(pick)
+	end
+	return def
+end
+
+-- Seconds of windup a bot still has (0 when it is free to move and shoot).
+function MeleeAbilitySystem.botBusy(model: Model): number
+	local s = sessions[model]
+	if s == nil then
+		return 0
+	end
+	return math.max(0, s.windupUntil - now())
+end
+
+-- Called by BotSystem while a bot fights `target`. Casts the bot's power when the target is in
+-- its reach; returns the seconds the bot is busy (0 = no cast).
+function MeleeAbilitySystem.botTryCast(model: Model, team: string, target: Model?): number
+	if not Powers.Bot.Enabled or target == nil or not State.isCombatLive() then
+		return 0
+	end
+	local s = sessionOf(model)
+	local clock = os.clock()
+	if clock < s.botThinkAt or clock - s.created < Powers.Bot.FirstUseDelay then
+		return 0
+	end
+	s.botThinkAt = clock + Powers.Bot.ThinkSeconds
+	local power = botPower(model)
+	local caster = botCaster(model, team)
+	local _, targetRoot = aliveParts(target)
+	if power == nil or caster == nil or targetRoot == nil or Gadgets.empActive(model, now()) then
+		return 0
+	end
+	local t = now()
+	if t < s.windupUntil or t < s.activeUntil or t < (s.readyAt[power.id] or 0) then
+		return 0
+	end
+	local offset = targetRoot.Position - caster.root.Position
+	local distance = horizontal(offset)
+	local inReach: boolean
+	if power.shape == "Circle" then
+		inReach = distance <= Powers.studs(power.aimRange or 0) + Powers.studs(power.radius or 0) * 0.7 and math.abs(offset.Y) < 8
+	elseif power.shape == "Line" then
+		inReach = distance >= 3 and distance <= Powers.studs(power.length or 0) and math.abs(offset.Y) < 8
+	else
+		inReach = distance >= 4 and distance <= Powers.studs(power.length or 0) * 0.95 and math.abs(offset.Y) < 6 and not carryingCore(model)
+	end
+	if not inReach or math.random() > Powers.Bot.TryChance then
+		return 0
+	end
+	local eye = headOf(caster)
+	if workspace:Raycast(eye, targetRoot.Position - eye, geometry()) then
+		return 0 -- not in sight
+	end
+	local aim = (targetRoot.Position - eye).Unit
+	if accept(caster, s, power, aim, if power.shape == "Circle" then target else nil, Powers.Bot.CooldownScale) then
+		return power.windup + 0.2
+	end
+	return 0
+end
+
 function MeleeAbilitySystem.init()
-	Net.event("MeleeAbility").OnServerEvent:Connect(function(player: Player)
-		local ok, err = pcall(onRequest, player)
+	Net.event("MeleeAbility").OnServerEvent:Connect(function(player: Player, aim: any)
+		local ok, err = pcall(onRequest, player, aim)
 		if not ok then
 			warn("[Blackline] MeleeAbility request failed:", err)
 		end
@@ -675,8 +1156,14 @@ function MeleeAbilitySystem.init()
 	-- Round over: pending windups and pulses stop (cooldowns stay until the session ends).
 	State.changed("Phase", function()
 		if not State.isCombatLive() then
-			for player in sessions do
-				clearPlayer(player, true)
+			for key, s in sessions do
+				if typeof(key) == "Instance" and key:IsA("Player") then
+					clearPlayer(key, true)
+				else
+					s.token += 1
+					s.windupUntil = 0
+					s.activeUntil = 0
+				end
 			end
 		end
 	end)

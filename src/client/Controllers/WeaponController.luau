@@ -125,6 +125,8 @@ local CROUCH_RETRY = 0.6 -- resend when the server's attribute still disagrees a
 local EQUIP_REQUEST_TIMEOUT = 1
 -- How long our own reload prediction survives a WeaponState that doesn't show it yet.
 local RELOAD_PREDICT_WINDOW = 0.6
+-- Camera-space tracer start when the viewmodel is not posed (hidden), roughly where it would be.
+local MUZZLE_FALLBACK = CFrame.new(0.4, -0.35, -1.6)
 
 -- Marksman scope: a clear circle in a black field (a huge UIStroke on a round frame), crosshair, dot.
 local function buildScope()
@@ -564,9 +566,15 @@ local function fire(def: Def, slot: Slot)
 
 	local color = TeamUtil.color(myTeam)
 	local tracerColor = ownTracerColor() or color
-	local muzzle = ViewmodelController.muzzle() or CFrame.new(origin)
+	-- Visuals only: the tracer runs from the barrel tip in hand to the point the crosshair ray hit
+	-- (the hit itself stays on the camera ray the server checks). With no viewmodel posed, a point
+	-- low and right of the eye stands in (a tracer from the eye itself would be invisible end-on).
+	local muzzle = ViewmodelController.muzzle() or camera.CFrame * MUZZLE_FALLBACK
 	for _, hitPos in hits do
-		EffectsController.tracer(muzzle.Position, hitPos, tracerColor)
+		-- Point blank (the hit is nearer than the barrel tip): no tracer drawn backwards.
+		if (hitPos - muzzle.Position):Dot(center) > 0 then
+			EffectsController.tracer(muzzle.Position, hitPos, tracerColor)
+		end
 		EffectsController.impact(hitPos, color)
 	end
 	EffectsController.muzzleFlash(muzzle, color)
@@ -580,6 +588,9 @@ local function tryFire(def: Def, slot: Slot, pressed: boolean)
 	local me = player.Character
 	if me and me:GetAttribute("Downed") then
 		return -- downed (ReviveSystem): the server refuses shots, so don't draw them either
+	end
+	if me and me:GetAttribute("BellvineHeld") then
+		return -- [Bellvine] held in the root cage: the server refuses shots and swings too
 	end
 	local t = os.clock()
 	if t < equipReadyAt or (reloadEndsAt[slot] or 0) > t then

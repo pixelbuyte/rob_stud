@@ -185,6 +185,16 @@ function ArenaSystem.init()
 		storage.Parent = ServerStorage
 	end
 
+	-- MONASTERY ARENA: generated from code (Map/MonasteryArena.luau) unless the place has a baked copy.
+	if storage:FindFirstChild("Monastery") == nil then
+		local ok, err = pcall(function()
+			require(script.Parent.Parent.Map.MonasteryArena).build(storage)
+		end)
+		if not ok then
+			warn("[Crosswire] Monastery arena build failed: " .. tostring(err))
+		end
+	end
+
 	-- Floodline first: it is already in Workspace and its lighting is whatever the place has.
 	local floodline = MapSystem.refs.model
 	if floodline:FindFirstChild("ArenaLighting") == nil then
