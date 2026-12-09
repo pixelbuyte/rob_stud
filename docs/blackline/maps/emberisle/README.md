@@ -159,16 +159,20 @@ coordinates are u = x - 115, w = z + 283, in layout studs.
 Bot checks: `node tools/emberisle/playtest_emberisle.mjs --interior` runs the cave's paths and walks. It writes
 `playtest/report_interior.json`.
 
-## Importing the kit into Studio (not done yet, see PLAYTEST.md)
+## Importing the kit into Studio
 
-1. Avatar > Import 3D (or File > Import 3D). Pick `assets/kit/emberisle/*.glb`, then `assets/kit/shared/*.glb`,
-   in batches of 24 or fewer.
-2. Use the GemMap preset and keep the hierarchy. Put the models in `ServerStorage.EmberIsleKit` and
-   `ServerStorage.SharedKit`, one Model per module, named as the file.
-3. Check one module against a reference block first. `jersey_barrier` must measure 9 x 4.6 x 2.5, sit on the
-   ground and face -Z. The importer turns modules 180 degrees about Y.
-4. Run `node tools/emberisle/build_emberisle.mjs --normalize EmberIsleKit` and then `--normalize SharedKit`.
-   These undo the 180 degree turn and set each pivot to bottom centre (`--no-turn` if your import didn't turn).
+Done on 2026-12-09 through Open Cloud: 44 modules (33 Ember Isle, 11 shared), asset ids in
+`tools/emberisle/kit_assets.json`. To redo it or add modules:
+
+1. Approve `rob_studssets` in Studio under Assistant Settings > MCP Permissions > Open Cloud upload directories.
+2. Run `node tools/emberisle/upload_kit.mjs` (add `--only a,b` for some modules). It uploads every GLB not yet in
+   `kit_assets.json` as a Model asset and records the id. Our Blender exports have no meshopt or quantization, so they
+   load as they are. Raw Tripo GLBs would need decompressing first.
+3. Insert each id with `InsertService:LoadAsset` and put its inner Model, renamed to the module, in
+   `ServerStorage.EmberIsleKit` or `ServerStorage.SharedKit`. `jersey_barrier` must measure 9 x 4.6 x 2.5.
+4. Run `node tools/emberisle/build_emberisle.mjs --normalize EmberIsleKit --no-turn`, then the same for `SharedKit`.
+   Open Cloud uploads already face -Z. Only the GUI importer (File > Import 3D, GemMap preset) turns modules
+   180 degrees; after a GUI import, leave out `--no-turn`.
 5. Rebuild the arena with `node tools/emberisle/build_emberisle.mjs`.
 
 ## Files
