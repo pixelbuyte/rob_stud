@@ -827,6 +827,402 @@ end
 local LAVA_HOT = { Color3.fromRGB(255, 118, 24), Enum.Material.Neon }
 local LAVA_POOL_DPS, LAVA_FLOW_DPS = 250, 60
 
+-- ---------------------------------------------------------------------------------------------------------
+-- Volcano interior: a cave carved into the cone with three levels (owner request 2026-12-09)
+-- ---------------------------------------------------------------------------------------------------------
+-- Cave-local coordinates: u = x - volcano.c.x, w = z - volcano.c.z, y = layout height. The cave is an ellipse
+-- (semi-axes CAVE_A along x, CAVE_B along z) so it has no thin-roofed corners; its ceiling domes from 72 in the
+-- middle to 60 at the ends, which leaves 40+ studs of rock under the slopes and 37 under the crater floor.
+--   L1 (y 12): two rock floors split by a lava chasm (LavaDps 250) with a plank bridge; the west mine tunnel
+--              (from the north road) and the east blast-door tunnel (toward the resort) arrive here.
+--   L2 (y 30): west deck with the control room, east deck with crates, two catwalks across the chasm.
+--   L3 (y 48): turbine hall deck in the middle of the dome.
+-- Stairs: one flight L1->L2 and one L2->L3 per side (point-symmetric, so RED's west and BLUE's east play the
+-- same). A caged lift (VolcanoLift script) runs L1 -> L2 -> L3 -> the summit station on the south flank and
+-- back. Every room has at least two ways out; the longest sightline inside is about 60 studs.
+-- Bots: everything but the lift is on the navmesh (stair landings 8+ studs from the rock).
+local CAVE_A, CAVE_B = 72, 52 -- (owner page: 150 x 110 x 60; the vault reaches 60 in the middle)
+local CAVE_FLOOR, L2Y, L3Y, SUMMIT_Y = 12, 30, 48, 122
+local CHASM = 9 -- half-width of the chasm across the middle of L1
+local LIFT = { u0 = 16, u1 = 24, w0 = 38, w1 = 46 } -- shaft footprint (on the town side, between the two lava flows)
+
+local function caveHalfDepth(u: number): number
+	return CAVE_B * math.sqrt(math.max(0, 1 - (u / CAVE_A) ^ 2))
+end
+
+local function caveCeiling(u: number): number
+	return 72 - 12 * (u / CAVE_A) ^ 2
+end
+
+-- A 1-stud rope/rail strip along u (w fixed) or along w (u fixed), with gaps {a, b} in the run coordinate.
+local function railRun(parent, F, alongU: boolean, fixed: number, a0: number, a1: number, y: number, gaps)
+	local pieces = { { a0, a1 } }
+	for _, g in gaps or {} do
+		local nextP = {}
+		for _, p in pieces do
+			if g[1] >= p[2] or g[2] <= p[1] then
+				table.insert(nextP, p)
+			else
+				if g[1] > p[1] then
+					table.insert(nextP, { p[1], g[1] })
+				end
+				if g[2] < p[2] then
+					table.insert(nextP, { g[2], p[2] })
+				end
+			end
+		end
+		pieces = nextP
+	end
+	for _, p in pieces do
+		if p[2] - p[1] > 0.5 then
+			if alongU then
+				rail(parent, F, p[1], p[2], fixed - 0.25, fixed + 0.25, y)
+			else
+				rail(parent, F, fixed - 0.25, fixed + 0.25, p[1], p[2], y)
+			end
+		end
+	end
+end
+
+-- Floor across the cave between u0 and u1 at height y, in 8-stud strips that run 4 studs into the rock on both
+-- sides (hidden by the terrain), with holes {u0, u1, w0, w1}.
+local function caveFloor(parent, F, name, y, u0, u1, holes, style)
+	local u = u0
+	while u < u1 - 0.01 do
+		local ub = math.min(u + 8, u1)
+		local hd = math.max(caveHalfDepth(u), caveHalfDepth(ub)) + 4
+		slab(parent, name, F, y, u, ub, -hd, hd, holes, style, 1.2)
+		u = ub
+	end
+end
+
+-- A tunnel from the cave out through the cone. `from` is the cave end (layout x, z), `dir` the way out. The floor
+-- ramps from the cave floor to the ground where the slope comes down to it; the tunnel has a roof while there is
+-- 3+ studs of rock over it, then runs on as an open cutting to that point. The portal stands at the cutting face.
+-- `heights` is the ground every 4 studs along the ray from the heightmap (derived.json cave_tunnels), not a
+-- raycast, so a rebuild over already-carved terrain lays the same tunnel.
+local function caveTunnel(parent: Instance, t, heights: { number })
+	local name, w, h, kind = t.id, t.w, t.h, t.kind
+	local from = Vector2.new(t.from[1], t.from[2])
+	local dir = (Vector2.new(t.toward[1], t.toward[2]) - from).Unit
+	local f = folder(parent, name)
+	local prof = {}
+	local exitS = (#heights - 1) * 4
+	for i, g in heights do
+		local s = (i - 1) * 4
+		prof[s] = g
+		if s > 20 and g <= CAVE_FLOOR + 4 then
+			exitS = s
+			break
+		end
+	end
+	local gExit = prof[exitS] or CAVE_FLOOR
+	local function floorAt(s: number): number
+		return CAVE_FLOOR + (gExit - CAVE_FLOOR) * math.clamp(s / exitS, 0, 1)
+	end
+	local function groundS(s: number): number
+		return prof[math.clamp(math.floor(s / 4 + 0.5) * 4, 0, exitS)] or CAVE_FLOOR
+	end
+	local coverS = exitS
+	for s = 0, exitS, 4 do
+		if groundS(s) <= floorAt(s) + h + 3 then
+			coverS = s
+			break
+		end
+	end
+	local STEP = 8
+	local s = -4
+	while s < exitS + 6 do
+		local s1 = math.min(s + STEP, exitS + 6)
+		local pa, pb = from + dir * s, from + dir * s1
+		local A, B = P(pa.X, floorAt(s), pa.Y), P(pb.X, floorAt(s1), pb.Y)
+		local mid, seg = (A + B) / 2, B - A
+		local cf = CFrame.lookAt(mid, mid + seg)
+		local len = seg.Magnitude
+		local covered = (s + s1) / 2 < coverS
+		local top = if covered then h + 1 else math.max(h + 1, groundS((s + s1) / 2) - floorAt(s) + 8)
+		Terrain:FillBlock(cf * CFrame.new(0, top / 2 - 0.5, 0), Vector3.new(w + 2, top + 1, len + 0.6), Enum.Material.Air)
+		if kind == "mine" then
+			part(f, "Planks", cf * CFrame.new(0, -0.5, 0), Vector3.new(w + 2, 1, len + 0.3), S.Wood)
+			part(f, "MineRail", cf * CFrame.new(-1.6, 0.1, 0), Vector3.new(0.3, 0.2, len + 0.3), S.Rail, { collide = false })
+			part(f, "MineRail", cf * CFrame.new(1.6, 0.1, 0), Vector3.new(0.3, 0.2, len + 0.3), S.Rail, { collide = false })
+			if covered then
+				local set = CFrame.lookAt(A, A + seg)
+				part(f, "Post", set * CFrame.new(-(w / 2 + 0.4), h / 2, 0), Vector3.new(1.2, h, 1.2), S.Wood)
+				part(f, "Post", set * CFrame.new(w / 2 + 0.4, h / 2, 0), Vector3.new(1.2, h, 1.2), S.Wood)
+				part(f, "Cap", set * CFrame.new(0, h + 0.6, 0), Vector3.new(w + 2, 1.2, 1.4), S.Wood)
+				part(f, "Lining", cf * CFrame.new(0, h + 1.4, 0), Vector3.new(w + 3, 0.6, len + 0.3), S.Wood)
+			end
+		else
+			part(f, "Road", cf * CFrame.new(0, -0.6, 0), Vector3.new(w + 2, 1.2, len + 0.3), S.DarkConcrete)
+			if covered then
+				part(f, "Wall", cf * CFrame.new(-(w / 2 + 0.6), h / 2, 0), Vector3.new(1.2, h, len + 0.3), S.Concrete)
+				part(f, "Wall", cf * CFrame.new(w / 2 + 0.6, h / 2, 0), Vector3.new(1.2, h, len + 0.3), S.Concrete)
+				part(f, "Ceiling", cf * CFrame.new(0, h + 0.6, 0), Vector3.new(w + 2.4, 1.2, len + 0.3), S.DarkConcrete)
+			end
+		end
+		if covered and math.floor(s / STEP) % 2 == 0 then
+			lamp(f, mid + Vector3.new(0, h - 0.4, 0), 26, Color3.fromRGB(255, 196, 130))
+		end
+		s = s1
+	end
+	-- Portal at the cutting face, facing out.
+	local pm = from + dir * coverS
+	local base = P(pm.X, floorAt(coverS), pm.Y)
+	local cf = CFrame.lookAt(base, base + Vector3.new(dir.X, 0, dir.Y))
+	if kind == "mine" then
+		part(f, "PortalPost", cf * CFrame.new(-(w / 2 + 1.2), h / 2 + 1, 0), Vector3.new(2, h + 2, 2), S.Wood)
+		part(f, "PortalPost", cf * CFrame.new(w / 2 + 1.2, h / 2 + 1, 0), Vector3.new(2, h + 2, 2), S.Wood)
+		part(f, "PortalBeam", cf * CFrame.new(0, h + 1.5, 0), Vector3.new(w + 6, 2, 2.4), S.Wood)
+		part(f, "PortalSign", cf * CFrame.new(0, h + 3.4, -1.3), Vector3.new(8, 1.8, 0.3), S.Hazard, { collide = false, query = false })
+	else
+		part(f, "PortalLintel", cf * CFrame.new(0, h + 2.2, 0), Vector3.new(w + 8, 4.4, 3), S.Concrete)
+		part(f, "PortalPillar", cf * CFrame.new(-(w / 2 + 2), h / 2 + 1, 0), Vector3.new(4, h + 2, 3), S.Concrete)
+		part(f, "PortalPillar", cf * CFrame.new(w / 2 + 2, h / 2 + 1, 0), Vector3.new(4, h + 2, 3), S.Concrete)
+		-- the blast door, raised (open) above the opening, with hazard stripes
+		part(f, "BlastDoor", cf * CFrame.new(0, h + 6.5, 1.2), Vector3.new(w + 2, 8, 1.6), S.Steel)
+		for k = -2, 2 do
+			part(f, "DoorStripe", cf * CFrame.new(k * (w + 2) / 5, h + 6.5, 0.3), Vector3.new(1.2, 8, 0.1), S.Hazard, { collide = false, query = false })
+		end
+	end
+	f:SetAttribute("CoverS", coverS)
+	f:SetAttribute("ExitS", exitS)
+	return from + dir * exitS
+end
+
+local function buildVolcanoInterior(parent: Instance)
+	local v = LAYOUT.volcano
+	local f = folder(parent, "Interior")
+	local F = { c = P(v.c[1], 0, v.c[2]), fx = Vector3.xAxis, fz = Vector3.zAxis, mirror = false }
+
+	-- 1. Carve the cave (ellipse slices, domed ceiling) and the chasm.
+	for u = -CAVE_A, CAVE_A - 4, 4 do
+		local um = u + 2
+		local hd = caveHalfDepth(um) + 1
+		if hd > 2 then
+			-- a vault, not a box: full width up to 55% of the height, then bands narrowing to the crown
+			local top = caveCeiling(um)
+			local hgt = top - CAVE_FLOOR
+			for _, band in { { -4 / hgt, 0.55, 1 }, { 0.55, 0.7, 0.95 }, { 0.7, 0.82, 0.82 }, { 0.82, 0.92, 0.62 }, { 0.92, 1, 0.38 } } do
+				local y0, y1 = CAVE_FLOOR + hgt * band[1], CAVE_FLOOR + hgt * band[2]
+				Terrain:FillBlock(CFrame.new(W(F, um, (y0 + y1) / 2, 0)), Vector3.new(4.5, y1 - y0 + 0.5, hd * 2 * band[3]), Enum.Material.Air)
+			end
+		end
+		if u % 20 == 0 then
+			task.wait()
+		end
+	end
+	Terrain:FillBlock(CFrame.new(W(F, 0, (-2 + CAVE_FLOOR) / 2, 0)), Vector3.new(CHASM * 2, CAVE_FLOOR + 2, CAVE_B * 2 + 2), Enum.Material.Air)
+
+	-- 2. L1: rock floors either side of the chasm, the lava, the bridge.
+	caveFloor(f, F, "CaveFloor", CAVE_FLOOR, -CAVE_A, -CHASM, {}, S.Plinth)
+	caveFloor(f, F, "CaveFloor", CAVE_FLOOR, CHASM, CAVE_A, { { LIFT.u0, LIFT.u1, LIFT.w0, LIFT.w1 } }, S.Plinth)
+	local lava = blk(f, "ChasmLava", F, -CHASM, CHASM, 1, 2, -CAVE_B, CAVE_B, LAVA_HOT, { collide = false, query = false, shadow = false })
+	lava:SetAttribute("LavaDps", LAVA_POOL_DPS)
+	local glow = Instance.new("PointLight")
+	glow.Range = 50
+	glow.Brightness = 2.5
+	glow.Color = Color3.fromRGB(255, 110, 40)
+	glow.Parent = lava
+	ctx.lights += 1
+	blk(f, "BridgePlanks", F, -CHASM - 1, CHASM + 1, CAVE_FLOOR - 0.6, CAVE_FLOOR, -3, 3, S.Wood)
+	for _, side in { -3, 3 } do
+		blk(f, "BridgeRope", F, -CHASM - 1, CHASM + 1, CAVE_FLOOR + 3, CAVE_FLOOR + 3.4, side - 0.2, side + 0.2, S.Wood)
+		for k = -CHASM, CHASM, 6 do
+			blk(f, "BridgePost", F, k - 0.3, k + 0.3, CAVE_FLOOR, CAVE_FLOOR + 3.4, side - 0.3, side + 0.3, S.Wood)
+		end
+	end
+	-- chasm edge rails, leaving the bridge open
+	for _, eu in { -CHASM, CHASM } do
+		railRun(f, F, false, eu, -CAVE_B + 4, CAVE_B - 4, CAVE_FLOOR, { { -3.5, 3.5 } })
+	end
+	-- two basalt pillars on the bridge line, floor to dome: they break the 140-stud view down the cave's length
+	for _, sgn in { -1, 1 } do
+		local u = sgn * 28
+		Terrain:FillCylinder(CFrame.new(W(F, u, (CAVE_FLOOR + caveCeiling(u) + 4) / 2, 0)), caveCeiling(u) - CAVE_FLOOR + 4, 4.5, Enum.Material.Basalt)
+	end
+	-- cover on L1: crates and an ore cart each side (point-symmetric)
+	for _, sgn in { -1, 1 } do
+		blk(f, "Crate", F, sgn * 30 - 2.5, sgn * 30 + 2.5, CAVE_FLOOR, CAVE_FLOOR + 5, sgn * 12 - 2.5, sgn * 12 + 2.5, S.Wood)
+		blk(f, "Crate", F, sgn * 56 - 2, sgn * 56 + 2, CAVE_FLOOR, CAVE_FLOOR + 4, -sgn * 8 - 2, -sgn * 8 + 2, S.Wood)
+		blk(f, "OreCart", F, sgn * 20 - 3, sgn * 20 + 3, CAVE_FLOOR, CAVE_FLOOR + 4, -sgn * 24 - 2, -sgn * 24 + 2, S.Steel)
+		lamp(f, W(F, sgn * 40, CAVE_FLOOR + 12, 0), 34)
+	end
+
+	-- 3. L2: decks and catwalks. Holes over the L1->L2 flights.
+	local holeW = { -50, -42, 6, 30 }
+	local holeE = { 42, 50, -30, -6 }
+	caveFloor(f, F, "Deck", L2Y, -CAVE_A, -34, { holeW }, S.Grate)
+	caveFloor(f, F, "Deck", L2Y, 34, CAVE_A, { holeE }, S.Grate)
+	-- Catwalks run along the cave's long sides; each lands at the foot of that side's L2->L3 flight, and the north
+	-- one passes the lift's L2 door.
+	for _, cw in { { 32, 38 }, { -38, -32 } } do
+		slab(f, "Catwalk", F, L2Y, -34, 34, cw[1], cw[2], {}, S.Grate, 0.8)
+		railRun(f, F, true, cw[1] - 0.25, -34, 34, L2Y)
+		railRun(f, F, true, cw[2] + 0.25, -34, 34, L2Y, if cw[1] > 0 then { { LIFT.u0, LIFT.u1 } } else {})
+	end
+	-- deck edges facing the chasm (gaps where the catwalks join)
+	railRun(f, F, false, -34, -46, 46, L2Y, { { 31.5, 38.5 }, { -38.5, -31.5 } })
+	railRun(f, F, false, 34, -46, 46, L2Y, { { 31.5, 38.5 }, { -38.5, -31.5 } })
+	-- rails round the flight holes (open where the flight arrives)
+	holeRails(f, F, holeW, L2Y, "z0")
+	holeRails(f, F, holeE, L2Y, "z1")
+	-- control room on the west deck: doors east and north, windows over the chasm
+	local cr = { u0 = -68, u1 = -54, w0 = -12, w1 = 12, h = 10 }
+	wallZ(f, "ControlWall", F, cr.u1, cr.w0, cr.w1, L2Y, L2Y + cr.h, { { -3, 3, L2Y, L2Y + 8 }, { -10, -5, L2Y + 3.5, L2Y + 6.5 }, { 5, 10, L2Y + 3.5, L2Y + 6.5 } }, S.DarkConcrete)
+	wallZ(f, "ControlWall", F, cr.u0, cr.w0, cr.w1, L2Y, L2Y + cr.h, {}, S.DarkConcrete)
+	wallX(f, "ControlWall", F, cr.w1, cr.u0, cr.u1, L2Y, L2Y + cr.h, { { -64, -58, L2Y, L2Y + 8 } }, S.DarkConcrete)
+	wallX(f, "ControlWall", F, cr.w0, cr.u0, cr.u1, L2Y, L2Y + cr.h, {}, S.DarkConcrete)
+	slab(f, "ControlRoof", F, L2Y + cr.h + 1, cr.u0, cr.u1, cr.w0, cr.w1, {}, S.Metal)
+	for k = -8, 8, 8 do
+		blk(f, "Console", F, cr.u0 + 1, cr.u0 + 3, L2Y, L2Y + 3.5, k - 3, k + 3, S.Metal)
+		blk(f, "ConsoleScreen", F, cr.u0 + 3, cr.u0 + 3.1, L2Y + 2, L2Y + 3.3, k - 2.5, k + 2.5, { Color3.fromRGB(255, 150, 60), Enum.Material.Neon }, { collide = false, query = false })
+	end
+	lamp(f, W(F, (cr.u0 + cr.u1) / 2, L2Y + cr.h - 0.4, 0), 20)
+	-- east deck: crates for cover
+	for _, c in { { 56, 10 }, { 62, -2 }, { 50, -16 } } do
+		blk(f, "Crate", F, c[1] - 2.5, c[1] + 2.5, L2Y, L2Y + 5, c[2] - 2.5, c[2] + 2.5, S.Wood)
+	end
+	lamp(f, W(F, 54, L2Y + 12, 0), 30)
+
+	-- 4. L3: the turbine hall deck, notched where the L2->L3 flights arrive.
+	local notchW = { -44, -34, -30, -6 }
+	local notchE = { 34, 44, 6, 30 }
+	slab(f, "TurbineDeck", F, L3Y, -44, 44, -30, 30, { notchW, notchE }, S.Grate, 1.2)
+	railRun(f, F, false, -44, -6, 30, L3Y)
+	railRun(f, F, false, 44, -30, 6, L3Y)
+	railRun(f, F, true, -30, -34, 44, L3Y)
+	railRun(f, F, true, 30, -44, 34, L3Y, { { LIFT.u0, LIFT.u1 } })
+	railRun(f, F, false, -34, -30, -10, L3Y)
+	railRun(f, F, false, 34, 10, 30, L3Y)
+	for _, t in { { -20, 14 }, { 0, 0 }, { 20, -14 } } do
+		local c = W(F, t[1], L3Y + 6.5, t[2])
+		blk(f, "TurbinePlinth", F, t[1] - 8, t[1] + 8, L3Y, L3Y + 1.5, t[2] - 4, t[2] + 4, S.DarkConcrete)
+		part(f, "Turbine", CFrame.new(c), Vector3.new(16, 10, 10), S.Steel, { shape = Enum.PartType.Cylinder })
+		part(f, "TurbineBand", CFrame.new(c), Vector3.new(1.5, 10.6, 10.6), { Color3.fromRGB(255, 140, 40), Enum.Material.Neon }, { shape = Enum.PartType.Cylinder, collide = false, query = false })
+		local pipeTop = caveCeiling(t[1]) + 2
+		local pipeMid = W(F, t[1], (L3Y + 11 + pipeTop) / 2, t[2])
+		part(f, "Pipe", CFrame.new(pipeMid) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(pipeTop - L3Y - 11, 2.4, 2.4), S.Metal, { shape = Enum.PartType.Cylinder, collide = false, query = false })
+	end
+	lamp(f, W(F, -24, L3Y + 14, -16), 34)
+	lamp(f, W(F, 24, L3Y + 14, 16), 34)
+
+	-- 5. Stairs (point-symmetric): L1->L2 west up toward -w, east toward +w; L2->L3 the other way.
+	stair(f, F, -50, -42, 30, 6, CAVE_FLOOR, L2Y, S.Steel)
+	stair(f, F, 42, 50, -30, -6, CAVE_FLOOR, L2Y, S.Steel)
+	stair(f, F, -42, -34, -30, -6, L2Y, L3Y, S.Steel)
+	stair(f, F, 34, 42, 30, 6, L2Y, L3Y, S.Steel)
+
+	-- 6. Lift shaft from L1 to the summit station, landings at L2 and L3, the station on the south flank.
+	local shaftTop = SUMMIT_Y + 10
+	Terrain:FillBlock(CFrame.new(W(F, (LIFT.u0 + LIFT.u1) / 2, (40 + shaftTop + 2) / 2, (LIFT.w0 + LIFT.w1) / 2)), Vector3.new(12, shaftTop + 2 - 40, 12), Enum.Material.Air)
+	-- (at L2 the north catwalk runs past the lift door; at L3 a short landing joins it to the turbine deck)
+	blk(f, "LiftLanding", F, LIFT.u0, LIFT.u1, L3Y - 1.2, L3Y, 30, LIFT.w0, S.Grate)
+	railRun(f, F, false, LIFT.u0 - 0.25, 30, LIFT.w0, L3Y)
+	railRun(f, F, false, LIFT.u1 + 0.25, 30, LIFT.w0, L3Y)
+	local shaft = folder(f, "LiftShaft")
+	local stops = { CAVE_FLOOR, L2Y, L3Y, SUMMIT_Y }
+	for _, c in { { LIFT.u0, LIFT.w0 }, { LIFT.u1, LIFT.w0 }, { LIFT.u0, LIFT.w1 }, { LIFT.u1, LIFT.w1 } } do
+		blk(shaft, "ShaftPost", F, c[1] - 0.5, c[1] + 0.5, CAVE_FLOOR, shaftTop, c[2] - 0.5, c[2] + 0.5, S.Steel)
+	end
+	local grill = { Color3.fromRGB(70, 76, 82), Enum.Material.DiamondPlate }
+	wallZ(shaft, "ShaftGrill", F, LIFT.u0 - 0.6, LIFT.w0, LIFT.w1, CAVE_FLOOR, shaftTop, {}, grill, { transparency = 0.45 })
+	wallZ(shaft, "ShaftGrill", F, LIFT.u1 + 0.6, LIFT.w0, LIFT.w1, CAVE_FLOOR, shaftTop, {}, grill, { transparency = 0.45 })
+	local openN, openS = {}, {}
+	for _, y in { CAVE_FLOOR, L2Y, L3Y } do
+		table.insert(openN, { LIFT.u0, LIFT.u1, y, y + 9 })
+	end
+	table.insert(openS, { LIFT.u0, LIFT.u1, SUMMIT_Y, SUMMIT_Y + 9 })
+	wallX(shaft, "ShaftGrill", F, LIFT.w0 - 0.6, LIFT.u0, LIFT.u1, CAVE_FLOOR, shaftTop, openN, grill, { transparency = 0.45 })
+	wallX(shaft, "ShaftGrill", F, LIFT.w1 + 0.6, LIFT.u0, LIFT.u1, CAVE_FLOOR, shaftTop, openS, grill, { transparency = 0.45 })
+	blk(shaft, "ShaftRoof", F, LIFT.u0 - 1.5, LIFT.u1 + 1.5, shaftTop, shaftTop + 1, LIFT.w0 - 1.5, LIFT.w1 + 1.5, S.Metal)
+	-- the car: unanchored, slides on a PrismaticConstraint (servo) driven by the VolcanoLift script
+	local track = part(shaft, "LiftTrack", CFrame.new(W(F, (LIFT.u0 + LIFT.u1) / 2, CAVE_FLOOR - 1.5, (LIFT.w0 + LIFT.w1) / 2)), Vector3.new(2, 1, 2), S.Metal, { collide = false, query = false })
+	local car = Instance.new("Model")
+	car.Name = "LiftCar"
+	local cu, cw = (LIFT.u0 + LIFT.u1) / 2, (LIFT.w0 + LIFT.w1) / 2
+	local floorP = part(car, "CarFloor", CFrame.new(W(F, cu, CAVE_FLOOR - 0.5, cw)), Vector3.new(6.6, 1, 6.6), S.Grate)
+	local pieces = {
+		part(car, "CarWall", CFrame.new(W(F, cu - 3.1, CAVE_FLOOR + 4.5, cw)), Vector3.new(0.4, 9, 6.6), grill, { transparency = 0.3 }),
+		part(car, "CarWall", CFrame.new(W(F, cu + 3.1, CAVE_FLOOR + 4.5, cw)), Vector3.new(0.4, 9, 6.6), grill, { transparency = 0.3 }),
+		part(car, "CarRoof", CFrame.new(W(F, cu, CAVE_FLOOR + 9.2, cw)), Vector3.new(6.6, 0.4, 6.6), S.Metal),
+		part(car, "CarStripe", CFrame.new(W(F, cu, CAVE_FLOOR + 0.05, cw)), Vector3.new(6.6, 0.1, 0.6), S.Hazard, { collide = false, query = false }),
+	}
+	for _, pc in pieces do
+		pc.Anchored = false
+		pc.Massless = true
+		local wc = Instance.new("WeldConstraint")
+		wc.Part0 = floorP
+		wc.Part1 = pc
+		wc.Parent = pc
+	end
+	floorP.Anchored = false
+	local carLight = Instance.new("PointLight")
+	carLight.Range = 14
+	carLight.Brightness = 1
+	carLight.Color = Color3.fromRGB(255, 220, 170)
+	carLight.Parent = pieces[3]
+	ctx.lights += 1
+	local a0 = Instance.new("Attachment")
+	a0.Name = "TrackAttachment"
+	a0.Parent = track
+	a0.Position = Vector3.new(0, 1, 0)
+	a0.Axis = Vector3.yAxis
+	a0.SecondaryAxis = Vector3.xAxis
+	local a1 = Instance.new("Attachment")
+	a1.Name = "CarAttachment"
+	a1.Parent = floorP
+	a1.Axis = Vector3.yAxis
+	a1.SecondaryAxis = Vector3.xAxis
+	local pr = Instance.new("PrismaticConstraint")
+	pr.Name = "LiftSlide"
+	pr.Attachment0 = a0
+	pr.Attachment1 = a1
+	pr.ActuatorType = Enum.ActuatorType.Servo
+	pr.ServoMaxForce = 1e8
+	pr.Speed = 12
+	pr.LimitsEnabled = true
+	pr.LowerLimit = 0
+	pr.UpperLimit = SUMMIT_Y - CAVE_FLOOR + 0.5
+	pr.TargetPosition = 0
+	pr.Parent = floorP
+	car.PrimaryPart = floorP
+	car.Parent = shaft
+	shaft:SetAttribute("Stops", table.concat(stops, ","))
+	shaft:SetAttribute("Base", CAVE_FLOOR)
+	local liftScript = Instance.new("Script")
+	liftScript.Name = "VolcanoLift"
+	liftScript.RunContext = Enum.RunContext.Server
+	liftScript.Source = LIFT_SRC -- tools/emberisle/VolcanoLift.server.luau, prepended by build_emberisle.mjs
+	liftScript.Parent = shaft
+	-- summit station: a grated ledge on the town-side flank where the shaft comes out; players walk down the slope
+	local sw0, sw1 = LIFT.w1, LIFT.w1 + 16
+	Terrain:FillBlock(CFrame.new(W(F, 20, SUMMIT_Y + 8, (sw0 + sw1) / 2)), Vector3.new(24, 16, sw1 - sw0 + 4), Enum.Material.Air)
+	-- rock under the deck (stops 2 studs short of the shaft so the car never meets terrain)
+	Terrain:FillBlock(CFrame.new(W(F, 20, SUMMIT_Y - 9.2, (sw0 + sw1) / 2 + 2)), Vector3.new(22, 16, sw1 - sw0), Enum.Material.Basalt)
+	slab(f, "SummitDeck", F, SUMMIT_Y, 10, 30, sw0, sw1, {}, S.Grate, 1.2)
+	railRun(f, F, false, 10, sw0, sw1, SUMMIT_Y)
+	railRun(f, F, false, 30, sw0, sw1, SUMMIT_Y)
+	railRun(f, F, true, sw1, 10, 30, SUMMIT_Y, { { 13, 27 } })
+	blk(f, "SummitSign", F, LIFT.u0, LIFT.u1, SUMMIT_Y + 10, SUMMIT_Y + 11.5, LIFT.w1 + 1.4, LIFT.w1 + 1.6, S.Hazard, { collide = false, query = false })
+
+	-- 7. Entrances: the west mine tunnel toward the north road, the east blast-door tunnel toward the resort.
+	-- (layout volcano.cave_tunnels: `from` is the cave end, 4 studs inside the cave's tip)
+	local derived = HttpService:JSONDecode(DERIVED_JSON)
+	local profiles = {}
+	for _, ct in derived.cave_tunnels or {} do
+		profiles[ct.id] = ct.prof
+	end
+	for _, t in v.cave_tunnels or {} do
+		if profiles[t.id] then
+			caveTunnel(f, t, profiles[t.id])
+		else
+			warn("[EmberIsle] no heights for " .. t.id .. ": rerun terrain_gen.py")
+		end
+	end
+end
+
+
 local function buildVolcano(parent: Instance)
 	local f = folder(parent, "Volcano")
 	local v = LAYOUT.volcano
@@ -937,6 +1333,9 @@ local function buildVolcano(parent: Instance)
 			prev = p
 		end
 	end
+
+	-- The cave inside the cone, before the damage script so its chasm lava is in the script's list.
+	buildVolcanoInterior(f)
 
 	local dmg = Instance.new("Script")
 	dmg.Name = "LavaDamage"

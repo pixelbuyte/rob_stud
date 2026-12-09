@@ -121,6 +121,44 @@ node tools/emberisle/build_emberisle.mjs
 The last step is a full rebuild because those terrain chunks also hold HouseC's levelled ground.
 `--only volcano` rebuilds just the dressing when the terrain did not change.
 
+### Inside the volcano (owner request, 2026-12-09)
+
+`buildVolcanoInterior()` in the builder carves a cave into the cone and fits it out with Studio parts. Cave-local
+coordinates are u = x - 115, w = z + 283, in layout studs.
+
+- **Cave:** an ellipse 144 x 104 studs, vaulted (full width up to about half its height, then narrowing). The
+  crown is at Y 72 in the middle and drops to Y 60 at the ends. There are 40+ studs of rock above it everywhere,
+  and 37 under the crater floor.
+- **L1 (Y 12):**
+  - Two rock floors either side of an 18-stud lava chasm. The chasm's lava has LavaDps 250, the same as the pool.
+  - A plank bridge with rope rails crosses the chasm.
+  - Two basalt pillars on the bridge line block the long view down the cave.
+  - Crates and ore carts for cover.
+  - Both entrance tunnels arrive here.
+- **L2 (Y 30):** grated decks at each end, and two catwalks along the long sides over the chasm.
+  - The west deck has the control room: doors east and north, windows over the chasm, consoles.
+  - The east deck has crates.
+- **L3 (Y 48):** the turbine hall, a deck in the middle of the dome with three turbines and pipes up into the rock.
+- **Stairs:** one L1->L2 and one L2->L3 flight on each side, the same on both sides (each half turned 180°
+  about the centre). Each catwalk ends at the foot of an L2->L3 flight.
+- **Lift:** a caged lift on the south (town) side runs L1 -> L2 -> L3 -> the summit station at Y 122 and back.
+  - It waits 4 s at each stop.
+  - The car is unanchored and slides on a servo PrismaticConstraint, driven by `VolcanoLift`
+    (`tools/emberisle/VolcanoLift.server.luau`).
+  - Bots don't use it; the stairs are their route.
+- **Entrances** (`layout.json` `volcano.cave_tunnels`):
+  - The timbered mine tunnel runs from the west end toward the north road.
+  - The concrete blast-door tunnel runs from the east end toward the resort.
+  - Each tunnel keeps its roof while there are 3+ studs of rock over it. From there to where the slope meets the
+    floor it is an open cutting, and the portal stands at the cutting face.
+  - Their ground heights come from the heightmap (`derived.json` `cave_tunnels`), so a rebuild over terrain
+    that has already been carved lays the same tunnel.
+- **Lava:** everything that burns has a LavaDps attribute under `EmberIsle.Volcano`, so the one `LavaDamage`
+  script covers the crater, the flows and the chasm.
+
+Bot checks: `node tools/emberisle/playtest_emberisle.mjs --interior` runs the cave's paths and walks. It writes
+`playtest/report_interior.json`.
+
 ## Importing the kit into Studio (not done yet, see PLAYTEST.md)
 
 1. Avatar > Import 3D (or File > Import 3D). Pick `assets/kit/emberisle/*.glb`, then `assets/kit/shared/*.glb`,
@@ -143,6 +181,7 @@ The last step is a full rebuild because those terrain chunks also hold HouseC's 
 | `tools/emberisle/shells.json` | Building shells and openings (shared by Blender and the builder) |
 | `tools/emberisle/EmberIsleBuilder.luau`, `build_emberisle.mjs` | The Studio arena builder and its runner |
 | `tools/emberisle/LavaDamage.server.luau` | Lava damage script the builder puts in `EmberIsle.Volcano` |
+| `tools/emberisle/VolcanoLift.server.luau` | Lift script the builder puts in `EmberIsle.Volcano.Interior.LiftShaft` |
 | `tools/emberisle/playtest_emberisle.mjs` | Bot playtest: invisible walls, shot blocking, routes, stair walks, bots |
 | `docs/blackline/maps/emberisle/PLAYTEST.md`, `playtest/` | Playtest notes, report.json, screenshots |
 | `tools/blender/build_emberisle_kit.py` | Blender kit build |

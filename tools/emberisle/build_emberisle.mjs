@@ -37,6 +37,7 @@ const source = [
   `local LAYOUT_JSON = ${longString(read('layout.json'))}`,
   `local DERIVED_JSON = ${longString(read('build/derived.json'))}`,
   `local LAVA_SRC = ${longString(read('LavaDamage.server.luau'))}`,
+  `local LIFT_SRC = ${longString(read('VolcanoLift.server.luau'))}`,
   read('EmberIsleBuilder.luau'),
 ].join('\n');
 const normalize = option('--normalize');

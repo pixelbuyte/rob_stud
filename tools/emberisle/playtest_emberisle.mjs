@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { StudioMcp } from '../studio/mcp.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.join(HERE, '..', '..', 'docs', 'blackline', 'maps', 'emberisle', 'playtest', process.argv.includes('--walks-only') ? 'report_walks.json' : 'report.json');
+const OUT = path.join(HERE, '..', '..', 'docs', 'blackline', 'maps', 'emberisle', 'playtest', process.argv.includes('--interior') ? 'report_interior.json' : process.argv.includes('--walks-only') ? 'report_walks.json' : 'report.json');
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,7 +60,17 @@ const P = {
   resort_lobby: [6365, 13.5, -185], resort_upper: [6360, 27.5, -185], resort_roof: [6370, 41.5, -185],
   houseA_floor: [6290, 15.5, -10], houseA_upper: [6287, 27.5, -10], houseA_roof: [6292, 39.5, -10],
   houseB_floor: [6375, 15.5, -5], houseC_floor: [6289, 15.5, -95], houseB_upper: [6372, 27.5, -5], houseB_roof: [6379, 39.5, -5], houseC_upper: [6288, 27.5, -95], houseC_roof: [6281, 39.5, -95], houseD_floor: [6396, 15.5, -82], houseD_upper: [6395, 27.5, -82], houseD_roof: [6388, 39.5, -82],
+  // Volcano interior (cave centre = volcano centre (6115, -283); floors L1 12, L2 30, L3 48; summit station 122).
+  cave_w: [6059, 15, -307], cave_e: [6171, 15, -259], cave_l2w: [6065, 33, -303], cave_l2e: [6165, 33, -263], cave_l3: [6115, 51, -263],
+  mine_mouth: [5939, 19, -220], blast_mouth: [6295, 15.5, -283], summit: [6135, 125, -229],
 };
+// --interior: only the volcano cave's routes and walks.
+const INTERIOR_ROUTES = [
+  ['red_spawn', 'mine_mouth'], ['mine_mouth', 'cave_w'], ['blue_spawn', 'blast_mouth'], ['blast_mouth', 'cave_e'],
+  ['cave_w', 'cave_e'], ['cave_w', 'cave_l2w'], ['cave_l2w', 'cave_l3'], ['cave_e', 'cave_l2e'], ['cave_l2e', 'cave_l3'],
+  ['cave_l2w', 'cave_l2e'], ['red_spawn', 'cave_l3'], ['blue_spawn', 'cave_l3'], ['summit', 'blue_spawn'],
+];
+const INTERIOR_WALKS = [['mine_mouth', 'cave_w'], ['cave_w', 'cave_e'], ['cave_w', 'cave_l2w'], ['cave_l2w', 'cave_l3'], ['cave_e', 'cave_l2e'], ['cave_l2e', 'cave_l2w']];
 const v3 = (p) => `Vector3.new(${p.join(',')})`;
 const report = { studio: studio.name, date: new Date().toISOString(), checks: {} };
 
@@ -162,7 +172,7 @@ try {
   console.log('static:', JSON.stringify(report.checks.static));
 
   // Pathfinding routes.
-  const routes = [
+  const routes = args.includes('--interior') ? INTERIOR_ROUTES : [
     ['red_spawn', 'red_floor'], ['red_spawn', 'red_upper'], ['red_spawn', 'red_roof'],
     ['blue_spawn', 'blue_floor'], ['blue_spawn', 'blue_upper'], ['blue_spawn', 'blue_roof'],
     ['red_spawn', 'relay_roof'], ['blue_spawn', 'relay_roof'], ['red_spawn', 'relay_upper'],
@@ -199,7 +209,7 @@ try {
 
   // A real character walks the stairs, the house ladder + roof hatch, the mezzanine and the relay stairs.
   if (!args.includes('--skip-walk')) {
-    const walks = opt('--walks') ? opt('--walks').split(',').map((w) => w.split(':')) : [['red_spawn', 'red_roof'], ['blue_spawn', 'blue_roof'], ['red_spawn', 'wh_mezz'], ['resort_lobby', 'resort_upper'], ['resort_upper', 'resort_roof'], ['houseA_floor', 'houseA_upper'], ['houseA_upper', 'houseA_roof'], ['houseB_floor', 'houseB_upper'], ['houseB_upper', 'houseB_roof'], ['houseC_floor', 'houseC_upper'], ['houseC_upper', 'houseC_roof'], ['houseD_floor', 'houseD_upper'], ['houseD_upper', 'houseD_roof'], ['relay_upper', 'relay_roof']];
+    const walks = opt('--walks') ? opt('--walks').split(',').map((w) => w.split(':')) : args.includes('--interior') ? INTERIOR_WALKS : [['red_spawn', 'red_roof'], ['blue_spawn', 'blue_roof'], ['red_spawn', 'wh_mezz'], ['resort_lobby', 'resort_upper'], ['resort_upper', 'resort_roof'], ['houseA_floor', 'houseA_upper'], ['houseA_upper', 'houseA_roof'], ['houseB_floor', 'houseB_upper'], ['houseB_upper', 'houseB_roof'], ['houseC_floor', 'houseC_upper'], ['houseC_upper', 'houseC_roof'], ['houseD_floor', 'houseD_upper'], ['houseD_upper', 'houseD_roof'], ['relay_upper', 'relay_roof']];
     report.checks.walks = await job('walks', `
       local PFS = game:GetService("PathfindingService")
       local pts = { ${pts} }

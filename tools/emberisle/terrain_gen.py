@@ -225,6 +225,14 @@ def main() -> None:
         derived["tunnels"].append({"id": t["id"], "ya": sample(*t["a"]), "yb": sample(*t["b"])})
     for br in L["bridges"]:
         derived["bridges"].append({"id": br["id"], "ya": sample(*br["a"][:2]), "yb": sample(*br["b"][:2])})
+    # Volcano interior entrances: ground heights every 4 studs along each tunnel ray, from the heightmap before
+    # the builder carves anything (so a rebuild lays the same tunnel).
+    derived["cave_tunnels"] = []
+    for t in L["volcano"].get("cave_tunnels", []):
+        fx, fz = t["from"]
+        dx, dz = t["toward"][0] - fx, t["toward"][1] - fz
+        n = (dx * dx + dz * dz) ** 0.5
+        derived["cave_tunnels"].append({"id": t["id"], "prof": [round(sample(fx + dx / n * s, fz + dz / n * s), 2) for s in range(0, 244, 4)]})
     (out / "derived.json").write_text(json.dumps(derived, indent=1))
 
     # preview: hillshade x material colour, beside the reference

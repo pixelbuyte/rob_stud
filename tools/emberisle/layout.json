@@ -26,7 +26,12 @@
     { "id": "bridge_se_gap", "c": [214, 228],  "s": [60, 40] },
     { "id": "ship_berth",   "c": [-466, -10], "s": [44, 130] }
   ],
-  "volcano": { "c": [115, -283], "r": 205, "h": 180, "crater_r": 34, "crater_depth": 30, "rim_lip": 7,
+  "volcano": { "c": [115, -283], "r": 205, "h": 180, "crater_r": 34,
+    "_cave_tunnels": "Volcano interior entrances (EmberIsleBuilder caveTunnel): the mine tunnel from the cave's west end toward the north road, the blast-door tunnel from its east end toward the resort.",
+    "cave_tunnels": [
+      { "id": "MineTunnel", "from": [47, -283], "toward": [-95, -200], "w": 12, "h": 14, "kind": "mine" },
+      { "id": "BlastTunnel", "from": [183, -283], "toward": [400, -283], "w": 14, "h": 14, "kind": "blast" }
+    ], "crater_depth": 30, "rim_lip": 7,
     "_flows": "Lava flows leave the crater through a notch in the rim and run down the west-south-west and east-south-east slopes, where the town, resort and north road can see them. Angle in degrees in the X-Z plane (0 = +X, 90 = +Z); the path wiggles by amp degrees with the given period (studs).",
     "flows": [
       { "a": 160, "amp": 7, "period": 26, "phase": 0.0, "w": 10, "end": 132 },
