@@ -36,6 +36,9 @@
 -- Version 2 (Armory): every profile owns the free items (Progression.freeItems). A version 1
 -- profile also keeps the weapons it had equipped, since every built weapon was free in version 1.
 -- New fields: dailyStreak, equipped.charm.
+-- Later fields without a version bump (missing = default): outfit (Design Shop asset ids, mirrored as
+-- the DesignOutfit attribute, a comma list); reviveTokens + reviveOps (ReviveTokenSystem mirrors the
+-- ReviveTokens attribute itself).
 --
 -- Profile note: `rewarded` maps sessionKey -> the server time it was awarded (FLOW_SPEC shows
 -- `true`); the time lets RewardSystem keep only the newest entries. Check it with `~= nil`.
@@ -59,6 +62,7 @@ local Progression = require(Shared.Progression)
 local Mastery = require(Shared.Mastery)
 local Achievements = require(Shared.Achievements)
 local Skins = require(Shared.Skins)
+local Config = require(Shared.Config)
 local Signal = require(Shared.Util.Signal)
 
 -- Career totals. `kills` is the career eliminations count (the name LeaderboardService reads).
@@ -92,6 +96,9 @@ export type Profile = {
 	wishlist: { [string]: boolean }, -- ShopSystem: Armory items the player starred (max MAX_WISHLIST)
 	purchases: { Purchase }, -- ShopSystem: newest last, at most MAX_PURCHASES
 	season: any, -- SeasonSystem: { id, xp, lastXp, paidFree, paidPremium, lastWeek?, catchup }
+	outfit: { number }, -- OutfitSystem: Roblox catalog asset ids worn from the Design Shop (empty = own avatar)
+	reviveTokens: number, -- ReviveTokenSystem: stored revive tokens (shared/ReviveShop.luau), whole, >= 0
+	reviveOps: { [string]: number }, -- ReviveTokenSystem: Credits operation id -> server time (idempotent buys)
 }
 
 -- One Credits purchase in the history list (one entry per cart).
@@ -215,6 +222,9 @@ local function defaultProfile(): Profile
 		wishlist = {},
 		purchases = {},
 		season = nil,
+		outfit = {},
+		reviveTokens = 0,
+		reviveOps = {},
 	}
 end
 
@@ -328,6 +338,32 @@ local function reconcile(raw: any): Profile
 		end
 		while #profile.purchases > MAX_PURCHASES do
 			table.remove(profile.purchases, 1)
+		end
+	end
+
+	-- Design Shop outfit (added without a version bump: older profiles simply have none). Whole,
+	-- positive, unique ids, at most Config.DesignShop.MaxOutfitItems; OutfitSystem re-checks the
+	-- asset types before anything is worn.
+	if typeof(raw.outfit) == "table" then
+		local seen: { [number]: boolean } = {}
+		for _, id in raw.outfit do
+			if typeof(id) == "number" and id == id and id >= 1 and id <= 1e15 and id == math.floor(id) and not seen[id] and #profile.outfit < Config.DesignShop.MaxOutfitItems then
+				seen[id] = true
+				table.insert(profile.outfit, id)
+			end
+		end
+	end
+
+	-- Revive tokens (ReviveTokenSystem; added without a version bump: older profiles have none).
+	-- Paid inventory, so the bound is generous; reviveOps keeps recent Credits operation ids only.
+	profile.reviveTokens = wholeNumber(raw.reviveTokens, 0, 0, 1e6)
+	if typeof(raw.reviveOps) == "table" then
+		local n = 0
+		for key, value in raw.reviveOps do
+			if typeof(key) == "string" and #key <= 64 and typeof(value) == "number" and value == value and n < 64 then
+				profile.reviveOps[key] = value
+				n += 1
+			end
 		end
 	end
 
@@ -462,6 +498,9 @@ local function snapshot(profile: Profile): { [string]: any }
 		wishlist = table.clone(profile.wishlist),
 		purchases = profile.purchases,
 		season = profile.season,
+		outfit = table.clone(profile.outfit),
+		reviveTokens = profile.reviveTokens,
+		reviveOps = table.clone(profile.reviveOps),
 	}
 end
 
@@ -510,6 +549,11 @@ local function mirror(player: Player, profile: Profile)
 	table.sort(wish)
 	player:SetAttribute("Wishlist", table.concat(wish, ","))
 	player:SetAttribute("PurchaseHistory", HttpService:JSONEncode(profile.purchases))
+	local outfitIds: { string } = {}
+	for _, id in profile.outfit do
+		table.insert(outfitIds, string.format("%d", id))
+	end
+	player:SetAttribute("DesignOutfit", table.concat(outfitIds, ","))
 	player:SetAttribute("Owned", ownedList(profile))
 	local day, readyAt, resetAt = Progression.dailyStatus(profile.dailyStreak, profile.dailyClaimedAt, workspace:GetServerTimeNow())
 	player:SetAttribute("DailyDay", day)

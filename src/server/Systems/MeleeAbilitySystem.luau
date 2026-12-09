@@ -171,8 +171,9 @@ local function playerCaster(player: Player): Caster?
 	local humanoid, root = aliveParts(character)
 	local team = TeamUtil.teamOf(player)
 	-- Like WeaponSystem's aliveCharacter: a downed player (ReviveSystem) or one held in Bellvine's
-	-- root cage can't use a power (nor finish one that was winding up).
-	if character and (character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld")) then
+	-- root cage can't use a power (nor finish one that was winding up). Neither can the Roof Gnawer's
+	-- rider: WeaponSystem allows only Flame Burst from the saddle (RoofGnawerSystem sets DragonRider).
+	if character and (character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") or character:GetAttribute("DragonRider")) then
 		return nil
 	end
 	if character and humanoid and root and team then

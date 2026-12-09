@@ -10,14 +10,22 @@
 --     the hologram builds up from the feet (formSeconds), then it idles and slowly looks around,
 --     with an occasional glitch. On DissipatedAt it breaks into drifting strips and fades.
 --     The pose changes are local CFrames on the anchored server parts; the server never moves them.
---   Ghost Module (character attributes GhostStart / GhostUntil): other players' cloaked characters
---     fade to enemyTransparency (with a shimmer) or friendlyTransparency for teammates, through
---     LocalTransparencyModifier, with a scan ring on activation and a faint edge. Enemy name tags
---     hide while cloaked. The local player sees a cyan screen edge and a CLOAKED timer instead.
+--   Ghost Module (character attributes GhostStart / GhostUntil / GhostBroken): the bodies, the
+--     local viewmodel hologram, ripples and quieter footsteps are CloakFx (started from here). This
+--     module draws the local player's cyan screen edge and CLOAKED timer.
 --   Marked enemies (SpottedUntil / SpottedTeam == my team) get a red outline.
 --   Field Medkit (character HealStart / HealUntil, HealthSystem): the worn pouch's Flap (and the
 --     Glow cross riding on it) opens about its hinge while the heal runs, with a green ring rising
 --     round the healer when it starts. The HP readout lives in ControlsController.
+--   Recon Pulse (character ReconPulseAt / ReconPulseDir): three widening sonar discs ride the cone.
+--   Kinetic Barrier (tag BlacklineBarrier): a Beam honeycomb on the Shield, hit flashes, a low-health
+--     flicker, a scan bar while it forms, a fade on timeout and flying shards when it shatters.
+--   EMP Overcharge (tag BlacklineEmp): blink + crackle after LandedAt, a dome and bolts on BurstedAt.
+--     The local victim (EmpStart / EmpUntil) gets a blue tint, static bars and a short camera blur
+--     over the HUD, with a SYSTEMS OFFLINE timer; gadget use is refused meanwhile.
+--   Warp Grapple (character Grapple* attributes): a purple tether Beam for everyone; the owner's
+--     client zips its own body along From -> Via -> To before each physics step.
+--   REVEALED shows on the local screen while an enemy scan marks the local player.
 -- The server owns use, cooldown, flight, marking, decoys and cloaks (GadgetSystem). This module
 -- only reads them.
 
@@ -31,6 +39,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Gadgets = require(Shared.Weapons.Gadgets)
+local CloakFx = require(script.Parent.CloakFx)
 local EffectsController = require(script.Parent.EffectsController)
 local InputController = require(script.Parent.InputController)
 local Sfx = require(script.Parent.Parent.Util.Sfx)
@@ -47,7 +56,12 @@ local HOLO = Color3.fromRGB(63, 208, 224)
 
 local DECOY_DEF = Gadgets.get("decoy_projector")
 local GHOST_DEF = Gadgets.get("ghost_module")
-local PART_REFRESH = 0.5 -- seconds between re-reading a cloaked character's parts (weapon swaps)
+local RECON_DEF = Gadgets.get("recon_pulse")
+local BARRIER_DEF = Gadgets.get("kinetic_barrier")
+local EMP_DEF = Gadgets.get("emp_overcharge")
+local SONAR_ORANGE = Color3.fromRGB(255, 140, 40)
+local EMP_BLUE = Color3.fromRGB(90, 170, 255)
+local TETHER_PURPLE = Color3.fromRGB(170, 90, 255)
 
 local lastScan: { [Model]: number } = {}
 local highlights: { [Model]: Highlight } = {}
@@ -93,6 +107,10 @@ local function use(id: string): boolean
 		Sfx.play("Empty")
 		return false
 	end
+	if Gadgets.empActive(character, serverNow()) then
+		Sfx.play("Empty") -- an enemy EMP has shut gadgets off (the server refuses too)
+		return false
+	end
 	if id == Gadgets.MEDKIT_ID then
 		-- No charge, full health or a heal already running: the server would refuse it (and keep
 		-- the charge), so just click.
@@ -136,6 +154,25 @@ function GadgetController.isActive(id: string): boolean
 		local character = player.Character
 		local untilAt = if character then character:GetAttribute(Gadgets.HEAL_UNTIL) else nil
 		return typeof(untilAt) == "number" and untilAt > serverNow()
+	elseif id == "warp_grapple" then
+		local character = player.Character
+		local untilAt = if character then character:GetAttribute(Gadgets.GRAPPLE_UNTIL) else nil
+		return typeof(untilAt) == "number" and untilAt > serverNow()
+	elseif id == "recon_pulse" then
+		-- While the wave travels.
+		local character = player.Character
+		local at = if character then character:GetAttribute(Gadgets.RECON_AT) else nil
+		local travel = if RECON_DEF and RECON_DEF.range and RECON_DEF.waveSpeed then RECON_DEF.range / RECON_DEF.waveSpeed else 0.8
+		return typeof(at) == "number" and at + travel > serverNow()
+	elseif id == "kinetic_barrier" or id == "emp_overcharge" then
+		local tag = if id == "kinetic_barrier" then Gadgets.BARRIER_TAG else Gadgets.EMP_TAG
+		local doneAttribute = if id == "kinetic_barrier" then "EndedAt" else "BurstedAt"
+		for _, model in CollectionService:GetTagged(tag) do
+			if model:GetAttribute("OwnerId") == player.UserId and model:GetAttribute(doneAttribute) == nil then
+				return true
+			end
+		end
+		return false
 	end
 	return false
 end
@@ -539,155 +576,25 @@ local function animateDecoy(model: Model, t: number)
 end
 
 -- Ghost cloak --------------------------------------------------------------------------------------
+-- The 3D look (other players' bodies, the local viewmodel, ripples, footsteps) lives in CloakFx.
+-- This module keeps the HUD part: a screen edge and the CLOAKED timer.
 
-type CloakView = {
-	targets: { Instance }, -- BaseParts and Decals of the character
-	refreshAt: number,
-	highlight: Highlight?, -- teammates only (enemies may carry the red "spotted" highlight)
-	humanoid: Humanoid?,
-	nameMode: Enum.HumanoidDisplayDistanceType?,
-	start: number,
-}
-local cloakViews: { [Model]: CloakView } = {}
-
-local function cloakTargets(character: Model): { Instance }
-	local out: { Instance } = {}
-	for _, item in character:GetDescendants() do
-		if item:IsA("BasePart") or item:IsA("Decal") then
-			table.insert(out, item)
-		end
-	end
-	return out
-end
-
-local function setModifier(item: Instance, value: number)
-	if item:IsA("BasePart") then
-		item.LocalTransparencyModifier = value
-	elseif item:IsA("Decal") then
-		item.LocalTransparencyModifier = value
-	end
-end
-
-local function releaseCloak(character: Model, view: CloakView)
-	for _, item in view.targets do
-		if item.Parent then
-			setModifier(item, 0)
-		end
-	end
-	local highlight = view.highlight
-	if highlight then
-		highlight:Destroy()
-	end
-	local humanoid = view.humanoid
-	local nameMode = view.nameMode
-	if humanoid and nameMode and humanoid.Parent then
-		humanoid.DisplayDistanceType = nameMode
-	end
-	cloakViews[character] = nil
-end
-
--- 0..1: how cloaked a character is now (ramps in over activateSeconds, out over fadeSeconds).
-local function cloakAmount(character: Model, now: number): (number, number?)
+-- 0..1: how cloaked a character is now (ramps in over activateSeconds, out over decloakSeconds).
+local function cloakAmount(character: Model, now: number): number
 	local start = character:GetAttribute(Gadgets.GHOST_START)
 	local untilAt = character:GetAttribute(Gadgets.GHOST_UNTIL)
 	if typeof(start) ~= "number" or typeof(untilAt) ~= "number" then
-		return 0, nil
+		return 0
 	end
-	local activate = if GHOST_DEF and GHOST_DEF.activateSeconds then GHOST_DEF.activateSeconds else 0.5
-	local fadeOut = if GHOST_DEF and GHOST_DEF.fadeSeconds then GHOST_DEF.fadeSeconds else 0.3
+	local activate = if GHOST_DEF and GHOST_DEF.activateSeconds then GHOST_DEF.activateSeconds else 0.35
+	local fadeOut = if GHOST_DEF and GHOST_DEF.decloakSeconds then GHOST_DEF.decloakSeconds else 0.35
 	if now < start then
-		return 0, start
+		return 0
 	end
 	if now >= untilAt then
-		return 1 - math.clamp((now - untilAt) / fadeOut, 0, 1), start
+		return 1 - math.clamp((now - untilAt) / fadeOut, 0, 1)
 	end
-	return math.clamp((now - start) / math.max(activate, 0.01), 0, 1), start
-end
-
-local function updateCloaks(t: number)
-	local now = serverNow()
-	local myTeam = TeamUtil.teamOf(player)
-	local live: { [Model]: boolean } = {}
-	for _, other in Players:GetPlayers() do
-		local character = other.Character
-		if other == player or character == nil then
-			continue
-		end
-		local amount, startAt = cloakAmount(character, now)
-		if amount <= 0 or startAt == nil then
-			continue
-		end
-		local start = startAt :: number
-		live[character] = true
-		local friendly = myTeam ~= nil and TeamUtil.teamOf(other) == myTeam
-		local view = cloakViews[character]
-		if view == nil or view.start ~= start then
-			if view then
-				releaseCloak(character, view)
-			end
-			local highlight: Highlight? = nil
-			if friendly then
-				local created = Instance.new("Highlight")
-				created.Name = "BlacklineCloak"
-				created.FillTransparency = 1
-				created.OutlineColor = HOLO
-				created.OutlineTransparency = 1
-				created.DepthMode = Enum.HighlightDepthMode.Occluded
-				created.Parent = character
-				highlight = created
-			end
-			local humanoid = character:FindFirstChildOfClass("Humanoid")
-			view = {
-				targets = cloakTargets(character),
-				refreshAt = t + PART_REFRESH,
-				highlight = highlight,
-				humanoid = humanoid,
-				nameMode = if humanoid then humanoid.DisplayDistanceType else nil,
-				start = start,
-			}
-			cloakViews[character] = view
-			-- Activation: a scan ring climbs the body.
-			local root = character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") and now - start < 0.6 then
-				local activate = if GHOST_DEF and GHOST_DEF.activateSeconds then GHOST_DEF.activateSeconds else 0.5
-				sweepRing(root.Position, root.Position.Y - 3, root.Position.Y + 2.4, 1.8, HOLO, activate)
-				Sfx.play("Switch", root.Position, 0.35)
-			end
-		end
-		local v = view :: CloakView
-		if t >= v.refreshAt then
-			v.refreshAt = t + PART_REFRESH
-			v.targets = cloakTargets(character)
-		end
-		local target = if friendly
-			then (if GHOST_DEF and GHOST_DEF.friendlyTransparency then GHOST_DEF.friendlyTransparency else 0.5)
-			else (if GHOST_DEF and GHOST_DEF.enemyTransparency then GHOST_DEF.enemyTransparency else 0.85)
-		for index, item in v.targets do
-			if item.Parent then
-				local shimmer = if friendly then 0 else math.sin(t * 13 + index * 1.7) * 0.05
-				setModifier(item, math.clamp((target + shimmer) * amount, 0, 0.97))
-			end
-		end
-		-- Teammates get a faint cyan edge so they know where their cloaked friend is.
-		local highlight = v.highlight
-		if highlight then
-			highlight.OutlineTransparency = 1 - 0.55 * amount
-		end
-		local humanoid = v.humanoid
-		if humanoid and v.nameMode and not friendly then
-			humanoid.DisplayDistanceType = if amount > 0.4 then Enum.HumanoidDisplayDistanceType.None else v.nameMode
-		end
-	end
-	for character, view in cloakViews do
-		if not live[character] then
-			local broken = character:GetAttribute("GhostBroken")
-			local root = character:FindFirstChild("HumanoidRootPart")
-			if typeof(broken) == "number" and now - broken < 1 and root and root:IsA("BasePart") then
-				pulse(root.Position - Vector3.new(0, 2.5, 0), HOLO, 2.5, 0.35) -- re-materialize
-			end
-			releaseCloak(character, view)
-		end
-	end
+	return math.clamp((now - start) / math.max(activate, 0.01), 0, 1)
 end
 
 -- The local player's own cloak: a cyan screen edge and a timer (their body is out of view anyway).
@@ -786,6 +693,624 @@ local function updateMedkits()
 	end
 end
 
+-- Recon Pulse -------------------------------------------------------------------------------------
+-- Every client draws the wave of anyone who pulses (ReconPulseAt / ReconPulseDir): three
+-- see-through discs that ride forward along the cone and widen with it. Revealed enemies get the
+-- red Spotted outline (updateMarks).
+
+local seenRecon: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function sonarWave(origin: Vector3, dir: Vector3)
+	local def = RECON_DEF
+	local range = if def and def.range then def.range else 40
+	local speed = math.max(if def and def.waveSpeed then def.waveSpeed else 55, 1)
+	local spread = math.tan(math.rad(math.min(if def and def.coneDegrees then def.coneDegrees else 50, 75)))
+	local seconds = range / speed
+	local folder = EffectsController.folder()
+	local rings: { BasePart } = {}
+	for i = 1, 3 do
+		local ring = fxPart("SonarWave", Vector3.new(0.1, 1, 1), SONAR_ORANGE, 1)
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Material = Enum.Material.ForceField
+		ring.Parent = folder
+		rings[i] = ring
+	end
+	-- The disc's axis (local X) along the look.
+	local up = if math.abs(dir.Y) > 0.99 then Vector3.zAxis else Vector3.yAxis
+	local facing = CFrame.lookAt(Vector3.zero, dir, up) * CFrame.Angles(0, math.pi / 2, 0)
+	local start = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local elapsed = os.clock() - start
+		local done = true
+		for i, ring in rings do
+			local k = (elapsed - (i - 1) * 0.12) / seconds
+			if k < 1 then
+				done = false
+			end
+			if k <= 0 or k >= 1 then
+				ring.Transparency = 1
+			else
+				local d = range * k
+				local size = math.max(1, 2 * d * spread)
+				ring.Size = Vector3.new(0.1, size, size)
+				ring.CFrame = facing + (origin + dir * d)
+				ring.Transparency = 0.15 + 0.85 * k
+			end
+		end
+		if done then
+			connection:Disconnect()
+			for _, ring in rings do
+				ring:Destroy()
+			end
+		end
+	end)
+end
+
+local function updateRecon()
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local at = if character then character:GetAttribute(Gadgets.RECON_AT) else nil
+		if character and typeof(at) == "number" and seenRecon[character] ~= at then
+			seenRecon[character] = at
+			local dir = character:GetAttribute(Gadgets.RECON_DIR)
+			local head = character:FindFirstChild("Head")
+			if typeof(dir) == "Vector3" and dir.Magnitude > 0.5 and head and head:IsA("BasePart") and serverNow() - at < 1 then
+				sonarWave(head.Position, dir.Unit)
+				Sfx.play("WarningBeep", head.Position, 0.35)
+			end
+		end
+	end
+end
+
+-- Kinetic Barrier ---------------------------------------------------------------------------------
+-- A honeycomb of Beams drawn on the server's Shield part (local only; ~40 beams, built once), a
+-- bright flash on each hit, a flicker below 30% health, a rising scan bar when it forms, a fade
+-- when it times out and flying shards when it shatters.
+
+type BarrierView = {
+	shield: BasePart,
+	beams: { Beam },
+	beamAlpha: number, -- last transparency written to the beams
+	lastHealth: number,
+	flashUntil: number,
+	flashing: boolean,
+	baseColor: Color3,
+	endSeen: boolean,
+}
+local barrierViews: { [Model]: BarrierView } = {}
+local liveBarriers: { [Model]: boolean } = {}
+local HEX_RADIUS = 1.25
+
+local function setBeamAlpha(view: BarrierView, alpha: number)
+	-- 0.05 steps, so NumberSequences are only built when the look really changes.
+	local stepped = math.clamp(math.floor(alpha * 20 + 0.5) / 20, 0, 1)
+	if stepped == view.beamAlpha then
+		return
+	end
+	view.beamAlpha = stepped
+	local sequence = NumberSequence.new(stepped)
+	for _, beam in view.beams do
+		beam.Transparency = sequence
+	end
+end
+
+-- Pointy-top hexagons over the shield's face, clipped to it, plus the outer frame.
+local function honeycomb(shield: BasePart, color: Color3): { Beam }
+	local half = shield.Size / 2
+	local r = HEX_RADIUS
+	local w = math.sqrt(3) * r
+	local rowStep = 1.5 * r
+	local verts: { [string]: Attachment } = {}
+	local edges: { [string]: boolean } = {}
+	local beams: { Beam } = {}
+	local colorSequence = ColorSequence.new(color)
+	local function key(x: number, y: number): string
+		return math.floor(x * 100 + 0.5) .. ":" .. math.floor(y * 100 + 0.5)
+	end
+	local function vertex(x: number, y: number): Attachment
+		local k = key(x, y)
+		local existing = verts[k]
+		if existing then
+			return existing
+		end
+		local created = Instance.new("Attachment")
+		created.Name = "Hex"
+		created.Position = Vector3.new(x, y, 0)
+		created.Parent = shield
+		verts[k] = created
+		return created
+	end
+	local function edge(x1: number, y1: number, x2: number, y2: number)
+		local ex, ey = half.X + 0.01, half.Y + 0.01
+		if math.abs(x1) > ex or math.abs(x2) > ex or math.abs(y1) > ey or math.abs(y2) > ey then
+			return
+		end
+		local k1, k2 = key(x1, y1), key(x2, y2)
+		local id = if k1 < k2 then k1 .. "|" .. k2 else k2 .. "|" .. k1
+		if edges[id] then
+			return
+		end
+		edges[id] = true
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = vertex(x1, y1)
+		beam.Attachment1 = vertex(x2, y2)
+		beam.Color = colorSequence
+		beam.Width0 = 0.07
+		beam.Width1 = 0.07
+		beam.FaceCamera = true
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Segments = 1
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = shield
+		table.insert(beams, beam)
+	end
+	local rows = math.ceil(half.Y / rowStep) + 1
+	local cols = math.ceil(half.X / w) + 1
+	for row = -rows, rows do
+		for col = -cols, cols do
+			local cx = col * w + (if row % 2 == 0 then 0 else w / 2)
+			local cy = row * rowStep
+			if math.abs(cx) <= half.X and math.abs(cy) <= half.Y then
+				for k = 0, 5 do
+					local a1 = math.rad(60 * k + 30)
+					local a2 = math.rad(60 * k + 90)
+					edge(cx + r * math.cos(a1), cy + r * math.sin(a1), cx + r * math.cos(a2), cy + r * math.sin(a2))
+				end
+			end
+		end
+	end
+	edge(-half.X, -half.Y, half.X, -half.Y)
+	edge(-half.X, half.Y, half.X, half.Y)
+	edge(-half.X, -half.Y, -half.X, half.Y)
+	edge(half.X, -half.Y, half.X, half.Y)
+	return beams
+end
+
+-- A bright bar that climbs the wall as it forms.
+local function formBar(frame: CFrame, size: Vector3, color: Color3, seconds: number)
+	local bar = fxPart("BarrierForm", Vector3.new(size.X, 0.1, size.Z + 0.1), color, 0.2)
+	bar.Parent = EffectsController.folder()
+	local start = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local k = math.clamp((os.clock() - start) / seconds, 0, 1)
+		bar.CFrame = frame * CFrame.new(0, -size.Y / 2 + size.Y * k, 0)
+		bar.Transparency = 0.2 + 0.8 * k * k
+		if k >= 1 then
+			connection:Disconnect()
+			bar:Destroy()
+		end
+	end)
+end
+
+local function shatterBarrier(view: BarrierView)
+	local frame, size = view.shield.CFrame, view.shield.Size
+	local folder = EffectsController.folder()
+	local shards: { { part: BasePart, from: Vector3, drift: Vector3, spin: number } } = {}
+	for _ = 1, 12 do
+		local x = (math.random() - 0.5) * size.X * 0.9
+		local y = (math.random() - 0.5) * size.Y * 0.9
+		local from = frame * CFrame.new(x, y, 0)
+		local shard = fxPart("BarrierShard", Vector3.new(0.5 + math.random() * 0.7, 0.5 + math.random() * 0.7, 0.08), view.baseColor, 0.15)
+		shard.CFrame = from
+		shard.Parent = folder
+		local drift = frame.LookVector * ((math.random() - 0.5) * 6) + frame.RightVector * (x * 0.6) + Vector3.new(0, math.random() * 2, 0)
+		table.insert(shards, { part = shard, from = from.Position, drift = drift, spin = (math.random() - 0.5) * 12 })
+	end
+	local start = os.clock()
+	local seconds = 0.6
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local k = math.clamp((os.clock() - start) / seconds, 0, 1)
+		for _, s in shards do
+			local at = s.from + s.drift * k + Vector3.new(0, -5 * k * k, 0)
+			s.part.CFrame = CFrame.new(at) * frame.Rotation * CFrame.Angles(s.spin * k, s.spin * 0.7 * k, 0)
+			s.part.Transparency = 0.15 + 0.85 * k
+		end
+		if k >= 1 then
+			connection:Disconnect()
+			for _, s in shards do
+				s.part:Destroy()
+			end
+		end
+	end)
+	EffectsController.impact(frame.Position, view.baseColor)
+	Sfx.play("Eliminate", frame.Position, 0.5)
+end
+
+local function animateBarrier(model: Model, t: number)
+	local view = barrierViews[model]
+	if view == nil then
+		local shield = model:FindFirstChild("Shield")
+		if not (shield and shield:IsA("BasePart")) then
+			return -- not streamed in yet
+		end
+		local color = if BARRIER_DEF and BARRIER_DEF.glowColor then BARRIER_DEF.glowColor else SONAR_ORANGE
+		local health = model:GetAttribute("Health")
+		local created: BarrierView = {
+			shield = shield,
+			beams = honeycomb(shield, color),
+			beamAlpha = -1,
+			lastHealth = if typeof(health) == "number" then health else 0,
+			flashUntil = 0,
+			flashing = false,
+			baseColor = shield.Color,
+			endSeen = false,
+		}
+		barrierViews[model] = created
+		view = created
+		local bornAt = model:GetAttribute("BornAt")
+		if typeof(bornAt) == "number" and serverNow() - bornAt < 0.5 then
+			formBar(shield.CFrame, shield.Size, color, if BARRIER_DEF and BARRIER_DEF.formSeconds then BARRIER_DEF.formSeconds else 0.35)
+			Sfx.play("Switch", shield.Position, 0.6)
+		end
+	end
+	local v = view :: BarrierView
+	local def = BARRIER_DEF
+	local form = math.max(if def and def.formSeconds then def.formSeconds else 0.35, 0.01)
+	local fadeSeconds = math.max(if def and def.fadeSeconds then def.fadeSeconds else 0.5, 0.01)
+	local now = serverNow()
+	local bornAt = model:GetAttribute("BornAt")
+	local formK = if typeof(bornAt) == "number" then math.clamp((now - bornAt) / form, 0, 1) else 1
+	local endedAt = model:GetAttribute("EndedAt")
+	local shattered = model:GetAttribute("Shattered") == true
+	if typeof(endedAt) == "number" and not v.endSeen then
+		v.endSeen = true
+		if shattered then
+			shatterBarrier(v)
+		else
+			Sfx.play("Switch", v.shield.Position, 0.3)
+		end
+	end
+	local fade = 0
+	if typeof(endedAt) == "number" then
+		fade = if shattered then 1 else math.clamp((now - endedAt) / fadeSeconds, 0, 1)
+	end
+	local health = model:GetAttribute("Health")
+	local maxHealth = model:GetAttribute("MaxHealth")
+	if typeof(health) == "number" then
+		if health < v.lastHealth - 0.01 then
+			v.flashUntil = t + 0.08
+		end
+		v.lastHealth = health
+	end
+	local frac = if typeof(health) == "number" and typeof(maxHealth) == "number" and maxHealth > 0 then health / maxHealth else 1
+	local flashing = t < v.flashUntil
+	if flashing ~= v.flashing then
+		v.flashing = flashing
+		v.shield.Color = if flashing then Color3.fromRGB(255, 235, 200) else v.baseColor
+	end
+	local flicker = frac < 0.3 and math.sin(t * 40) > 0.6
+	local visible = formK * (1 - fade) * (if flicker then 0.5 else 1)
+	v.shield.LocalTransparencyModifier = 1 - visible
+	setBeamAlpha(v, 1 - visible * (if flashing then 1 else 0.35 + 0.45 * frac))
+end
+
+-- EMP Overcharge ----------------------------------------------------------------------------------
+-- The server flies the charge; clients blink and crackle it while it winds up, then draw the dome
+-- and a few bolts on BurstedAt.
+
+type EmpView = { landed: boolean, bursted: boolean, nextCrackle: number }
+local empViews: { [Model]: EmpView } = {}
+local liveEmps: { [Model]: boolean } = {}
+
+local function empDome(at: Vector3, radius: number)
+	local folder = EffectsController.folder()
+	local dome = fxPart("EmpDome", Vector3.one, EMP_BLUE, 0.1)
+	dome.Shape = Enum.PartType.Ball
+	dome.Material = Enum.Material.ForceField
+	dome.CFrame = CFrame.new(at)
+	dome.Parent = folder
+	local bolts: { BasePart } = {}
+	for _ = 1, 6 do
+		local dir = Vector3.new(math.random() - 0.5, math.random() * 0.8, math.random() - 0.5)
+		dir = if dir.Magnitude > 0.05 then dir.Unit else Vector3.yAxis
+		local p0 = at
+		for seg = 1, 3 do
+			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2
+			local p1 = at + dir * radius * (seg / 3) + (if seg < 3 then jitter else Vector3.zero)
+			local bolt = fxPart("EmpBolt", Vector3.one, Color3.fromRGB(200, 230, 255), 0)
+			placeLine(bolt, p0, p1)
+			bolt.Size = Vector3.new(0.12, 0.12, bolt.Size.Z)
+			bolt.Parent = folder
+			table.insert(bolts, bolt)
+			p0 = p1
+		end
+	end
+	local start = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local e = os.clock() - start
+		local grow = math.clamp(e / 0.25, 0, 1)
+		dome.Size = Vector3.one * (1 + (radius * 2 - 1) * (1 - (1 - grow) * (1 - grow)))
+		dome.Transparency = 0.1 + 0.9 * math.clamp((e - 0.25) / 0.6, 0, 1)
+		for _, bolt in bolts do
+			bolt.Transparency = if e < 0.3 then (if math.random() < 0.3 then 0.7 else 0) else 1
+		end
+		if e >= 0.85 then
+			connection:Disconnect()
+			dome:Destroy()
+			for _, bolt in bolts do
+				bolt:Destroy()
+			end
+		end
+	end)
+end
+
+local function animateEmp(model: Model, t: number)
+	local view = empViews[model]
+	if view == nil then
+		local created: EmpView = { landed = false, bursted = false, nextCrackle = 0 }
+		empViews[model] = created
+		view = created
+	end
+	local v = view :: EmpView
+	local core = model:FindFirstChild("Core")
+	if not (core and core:IsA("BasePart")) then
+		return
+	end
+	if typeof(model:GetAttribute("BurstedAt")) == "number" then
+		if not v.bursted then
+			v.bursted = true
+			local radius = model:GetAttribute("Radius")
+			empDome(core.Position, if typeof(radius) == "number" then radius else 14)
+			EffectsController.impact(core.Position, EMP_BLUE)
+			Sfx.play("Eliminate", core.Position, 0.7)
+		end
+		core.LocalTransparencyModifier = 1
+		return
+	end
+	if typeof(model:GetAttribute("LandedAt")) == "number" then
+		if not v.landed then
+			v.landed = true
+			Sfx.play("WarningBeep", core.Position, 0.5)
+		end
+		-- Overcharging: blinks faster toward the burst and crackles.
+		local burstAt = model:GetAttribute("BurstAt")
+		local windup = math.max(if EMP_DEF and EMP_DEF.windupSeconds then EMP_DEF.windupSeconds else 0.8, 0.01)
+		local left = if typeof(burstAt) == "number" then math.max(0, burstAt - serverNow()) else 0
+		local rate = 6 + 18 * (1 - math.clamp(left / windup, 0, 1))
+		core.LocalTransparencyModifier = if math.sin(t * rate) > 0 then 0 else 0.5
+		if t >= v.nextCrackle then
+			v.nextCrackle = t + 0.22
+			pulse(core.Position, EMP_BLUE, 2.2, 0.25)
+		end
+	end
+end
+
+-- Warp Grapple ------------------------------------------------------------------------------------
+-- Every client draws the tether (a purple Beam from the grappler's hand to GrappleAnchor). The
+-- owner's client also zips its own body From -> Via -> To (it owns the character's physics).
+
+type TetherView = { a0: Attachment, a1: Attachment, endsAt: number }
+local tethers: { [Model]: TetherView } = {}
+local seenGrapple: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+type Zip = {
+	character: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	from: Vector3,
+	via: Vector3,
+	to: Vector3,
+	l1: number,
+	l2: number,
+	started: number,
+	seconds: number,
+}
+local zip: Zip? = nil
+
+local function dropTether(character: Model)
+	local view = tethers[character]
+	if view then
+		view.a0:Destroy() -- the Beam lives under a0
+		view.a1:Destroy()
+		tethers[character] = nil
+	end
+end
+
+local function startTether(character: Model, anchor: Vector3, seconds: number)
+	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm") or character:FindFirstChild("HumanoidRootPart")
+	if not (hand and hand:IsA("BasePart")) then
+		return
+	end
+	dropTether(character)
+	local a0 = Instance.new("Attachment")
+	a0.Name = "BlacklineTether"
+	a0.Parent = hand
+	local a1 = Instance.new("Attachment")
+	a1.Name = "BlacklineTetherAnchor"
+	a1.Parent = workspace.Terrain
+	a1.WorldPosition = anchor
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Color = ColorSequence.new(TETHER_PURPLE)
+	beam.Width0 = 0.18
+	beam.Width1 = 0.1
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Segments = 1
+	beam.Transparency = NumberSequence.new(0.1)
+	beam.Parent = a0
+	tethers[character] = { a0 = a0, a1 = a1, endsAt = os.clock() + seconds + 0.15 }
+	pulse(anchor, TETHER_PURPLE, 1.6, 0.35)
+	Sfx.play("Swing", hand.Position, 0.8)
+end
+
+local function beginZip(character: Model, seconds: number)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local via = character:GetAttribute(Gadgets.GRAPPLE_VIA)
+	local to = character:GetAttribute(Gadgets.GRAPPLE_TO)
+	if not (root and root:IsA("BasePart") and humanoid and typeof(via) == "Vector3" and typeof(to) == "Vector3") then
+		return
+	end
+	-- From wherever the body is now (it may have moved while the request travelled).
+	local from = root.Position
+	zip = {
+		character = character,
+		root = root,
+		humanoid = humanoid,
+		from = from,
+		via = via,
+		to = to,
+		l1 = (via - from).Magnitude,
+		l2 = (to - via).Magnitude,
+		started = os.clock(),
+		seconds = math.max(seconds, 0.05),
+	}
+end
+
+-- Before each physics step: the zip owns the root's position (ease-out along the two legs).
+local function stepZip()
+	local z = zip
+	if z == nil then
+		return
+	end
+	if z.character.Parent == nil or z.root.Parent == nil or z.humanoid.Health <= 0 then
+		zip = nil
+		return
+	end
+	local k = math.clamp((os.clock() - z.started) / z.seconds, 0, 1)
+	local eased = 1 - (1 - k) * (1 - k)
+	local d = (z.l1 + z.l2) * eased
+	local position: Vector3
+	if d <= z.l1 then
+		position = z.from:Lerp(z.via, if z.l1 > 0.001 then d / z.l1 else 1)
+	else
+		position = z.via:Lerp(z.to, if z.l2 > 0.001 then (d - z.l1) / z.l2 else 1)
+	end
+	z.root.CFrame = CFrame.new(position) * z.root.CFrame.Rotation
+	z.root.AssemblyLinearVelocity = Vector3.zero
+	if k >= 1 then
+		zip = nil
+	end
+end
+
+local function updateGrapples(t: number)
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local start = if character then character:GetAttribute(Gadgets.GRAPPLE_START) else nil
+		if character and typeof(start) == "number" and seenGrapple[character] ~= start then
+			seenGrapple[character] = start
+			local untilAt = character:GetAttribute(Gadgets.GRAPPLE_UNTIL)
+			local anchor = character:GetAttribute(Gadgets.GRAPPLE_ANCHOR)
+			if typeof(untilAt) == "number" and untilAt > serverNow() - 0.3 and typeof(anchor) == "Vector3" then
+				local seconds = math.max(0.1, untilAt - start)
+				startTether(character, anchor, seconds)
+				if other == player then
+					beginZip(character, seconds)
+				end
+			end
+		end
+	end
+	for character, view in tethers do
+		if t >= view.endsAt or character.Parent == nil then
+			dropTether(character)
+		end
+	end
+end
+
+-- EMP / revealed status (local player) ------------------------------------------------------------
+
+type StatusUi = {
+	label: TextLabel, -- REVEALED, under the cloak timer
+	empGui: ScreenGui, -- over the HUD (5) and the controls (6)
+	tint: Frame,
+	bars: { Frame },
+	empLabel: TextLabel,
+	blur: BlurEffect,
+}
+local statusUi: StatusUi? = nil
+
+local function buildStatus()
+	local gui = Kit.screen("BlacklineGadgetStatus", 4)
+	local label = Kit.text(gui, "REVEALED", UDim2.fromOffset(240, 18), UDim2.new(0.5, 0, 0, 106), Vector2.new(0.5, 0), {
+		name = "GadgetStatus",
+		color = SONAR_ORANGE,
+		font = Kit.Fonts.Heavy,
+		maxTextSize = 16,
+	})
+	label.Visible = false
+	local empGui = Kit.screen("BlacklineEmpFx", 7)
+	empGui.Enabled = false
+	local tint = Kit.new("Frame", {
+		Name = "EmpTint",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = EMP_BLUE,
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		Active = false,
+	}, empGui) :: Frame
+	local bars: { Frame } = {}
+	for i = 1, 5 do
+		bars[i] = Kit.new("Frame", {
+			Name = "Static",
+			Size = UDim2.fromScale(1, 0.025),
+			BackgroundColor3 = Color3.fromRGB(200, 230, 255),
+			BackgroundTransparency = 0.6,
+			BorderSizePixel = 0,
+			Active = false,
+		}, tint) :: Frame
+	end
+	local empLabel = Kit.text(tint, "SYSTEMS OFFLINE", UDim2.fromOffset(280, 20), UDim2.new(0.5, 0, 0, 106), Vector2.new(0.5, 0), {
+		name = "EmpTimer",
+		color = EMP_BLUE,
+		font = Kit.Fonts.Heavy,
+		maxTextSize = 18,
+	})
+	local blur = Instance.new("BlurEffect")
+	blur.Name = "BlacklineEmpBlur"
+	blur.Size = 0
+	blur.Enabled = false
+	statusUi = { label = label, empGui = empGui, tint = tint, bars = bars, empLabel = empLabel, blur = blur }
+end
+
+local function updateStatus()
+	local ui = statusUi
+	if ui == nil then
+		return
+	end
+	local character = player.Character
+	local now = serverNow()
+	-- Revealed by an enemy scan (Recon Pulse or a drone).
+	local spottedUntil = if character then character:GetAttribute("SpottedUntil") else nil
+	local spottedTeam = if character then character:GetAttribute("SpottedTeam") else nil
+	local revealed = typeof(spottedUntil) == "number" and spottedUntil > now and spottedTeam ~= nil and spottedTeam ~= TeamUtil.teamOf(player)
+	ui.label.Visible = revealed
+	-- EMP: tint, static and a short camera blur, plus the lockout timer.
+	local empUntil = if character then character:GetAttribute(Gadgets.EMP_UNTIL) else nil
+	local empStart = if character then character:GetAttribute(Gadgets.EMP_START) else nil
+	if typeof(empUntil) == "number" and empUntil > now then
+		ui.empGui.Enabled = true
+		local blurSeconds = math.max(if EMP_DEF and EMP_DEF.blurSeconds then EMP_DEF.blurSeconds else 1.5, 0.01)
+		local since = if typeof(empStart) == "number" then now - empStart else blurSeconds
+		local k = 1 - math.clamp(since / blurSeconds, 0, 1)
+		local camera = workspace.CurrentCamera
+		if camera and ui.blur.Parent ~= camera then
+			ui.blur.Parent = camera
+		end
+		ui.blur.Enabled = k > 0
+		ui.blur.Size = 14 * k
+		ui.tint.BackgroundTransparency = 0.9 - 0.3 * k
+		for _, bar in ui.bars do
+			bar.Visible = k > 0
+			if k > 0 then
+				bar.Position = UDim2.fromScale(0, math.random())
+				bar.BackgroundTransparency = 1 - 0.5 * k
+			end
+		end
+		ui.empLabel.Text = string.format("SYSTEMS OFFLINE  %.1f", empUntil - now)
+	elseif ui.empGui.Enabled then
+		ui.empGui.Enabled = false
+		ui.blur.Enabled = false
+	end
+end
+
 -- Spotted marks ----------------------------------------------------------------------------------
 
 local function updateMarks()
@@ -863,10 +1388,43 @@ function GadgetController.start()
 			end
 		end
 	end)
+	-- Live barriers / EMP charges, kept by tag signals (no GetTagged table every frame).
+	local function track(tag: string, set: { [Model]: boolean }, views: { [Model]: any })
+		local function add(instance: Instance)
+			if instance:IsA("Model") then
+				set[instance] = true
+			end
+		end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(add)
+		for _, instance in CollectionService:GetTagged(tag) do
+			add(instance)
+		end
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(instance)
+			if instance:IsA("Model") then
+				set[instance] = nil
+				views[instance] = nil
+			end
+		end)
+	end
+	track(Gadgets.BARRIER_TAG, liveBarriers, barrierViews)
+	track(Gadgets.EMP_TAG, liveEmps, empViews)
 	buildOverlay()
+	buildStatus()
+	CloakFx.start()
+	-- The Warp Grapple zip moves the local body before each physics step.
+	RunService.PreSimulation:Connect(stepZip)
 	local markClock = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
+		for barrier in liveBarriers do
+			animateBarrier(barrier, t)
+		end
+		for emp in liveEmps do
+			animateEmp(emp, t)
+		end
+		updateRecon()
+		updateGrapples(t)
+		updateStatus()
 		for _, drone in CollectionService:GetTagged("BlacklineDrone") do
 			if drone:IsA("Model") then
 				animateDrone(drone, t)
@@ -882,7 +1440,6 @@ function GadgetController.start()
 				animateDecoy(decoy, t)
 			end
 		end
-		updateCloaks(t)
 		updateOverlay(t)
 		updateMedkits()
 		markClock += dt

@@ -17,6 +17,10 @@
 --     level) and the waist leans forward; a crouched bot (server-owned) is also lowered at its Root
 --     joint. These are Motor6D.Transform offsets applied after the animator each frame
 --     (PreSimulation) and removed again when the character stands up.
+--
+-- Melee (docs/blackline/SKILLS_V2.md): other characters' normal melee swings play from the
+-- server's "MeleeSwingAt" attribute, and melee power clips (PowerAnimPlayer) blend the hold and,
+-- around the crouch pass, the body joints.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -29,8 +33,10 @@ local Net = require(Shared.Net)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local Registry = require(Shared.Weapons.Registry)
 local RigBuilder = require(Shared.Weapons.RigBuilder)
+local Powers = require(Shared.Weapons.Powers)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
+local PowerAnimPlayer = require(script.Parent.PowerAnimPlayer)
 local WeaponController = require(script.Parent.WeaponController)
 
 local player = Players.LocalPlayer
@@ -46,6 +52,59 @@ local smoothed: { [Model]: number } = {}
 local lastSent = 0
 local lastSentPitch = 0
 local lastFootPitch = 0
+
+type CrouchView = {
+	blend: number, -- 0 standing .. 1 crouched
+	humanoid: Humanoid?,
+	baseHip: number?, -- the local player's standing HipHeight
+	applied: { [Motor6D]: CFrame }, -- the offset this module last put on each joint
+	written: { [Motor6D]: CFrame }, -- the Transform it wrote (to tell whether the animator ran since)
+}
+
+local crouchViews: { [Model]: CrouchView } = {}
+
+-- The crouch pose leans the UpperTorso forward (Config.CombatCore.CrouchWaistLean), and the hold
+-- hangs off the UpperTorso: add the lean back to the hold's pitch so the gun still faces the aim.
+local function leanOf(character: Model): number
+	local view = crouchViews[character]
+	return if view then math.rad(Config.CombatCore.CrouchWaistLean) * view.blend else 0
+end
+
+-- Third-person melee swing (other players and bots): the server stamps the character attribute
+-- "MeleeSwingAt" (server time) on every accepted swing; the hold swings about the right shoulder
+-- (wind up and right, slash down and across, recover), alternating sides, and the IK arm follows.
+-- Melee powers: PowerAnimPlayer blends the hold toward its clip and moves the weapon's parts.
+local SWING_SHOULDER = CFrame.new(0.9, 0.5, 0)
+local swingSeen: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local swingSide: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function smoothStep(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function swingHold(character: Model, base: CFrame): CFrame
+	local at = character:GetAttribute("MeleeSwingAt")
+	if typeof(at) ~= "number" then
+		return base
+	end
+	if swingSeen[character] ~= at then
+		swingSeen[character] = at
+		swingSide[character] = -(swingSide[character] or -1)
+	end
+	local u = (workspace:GetServerTimeNow() - at) / math.max(Powers.Anim.SwingSeconds, 0.05)
+	if u < 0 or u >= 1 then
+		return base
+	end
+	local side = swingSide[character] or 1
+	local wind = smoothStep(u / 0.25)
+	local slash = smoothStep((u - 0.2) / 0.3)
+	local back = 1 - smoothStep((u - 0.55) / 0.45)
+	local yaw = math.rad((-40 * wind + 110 * slash) * back * side)
+	local pitch = math.rad((35 * wind - 70 * slash) * back)
+	local roll = math.rad((20 * wind - 45 * slash) * back * side)
+	return SWING_SHOULDER * CFrame.Angles(pitch, yaw, roll) * SWING_SHOULDER:Inverse() * base
+end
 
 local function hideLocal(weapon: Instance)
 	for _, part in weapon:GetDescendants() do
@@ -100,8 +159,14 @@ local function step(dt: number)
 			smoothed[character] = current
 			pitch = current
 		end
+		pitch += leanOf(character)
 		if def then
-			hold.C0 = RigBuilder.worldHoldC0(def, pitch)
+			local c0 = PowerAnimPlayer.holdC0(character, RigBuilder.worldHoldC0(def, pitch))
+			if def.slot == "Melee" and character ~= mine then
+				c0 = swingHold(character, c0)
+				PowerAnimPlayer.weaponMotion(character, weapon :: Model, def.id, def.displayScale or 1)
+			end
+			hold.C0 = c0
 		else
 			hold.C0 = Gadgets.worldHoldC0(pitch)
 		end
@@ -120,16 +185,6 @@ local function step(dt: number)
 end
 
 -- Crouch pose -------------------------------------------------------------------------------------
-
-type CrouchView = {
-	blend: number, -- 0 standing .. 1 crouched
-	humanoid: Humanoid?,
-	baseHip: number?, -- the local player's standing HipHeight
-	applied: { [Motor6D]: CFrame }, -- the offset this module last put on each joint
-	written: { [Motor6D]: CFrame }, -- the Transform it wrote (to tell whether the animator ran since)
-}
-
-local crouchViews: { [Model]: CrouchView } = {}
 
 local function near(a: CFrame, b: CFrame): boolean
 	return (a.Position - b.Position).Magnitude < 1e-4
@@ -254,7 +309,12 @@ local function crouchCandidates(): { Model }
 	return out
 end
 
-local function stepCrouch(dt: number)
+local function crouchBlendOf(character: Model): number
+	local view = crouchViews[character]
+	return if view then view.blend else 0
+end
+
+local function stepCrouchPose(dt: number)
 	local mine = player.Character
 	local camera = workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
@@ -296,6 +356,13 @@ local function stepCrouch(dt: number)
 			releaseCrouch(character, view)
 		end
 	end
+end
+
+local function stepCrouch(dt: number)
+	-- Melee power clips sit on top of the crouch: off before it, back on after it (PowerAnimPlayer).
+	PowerAnimPlayer.undo()
+	stepCrouchPose(dt)
+	PowerAnimPlayer.apply(crouchBlendOf)
 end
 
 function CharacterRigController.start()

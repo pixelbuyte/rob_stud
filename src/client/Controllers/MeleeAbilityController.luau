@@ -44,6 +44,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local Powers = require(Shared.Weapons.Powers)
+local Gadgets = require(Shared.Weapons.Gadgets) -- Gadgets.empActive: no predicted strike while EMP'd
 local Sfx = require(script.Parent.Parent.Util.Sfx)
 local PowerAnimPlayer = require(script.Parent.PowerAnimPlayer)
 local PowerCinematics = require(script.Parent.PowerCinematics)
@@ -228,8 +229,11 @@ function MeleeAbilityController.request()
 	-- The server refuses these (MeleeAbilitySystem): don't play a predicted strike for them.
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	if character == nil or humanoid == nil or humanoid.Health <= 0 or character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") then
+	if character == nil or humanoid == nil or humanoid.Health <= 0 or character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") or character:GetAttribute("DragonRider") then
 		return
+	end
+	if Gadgets.empActive(character, workspace:GetServerTimeNow()) then
+		return -- an EMP Overcharge shuts powers off (the server refuses the request)
 	end
 	local power = Powers.get(s.id)
 	if power and power.shape == "Dash" and humanoid.SeatPart ~= nil then
@@ -819,6 +823,13 @@ local function playWindup(def: PowerDef, caster: Model?, key: any, origin: Vecto
 	-- up) sends no impact, so the warning must not outlive the windup by much.
 	local holder = newHolder("Windup_" .. def.id, seconds + 0.4)
 	windups[key] = holder
+	-- A windup with no impact (caster killed mid-windup) ends by Debris: drop its entry too, so the
+	-- table never keeps a dead character's Model alive.
+	holder.Destroying:Connect(function()
+		if windups[key] == holder then
+			windups[key] = nil
+		end
+	end)
 	chargeGlow(holder, caster, def, seconds)
 	Sfx.play("Equip", origin, 0.8)
 

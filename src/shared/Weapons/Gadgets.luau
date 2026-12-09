@@ -2,8 +2,9 @@
 -- BLACKLINE gadgets: data for the two gadget slots. The server owns every use (GadgetSystem);
 -- clients only animate rigs and draw effects (GadgetController).
 -- Numbers come from the reference sheets (drone cooldown 30 s; decoy 8 s / 25 s / 25 studs;
--- ghost about 4 s / 25 s; field medkit 25 HP over 2 s, one charge per life). The piloted drone gets a longer battery than the sheet's 12 s so there
--- is time to fly and look around.
+-- ghost cloak 8 s / 25 s (owner brief 2026-12); field medkit 25 HP over 2 s, one charge per life). The piloted drone gets a longer battery than the sheet's 12 s so there
+-- is time to fly and look around. The compendium set (Recon Pulse, Kinetic Barrier, EMP Overcharge,
+-- Warp Grapple) is described in docs/blackline/GADGETS_V2.md.
 --
 -- Slots: every player has Gadget1 and Gadget2. The server mirrors the equipped ids on the Player
 -- as Equipped_Gadget1 / Equipped_Gadget2 (DataService, FLOW_SPEC.md); when those are missing,
@@ -64,15 +65,51 @@ export type Def = {
 	lookDegrees: number?, -- idle look-around: head turn either way
 	lookPeriod: number?, -- seconds per look-around cycle
 	hologramColor: Color3?,
-	-- Ghost module
-	activateSeconds: number?, -- activation sequence before the cloak is full
-	enemyTransparency: number?, -- how enemies see a cloaked player
-	friendlyTransparency: number?, -- how teammates (and bots' owner's team) see them
+	-- Ghost module (cloak). Server: duration, cooldown, fireGrace, bot numbers. Client (CloakFx): the rest.
+	activateSeconds: number?, -- activation ripple before the cloak is full
+	fireGrace: number?, -- seconds after a shot / swing before the cloak breaks
+	decloakSeconds: number?, -- decloak glitch before the body is fully visible again
+	friendlyTransparency: number?, -- how teammates see a cloaked player (plus a blue tint)
+	enemyMinVisible: number?, -- 0..1 opacity enemies see far away and standing still (never quite 0)
+	enemyMaxVisible: number?, -- 0..1 opacity of the shimmer when close or moving fast
+	shimmerNear: number?, -- studs: full shimmer this close to the viewer
+	shimmerFar: number?, -- studs: no proximity shimmer beyond this
+	shimmerSpeedMin: number?, -- studs/s: horizontal speed where movement shimmer starts
+	shimmerSpeedMax: number?, -- studs/s: full movement shimmer
+	footstepVolume: number?, -- footstep / landing volume scale while cloaked
+	holoColor: Color3?, -- refraction / hologram tint
 	revealRange: number?, -- bots notice a cloaked enemy only this close
+	revealRangeMoving: number?, -- ... or this close when it moves faster than shimmerSpeedMin
+	botAimErrorScale: number?, -- bot aim error multiplier against a cloaked target
 	-- Field medkit (HealthSystem does the healing)
 	healAmount: number?, -- HP restored by one full use
 	healSeconds: number?, -- the heal runs over this long; damage interrupts it
 	charges: number?, -- charges per life (reset on every spawn)
+	-- Recon Pulse (wrist sonar; range = cone length)
+	coneDegrees: number?, -- half-angle of the sonar cone around the look direction
+	waveSpeed: number?, -- studs per second the wave front travels (marks land as it passes)
+	revealSeconds: number?, -- how long a revealed enemy stays outlined for the user's team
+	deviceSeconds: number?, -- the worn device stays this long after a use
+	-- Kinetic Barrier (health = shield HP, duration = lifetime)
+	barrierSize: Vector3?, -- width, height, thickness in studs
+	placeDistance: number?, -- studs ahead of the player the wall stands (stepping back to minRange)
+	-- EMP Overcharge
+	throwSpeed: number?, -- launch speed along the look, studs per second
+	throwLift: number?, -- extra upward launch speed
+	fuseSeconds: number?, -- longest flight before it lands where it is
+	windupSeconds: number?, -- crackle on the ground before the burst
+	radius: number?, -- dome radius
+	disableSeconds: number?, -- enemies inside lose gadgets and powers this long
+	blurSeconds: number?, -- their screen and HUD blur this long
+	damage: number?, -- burst damage to each enemy inside (0 = none)
+	barrierDamage: number?, -- damage to enemy barriers inside
+	-- Warp Grapple (range / minRange = tether reach)
+	zipSpeed: number?, -- studs per second along the zip path
+	zipMinSeconds: number?,
+	zipMaxSeconds: number?,
+	ledgeReach: number?, -- a wall hit this close below a ledge pulls up onto it
+	dropMax: number?, -- a wall hit lands on the floor below it if that floor is within this
+	snapGrace: number?, -- server moves the body itself if the client hasn't zipped by then
 	-- Worn device (attached to the character while the ability runs)
 	mountPart: string?, -- character part the device is welded to
 	mountOffset: CFrame?, -- relative to that part
@@ -158,12 +195,22 @@ local defs: { [string]: Def } = {
 		asset = "ghost_module",
 		icon = "ghost",
 		cooldown = 25,
-		duration = 4,
-		activateSeconds = 0.5,
-		fadeSeconds = 0.3,
-		enemyTransparency = 0.85,
-		friendlyTransparency = 0.5,
-		revealRange = 16,
+		duration = 8, -- after the activation ripple
+		activateSeconds = 0.35,
+		fireGrace = 0.2,
+		decloakSeconds = 0.35,
+		friendlyTransparency = 0.55,
+		enemyMinVisible = 0.03,
+		enemyMaxVisible = 0.16,
+		shimmerNear = 8,
+		shimmerFar = 22,
+		shimmerSpeedMin = 12,
+		shimmerSpeedMax = 22,
+		footstepVolume = 0.25,
+		holoColor = Color3.fromRGB(90, 180, 255),
+		revealRange = 9,
+		revealRangeMoving = 15,
+		botAimErrorScale = 3,
 		-- Worn on the left of the chest, facing forward.
 		mountPart = "UpperTorso",
 		mountOffset = CFrame.new(-0.5, 0.15, -0.5),
@@ -186,6 +233,81 @@ local defs: { [string]: Def } = {
 		proxySize = Vector3.new(0.87, 0.69, 0.44),
 		glowColor = Color3.fromRGB(80, 230, 150),
 	},
+	-- Compendium set (owner reference "Complete Arsenal & Ability Compendium"; docs/blackline/GADGETS_V2.md).
+	recon_pulse = {
+		id = "recon_pulse",
+		displayName = "Recon Pulse",
+		short = "SONAR",
+		asset = "recon_pulse",
+		icon = "sonar",
+		cooldown = 22,
+		range = 40,
+		coneDegrees = 50,
+		waveSpeed = 55,
+		revealSeconds = 4,
+		deviceSeconds = 1.2,
+		-- Worn on the left wrist, dial facing out.
+		mountPart = "LeftLowerArm",
+		mountOffset = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, math.pi / 2, 0),
+		proxySize = Vector3.new(0.5, 0.3, 0.3),
+		glowColor = Color3.fromRGB(255, 140, 40),
+	},
+	kinetic_barrier = {
+		id = "kinetic_barrier",
+		displayName = "Kinetic Barrier",
+		short = "SHIELD",
+		asset = "kinetic_barrier",
+		icon = "shield",
+		cooldown = 30,
+		duration = 10,
+		health = 400,
+		barrierSize = Vector3.new(8, 7, 0.6),
+		placeDistance = 4,
+		minRange = 2,
+		formSeconds = 0.35,
+		fadeSeconds = 0.5,
+		glowColor = Color3.fromRGB(255, 140, 40),
+	},
+	emp_overcharge = {
+		id = "emp_overcharge",
+		displayName = "EMP Overcharge",
+		short = "EMP",
+		asset = "emp_overcharge",
+		icon = "emp",
+		cooldown = 35,
+		throwSpeed = 55,
+		throwLift = 8,
+		fuseSeconds = 1.6,
+		windupSeconds = 0.8,
+		radius = 14,
+		disableSeconds = 5,
+		blurSeconds = 1.5,
+		damage = 10,
+		barrierDamage = 150,
+		glowColor = Color3.fromRGB(90, 170, 255),
+	},
+	warp_grapple = {
+		id = "warp_grapple",
+		displayName = "Warp Grapple",
+		short = "GRAPPLE",
+		asset = "warp_grapple",
+		icon = "grapple",
+		cooldown = 14,
+		range = 45,
+		minRange = 5,
+		zipSpeed = 80,
+		zipMinSeconds = 0.25,
+		zipMaxSeconds = 0.55,
+		ledgeReach = 4,
+		dropMax = 16,
+		snapGrace = 0.5,
+		deviceSeconds = 0.4,
+		-- Worn on the right forearm, emitter forward.
+		mountPart = "RightLowerArm",
+		mountOffset = CFrame.new(0, -0.25, -0.2),
+		proxySize = Vector3.new(0.4, 0.3, 0.55),
+		glowColor = Color3.fromRGB(170, 90, 255),
+	},
 }
 
 -- Default gadget per slot when the server hasn't mirrored an equipped one.
@@ -205,7 +327,8 @@ Gadgets.SlotKeys = SLOT_KEYS
 
 -- Character attributes written by GadgetSystem (server time). Clients and bots read them.
 Gadgets.GHOST_START = "GhostStart"
-Gadgets.GHOST_UNTIL = "GhostUntil"
+Gadgets.GHOST_UNTIL = "GhostUntil" -- pulled back to the end time when the cloak breaks early
+Gadgets.GHOST_BROKEN = "GhostBroken" -- server time of an early end (shot, damage, power, gadget)
 -- CollectionService tag on decoy holograms (Model attributes: OwnerId, Team, BornAt, EndsAt,
 -- DissipatedAt once it starts to fade).
 Gadgets.DECOY_TAG = "BlacklineDecoy"
@@ -219,6 +342,36 @@ Gadgets.HEAL_START = "HealStart"
 Gadgets.HEAL_UNTIL = "HealUntil" -- pulled back to the stop time when a heal ends early
 Gadgets.HEAL_AMOUNT = "HealAmount" -- whole HP actually restored by the current / last heal
 Gadgets.HEAL_BROKEN = "HealBroken" -- set when damage interrupted the heal
+-- Recon Pulse: character attributes on the user (server time, unit look) so every client draws the
+-- wave. Revealed enemies get SpottedUntil / SpottedTeam like drone marks.
+Gadgets.RECON_AT = "ReconPulseAt"
+Gadgets.RECON_DIR = "ReconPulseDir"
+-- Kinetic Barrier: CollectionService tag on the barrier Model (attributes OwnerId, Team, Health,
+-- MaxHealth, BornAt, EndsAt, EndedAt, Shattered). Its "Shield" part is in this collision group.
+Gadgets.BARRIER_TAG = "BlacklineBarrier"
+Gadgets.BARRIER_GROUP = "BlacklineBarrier"
+-- EMP Overcharge: tag on the thrown charge (attributes OwnerId, Team, LandedAt, BurstAt, BurstedAt,
+-- Radius). Enemies caught get EmpStart / EmpUntil (server time) on their character.
+Gadgets.EMP_TAG = "BlacklineEmp"
+Gadgets.EMP_START = "EmpStart"
+Gadgets.EMP_UNTIL = "EmpUntil"
+-- Warp Grapple: character attributes (server time / world points). The owning client drives the
+-- zip From -> Via -> To between GrappleStart and GrappleUntil; Anchor is where the tether hit.
+Gadgets.GRAPPLE_START = "GrappleStart"
+Gadgets.GRAPPLE_UNTIL = "GrappleUntil"
+Gadgets.GRAPPLE_FROM = "GrappleFrom"
+Gadgets.GRAPPLE_VIA = "GrappleVia"
+Gadgets.GRAPPLE_TO = "GrappleTo"
+Gadgets.GRAPPLE_ANCHOR = "GrappleAnchor"
+
+-- True while an EMP disables this character's gadgets and powers (`now` is server time).
+function Gadgets.empActive(character: Instance?, now: number): boolean
+	if character == nil then
+		return false
+	end
+	local untilAt = character:GetAttribute(Gadgets.EMP_UNTIL)
+	return typeof(untilAt) == "number" and untilAt > now
+end
 
 function Gadgets.get(id: string): Def?
 	return defs[id]

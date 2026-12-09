@@ -10,7 +10,9 @@
 --   Pose: hip <-> ADS blend (ADS puts the Sight socket dead on the screen centre), then
 --     sprint, walk bob, mouse sway, recoil springs, equip, reload, inspect and melee timelines.
 --     Hip poses (Registry hipOffset) keep the weapon low and right, so the crosshair, the target
---     and the objective marker stay clear.
+--     and the objective marker stay clear, with the barrel turned to meet the crosshair ray at the
+--     distance the crosshair is looking at (Config.Viewmodel.HipConverge*), so the gun points where
+--     the shot goes. muzzle() is where tracers and the flash start.
 --   Prepared gadget (quickbar slot 4, setGadget): the gadget's rig (Gadgets.buildHeld) in the right
 --     hand, posed like a melee item (no ADS, no left hand); a use plays the swing timeline.
 --   A def whose mesh isn't imported yet builds its proxyAsset rig (Registry.rigAsset).
@@ -58,6 +60,15 @@ local visible = false
 
 local aimAlpha = 0
 local sprintAlpha = 0
+-- Hip convergence: 1 / distance (studs) of what the crosshair looks at, smoothed in that space so
+-- near and far changes take the same time. The barrel at hip points at that spot.
+local convergeInverse = 1 / Config.Viewmodel.HipConvergeMax
+local convergeParams = RaycastParams.new()
+convergeParams.FilterType = Enum.RaycastFilterType.Exclude
+convergeParams.IgnoreWater = true
+local convergeCharacter: Model? = nil
+-- The handle's frame this frame before a scoped weapon is parked out of view (muzzle() reads it).
+local poseHandle: CFrame? = nil
 local bobClock = 0
 local lastCamera: CFrame? = nil
 
@@ -72,6 +83,10 @@ local swingLine: Timeline? = nil
 local actionLine: Timeline? = nil -- bolt / slide / pump after a shot
 local reloadSounds = { out = false, inn = false, rack = false }
 local swingSide = 1
+-- Melee power clip (PowerAnimPlayer): the Grip in camera space (before Config.Viewmodel.Scale) and
+-- its blend weight; the handle is lerped toward it on top of every other pose layer.
+local powerPose: CFrame? = nil
+local powerWeight = 0
 
 local function now(): number
 	return os.clock()
@@ -209,6 +224,7 @@ local function clearWeapon()
 	end
 	built = nil
 	supportOnPump = nil
+	poseHandle = nil
 end
 
 local function hasRig(asset: string): boolean
@@ -326,6 +342,7 @@ function ViewmodelController.setVisible(on: boolean)
 	end
 	if on then
 		lastCamera = nil
+		poseHandle = nil -- posed again by the next step()
 		recolorArms()
 	end
 end
@@ -335,13 +352,50 @@ function ViewmodelController.aimAmount(): number
 	return aimAlpha
 end
 
+-- The tip of the barrel in hand (LookVector along the bore), as posed this frame. Nil while the
+-- viewmodel is hidden (its model keeps a stale pose then). A scoped weapon at full ADS is parked
+-- out of view, so this gives where its muzzle would be (just under the scope), not the parking spot.
 function ViewmodelController.muzzle(): CFrame?
 	local b = built
 	local socket = if b then b.sockets.Muzzle else nil
-	if socket then
-		return socket.WorldCFrame
+	local handleCF = poseHandle
+	if not visible or socket == nil or handleCF == nil then
+		return nil
 	end
-	return nil
+	return handleCF * socket.CFrame
+end
+
+-- Distance to what the crosshair looks at (own character excluded; viewmodel, effects and world
+-- weapons are CanQuery off), clamped to the hip convergence range.
+local function crosshairDistance(camCF: CFrame): number
+	local character = player.Character
+	if character ~= convergeCharacter then
+		convergeCharacter = character
+		local exclude: { Instance } = {}
+		if character then
+			table.insert(exclude, character)
+		end
+		convergeParams.FilterDescendantsInstances = exclude
+	end
+	local cfg = Config.Viewmodel
+	local result = workspace:Raycast(camCF.Position, camCF.LookVector * cfg.HipConvergeMax, convergeParams)
+	return if result then math.max(cfg.HipConvergeMin, result.Distance) else cfg.HipConvergeMax
+end
+
+-- Hip frame of the handle in camera space: the Grip at `hipPos`, the barrel turned so the bore
+-- line through the Muzzle socket meets the crosshair ray `distance` studs out (so the gun points
+-- where the shot goes). Two passes, since turning the gun moves the muzzle a little.
+local function hipAimed(hipPos: Vector3, muzzleLocal: Vector3, distance: number): CFrame
+	local target = Vector3.new(0, 0, -distance)
+	local rotation = CFrame.identity
+	for _ = 1, 2 do
+		local dir = target - (hipPos + rotation:VectorToWorldSpace(muzzleLocal))
+		if dir.Magnitude < 0.01 then
+			break
+		end
+		rotation = CFrame.lookAt(Vector3.zero, dir)
+	end
+	return CFrame.new(hipPos) * rotation
 end
 
 function ViewmodelController.fired(isAiming: boolean)
@@ -383,6 +437,22 @@ function ViewmodelController.inspect()
 	if reloadLine == nil and swingLine == nil and progress(equipLine) == nil then
 		inspectLine = { start = now(), duration = 2.4 }
 	end
+end
+
+-- PowerAnimPlayer: the power clip's first-person grip (camera space, unscaled) and weight (0 = off).
+function ViewmodelController.setPowerPose(pose: CFrame?, weight: number)
+	powerPose = pose
+	powerWeight = if pose then math.clamp(weight, 0, 1) else 0
+end
+
+-- The weapon model in hand, its def and the scale its parts are drawn at (for weapon motion).
+function ViewmodelController.weaponModel(): (Model?, Def?, number)
+	local b = built
+	local d = def
+	if not visible or b == nil or d == nil then
+		return nil, nil, scale
+	end
+	return b.model, d, scale * (d.displayScale or 1)
 end
 
 function ViewmodelController.swing(duration: number)
@@ -528,9 +598,20 @@ function ViewmodelController.step(dt: number, ctx: Context)
 	stepSpring(recoilPos, dt)
 	stepSpring(recoilRot, dt)
 
-	-- Hip and ADS. ADS lines the Sight socket up with the screen centre.
+	-- Hip and ADS. Hip points the barrel at what the crosshair is on; ADS lines the Sight socket up
+	-- with the screen centre, the barrel parallel to the view (identity rotation).
 	local nudge: Vector3 = if melee then Config.Viewmodel.MeleeNudge else Config.Viewmodel.HipNudge
-	local hip = CFrame.new(d.hipOffset * scale + nudge) * CFrame.Angles(0, math.rad(if melee then 0 else Config.Viewmodel.HipYawDegrees), 0)
+	local hipPos = d.hipOffset * scale + nudge
+	local muzzleSocket = b.sockets.Muzzle
+	local hip: CFrame
+	if melee then
+		hip = CFrame.new(hipPos)
+	elseif muzzleSocket then
+		convergeInverse += (1 / crosshairDistance(camCF) - convergeInverse) * (1 - math.exp(-dt * 10))
+		hip = hipAimed(hipPos, muzzleSocket.Position, 1 / convergeInverse)
+	else
+		hip = CFrame.new(hipPos) * CFrame.Angles(0, math.rad(Config.Viewmodel.HipYawDegrees), 0)
+	end
 	local pose = hip
 	local sight = b.sockets.Sight
 	if sight and not melee then
@@ -580,6 +661,11 @@ function ViewmodelController.step(dt: number, ctx: Context)
 	local recoil = CFrame.new(recoilPos.pos) * CFrame.Angles(math.rad(recoilRot.pos.X), math.rad(recoilRot.pos.Y), math.rad(recoilRot.pos.Z))
 
 	local handleCF = camCF * pose * sprint * bob * equip * swayCF * actionPose * recoil
+	local clipPose = powerPose
+	if clipPose and powerWeight > 0 then
+		handleCF = handleCF:Lerp(camCF * CFrame.new(clipPose.Position * scale) * clipPose.Rotation, powerWeight)
+	end
+	poseHandle = handleCF
 	-- Scoped weapons: at full ADS the scope overlay takes over, so park the model out of view.
 	if d.scope and aimAlpha > 0.92 then
 		handleCF = camCF * CFrame.new(0, -50, 0)

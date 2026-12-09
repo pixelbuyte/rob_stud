@@ -7,6 +7,7 @@
 --   * a teammate holds the RevivePrompt on them (ReviveHoldSeconds) to bring them back at
 --     ReviveHealth; any further hit finishes them (WeaponSystem), and BleedOutSeconds ends them.
 -- Bots and dummies die as before. Off with Config.Revive.Enabled = false.
+-- Paid revive tokens (ReviveTokenSystem) use standUp / bleedOut below; nothing here sells anything.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -151,6 +152,29 @@ end
 
 function ReviveSystem.isDowned(character: Model?): boolean
 	return character ~= nil and character:GetAttribute("Downed") == true
+end
+
+-- ReviveTokenSystem (paid revive token): ends the down without a reviver. The caller restores
+-- health and placement. Returns false when the character is not downed and alive.
+function ReviveSystem.standUp(character: Model): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not (humanoid and humanoid.Health > 0 and character:GetAttribute("Downed")) then
+		return false
+	end
+	clearDown(character)
+	return true
+end
+
+-- ReviveTokenSystem (free respawn from the downed panel): bleeds out now, exactly like the timer
+-- running out (the elimination was already credited at the down). Returns false when not downed.
+function ReviveSystem.bleedOut(character: Model): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not (humanoid and humanoid.Health > 0 and character:GetAttribute("Downed")) then
+		return false
+	end
+	clearDown(character)
+	humanoid.Health = 0
+	return true
 end
 
 function ReviveSystem.init()

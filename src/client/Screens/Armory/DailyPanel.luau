@@ -170,12 +170,12 @@ function DailyPanel.new(parent: Instance, size: Vector2, position: UDim2): Panel
 	end
 
 	-- One row under the day cards (all 44+ tall, the touch minimum):
-	--   CONTRACTS | PROGRESS | CLAIM (the one orange button) | STARTER PACK
+	--   CONTRACTS | PROGRESS | CLAIM (the one orange button) | REVIVES | STARTER PACK
 	local rowY = cardsTop + cardH + 10
 	-- Starter Pack offer (Robux, Armory/StarterPack) at the right end of the row.
 	local packButton = Kit.button(root, "STARTER PACK", {
 		name = "StarterPackButton",
-		size = UDim2.fromOffset(140, 44),
+		size = UDim2.fromOffset(120, 44),
 		position = UDim2.new(1, -8, 0, rowY),
 		anchor = Vector2.new(1, 0),
 		textSize = 12,
@@ -183,10 +183,21 @@ function DailyPanel.new(parent: Instance, size: Vector2, position: UDim2): Panel
 	packButton.Activated:Connect(function()
 		require(script.Parent.StarterPack).open()
 	end)
+	-- Revive tokens shop / cart (Armory/RevivePanel, docs/blackline/REVIVE_SHOP.md).
+	local revivesButton = Kit.button(root, "REVIVES", {
+		name = "RevivesButton",
+		size = UDim2.fromOffset(84, 44),
+		position = UDim2.new(1, -132, 0, rowY),
+		anchor = Vector2.new(1, 0),
+		textSize = 12,
+	})
+	revivesButton.Activated:Connect(function()
+		require(script.Parent.RevivePanel).open()
+	end)
 	-- Contracts (ContractSystem) and Progress (mastery + achievements) windows at the left end.
 	local contractsButton = Kit.button(root, "CONTRACTS", {
 		name = "ContractsButton",
-		size = UDim2.fromOffset(130, 44),
+		size = UDim2.fromOffset(100, 44),
 		position = UDim2.fromOffset(8, rowY),
 		textSize = 12,
 	})
@@ -195,8 +206,8 @@ function DailyPanel.new(parent: Instance, size: Vector2, position: UDim2): Panel
 	end)
 	local progressButton = Kit.button(root, "PROGRESS", {
 		name = "ProgressButton",
-		size = UDim2.fromOffset(130, 44),
-		position = UDim2.fromOffset(146, rowY),
+		size = UDim2.fromOffset(100, 44),
+		position = UDim2.fromOffset(112, rowY),
 		textSize = 12,
 	})
 	progressButton.Activated:Connect(function()
@@ -207,10 +218,10 @@ function DailyPanel.new(parent: Instance, size: Vector2, position: UDim2): Panel
 		name = "Claim",
 		variant = "primary",
 		size = UDim2.fromOffset(212, 48),
-		position = UDim2.fromOffset(284, rowY),
+		position = UDim2.fromOffset(218, rowY),
 		textSize = 18,
 	})
-	local message = Kit.text(root, "", UDim2.fromOffset(300, 14), UDim2.fromOffset(390, rowY + 52), Vector2.new(0.5, 0), {
+	local message = Kit.text(root, "", UDim2.fromOffset(300, 14), UDim2.fromOffset(324, rowY + 52), Vector2.new(0.5, 0), {
 		name = "Message",
 		font = FONTS.Bold,
 		textSize = 11,

@@ -22,12 +22,34 @@
 --     lasts duration seconds; hitsToDissipate shots (pellets of one blast count once) dissipate it.
 --     Tag BlacklineDecoy, attributes OwnerId, Team, BornAt, EndsAt, Hits, DissipatedAt. Bots treat
 --     it as an enemy (BotSystem reads the tag). Clients animate it (GadgetController).
---   Ghost Module: a partial cloak. The character gets GhostStart / GhostUntil (server time);
---     clients draw it see-through (enemies more than teammates) and bots only notice it up close.
---     Firing (WeaponFire / WeaponMelee), taking damage or using another gadget ends it early.
+--   Ghost Module: a cloak. The character gets GhostStart / GhostUntil (server time; GhostBroken on
+--     an early end); clients draw it (CloakFx: near-invisible to enemies, a faint shimmer up close or
+--     at speed; see-through blue to teammates) and bots only notice it up close, with poor aim.
+--     Firing (WeaponFire / WeaponMelee / DroneFire / BikeFire) ends it after fireGrace; taking
+--     damage, an accepted melee power (PowerWindupUntil) or using another gadget ends it at once.
 --   Field Medkit: charges, not a cooldown. HealthSystem.useMedkit spends a charge and heals (it
 --     refuses at full health and keeps the charge); the pouch is worn open at the chest while the
 --     heal runs (HealthSystem.HealEnded takes it away).
+--   Recon Pulse: a sonar wave from the head along the look, through walls, coneDegrees either side
+--     and range long. Each enemy (players and bots) in the cone is marked SpottedUntil / SpottedTeam
+--     (revealSeconds) when the wave front reaches it (distance / waveSpeed), like a drone mark.
+--     ReconPulseAt / ReconPulseDir on the user's character let every client draw the wave.
+--   Kinetic Barrier: an anchored wall (Model tag BlacklineBarrier, part "Shield") stands on the
+--     ground placeDistance ahead (stepping back to minRange), facing the look. It is CanQuery and in
+--     the BlacklineBarrier collision group, so every shot query (WeaponSystem resolve, bots, the
+--     drone gun) stops on it; the world hit takes Health (attribute) off it. Not CanCollide: people
+--     walk through it. At 0 HP it shatters (Shattered = true); otherwise it ends after duration.
+--   EMP Overcharge: a thrown charge (tag BlacklineEmp) flies a ballistic arc and lands where it hits
+--     (or after fuseSeconds), crackles for windupSeconds, then bursts a radius dome: enemies inside
+--     get EmpStart / EmpUntil (gadgets refused here, powers refused by MeleeAbilitySystem), their
+--     cloak breaks, their drones go down, they take `damage`, and enemy barriers take barrierDamage.
+--   Warp Grapple: a ray from the head along the look must hit map geometry within range (that is
+--     the line of sight). The landing is the floor it hit, the ledge just above a wall hit
+--     (ledgeReach), or the floor below a wall hit (dropMax); it must be inside the arena box with
+--     room to stand, and the zip path (start -> Via -> To) must be clear for a body-sized sphere,
+--     otherwise the use is refused (no cooldown). GrappleFrom / Via / To / Anchor / Until / Start
+--     on the character: the owning client zips its own body (it owns the physics); if the body
+--     never left the start, the server moves it after snapGrace. Refused while carrying the Core.
 -- Drone and charge rigs come from RigBuilder (imported mesh or nothing): until the asset is
 -- imported they can't be used. The decoy projector and ghost module are worn devices welded to the
 -- character while they run: the RigBuilder rig when it exists, otherwise a small proxy box.
@@ -56,6 +78,7 @@ local ArenaSystem = require(script.Parent.ArenaSystem)
 local HealthSystem = require(script.Parent.HealthSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
+local VehicleSystem = require(script.Parent.VehicleSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 
 local GadgetSystem = {}
@@ -82,8 +105,40 @@ local decoys: { [Model]: DecoyState } = {}
 type GhostState = {
 	character: Model,
 	damage: RBXScriptConnection?,
+	breaking: boolean, -- a shot / swing started the fireGrace countdown
 }
 local ghosts: { [Player]: GhostState } = {}
+
+type BarrierState = {
+	model: Model,
+	shield: BasePart,
+	owner: Player,
+	def: Gadgets.Def,
+	health: number,
+	ending: boolean,
+}
+local barriers: { [Model]: BarrierState } = {}
+
+local resetEpoch = 0 -- bumped by GadgetSystem.reset; delayed Recon Pulse marks from before it are dropped
+local BARRIER_STEP = 0.75 -- studs between barrier placement candidates
+local BARRIER_ORANGE = Color3.fromRGB(255, 140, 40)
+local EMP_BLUE = Color3.fromRGB(90, 170, 255)
+local EMP_LINGER = 0.9 -- seconds the burst charge stays for the dome effect
+local GRAPPLE_RADIUS = 0.9 -- body sphere swept along the zip path
+local WALL_OFFSET = 1.4 -- studs out from a wall the zip approaches
+-- Character attributes the compendium gadgets write, cleared on a match reset.
+local RESET_ATTRIBUTES: { string } = {
+	Gadgets.EMP_START,
+	Gadgets.EMP_UNTIL,
+	Gadgets.RECON_AT,
+	Gadgets.RECON_DIR,
+	Gadgets.GRAPPLE_START,
+	Gadgets.GRAPPLE_UNTIL,
+	Gadgets.GRAPPLE_FROM,
+	Gadgets.GRAPPLE_VIA,
+	Gadgets.GRAPPLE_TO,
+	Gadgets.GRAPPLE_ANCHOR,
+}
 
 local HOLOGRAM_PART_LIMIT = 80 -- body parts, accessories and the held weapon
 local DECOY_STEP = 1.5 -- studs between placement candidates, from the aim point back to minRange
@@ -254,6 +309,7 @@ local function clearActive(player: Player, id: string)
 	local model = if list then list[id] else nil
 	if list and model then
 		decoys[model] = nil
+		barriers[model] = nil
 		model:Destroy()
 		list[id] = nil
 	end
@@ -733,7 +789,7 @@ local function endGhost(player: Player, broken: boolean)
 			character:SetAttribute(Gadgets.GHOST_UNTIL, now())
 		end
 		if broken then
-			character:SetAttribute("GhostBroken", now())
+			character:SetAttribute(Gadgets.GHOST_BROKEN, now())
 		end
 	end
 	task.delay(DEVICE_LINGER, function()
@@ -749,6 +805,23 @@ local function breakGhost(player: Player)
 	end
 end
 
+-- Attacking (a shot, a swing, the drone or bike guns) breaks the cloak after fireGrace seconds, so
+-- the first shot leaves a moment and the decloak ripple plays. One countdown per cloak.
+local function breakGhostSoon(player: Player)
+	local state = ghosts[player]
+	if state == nil or state.breaking then
+		return
+	end
+	state.breaking = true
+	local def = Gadgets.get("ghost_module")
+	local grace = if def and def.fireGrace then def.fireGrace else 0.2
+	task.delay(grace, function()
+		if ghosts[player] == state then
+			endGhost(player, true)
+		end
+	end)
+end
+
 local function startGhost(player: Player, character: Model, def: Gadgets.Def): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil then
@@ -757,10 +830,10 @@ local function startGhost(player: Player, character: Model, def: Gadgets.Def): b
 	endGhost(player, false)
 	local startAt = now()
 	local total = (def.activateSeconds or 0.5) + (def.duration or 4)
-	character:SetAttribute("GhostBroken", nil)
+	character:SetAttribute(Gadgets.GHOST_BROKEN, nil)
 	character:SetAttribute(Gadgets.GHOST_START, startAt)
 	character:SetAttribute(Gadgets.GHOST_UNTIL, startAt + total)
-	local state: GhostState = { character = character, damage = nil }
+	local state: GhostState = { character = character, damage = nil, breaking = false }
 	ghosts[player] = state
 	-- Taking damage ends the cloak (healing doesn't).
 	local lastHealth = humanoid.Health
@@ -1032,6 +1105,458 @@ local function decoyHit(instance: Instance): boolean
 	return true
 end
 
+-- Shared helpers for the compendium gadgets ---------------------------------------------------
+
+-- Removes a worn device after `seconds`, unless a newer one has replaced it by then.
+local function removeDeviceLater(player: Player, id: string, model: Model?, seconds: number)
+	if model == nil then
+		return
+	end
+	task.delay(seconds, function()
+		local list = devices[player]
+		if list and list[id] == model then
+			removeDevice(player, id)
+		end
+	end)
+end
+
+-- The point of a part's box nearest to `point`.
+local function closestOnPart(part: BasePart, point: Vector3): Vector3
+	local rel = part.CFrame:PointToObjectSpace(point)
+	local half = part.Size / 2
+	return part.CFrame:PointToWorldSpace(Vector3.new(math.clamp(rel.X, -half.X, half.X), math.clamp(rel.Y, -half.Y, half.Y), math.clamp(rel.Z, -half.Z, half.Z)))
+end
+
+local function horizontalUnit(v: Vector3, fallback: Vector3): Vector3
+	local flat = Vector3.new(v.X, 0, v.Z)
+	if flat.Magnitude > 0.05 then
+		return flat.Unit
+	end
+	local back = Vector3.new(fallback.X, 0, fallback.Z)
+	return if back.Magnitude > 0.05 then back.Unit else Vector3.new(0, 0, -1)
+end
+
+-- Recon Pulse ---------------------------------------------------------------------------------
+
+local function reconPulse(player: Player, character: Model, head: BasePart, def: Gadgets.Def, look: Vector3): boolean
+	local team = TeamUtil.teamOf(player)
+	if team == nil then
+		return false
+	end
+	local origin = head.Position
+	local range = def.range or 40
+	local cosHalf = math.cos(math.rad(def.coneDegrees or 50))
+	local speed = math.max(def.waveSpeed or 55, 1)
+	local reveal = def.revealSeconds or 4
+	local epoch = resetEpoch
+	character:SetAttribute(Gadgets.RECON_DIR, look)
+	character:SetAttribute(Gadgets.RECON_AT, now()) -- last: clients draw the wave on this one
+	for _, enemy in enemyCharacters(team) do
+		local humanoid = enemy:FindFirstChildOfClass("Humanoid")
+		local body = enemy:FindFirstChild("HumanoidRootPart") or enemy:FindFirstChild("Head")
+		if humanoid and humanoid.Health > 0 and body and body:IsA("BasePart") then
+			local offset = body.Position - origin
+			local distance = offset.Magnitude
+			-- Sonar goes through walls: only the cone and the range count, no line of sight.
+			if distance <= range and (distance < 0.01 or offset.Unit:Dot(look) >= cosHalf) then
+				task.delay(distance / speed, function()
+					if enemy.Parent == nil or humanoid.Health <= 0 or resetEpoch ~= epoch then
+						return -- gone, or the match reset while the wave travelled
+					end
+					local untilAt = now() + reveal
+					local current = enemy:GetAttribute("SpottedUntil")
+					if enemy:GetAttribute("SpottedTeam") == team and typeof(current) == "number" and current >= untilAt then
+						return -- already marked for longer (a drone scan)
+					end
+					enemy:SetAttribute("SpottedUntil", untilAt)
+					enemy:SetAttribute("SpottedTeam", team)
+				end)
+			end
+		end
+	end
+	removeDeviceLater(player, def.id, attachDevice(player, character, def), def.deviceSeconds or 1.2)
+	return true
+end
+
+-- Kinetic Barrier -----------------------------------------------------------------------------
+
+-- Ends a barrier: shots pass at once, clients play the shatter (or fade), then it is removed.
+local function endBarrier(model: Model, shattered: boolean)
+	local state = barriers[model]
+	if state == nil or state.ending then
+		return
+	end
+	state.ending = true
+	state.shield.CanQuery = false
+	model:SetAttribute("Shattered", shattered)
+	model:SetAttribute("EndedAt", now())
+	local owner = state.owner
+	local id = state.def.id
+	task.delay(state.def.fadeSeconds or 0.5, function()
+		barriers[model] = nil
+		local list = active[owner]
+		if list and list[id] == model then
+			list[id] = nil
+		end
+		model:Destroy()
+	end)
+end
+
+local function damageBarrier(state: BarrierState, amount: number)
+	if state.ending or not (amount > 0) then
+		return
+	end
+	state.health = math.max(0, state.health - amount)
+	state.model:SetAttribute("Health", state.health)
+	if state.health <= 0 then
+		endBarrier(state.model, true)
+	end
+end
+
+-- Shots that hit a barrier's shield take its health instead of reaching the environment. A
+-- teammate's bullet (`shooter` known: players and drone guns) stops on it without wearing it down,
+-- unless friendly fire is on.
+local function barrierHit(instance: Instance, amount: number, shooter: Player?): boolean
+	local model = instance.Parent
+	local state = if model and model:IsA("Model") then barriers[model] else nil
+	if state == nil then
+		return false
+	end
+	if shooter and not Config.Blaster.FriendlyFire and TeamUtil.teamOf(shooter) == state.model:GetAttribute("Team") then
+		return true
+	end
+	damageBarrier(state, amount)
+	return true
+end
+
+-- Where the wall stands: on the ground along the flat look, placeDistance ahead, stepping back to
+-- minRange until a spot has ground, nothing solid between it and the player, and room in the
+-- middle (the sides may sink into walls, so it still fits a narrow corridor). Faces the look.
+local function findBarrierSpot(root: BasePart, def: Gadgets.Def, look: Vector3): CFrame?
+	local params = MapSystem.geometryParams()
+	params:AddToFilter(folder)
+	local flat = horizontalUnit(look, root.CFrame.LookVector)
+	local size = def.barrierSize or Vector3.new(8, 7, 0.6)
+	local far = def.placeDistance or 4
+	local near = math.min(def.minRange or 2, far)
+	local overlap = geometryOverlap()
+	local column = Vector3.new(math.min(2, size.X), math.max(1, size.Y - 1), size.Z)
+	local d = far
+	while d >= near - 0.001 do
+		local ahead = root.Position + flat * d
+		if workspace:Raycast(root.Position, ahead - root.Position, params) == nil then
+			local ground = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -12, 0), params)
+			if ground and ground.Normal.Y > 0.6 then
+				local base = ground.Position
+				local frame = CFrame.lookAt(base, base + flat) + Vector3.new(0, size.Y / 2, 0)
+				if #workspace:GetPartBoundsInBox(frame + Vector3.new(0, 0.5, 0), column, overlap) == 0 then
+					return frame
+				end
+			end
+		end
+		d -= BARRIER_STEP
+	end
+	return nil
+end
+
+local function deployBarrier(player: Player, character: Model, def: Gadgets.Def, look: Vector3): boolean
+	local team = TeamUtil.teamOf(player)
+	local rootInstance = character:FindFirstChild("HumanoidRootPart")
+	if team == nil or not (rootInstance and rootInstance:IsA("BasePart")) then
+		return false
+	end
+	local frame = findBarrierSpot(rootInstance :: BasePart, def, look)
+	if frame == nil then
+		return false -- no ground or no room ahead
+	end
+	local size = def.barrierSize or Vector3.new(8, 7, 0.6)
+	local model = Instance.new("Model")
+	model.Name = "KineticBarrier"
+	local shield = Instance.new("Part")
+	shield.Name = "Shield"
+	shield.Size = size
+	shield.CFrame = frame
+	shield.Anchored = true
+	shield.CanCollide = false -- people walk through it; bullets don't
+	shield.CanTouch = false
+	shield.CanQuery = true -- every shot query stops on it (barrierHit)
+	shield.CastShadow = false
+	shield.Material = Enum.Material.ForceField
+	shield.Color = def.glowColor or BARRIER_ORANGE
+	if workspace:IsCollisionGroupRegistered(Gadgets.BARRIER_GROUP) then
+		shield.CollisionGroup = Gadgets.BARRIER_GROUP
+	end
+	shield.Parent = model
+	model.PrimaryPart = shield
+	-- The projector it stands on (never queried).
+	local base = Instance.new("Part")
+	base.Name = "Emitter"
+	base.Size = Vector3.new(1.4, 0.35, 0.9)
+	base.CFrame = frame * CFrame.new(0, -size.Y / 2 + 0.17, 0)
+	base.Anchored = true
+	base.CanCollide = false
+	base.CanTouch = false
+	base.CanQuery = false
+	base.CastShadow = false
+	base.Material = Enum.Material.Metal
+	base.Color = Color3.fromRGB(43, 45, 49)
+	base.Parent = model
+	local health = def.health or 400
+	local bornAt = now()
+	local duration = def.duration or 10
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("Team", team)
+	model:SetAttribute("Health", health)
+	model:SetAttribute("MaxHealth", health)
+	model:SetAttribute("BornAt", bornAt)
+	model:SetAttribute("EndsAt", bornAt + duration)
+	local list = active[player] or {}
+	active[player] = list
+	clearActive(player, def.id)
+	model.Parent = folder
+	CollectionService:AddTag(model, Gadgets.BARRIER_TAG)
+	list[def.id] = model
+	barriers[model] = { model = model, shield = shield, owner = player, def = def, health = health, ending = false }
+	task.delay(duration, function()
+		endBarrier(model, false) -- no-op when it already shattered or was cleared
+	end)
+	return true
+end
+
+-- EMP Overcharge ------------------------------------------------------------------------------
+
+local function empBurst(player: Player, model: Model, centre: Vector3, team: string, def: Gadgets.Def)
+	if model.Parent == nil then
+		return -- cleared (reset, the thrower left)
+	end
+	local radius = def.radius or 14
+	local startAt = now()
+	local untilAt = startAt + (def.disableSeconds or 5)
+	model:SetAttribute("BurstedAt", startAt)
+	for _, c in MapSystem.combatants() do
+		local humanoid = c.model:FindFirstChildOfClass("Humanoid")
+		local root = c.model:FindFirstChild("HumanoidRootPart")
+		if c.team ~= team and humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") and (root.Position - centre).Magnitude <= radius then
+			c.model:SetAttribute(Gadgets.EMP_START, startAt)
+			c.model:SetAttribute(Gadgets.EMP_UNTIL, untilAt)
+			local victim = c.player
+			if victim then
+				breakGhost(victim) -- the cloak drops
+				local drone = drones[victim]
+				if drone and drone.model.Parent then
+					drone.model:SetAttribute("Health", 0) -- the pilot's drone goes down
+				end
+			end
+			local damage = def.damage or 0
+			if damage > 0 then
+				WeaponSystem.damage(player, c.model, damage, "emp_overcharge", centre)
+			end
+		end
+	end
+	-- Enemy drones inside the dome go down too.
+	for _, drone in CollectionService:GetTagged(GadgetSystem.DRONE_TAG) do
+		if drone:IsA("Model") and drone:GetAttribute("Team") ~= team and (drone:GetPivot().Position - centre).Magnitude <= radius then
+			drone:SetAttribute("Health", 0)
+		end
+	end
+	-- Enemy barriers take a chunk of damage.
+	for barrierModel, state in barriers do
+		if barrierModel:GetAttribute("Team") ~= team and (closestOnPart(state.shield, centre) - centre).Magnitude <= radius then
+			damageBarrier(state, def.barrierDamage or 0)
+		end
+	end
+	task.delay(EMP_LINGER, function()
+		local list = active[player]
+		if list and list[def.id] == model then
+			list[def.id] = nil
+		end
+		model:Destroy()
+	end)
+end
+
+local function throwEmp(player: Player, head: BasePart, def: Gadgets.Def, look: Vector3): boolean
+	local team = TeamUtil.teamOf(player)
+	if team == nil then
+		return false
+	end
+	local params = MapSystem.geometryParams()
+	params:AddToFilter(folder)
+	-- Leaves just in front of the head, never past a wall the head is pressed against.
+	local start = head.Position
+	local lead = workspace:Raycast(start, look * 1.5, params)
+	local position = if lead then start + look * math.max(0, lead.Distance - 0.45) else start + look * 1.5
+	local model = Instance.new("Model")
+	model.Name = "EmpCharge"
+	local core = Instance.new("Part")
+	core.Name = "Core"
+	core.Shape = Enum.PartType.Ball
+	core.Size = Vector3.one * 0.8
+	core.Material = Enum.Material.Neon
+	core.Color = def.glowColor or EMP_BLUE
+	core.Anchored = true
+	core.CanCollide = false
+	core.CanQuery = false
+	core.CanTouch = false
+	core.CastShadow = false
+	core.CFrame = CFrame.new(position)
+	core.Parent = model
+	model.PrimaryPart = core
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("Team", team)
+	model:SetAttribute("Radius", def.radius or 14)
+	model:SetAttribute("ThrownAt", now())
+	local list = active[player] or {}
+	active[player] = list
+	clearActive(player, def.id)
+	model.Parent = folder
+	CollectionService:AddTag(model, Gadgets.EMP_TAG)
+	list[def.id] = model
+	local velocity = look * (def.throwSpeed or 55) + Vector3.new(0, def.throwLift or 8, 0)
+	local gravity = Vector3.new(0, -workspace.Gravity, 0)
+	local landBy = os.clock() + (def.fuseSeconds or 1.6)
+	local connection: RBXScriptConnection? = nil
+	local function land(at: Vector3)
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+		core.CFrame = CFrame.new(at)
+		local windup = def.windupSeconds or 0.8
+		model:SetAttribute("LandedAt", now())
+		model:SetAttribute("BurstAt", now() + windup)
+		task.delay(windup, function()
+			empBurst(player, model, at, team, def)
+		end)
+	end
+	connection = RunService.Heartbeat:Connect(function(dt: number)
+		if model.Parent == nil then
+			if connection then
+				connection:Disconnect()
+				connection = nil
+			end
+			return
+		end
+		local step = velocity * dt + gravity * (0.5 * dt * dt)
+		local result = workspace:Raycast(position, step, params)
+		if result then
+			land(result.Position + result.Normal * 0.45)
+			return
+		end
+		position += step
+		velocity += gravity * dt
+		core.CFrame = CFrame.new(position)
+		if os.clock() >= landBy or position.Y < -200 then
+			land(position) -- bursts where it is
+		end
+	end)
+	return true
+end
+
+-- Warp Grapple --------------------------------------------------------------------------------
+
+-- The feet position a tether hit leads to, or nil: the floor it hit; for a wall, the ledge just
+-- above (pull-up) or the floor below it; nothing for a ceiling.
+local function grappleFeet(hit: RaycastResult, params: RaycastParams, def: Gadgets.Def): Vector3?
+	local normal = hit.Normal
+	if normal.Y >= 0.6 then
+		return hit.Position
+	end
+	if normal.Y < -0.3 then
+		return nil -- a ceiling or an overhang
+	end
+	local wall = horizontalUnit(normal, normal)
+	local reach = def.ledgeReach or 4
+	-- A ray started inside a taller wall doesn't see that wall and finds nothing up here.
+	local over = hit.Position - wall * 1.2 + Vector3.new(0, reach + 0.5, 0)
+	local top = workspace:Raycast(over, Vector3.new(0, -(reach + 1), 0), params)
+	if top and top.Normal.Y >= 0.6 and top.Position.Y >= hit.Position.Y - 0.5 then
+		return top.Position
+	end
+	local floor = workspace:Raycast(hit.Position + wall * WALL_OFFSET, Vector3.new(0, -(def.dropMax or 16), 0), params)
+	if floor and floor.Normal.Y >= 0.6 then
+		return floor.Position
+	end
+	return nil
+end
+
+local function warpGrapple(player: Player, character: Model, head: BasePart, def: Gadgets.Def, look: Vector3): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local rootInstance = character:FindFirstChild("HumanoidRootPart")
+	if not (humanoid and rootInstance and rootInstance:IsA("BasePart")) then
+		return false
+	end
+	local root = rootInstance :: BasePart
+	if State.get("CoreCarrier") == player.UserId then
+		return false -- the Core's speed check would send it home
+	end
+	if VehicleSystem.isRiding(player) then
+		return false -- the rider is held to the bike; the snap below would drag the bike along
+	end
+	local params = MapSystem.geometryParams()
+	params:AddToFilter(folder)
+	-- The tether: the first map surface along the look (that is the line of sight).
+	local hit = workspace:Raycast(head.Position, look * (def.range or 45), params)
+	if hit == nil or hit.Distance < (def.minRange or 5) then
+		return false
+	end
+	local feet = grappleFeet(hit, params, def)
+	if feet == nil then
+		return false
+	end
+	local rootHeight = humanoid.HipHeight + root.Size.Y / 2
+	local dest = feet + Vector3.new(0, rootHeight + 0.1, 0)
+	local lo, hi = arenaBounds()
+	if clampBox(dest, lo, hi) ~= dest then
+		return false -- outside the playable box
+	end
+	-- Room to stand at the landing.
+	local bodyHeight = rootHeight + 1.9
+	local stand = CFrame.new(feet + Vector3.new(0, 0.3 + bodyHeight / 2, 0))
+	if #workspace:GetPartBoundsInBox(stand, Vector3.new(1.8, bodyHeight, 1.8), geometryOverlap()) > 0 then
+		return false
+	end
+	-- The zip path: straight to a floor; for a wall, to a point just out from it at landing height,
+	-- then in (over the ledge, or down onto the floor below).
+	local via = dest
+	if hit.Normal.Y < 0.6 then
+		local approach = hit.Position + horizontalUnit(hit.Normal, look) * WALL_OFFSET
+		via = Vector3.new(approach.X, dest.Y + 0.3, approach.Z)
+	end
+	local pathParams = MapSystem.geometryParams()
+	pathParams:AddToFilter(folder)
+	pathParams.RespectCanCollide = true
+	local function clear(a: Vector3, b: Vector3): boolean
+		local path = b - a
+		return path.Magnitude < 0.05 or workspace:Spherecast(a, GRAPPLE_RADIUS, path, pathParams) == nil
+	end
+	local from = root.Position
+	if not (clear(from, via) and clear(via, dest)) then
+		return false -- something solid along the way
+	end
+	local length = (via - from).Magnitude + (dest - via).Magnitude
+	local seconds = math.clamp(length / math.max(def.zipSpeed or 80, 1), def.zipMinSeconds or 0.25, def.zipMaxSeconds or 0.55)
+	local startAt = now()
+	character:SetAttribute(Gadgets.GRAPPLE_FROM, from)
+	character:SetAttribute(Gadgets.GRAPPLE_VIA, via)
+	character:SetAttribute(Gadgets.GRAPPLE_TO, dest)
+	character:SetAttribute(Gadgets.GRAPPLE_ANCHOR, hit.Position)
+	character:SetAttribute(Gadgets.GRAPPLE_UNTIL, startAt + seconds)
+	character:SetAttribute(Gadgets.GRAPPLE_START, startAt) -- last: the owner's client zips on this one
+	removeDeviceLater(player, def.id, attachDevice(player, character, def), seconds + (def.deviceSeconds or 0.4))
+	task.delay(seconds + (def.snapGrace or 0.5), function()
+		if character:GetAttribute(Gadgets.GRAPPLE_START) ~= startAt or root.Parent == nil or humanoid.Health <= 0 then
+			return
+		end
+		-- The owner's client normally moves the body. If it never left the start (the client missed
+		-- the attributes), move it here so the use isn't lost.
+		if (root.Position - from).Magnitude < 2 and (root.Position - dest).Magnitude > 2 then
+			root.CFrame = CFrame.new(dest) * root.CFrame.Rotation
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end)
+	return true
+end
+
 -- Use requests ----------------------------------------------------------------------------------
 
 -- Gadgets work only on deployed players. A Studio test that never set a FlowState still may.
@@ -1073,6 +1598,10 @@ local function onUse(player: Player, id: any, look: any)
 	if not State.isCombatLive() and not RunService:IsStudio() then
 		return -- outside live play only Studio tests may use gadgets
 	end
+	if Gadgets.empActive(character, now()) then
+		Net.event("GadgetResult"):FireClient(player, id, false)
+		return -- an EMP has shut this player's gadgets off
+	end
 	if id == "recon_drone" and recallDrone(player) then
 		return -- using the drone again while it flies calls it back
 	end
@@ -1090,6 +1619,14 @@ local function onUse(player: Player, id: any, look: any)
 		ok = startGhost(player, character, def)
 	elseif id == Gadgets.MEDKIT_ID then
 		ok = startMedkit(player, character, def)
+	elseif id == "recon_pulse" then
+		ok = reconPulse(player, character, head, def, direction)
+	elseif id == "kinetic_barrier" then
+		ok = deployBarrier(player, character, def, direction)
+	elseif id == "emp_overcharge" then
+		ok = throwEmp(player, head, def, direction)
+	elseif id == "warp_grapple" then
+		ok = warpGrapple(player, character, head, def, direction)
 	end
 	if ok then
 		startCooldown(player, def)
@@ -1195,7 +1732,7 @@ local function droneGun(player: Player, state: DroneState, direction: Vector3, t
 				damage *= def.gunHeadMultiplier or 1.5
 			end
 			WeaponSystem.damage(player, character, damage, "drone_gun", origin)
-		elseif droneHit(result.Instance, damage) or decoyHit(result.Instance) then
+		elseif droneHit(result.Instance, damage) or decoyHit(result.Instance) or barrierHit(result.Instance, damage, player) then
 			Net.event("HitConfirm"):FireClient(player, "Hit")
 		else
 			local hook = WeaponSystem.environmentHook()
@@ -1261,6 +1798,15 @@ local function grenadeBurst(player: Player, state: DroneState, centre: Vector3, 
 			local health = other:GetAttribute("Health")
 			if amount and typeof(health) == "number" then
 				other:SetAttribute("Health", health - amount)
+			end
+		end
+	end
+	-- Enemy barriers in the blast.
+	for barrierModel, barrier in barriers do
+		if barrierModel:GetAttribute("Team") ~= team then
+			local amount = amountAt(closestOnPart(barrier.shield, centre))
+			if amount then
+				damageBarrier(barrier, amount)
 			end
 		end
 	end
@@ -1382,7 +1928,7 @@ local function onDroneFire(player: Player, kind: any, direction: any)
 	if team == nil then
 		return
 	end
-	breakGhost(player)
+	breakGhostSoon(player)
 	if kind == "gun" then
 		droneGun(player, state, dir, team)
 	else
@@ -1403,14 +1949,27 @@ function GadgetSystem.init()
 	WeaponSystem.addWorldHandler(function(instance: Instance, _amount: number): boolean
 		return decoyHit(instance)
 	end)
-	-- Firing or swinging ends the cloak. These run beside WeaponSystem's own handlers; a rejected
-	-- shot still ends it, which only ever costs the sender.
-	Net.event("WeaponFire").OnServerEvent:Connect(function(player: Player)
-		breakGhost(player)
+	-- Kinetic Barrier shields: their own collision group (Default still collides with it, so every
+	-- shot query, which casts as Default, stops on them), and shots take their health.
+	local grouped, groupError = pcall(function()
+		if not workspace:IsCollisionGroupRegistered(Gadgets.BARRIER_GROUP) then
+			workspace:RegisterCollisionGroup(Gadgets.BARRIER_GROUP)
+		end
 	end)
-	Net.event("WeaponMelee").OnServerEvent:Connect(function(player: Player)
-		breakGhost(player)
+	if not grouped then
+		warn("[Blackline] barrier collision group: " .. tostring(groupError))
+	end
+	WeaponSystem.addWorldHandler(function(instance: Instance, amount: number, shooter: Player?): boolean
+		return barrierHit(instance, amount, shooter)
 	end)
+	-- Firing or swinging ends the cloak (after fireGrace). These run beside WeaponSystem's /
+	-- VehicleSystem's own handlers; a rejected shot still ends it, which only ever costs the sender.
+	local attacks: { Net.EventName } = { "WeaponFire", "WeaponMelee", "BikeFire" }
+	for _, name in attacks do
+		Net.event(name).OnServerEvent:Connect(function(player: Player)
+			breakGhostSoon(player)
+		end)
+	end
 	-- The medkit pouch closes and goes away shortly after its heal ends (done, full or interrupted).
 	HealthSystem.HealEnded:Connect(function(player: Player, character: Model)
 		task.delay(DEVICE_LINGER, function()
@@ -1429,6 +1988,13 @@ function GadgetSystem.init()
 	local function watchCharacters(player: Player)
 		player.CharacterAdded:Connect(function()
 			characterEpoch += 1
+		end)
+		-- An accepted melee power (MeleeAbilitySystem publishes PowerWindupUntil) ends the cloak.
+		player:GetAttributeChangedSignal("PowerWindupUntil"):Connect(function()
+			local windup = player:GetAttribute("PowerWindupUntil")
+			if typeof(windup) == "number" and windup > now() - 0.25 then -- 0.25: a power with no windup
+				breakGhost(player)
+			end
 		end)
 		-- Leaving the arena (walked out to HQ, results, a session that ended) takes the player's
 		-- drone, charge, cloak and worn devices with them; a decoy already standing keeps running.
@@ -1450,6 +2016,7 @@ function GadgetSystem.init()
 		if list then
 			for _, model in list do
 				decoys[model] = nil
+				barriers[model] = nil
 				model:Destroy()
 			end
 		end
@@ -1463,6 +2030,7 @@ end
 
 -- Match reset: remove every live gadget and clear cooldowns, cloaks and marks.
 function GadgetSystem.reset()
+	resetEpoch += 1
 	for player, list in active do
 		for _, model in list do
 			model:Destroy()
@@ -1471,6 +2039,7 @@ function GadgetSystem.reset()
 	end
 	table.clear(drones)
 	table.clear(decoys)
+	table.clear(barriers)
 	local cloaked: { Player } = {}
 	for player in ghosts do
 		table.insert(cloaked, player)
@@ -1493,7 +2062,19 @@ function GadgetSystem.reset()
 		if character then
 			character:SetAttribute(Gadgets.GHOST_START, nil)
 			character:SetAttribute(Gadgets.GHOST_UNTIL, nil)
-			character:SetAttribute("GhostBroken", nil)
+			character:SetAttribute(Gadgets.GHOST_BROKEN, nil)
+		end
+	end
+	-- EMP lockouts, grapple zips and sonar waves (players and bots).
+	local bodies: { Instance } = MapSystem.bots:GetChildren()
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(bodies, player.Character)
+		end
+	end
+	for _, body in bodies do
+		for _, name in RESET_ATTRIBUTES do
+			body:SetAttribute(name, nil)
 		end
 	end
 end

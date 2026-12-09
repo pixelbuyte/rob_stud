@@ -45,6 +45,7 @@ local CoreSystem = require(script.Parent.CoreSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local ReviveSystem = require(script.Parent.ReviveSystem)
+local MeleeAbilitySystem = require(script.Parent.MeleeAbilitySystem)
 
 type Bot = {
 	name: string,
@@ -118,7 +119,9 @@ local AGENT = {
 	AgentCanJump = true,
 	AgentCanClimb = false,
 	WaypointSpacing = 6,
-	Costs = { Slate = 4 }, -- the canal bed: wade only when it is the better route
+	-- Slate: the canal bed, wade only when it is the better route. Water: Terrain water (Ashwater /
+	-- Ember Isle bays), swum only when there is no dry route; OxygenSystem drowns bots like players.
+	Costs = { Slate = 4, Water = Config.Swim.BotWaterCost },
 }
 -- Hold points written for Teal (-X); mirrored for Amber. Neutral points sit at X = 0.
 local HOLDS: { Vector3 } = {
@@ -391,14 +394,36 @@ local function enemiesOf(team: Types.TeamName): { Model }
 	return list
 end
 
--- A cloaked enemy (Ghost Module) is only noticed up close.
-local function hiddenByCloak(enemy: Model, distance: number): boolean
+local function cloakedNow(enemy: Model): boolean
 	local untilAt = enemy:GetAttribute(Gadgets.GHOST_UNTIL)
-	if typeof(untilAt) ~= "number" or untilAt <= workspace:GetServerTimeNow() then
+	return typeof(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
+end
+
+-- A cloaked enemy (Ghost Module) is only noticed up close: revealRange, or revealRangeMoving while
+-- it moves fast enough to shimmer (the same speed clients use for the visible shimmer).
+local function hiddenByCloak(enemy: Model, distance: number): boolean
+	if not cloakedNow(enemy) then
 		return false
 	end
 	local def = Gadgets.get("ghost_module")
-	return distance > (if def and def.revealRange then def.revealRange else 16)
+	local range = if def and def.revealRange then def.revealRange else 9
+	local root = enemy:FindFirstChild("HumanoidRootPart")
+	if def and def.revealRangeMoving and root and root:IsA("BasePart") then
+		local v = root.AssemblyLinearVelocity
+		if math.sqrt(v.X * v.X + v.Z * v.Z) > (def.shimmerSpeedMin or 12) then
+			range = math.max(range, def.revealRangeMoving)
+		end
+	end
+	return distance > range
+end
+
+-- Aim error multiplier against a cloaked target (they see only a shimmer, so never a clean shot).
+local function cloakAimScale(target: Model?): number
+	if target == nil or not cloakedNow(target) then
+		return 1
+	end
+	local def = Gadgets.get("ghost_module")
+	return if def and def.botAimErrorScale then def.botAimErrorScale else 3
 end
 
 local function aimPointOf(model: Model): Vector3?
@@ -440,6 +465,26 @@ local function jitter(direction: Vector3, degrees: number): Vector3
 	return (frame * CFrame.Angles(r * math.cos(theta), r * math.sin(theta), 0)).LookVector
 end
 
+-- Third-person aim: every client poses a character's gun from its "AimPitch" attribute
+-- (CharacterRigController), as for players (WeaponSystem.onAimPitch). Same clamp and rounding;
+-- written only on a real change, at most once per brain tick.
+local function setAimPitch(bot: Bot, pitch: number)
+	local model = bot.model
+	if model == nil or pitch ~= pitch then
+		return
+	end
+	local clamped = math.clamp(pitch, -1.4, 1.4)
+	local previous = model:GetAttribute("AimPitch")
+	if typeof(previous) ~= "number" or math.abs(previous - clamped) > 0.02 then
+		model:SetAttribute("AimPitch", math.floor(clamped * 200 + 0.5) / 200)
+	end
+end
+
+local function pitchToward(from: Vector3, point: Vector3): number
+	local toward = point - from
+	return if toward.Magnitude > 0.01 then math.asin(math.clamp(toward.Unit.Y, -1, 1)) else 0
+end
+
 local function shoot(bot: Bot, aimPoint: Vector3, errorDegrees: number, now: number, single: boolean?): Instance?
 	local head, root = bot.head :: BasePart, bot.root :: BasePart
 	if now < bot.reloadUntil or now < bot.nextShot or bot.model == nil then
@@ -461,7 +506,8 @@ local function shoot(bot: Bot, aimPoint: Vector3, errorDegrees: number, now: num
 		bot.nextShot = now + 1 / Config.Blaster.ShotsPerSecond
 	end
 	local origin = head.Position + root.CFrame.LookVector * 0.5
-	local direction = jitter((aimPoint - origin).Unit, errorDegrees)
+	local direction = jitter((aimPoint - origin).Unit, errorDegrees * cloakAimScale(bot.target))
+	setAimPitch(bot, pitchToward(origin, aimPoint))
 	return WeaponSystem.npcFire(bot.model :: Model, bot.team, origin, direction)
 end
 
@@ -1020,6 +1066,9 @@ local function step(bot: Bot)
 	end
 
 	local target, aimPoint = acquireTarget(bot)
+	-- The gun follows the target up and down (level when there is none).
+	local head = bot.head
+	setAimPitch(bot, if aimPoint and head then pitchToward(head.Position, aimPoint) else 0)
 	if target ~= bot.target then
 		bot.target = target
 		bot.targetSince = now
@@ -1044,6 +1093,25 @@ local function step(bot: Bot)
 		local want = base * factor
 		if math.abs(humanoid.WalkSpeed - want) > 0.05 then
 			humanoid.WalkSpeed = want
+		end
+	end
+	-- [/MeleeAbilitySystem]
+
+	-- [MeleeAbilitySystem] Melee powers (docs/blackline/SKILLS_V2.md): a bot that has reacted to a
+	-- target in reach casts its power; during the windup it stands still and doesn't shoot.
+	do
+		local model = bot.model
+		if model then
+			local busy = MeleeAbilitySystem.botBusy(model)
+			if busy <= 0 and target and aimPoint and not carrying and now - bot.targetSince >= skill().ReactionSeconds + bot.hesitation then
+				busy = MeleeAbilitySystem.botTryCast(model, bot.team, target)
+			end
+			if busy > 0 then
+				bot.nextShot = math.max(bot.nextShot, now + busy)
+				humanoid.AutoRotate = false
+				humanoid:MoveTo(root.Position)
+				return
+			end
 		end
 	end
 	-- [/MeleeAbilitySystem]

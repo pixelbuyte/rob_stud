@@ -227,3 +227,33 @@ Player1 and Player2 on **opposite** teams (`/cwteam red` and `/cwteam blue`), an
 | P4.7 | Player1 sets off a barrel, dies (`/cwkill`) and respawns within the 6 s fire while Player2 stands in it. | Player1's fresh spawn shield stays up. |
 | P4.8 | `/cwend` while a barrel burns. | The burn stops with the reset. There is no damage in the next match. |
 | P4.9 | `/cwboom` in HQ or on the results screen (not deployed). | Nobody takes damage outside live play. |
+
+### P5. Ghost Module cloak (2026-12-08)
+
+Code: `GadgetSystem` (server state: character attributes `GhostStart` / `GhostUntil` / `GhostBroken`),
+`CloakFx` (all cloak visuals), `GadgetController` (screen edge and CLOAKED timer), `BotSystem`
+(`hiddenByCloak`, `cloakAimScale`). Tuning is the `ghost_module` entry in `src/shared/Weapons/Gadgets.luau`
+(8 s after a 0.35 s ripple, 25 s cooldown from activation, 0.2 s fire grace).
+
+Setup: Clients and Servers with 2 players, `/cwduo`, both FIND MATCH, `/cwbots off`, `/cwkit` on Player1
+(Ghost Module in Gadget1), Player1 and Player2 on **opposite** teams. For the teammate rows put a third
+client on Player1's team (or use `/cwteam` to swap Player2 over).
+
+| # | Do | Expect |
+|---|---|---|
+| P5.1 | Player1 presses 4 then FIRE (or G). | Player1: a pale blue band sweeps up the screen, the arms and gun turn into a blue animated hologram (ForceField shimmer), cyan screen edge, `CLOAKED 8.0` counting down. Player2: a blue ripple climbs Player1's body, then the body is almost gone; the name tag hides. |
+| P5.2 | Player2 looks at a still Player1 from 25+ studs, then walks up to 5 studs. | Far: practically invisible, only a faint flicker if you know where to look. Close: a faint shimmering outline (never solid, never fully gone). |
+| P5.3 | Player1 sprints past Player2 at mid range. | The shimmer gets stronger while Player1 moves fast and fades when they stop. |
+| P5.4 | Player1 walks near Player2. | Footsteps are clearly quieter for both players than uncloaked. |
+| P5.5 | Teammate view. | Player1 is half see-through with a blue tint and outline, not invisible. |
+| P5.6 | Let the timer run out. | A short blue glitch on the body (and glitch bars on Player1's screen), then Player1 is exactly as before: same colours, materials, skin textures, face, name tag. The worn module goes away shortly after. |
+| P5.7 | `/cwrecharge`, cloak, fire one shot. | The shot goes out; about 0.2 s later the decloak glitch plays and Player1 is visible. |
+| P5.8 | `/cwrecharge`, cloak, Player2 shoots Player1 once. | The cloak breaks at once (harder glitch). Healing (medkit) alone does not break it. |
+| P5.9 | `/cwrecharge`, cloak, use the melee power (E), then repeat using the other gadget (Q). | Each ends the cloak at once. |
+| P5.10 | Cloak, then `/cwkill` Player1 mid-cloak; also `/cwend` mid-cloak. | No glitch on the body; after respawn / reset nothing stays transparent, blue or quiet. |
+| P5.11 | Solo with `/cwbots 4`: cloak about 30 studs in front of an enemy bot and stand still, then walk to 8 studs. | The bot does not turn and shoot at 30 studs. Within about 9 studs (15 when sprinting) it notices, but its shots spread much wider than normal. |
+| P5.12 | Phone (667x375): cloak with the touch slot button. | Same visuals, no frame drops while cloaked near other players. |
+
+Not covered by the cloak: the Core carrier highlight (carrying the Core shows you), and any ParticleEmitter
+/ Light / Beam inside a player's own avatar accessories (CloakFx changes only parts, decals and footstep
+sounds). Note them if they look wrong in play.

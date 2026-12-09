@@ -80,6 +80,15 @@ local trackPitch = 0
 local MAX_INPUT_STEP = math.rad(30)
 local MAX_LOOK_SCALE = 3
 
+-- Cinematic layer (PowerCinematics, melee powers): a transient camera offset (position and roll
+-- only, which the default camera rebuilds every frame, so nothing persists) and an FOV punch on top
+-- of the blended FOV, applied at the end of the Match step. The FOV punch is taken back off at the
+-- start of the next step (only when nobody else rewrote the FOV since).
+export type CinematicSource = (dt: number, camera: Camera) -> (CFrame?, number)
+local cinematicSource: CinematicSource? = nil
+local cinematicFov = 0
+local cinematicWritten = 0
+
 local openingPart: BasePart? = nil
 local openingLookupAt = -math.huge
 local openingClock = 0
@@ -232,6 +241,11 @@ function CameraController.getMode(): Mode
 	return mode
 end
 
+-- PowerCinematics registers its camera move here (nil to remove).
+function CameraController.setCinematicSource(source: CinematicSource?)
+	cinematicSource = source
+end
+
 local function humanoid(): Humanoid?
 	local character = player.Character
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -359,6 +373,12 @@ function CameraController.start()
 		if cam == nil then
 			return
 		end
+		if cinematicFov ~= 0 then
+			if math.abs(cam.FieldOfView - cinematicWritten) < 0.01 then
+				cam.FieldOfView -= cinematicFov
+			end
+			cinematicFov = 0
+		end
 		if mode == "Opening" then
 			trackValid = false
 			stepOpening(cam, dt)
@@ -442,6 +462,21 @@ function CameraController.start()
 		trackYaw = yaw
 		trackPitch = pitch
 		trackValid = true
+		-- 4) Cinematic layer (after the look tracking, so it is never read back as look input).
+		local source = cinematicSource
+		if source then
+			local ok, offset, fov = pcall(source, dt, cam)
+			if ok then
+				if typeof(offset) == "CFrame" then
+					cam.CFrame *= offset
+				end
+				if typeof(fov) == "number" and fov == fov and fov ~= 0 then
+					cinematicFov = math.clamp(fov, -30, 30)
+					cam.FieldOfView += cinematicFov
+					cinematicWritten = cam.FieldOfView
+				end
+			end
+		end
 	end)
 end
 
