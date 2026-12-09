@@ -59,6 +59,25 @@ MODULES: dict[str, dict] = {
     "resort_villa":     {"lane": "emberisle", "fit": "box", "size": [72, 50, 30]},
     "town_house":       {"lane": "emberisle", "fit": "box", "size": [36, 28, 26]},
     "tunnel_portal":    {"lane": "emberisle", "fit": "box", "size": [36, 14, 24]},
+    # Volcano props (raw in tripo_raw/volcano; P2 = Smart Mesh Nexus v2, P1 = Nexus v1). Sizes in studs.
+    "mine_entrance":    {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 22},
+    "watchtower":       {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 30},
+    "freight_lift":     {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 24},
+    "cable_car":        {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 12},
+    "pipe_manifold":    {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 16},
+    "fan_generator":    {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 12},
+    "boulder":          {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 9},
+    "cliff_chunk":      {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 16},
+    "lava_slab":        {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 10},
+    "sulfur_rock":      {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 6},
+    "lava_channel":     {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 16},
+    "tunnel_segment":   {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 16},
+    "blast_door":       {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 14},
+    "vault_door":       {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 10},
+    "wellhead":         {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 9},
+    "pylon_top":        {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 22},
+    "console":          {"lane": "emberisle", "raw": "volcano", "fit": "long", "size": 6},
+    "beacon":           {"lane": "emberisle", "raw": "volcano", "fit": "height", "size": 8},
 }
 # Tripo P1 puts the picture's front face toward Blender +X; -90 deg about Z turns it to -Y. Per-module overrides
 # below were set by checking the previews (assets/kit/emberisle/previews).
@@ -93,7 +112,7 @@ def bounds(obj: bpy.types.Object) -> tuple[Vector, Vector]:
 
 
 def import_tripo(mid: str, spec: dict) -> bpy.types.Object:
-    path = KIT / spec["lane"] / "tripo_raw" / f"{mid}.glb"
+    path = KIT / spec["lane"] / "tripo_raw" / spec.get("raw", "") / f"{mid}.glb"
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=str(path))
     new = [o for o in bpy.data.objects if o not in before]
@@ -461,6 +480,11 @@ def main() -> None:
         bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
         REPORT.write_text(json.dumps(report, indent=1))
+    else:
+        # --only: update just these modules' entries; the .blend is only written by a full run
+        merged = json.loads(REPORT.read_text()) if REPORT.exists() else {}
+        merged.update(report)
+        REPORT.write_text(json.dumps(merged, indent=1))
     print("DONE", len(report))
 
 

@@ -340,5 +340,239 @@
   "materials": [
    "ei_lava"
   ]
+ },
+ "mine_entrance": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/mine_entrance.glb",
+  "tris": 7966,
+  "size": [
+   22.0,
+   19.89,
+   17.4
+  ],
+  "materials": [
+   "tripo_mat_01a25bc5-c731-79aa-bdb3-c71bad5c4513"
+  ]
+ },
+ "watchtower": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/watchtower.glb",
+  "tris": 6209,
+  "size": [
+   14.32,
+   16.49,
+   30.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bc6-ff4f-726e-87ca-701041dd3a0a"
+  ]
+ },
+ "freight_lift": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/freight_lift.glb",
+  "tris": 4446,
+  "size": [
+   13.61,
+   14.55,
+   24.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bc8-c822-7a51-8c02-d2d7267dba4b"
+  ]
+ },
+ "cable_car": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/cable_car.glb",
+  "tris": 4980,
+  "size": [
+   12.0,
+   4.72,
+   10.31
+  ],
+  "materials": [
+   "tripo_mat_01a25bca-b20e-7e6d-886f-d023668a56ab"
+  ]
+ },
+ "pipe_manifold": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/pipe_manifold.glb",
+  "tris": 3517,
+  "size": [
+   16.0,
+   3.38,
+   9.4
+  ],
+  "materials": [
+   "tripo_mat_01a25bcb-e1fd-774b-ba88-d7b34d4e50ea"
+  ]
+ },
+ "fan_generator": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/fan_generator.glb",
+  "tris": 3838,
+  "size": [
+   11.72,
+   12.0,
+   11.41
+  ],
+  "materials": [
+   "tripo_mat_01a25bcd-249c-7f18-94ac-a0266d731ddd"
+  ]
+ },
+ "boulder": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/boulder.glb",
+  "tris": 1956,
+  "size": [
+   9.0,
+   9.0,
+   6.29
+  ],
+  "materials": [
+   "tripo_mat_01a25bce-3dd2-7381-8325-c44b60f498b1"
+  ]
+ },
+ "cliff_chunk": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/cliff_chunk.glb",
+  "tris": 2263,
+  "size": [
+   16.0,
+   16.0,
+   6.36
+  ],
+  "materials": [
+   "tripo_mat_01a25bcf-4de6-7369-9594-8d58b2308d43"
+  ]
+ },
+ "lava_slab": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/lava_slab.glb",
+  "tris": 1360,
+  "size": [
+   9.77,
+   10.0,
+   2.72
+  ],
+  "materials": [
+   "tripo_mat_01a25bd0-5900-769e-bb79-df9e19207b01"
+  ]
+ },
+ "sulfur_rock": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/sulfur_rock.glb",
+  "tris": 2004,
+  "size": [
+   6.0,
+   5.72,
+   3.77
+  ],
+  "materials": [
+   "tripo_mat_01a25bd1-574a-7388-9e34-98bf0c9912ec"
+  ]
+ },
+ "lava_channel": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/lava_channel.glb",
+  "tris": 1869,
+  "size": [
+   14.75,
+   16.0,
+   6.42
+  ],
+  "materials": [
+   "tripo_mat_01a25bd2-52fc-7199-8b35-56fc266cc8ee"
+  ]
+ },
+ "tunnel_segment": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/tunnel_segment.glb",
+  "tris": 2593,
+  "size": [
+   22.77,
+   18.58,
+   16.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bd3-60f9-7821-b61c-c3a8536cc6b9"
+  ]
+ },
+ "blast_door": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/blast_door.glb",
+  "tris": 1309,
+  "size": [
+   15.72,
+   5.51,
+   14.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bd4-5b01-7309-bbb2-0e5d3d1ba754"
+  ]
+ },
+ "vault_door": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/vault_door.glb",
+  "tris": 2271,
+  "size": [
+   13.14,
+   6.66,
+   10.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bd5-6a0f-7977-a90b-61c83d126d40"
+  ]
+ },
+ "wellhead": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/wellhead.glb",
+  "tris": 2690,
+  "size": [
+   10.2,
+   3.37,
+   9.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bd6-7856-77fa-9c6d-86c1b4b17df0"
+  ]
+ },
+ "pylon_top": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/pylon_top.glb",
+  "tris": 2856,
+  "size": [
+   24.13,
+   32.03,
+   22.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bd7-8736-72f5-9ad4-3de9efcea10d"
+  ]
+ },
+ "console": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/console.glb",
+  "tris": 2161,
+  "size": [
+   6.0,
+   3.58,
+   5.08
+  ],
+  "materials": [
+   "tripo_mat_01a25bd8-94a4-7299-bd30-6f5565b435e8"
+  ]
+ },
+ "beacon": {
+  "lane": "emberisle",
+  "file": "assets/kit/emberisle/beacon.glb",
+  "tris": 1422,
+  "size": [
+   2.68,
+   4.24,
+   8.0
+  ],
+  "materials": [
+   "tripo_mat_01a25bd9-9ffd-72a8-8674-8237891a5668"
+  ]
  }
 }

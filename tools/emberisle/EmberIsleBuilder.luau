@@ -322,6 +322,11 @@ local FALLBACK = {
 	armored_truck = { Vector3.new(10, 9.8, 16), { Color3.fromRGB(110, 102, 80), Enum.Material.Metal } },
 	cable_winch = { Vector3.new(14, 9.4, 12.2), S.Steel },
 	road_barrier = { Vector3.new(8, 3.5, 1), S.Hazard },
+	-- volcano interior cover (kit sizes from kit_report.json)
+	wellhead = { Vector3.new(10.2, 9, 3.4), S.Steel },
+	fan_generator = { Vector3.new(11.7, 11.4, 12), S.Steel },
+	pipe_manifold = { Vector3.new(16, 9.4, 3.4), S.Steel },
+	console = { Vector3.new(6, 5.1, 3.6), S.Metal },
 }
 
 local function prop(parent: Instance, name: string, x: number, z: number, yawDeg: number?, y: number?, solid: boolean?): Instance?
@@ -1044,7 +1049,8 @@ local function buildVolcanoInterior(parent: Instance)
 	-- cover on L1: crates and an ore cart each side (point-symmetric)
 	for _, sgn in { -1, 1 } do
 		blk(f, "Crate", F, sgn * 30 - 2.5, sgn * 30 + 2.5, CAVE_FLOOR, CAVE_FLOOR + 5, sgn * 12 - 2.5, sgn * 12 + 2.5, S.Wood)
-		blk(f, "Crate", F, sgn * 56 - 2, sgn * 56 + 2, CAVE_FLOOR, CAVE_FLOOR + 4, -sgn * 8 - 2, -sgn * 8 + 2, S.Wood)
+		-- (u 62, not 56: at 56 it left only a 4-stud gap beside the L1->L2 flight and the walk test stuck there)
+		blk(f, "Crate", F, sgn * 62 - 2, sgn * 62 + 2, CAVE_FLOOR, CAVE_FLOOR + 4, -sgn * 8 - 2, -sgn * 8 + 2, S.Wood)
 		blk(f, "OreCart", F, sgn * 20 - 3, sgn * 20 + 3, CAVE_FLOOR, CAVE_FLOOR + 4, -sgn * 24 - 2, -sgn * 24 + 2, S.Steel)
 		lamp(f, W(F, sgn * 40, CAVE_FLOOR + 12, 0), 34)
 	end
@@ -1220,6 +1226,24 @@ local function buildVolcanoInterior(parent: Instance)
 			warn("[EmberIsle] no heights for " .. t.id .. ": rerun terrain_gen.py")
 		end
 	end
+
+	-- 8. Tripo volcano props (TRIPO_LEDGER "Volcano batch"); u, w are cave-local, so layout x = cx + u, z = cz + w.
+	-- Yaw 0 faces -w. Solid ones are cover and fall back to boxes when the kit isn't imported.
+	local cx, cz = v.c[1], v.c[2]
+	local props = folder(f, "Props")
+	for _, c in { { -64, 180 }, { -58, 180 } } do -- control room, against its south wall, screens into the room
+		prop(props, "console", cx + c[1], cz - 12 + 0.6 + 1.8, c[2], L2Y)
+	end
+	prop(props, "vault_door", cx - 40, cz + 41, 0, CAVE_FLOOR, false) -- set into the L1 rock wall, south side
+	for _, sgn in { -1, 1 } do
+		prop(props, "wellhead", cx + sgn * 34, cz - sgn * 14, if sgn > 0 then 0 else 180, CAVE_FLOOR)
+		prop(props, "fan_generator", cx + sgn * 58, cz + sgn * (if sgn > 0 then 18 else 20), if sgn > 0 then 0 else 180, L2Y)
+		prop(props, "pipe_manifold", cx + sgn * 20, cz + sgn * 14, 0, L3Y)
+		-- beacons either side of the lift door on the summit deck
+		prop(props, "beacon", cx + 20 + sgn * 8, cz + LIFT.w1 + 1.5, 0, SUMMIT_Y, false)
+	end
+	-- a sealed blast door in the blast tunnel's south wall, 40 studs in (floor there is about 13)
+	prop(props, "blast_door", cx + 68 + 40, cz + 7 + 2.75, 0, CAVE_FLOOR + 1, false)
 end
 
 
@@ -1336,6 +1360,42 @@ local function buildVolcano(parent: Instance)
 
 	-- The cave inside the cone, before the damage script so its chasm lava is in the script's list.
 	buildVolcanoInterior(f)
+
+	-- Slope dressing (Tripo volcano props). Angles in degrees as for flows (0 = +X, 90 = +Z), r from the centre.
+	-- Kept off the mine tunnel / west flow (140-170), the blast tunnel / east flow (-10-30) and the summit path (80-100).
+	local slope = folder(f, "SlopeProps")
+	local function at(a: number, r: number): (number, number)
+		return v.c[1] + r * math.cos(math.rad(a)), v.c[2] + r * math.sin(math.rad(a))
+	end
+	local function outYaw(a: number): number -- front (-Z) facing away from the centre
+		return math.deg(math.atan2(-math.cos(math.rad(a)), -math.sin(math.rad(a))))
+	end
+	local function onSlope(name: string, a: number, r: number, solid: boolean, sink: number?)
+		local x, z = at(a, r)
+		local g = groundAt(x, z)
+		if g then
+			prop(slope, name, x, z, outYaw(a) + (a * 7) % 40 - 20, g - (sink or 1), solid)
+		end
+	end
+	for _, s in { { 45, 120 }, { 60, 150 }, { 120, 110 }, { 200, 130 }, { 230, 160 }, { 260, 120 }, { 290, 150 }, { 320, 110 }, { 340, 170 } } do
+		onSlope("boulder", s[1], s[2], true)
+	end
+	for _, s in { { 215, 100 }, { 275, 90 }, { 305, 175 }, { 125, 165 } } do
+		onSlope("cliff_chunk", s[1], s[2], true, 1.5)
+	end
+	for _, s in { { 60, 44 }, { 130, 48 }, { 200, 46 }, { 250, 42 }, { 310, 45 } } do
+		onSlope("sulfur_rock", s[1], s[2], false, 0.5)
+	end
+	-- cooled lava where the two flows end (west flow a = 160, end 132; east flow a = 20, end 140)
+	for _, s in { { 165, 138 }, { 155, 126 }, { 25, 148 }, { 14, 134 } } do
+		onSlope("lava_slab", s[1], s[2], true, 0.8)
+	end
+	onSlope("lava_channel", 160, 136, false, 0.5)
+	onSlope("lava_channel", 20, 144, false, 0.5)
+	-- a sealed old adit on the north-west flank, and the mining camp by the two tunnel exits
+	onSlope("mine_entrance", 120, 150, true, 2)
+	prop(slope, "watchtower", -44, -208, 30, nil, false) -- beside the mine tunnel's cutting
+	prop(slope, "freight_lift", 287, -261, 90, nil, false) -- beside the blast tunnel's exit
 
 	local dmg = Instance.new("Script")
 	dmg.Name = "LavaDamage"

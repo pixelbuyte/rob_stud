@@ -1,0 +1,365 @@
+{
+  "studio": "BlackLine (placeId: 97244264754755)",
+  "date": "2026-12-09T17:56:32.238Z",
+  "checks": {
+    "live": "true Active EmberIsle",
+    "spawn": {
+      "team": "Teal",
+      "arena": true,
+      "bots": 7,
+      "pos": [
+        6476,
+        30,
+        202
+      ]
+    },
+    "static": {
+      "lights": 124,
+      "invisible": [],
+      "meshParts": 0,
+      "shots": {
+        "RelayStation": {
+          "wall": 53,
+          "invisibleHits": 0,
+          "escape": 19,
+          "other": 0
+        },
+        "Resort": {
+          "wall": 49,
+          "invisibleHits": 0,
+          "escape": 23,
+          "other": 0
+        },
+        "RedBase": {
+          "wall": 62,
+          "invisibleHits": 0,
+          "escape": 10,
+          "other": 0
+        },
+        "BlueBase": {
+          "wall": 62,
+          "invisibleHits": 0,
+          "escape": 10,
+          "other": 0
+        },
+        "Warehouse": {
+          "wall": 59,
+          "invisibleHits": 0,
+          "escape": 6,
+          "other": 7
+        },
+        "HouseA": {
+          "wall": 59,
+          "invisibleHits": 0,
+          "escape": 9,
+          "other": 4
+        }
+      },
+      "queryableSkins": [],
+      "parts": 2190
+    },
+    "paths": [
+      {
+        "jumps": 0,
+        "seconds": 41.1,
+        "to": "mine_mouth",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 657,
+        "endGap": 1,
+        "climbs": 0
+      },
+      {
+        "jumps": 0,
+        "seconds": 10.6,
+        "to": "cave_w",
+        "from": "mine_mouth",
+        "status": "Success",
+        "length": 170,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 2,
+        "seconds": 33,
+        "to": "blast_mouth",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 529,
+        "endGap": 0,
+        "climbs": 0
+      },
+      {
+        "jumps": 0,
+        "seconds": 9.3,
+        "to": "cave_e",
+        "from": "blast_mouth",
+        "status": "Success",
+        "length": 149,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 0,
+        "seconds": 8.5,
+        "to": "cave_e",
+        "from": "cave_w",
+        "status": "Success",
+        "length": 137,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 0,
+        "seconds": 7,
+        "to": "cave_l2w",
+        "from": "cave_w",
+        "status": "Success",
+        "length": 113,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 6.1,
+        "to": "cave_l3",
+        "from": "cave_l2w",
+        "status": "Success",
+        "length": 98,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 6.4,
+        "to": "cave_l2e",
+        "from": "cave_e",
+        "status": "Success",
+        "length": 102,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 4.8,
+        "to": "cave_l3",
+        "from": "cave_l2e",
+        "status": "Success",
+        "length": 77,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 0,
+        "seconds": 9.3,
+        "to": "cave_l2e",
+        "from": "cave_l2w",
+        "status": "Success",
+        "length": 149,
+        "endGap": 3,
+        "climbs": 0
+      },
+      {
+        "jumps": 1,
+        "seconds": 62.8,
+        "to": "cave_l3",
+        "from": "red_spawn",
+        "status": "Success",
+        "length": 1005,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 3,
+        "seconds": 50.2,
+        "to": "cave_l3",
+        "from": "blue_spawn",
+        "status": "Success",
+        "length": 803,
+        "endGap": 2,
+        "climbs": 0
+      },
+      {
+        "jumps": 3,
+        "seconds": 41,
+        "to": "blue_spawn",
+        "from": "summit",
+        "status": "Success",
+        "length": 656,
+        "endGap": 0,
+        "climbs": 0
+      }
+    ],
+    "walks": [
+      {
+        "seconds": 26,
+        "to": "cave_w",
+        "gap": 0,
+        "y": 14,
+        "reached": true,
+        "maxOut": 148,
+        "from": "mine_mouth",
+        "status": "Success",
+        "stuckAt": [
+          [
+            6008,
+            17,
+            -257,
+            6008,
+            14,
+            -258
+          ]
+        ],
+        "stuckWaypoints": 1,
+        "targetY": 15
+      },
+      {
+        "seconds": 19.6,
+        "to": "cave_e",
+        "gap": 0,
+        "y": 14,
+        "reached": true,
+        "maxOut": 121,
+        "from": "cave_w",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 15
+      },
+      {
+        "seconds": 29.9,
+        "to": "cave_l2w",
+        "gap": 0,
+        "y": 32,
+        "reached": true,
+        "maxOut": 54,
+        "from": "cave_w",
+        "status": "Success",
+        "stuckAt": [
+          [
+            6060,
+            14,
+            -278,
+            6061,
+            12,
+            -276
+          ],
+          [
+            6061,
+            18,
+            -273,
+            6061,
+            12,
+            -272
+          ]
+        ],
+        "stuckWaypoints": 2,
+        "targetY": 33
+      },
+      {
+        "seconds": 16.3,
+        "to": "cave_l3",
+        "gap": 0,
+        "y": 50,
+        "reached": true,
+        "maxOut": 64,
+        "from": "cave_l2w",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 51
+      },
+      {
+        "seconds": 34.9,
+        "to": "cave_l2e",
+        "gap": 18,
+        "y": 14,
+        "reached": false,
+        "maxOut": 49,
+        "from": "cave_e",
+        "status": "Success",
+        "stuckAt": [
+          [
+            6169,
+            14,
+            -289,
+            6168,
+            13,
+            -308
+          ],
+          [
+            6166,
+            14,
+            -298,
+            6164,
+            16,
+            -308
+          ],
+          [
+            6165,
+            14,
+            -300,
+            6164,
+            22,
+            -300
+          ],
+          [
+            6166,
+            14,
+            -296,
+            6164,
+            25,
+            -296
+          ],
+          [
+            6166,
+            14,
+            -292,
+            6164,
+            27,
+            -292
+          ],
+          [
+            6165,
+            14,
+            -288,
+            6164,
+            30,
+            -288
+          ]
+        ],
+        "stuckWaypoints": 6,
+        "targetY": 33
+      },
+      {
+        "seconds": 24.2,
+        "to": "cave_l2w",
+        "gap": 0,
+        "y": 32,
+        "reached": true,
+        "maxOut": 107,
+        "from": "cave_l2e",
+        "status": "Success",
+        "stuckAt": [],
+        "stuckWaypoints": 0,
+        "targetY": 33
+      }
+    ],
+    "bots": {
+      "total": 7,
+      "moved": 7,
+      "still": [],
+      "seconds": 171,
+      "stateBefore": {
+        "ScoreToWin": 30,
+        "ScoreTeal": 0,
+        "ScoreAmber": 0
+      },
+      "stateAfter": {
+        "ScoreToWin": 30,
+        "ScoreTeal": 1,
+        "ScoreAmber": 2
+      }
+    }
+  }
+}
