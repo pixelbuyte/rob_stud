@@ -783,58 +783,166 @@ local function buildTunnel(parent: Instance, t, ya: number, yb: number)
 end
 
 -- ---------------------------------------------------------------------------------------------------------
--- Volcano lava (visual only) and dressing
+-- Volcano (pool, flows, plume, lava damage) and dressing
 -- ---------------------------------------------------------------------------------------------------------
+-- Lava flow centreline (layout X, Z) from inside the crater rim outward. Mirrors flow_path() in terrain_gen.py,
+-- which carves the channel and paints it CrackedLava, so keep the two in step.
+local function flowPath(v, fl): { Vector2 }
+	local pts = {}
+	local r = v.crater_r - 6
+	while r <= fl["end"] do
+		local ang = math.rad(fl.a + fl.amp * math.sin(r / fl.period + fl.phase))
+		table.insert(pts, Vector2.new(v.c[1] + math.cos(ang) * r, v.c[2] + math.sin(ang) * r))
+		r += 6
+	end
+	return pts
+end
+
+local function emitter(parent: Instance, name: string, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	for k, val in props do
+		(e :: any)[k] = val
+	end
+	e.Parent = parent
+	return e
+end
+
+local function seq(...: number): NumberSequence
+	local a = { ... }
+	local keys = {}
+	for i = 1, #a, 2 do
+		table.insert(keys, NumberSequenceKeypoint.new(a[i], a[i + 1]))
+	end
+	return NumberSequence.new(keys)
+end
+
+-- The terrain (terrain_gen.py) makes the cone, the raised rim, the flat crater floor, the lava channels and the
+-- basalt-to-green material gradient. This adds what terrain cannot: the glowing pool and flow surfaces (Neon,
+-- visual only), two warm lights, a slow ash plume, embers and heat haze, and the LavaDamage script.
+--
+-- The volcano can be climbed (Humanoid slopes allow it), so the lava hurts instead of being walled off: the pool
+-- is deadly (LavaDps 250, under half a second) and the flows burn (LavaDps 60, about 2 seconds). Phone budget:
+-- 2 lights, 4 particle emitters (about 15 particles a second in all), about 40 flow parts.
+local LAVA_HOT = { Color3.fromRGB(255, 118, 24), Enum.Material.Neon }
+local LAVA_POOL_DPS, LAVA_FLOW_DPS = 250, 60
+
 local function buildVolcano(parent: Instance)
 	local f = folder(parent, "Volcano")
 	local v = LAYOUT.volcano
-	local gy = groundAt(v.c[1], v.c[2])
-	if gy == nil then
+	local floorY = groundAt(v.c[1], v.c[2])
+	if floorY == nil then
 		return
 	end
-	local c = P(v.c[1], gy + 0.6, v.c[2])
-	local pool = part(f, "LavaPool", CFrame.new(c) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(1, v.crater_r * 1.6, v.crater_r * 1.6), S.Lava, {
-		shape = Enum.PartType.Cylinder,
-		collide = false,
-		query = false,
-		shadow = false,
-	})
+	-- Pool: a flat Neon disc on the crater floor. It is wider than the flat floor, so the bowl walls hide its rim.
+	local poolTop = floorY + 1.4
+	local poolD = v.crater_r * 1.3
+	local pool = part(f, "LavaPool", CFrame.new(P(v.c[1], poolTop - 0.5, v.c[2])) * CFrame.Angles(0, 0, math.rad(90)),
+		Vector3.new(1, poolD, poolD), LAVA_HOT, { shape = Enum.PartType.Cylinder, collide = false, query = false, shadow = false })
+	pool:SetAttribute("LavaDps", LAVA_POOL_DPS)
 	local glow = Instance.new("PointLight")
 	glow.Range = 60
-	glow.Brightness = 4
+	glow.Brightness = 3
 	glow.Color = Color3.fromRGB(255, 120, 40)
 	glow.Parent = pool
-	local smoke = Instance.new("ParticleEmitter")
-	smoke.Rate = 6
-	smoke.Lifetime = NumberRange.new(10, 16)
-	smoke.Speed = NumberRange.new(6, 10)
-	smoke.SpreadAngle = Vector2.new(20, 20)
-	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 18), NumberSequenceKeypoint.new(1, 60) })
-	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
-	smoke.Color = ColorSequence.new(Color3.fromRGB(70, 64, 62))
-	smoke.Parent = pool
 	ctx.lights += 1
-	-- Lava streams down three flanks, hugging the ground (visual only).
-	for _, ang in { 200, 245, 300 } do
-		local d = Vector3.new(math.cos(math.rad(ang)), 0, math.sin(math.rad(ang)))
+
+	-- Plume, embers and haze hang off one attachment just above the pool.
+	local vent = Instance.new("Attachment")
+	vent.Name = "Vent"
+	vent.WorldPosition = P(v.c[1], poolTop + 4, v.c[2])
+	vent.Parent = pool
+	emitter(vent, "AshPlume", {
+		Rate = 2.5,
+		Lifetime = NumberRange.new(20, 28),
+		Speed = NumberRange.new(9, 13),
+		SpreadAngle = Vector2.new(12, 12),
+		Acceleration = Vector3.new(1.6, 0.6, 0.8), -- a light breeze bends the column east
+		Drag = 0.15,
+		Size = seq(0, 14, 0.4, 42, 1, 90),
+		Transparency = seq(0, 0.35, 0.6, 0.55, 1, 1),
+		Color = ColorSequence.new(Color3.fromRGB(58, 52, 50), Color3.fromRGB(120, 114, 110)),
+		RotSpeed = NumberRange.new(-8, 8),
+		Rotation = NumberRange.new(0, 360),
+		LightInfluence = 0.9,
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+	})
+	emitter(vent, "Underglow", { -- the bottom of the column lit orange by the lava
+		Rate = 1.5,
+		Lifetime = NumberRange.new(3, 5),
+		Speed = NumberRange.new(5, 8),
+		SpreadAngle = Vector2.new(15, 15),
+		Size = seq(0, 10, 1, 26),
+		Transparency = seq(0, 0.6, 1, 1),
+		Color = ColorSequence.new(Color3.fromRGB(255, 120, 50)),
+		LightEmission = 0.6,
+		LightInfluence = 0,
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+	})
+	emitter(vent, "Embers", {
+		Rate = 8,
+		Lifetime = NumberRange.new(2, 4),
+		Speed = NumberRange.new(10, 18),
+		SpreadAngle = Vector2.new(35, 35),
+		Acceleration = Vector3.new(0, -7, 0),
+		Size = seq(0, 0.6, 1, 0),
+		Color = ColorSequence.new(Color3.fromRGB(255, 190, 80), Color3.fromRGB(255, 70, 10)),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	})
+	emitter(vent, "HeatHaze", { -- faint, slow, wobbling sheets right over the lava
+		Rate = 3,
+		Lifetime = NumberRange.new(2, 3),
+		Speed = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(50, 50),
+		Size = seq(0, 8, 1, 18),
+		Transparency = seq(0, 0.93, 0.5, 0.88, 1, 1),
+		Color = ColorSequence.new(Color3.fromRGB(255, 200, 150)),
+		LightEmission = 0.3,
+		RotSpeed = NumberRange.new(-30, 30),
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+	})
+
+	-- Flows: Neon strips on the terrain channels, narrowing and cooling toward their ends.
+	local litFlow = false
+	for i, fl in v.flows do
+		local pts = flowPath(v, fl)
 		local prev: Vector3? = nil
-		for r = v.crater_r + 4, v.r * 0.55, 10 do
-			local x, z = v.c[1] + d.X * r, v.c[2] + d.Z * r
-			local y = groundAt(x, z)
-			if y then
-				local p = P(x, y + 0.3, z)
-				if prev then
-					local mid, seg = (prev + p) / 2, p - prev
-					part(f, "LavaStream", CFrame.lookAt(mid, mid + seg), Vector3.new(4 - r / v.r * 2, 0.4, seg.Magnitude + 1), S.Lava, {
-						collide = false,
-						query = false,
-						shadow = false,
-					})
-				end
-				prev = p
+		for k, p2 in pts do
+			local y = groundAt(p2.X, p2.Y)
+			if y == nil then
+				prev = nil
+				continue
 			end
+			local p = P(p2.X, y + 0.25, p2.Y)
+			if prev then
+				local t = k / #pts
+				local mid, seg = (prev + p) / 2, p - prev
+				local strip = part(f, "LavaFlow", CFrame.lookAt(mid, mid + seg), Vector3.new(fl.w * 0.6 * (1 - 0.45 * t), 0.4, seg.Magnitude + 1.2),
+					{ Color3.fromRGB(255, 118, 24):Lerp(Color3.fromRGB(200, 44, 12), t), Enum.Material.Neon },
+					{ collide = false, query = false, shadow = false })
+				strip:SetAttribute("LavaDps", LAVA_FLOW_DPS)
+				-- One light partway down the east flow (i = 2), which the town and resort look at.
+				if i == 2 and not litFlow and t > 0.45 then
+					local l = Instance.new("PointLight")
+					l.Range = 40
+					l.Brightness = 2
+					l.Color = Color3.fromRGB(255, 110, 40)
+					l.Parent = strip
+					ctx.lights += 1
+					litFlow = true
+				end
+			end
+			prev = p
 		end
 	end
+
+	local dmg = Instance.new("Script")
+	dmg.Name = "LavaDamage"
+	dmg.RunContext = Enum.RunContext.Server
+	dmg.Source = LAVA_SRC -- tools/emberisle/LavaDamage.server.luau, prepended by build_emberisle.mjs
+	dmg.Parent = f
 end
 
 local function buildDressing(parent: Instance)
@@ -976,6 +1084,18 @@ function Builder.build(opts: any?): string
 		arenas = Instance.new("Folder")
 		arenas.Name = "CrosswireArenas"
 		arenas.Parent = ServerStorage
+	end
+	if o.only == "volcano" then
+		-- Rebuild just the volcano dressing in the existing arena (after rewriting the volcano terrain chunks).
+		local model = arenas:FindFirstChild("EmberIsle") or workspace:FindFirstChild("EmberIsle")
+		assert(model, "EmberIsle is not built yet: run a full build first")
+		local was = model:FindFirstChild("Volcano")
+		if was then
+			was:Destroy()
+		end
+		ctx = { parts = 0, lights = 0, skins = 0, props = 0, missing = {} }
+		buildVolcano(model)
+		return string.format("Volcano rebuilt in %s: %d parts, %d lights", model:GetFullName(), ctx.parts, ctx.lights)
 	end
 	local old = arenas:FindFirstChild("EmberIsle") or workspace:FindFirstChild("EmberIsle")
 	if old then

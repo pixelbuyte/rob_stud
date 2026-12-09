@@ -5,6 +5,7 @@
 //   node tools/emberisle/build_emberisle.mjs --graybox          # ignore the imported kit (shell + box cover only)
 //   node tools/emberisle/build_emberisle.mjs --workspace        # build into Workspace instead (inspection)
 //   node tools/emberisle/build_emberisle.mjs --normalize EmberIsleKit [--no-turn]   # after importing GLBs
+//   node tools/emberisle/build_emberisle.mjs --only volcano     # rebuild just the volcano in the built arena
 //   node tools/emberisle/build_emberisle.mjs --studio <name|id> # pick a Studio window when several are open
 //
 // Write the terrain first: node tools/emberisle/write_terrain.mjs --clear
@@ -35,12 +36,13 @@ const source = [
   `local SHELLS_JSON = ${longString(read('shells.json'))}`,
   `local LAYOUT_JSON = ${longString(read('layout.json'))}`,
   `local DERIVED_JSON = ${longString(read('build/derived.json'))}`,
+  `local LAVA_SRC = ${longString(read('LavaDamage.server.luau'))}`,
   read('EmberIsleBuilder.luau'),
 ].join('\n');
 const normalize = option('--normalize');
 const call = normalize
   ? `return Builder.normalize(game:GetService("ServerStorage"):WaitForChild(${JSON.stringify(normalize)}), ${!flag('--no-turn')})`
-  : `return Builder.build({ graybox = ${flag('--graybox')}, workspace = ${flag('--workspace')} })`;
+  : `return Builder.build({ graybox = ${flag('--graybox')}, workspace = ${flag('--workspace')}, only = ${JSON.stringify(option('--only') ?? null)} })`;
 const code = `
 local src = ${longString(source)}
 local chunk, err = loadstring(src)

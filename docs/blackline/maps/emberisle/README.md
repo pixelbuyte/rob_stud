@@ -2,8 +2,9 @@
 
 A volcanic island archipelago for team deathmatch. RED holds the west compound, BLUE the east one. The middle is a
 relay island reached by two long bridges. A south island links both sides with short bridges, and road tunnels
-run through each side's ridge to the port (RED) and the town (BLUE). The volcano fills the north. Its lava is
-visual only.
+run through each side's ridge to the port (RED) and the town (BLUE). The volcano fills the north. It can be
+climbed, so its lava hurts: the crater pool kills in under half a second and the two flows burn (about 2 s to
+die). The kill feed says "Lava" and nobody scores.
 
 Reference pictures: `ref/island_topdown.png` (layout), `ref/island_perspective.png` (look), `ref/asset_sheet.png`
 (the props and buildings sent to Tripo).
@@ -32,7 +33,7 @@ Reference pictures: `ref/island_topdown.png` (layout), `ref/island_perspective.p
 | Town + resort | (330, -50), (365, -185) | 12 / 10 | BLUE's flank: four houses, resort (lobby + upper floor + roof terrace) |
 | Ridge tunnels | x = +-515, z 112 to -8 | 29 to 16-18 | 20 wide, 16 high, lit |
 | North-west tunnel | (-262,-212) to (-150,-280) | 10 to 16 | Under the NW ridge to the industrial yard |
-| Volcano | (115, -283), r 205, h 180 | | Crater lava pool, three lava streams, smoke (visual only) |
+| Volcano | (115, -283), r 205, h 180 | | Raised crater rim, lava pool, two lava flows (WSW and ESE), ash plume, embers, heat haze; lava damages (`LavaDamage`) |
 
 Fairness: the bases, base pads, ridges, bridges and tunnels are mirrored. The reference connects the south island
 to BLUE only, so a RED bridge was added. The flanks differ (port and warehouse for RED, town and resort for BLUE)
@@ -97,8 +98,28 @@ node tools/emberisle/playtest_emberisle.mjs
 On this 7 GB machine set `OPENBLAS_NUM_THREADS=1` for the Python steps, and run one Blender or Studio job at a
 time.
 
-Arena registration: `src/shared/Config.luau` `Config.Arenas.Rotation` has `"EmberIsle"`. In a Studio playtest
-use `/cwmap emberisle`.
+Arena registration: `src/shared/Config.luau` `Config.Arenas.Rotation` has `"EmberIsle"`, and `Config.Vote.Pool`
+and `Config.Maps.EmberIsle` put it in the map vote. In a Studio playtest use `/cwmap emberisle`.
+
+## Volcano
+
+The terrain (`terrain_gen.py` step 5) makes the cone, a raised rim, a flat crater floor 32 studs below the rim,
+the two lava channels (notched through the rim, carved 1.8 studs into the slope) and the material gradient:
+Basalt at the top, then Rock, then bare Ground, blending into the green lower slopes. `layout.json`
+`volcano.flows` sets each flow's direction, wiggle, width and length; the builder's `flowPath()` mirrors
+`flow_path()` in the generator. The builder adds the Neon pool and flow strips (no collision, no query), two
+PointLights, four ParticleEmitters on one attachment (ash plume, lit underside, embers, heat haze; about 15
+particles a second in all) and the `LavaDamage` script (`tools/emberisle/LavaDamage.server.luau`). To redo only
+the volcano after a change:
+
+```
+py -3 tools/emberisle/terrain_gen.py
+node tools/emberisle/write_terrain.mjs --area -100,-400,300,-100
+node tools/emberisle/build_emberisle.mjs
+```
+
+The last step is a full rebuild because those terrain chunks also hold HouseC's levelled ground.
+`--only volcano` rebuilds just the dressing when the terrain did not change.
 
 ## Importing the kit into Studio (not done yet, see PLAYTEST.md)
 
@@ -121,6 +142,7 @@ use `/cwmap emberisle`.
 | `tools/emberisle/terrain_gen.py`, `write_terrain.mjs` | Terrain heightmap and the Studio writer |
 | `tools/emberisle/shells.json` | Building shells and openings (shared by Blender and the builder) |
 | `tools/emberisle/EmberIsleBuilder.luau`, `build_emberisle.mjs` | The Studio arena builder and its runner |
+| `tools/emberisle/LavaDamage.server.luau` | Lava damage script the builder puts in `EmberIsle.Volcano` |
 | `tools/emberisle/playtest_emberisle.mjs` | Bot playtest: invisible walls, shot blocking, routes, stair walks, bots |
 | `docs/blackline/maps/emberisle/PLAYTEST.md`, `playtest/` | Playtest notes, report.json, screenshots |
 | `tools/blender/build_emberisle_kit.py` | Blender kit build |

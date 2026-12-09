@@ -17,7 +17,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -64,6 +64,18 @@ def seg_dist(px, pz, a, b):
     return np.hypot(px - (ax + t * vx), pz - (az + t * vz)), t
 
 
+def flow_path(v, fl):
+    """Lava flow centreline (local X, Z) from inside the crater rim outward. Mirrored by flowPath() in
+    EmberIsleBuilder.luau, so keep the two in step."""
+    pts = []
+    r = float(v["crater_r"]) - 6
+    while r <= fl["end"]:
+        ang = math.radians(fl["a"] + fl["amp"] * math.sin(r / fl["period"] + fl["phase"]))
+        pts.append((v["c"][0] + math.cos(ang) * r, v["c"][1] + math.sin(ang) * r))
+        r += 6
+    return pts
+
+
 def main() -> None:
     # 1. land mask from the reference picture
     ref = Image.open(ROOT / L["ref"]["image"]).convert("RGB").resize((NX, NZ), Image.BOX)
@@ -74,7 +86,6 @@ def main() -> None:
     # clean speckles: majority filter
     lf = box_blur(land.astype(float), 1)
     land = lf > 0.5
-    lava_px = (r > 200) & (g > 70) & (g < 190) & (b < 90)
 
     for p in L["pads"]:
         if p.get("force", True):
@@ -125,14 +136,29 @@ def main() -> None:
             wgt = rect_weight(end[:2], (26, 26), 30) * land
             h = np.where(land, h * (1 - wgt) + end[2] * wgt, h)
 
-    # 5. volcano cone with a crater
+    # 5. volcano: cone, a raised crater rim, a flat-floored crater for the lava pool, channels down two slopes
     v = L["volcano"]
     dv = np.hypot(GX - v["c"][0], GZ - v["c"][1])
-    cone = v["h"] * np.clip(1 - dv / v["r"], 0, 1) ** 1.35
-    cone += box_blur(rng.standard_normal((NZ, NX)), 3) * 10 * (cone > 8)
-    crater = v["crater_depth"] * np.clip(1 - dv / v["crater_r"], 0, 1) ** 0.7
-    hv = np.maximum(h, cone - crater)
-    h = np.where(land, hv, h)
+    cr = v["crater_r"]
+    def cone_of(d):
+        return v["h"] * np.clip(1 - d / v["r"], 0, 1) ** 1.35
+    cone = cone_of(dv)
+    cone += box_blur(rng.standard_normal((NZ, NX)), 3) * 10 * (cone > 8) * np.clip((dv - cr) / 30, 0, 1)
+    rim_h = float(cone_of(np.array(float(cr))))
+    lip = v["rim_lip"] * np.exp(-(((dv - cr) / 7.0) ** 2))
+    s_in = np.clip((cr - dv) / (cr * 0.45), 0, 1)
+    bowl = v["crater_depth"] * (3 * s_in ** 2 - 2 * s_in ** 3)
+    flow_d = np.full((NZ, NX), 1e9)  # distance to the nearest flow centreline, in half-widths
+    for fl in v["flows"]:
+        pts = flow_path(v, fl)
+        for p0, p1 in zip(pts, pts[1:]):
+            d, _ = seg_dist(GX, GZ, p0, p1)
+            flow_d = np.minimum(flow_d, d / (fl["w"] / 2))
+    notch = np.clip(1.6 - flow_d, 0, 1)  # 1 in the channel, fading out past its banks
+    lip = lip * (1 - notch)
+    vol = np.where(dv < cr, rim_h + lip - bowl, cone + lip) - 1.8 * notch * (dv >= cr)
+    inner = land & (dv < cr * 1.3)
+    h = np.where(inner, vol, np.where(land, np.maximum(h, vol), h))
 
     # 6. smooth land a little (keeps coast cliffs crisp enough)
     hs = box_blur(h, 1)
@@ -156,13 +182,20 @@ def main() -> None:
     mat = np.full((NZ, NX), M["Grass"], np.uint8)
     mat[(dist_land <= 3) & (h < 6)] = M["Sand"]
     mat[slope > 38] = M["Rock"]
-    vz = dv < v["r"] * 0.95
-    mat[vz & (cone > 20)] = M["Basalt"]
-    ref_full = Image.open(ROOT / L["ref"]["image"]).convert("RGB")
-    lava_hi = np.asarray(ref_full.resize((NX, NZ), Image.BOX).filter(ImageFilter.MaxFilter(3))).astype(int)
-    lava = (lava_hi[..., 0] > 190) & (lava_hi[..., 1] > 60) & (lava_hi[..., 2] < 100) & vz
-    mat[lava] = M["CrackedLava"]
-    mat[dv < v["crater_r"] * 1.2] = M["CrackedLava"]
+    # volcano: black basalt up top, broken rock, then bare earth blending into the green lower slopes
+    vz = (dv < v["r"] * 0.97) & land
+    q = np.clip(vol / v["h"], 0, 1)
+    mn = box_blur(rng.standard_normal((NZ, NX)), 2) * 0.55
+    def band(lo, hi_):
+        return np.clip((q - lo) / (hi_ - lo), 0, 1) + mn > 0.5
+    mat[vz & (q > 0.06) & band(0.06, 0.13)] = M["Ground"]
+    mat[vz & (q > 0.13) & band(0.13, 0.28)] = M["Rock"]
+    mat[vz & (q > 0.28) & band(0.28, 0.50)] = M["Basalt"]
+    mat[vz & (q > 0.50)] = M["Basalt"]
+    mat[land & (dv < cr * 1.15)] = M["Basalt"]
+    mat[land & (dv < cr * 0.62)] = M["CrackedLava"]  # crater floor under the lava pool
+    mat[vz & (flow_d < 1.0) & (dv > cr * 0.6)] = M["CrackedLava"]
+    mat[vz & (flow_d >= 1.0) & (flow_d < 1.7) & (dv > cr * 0.6)] = M["Basalt"]  # cooled crust on the banks
     for p in L["pads"]:
         inside = rect_weight(p["c"], p["s"], 0) > 0.5
         if not p.get("ridge"):
@@ -205,7 +238,7 @@ def main() -> None:
     depth = np.clip(-h / 40, 0, 1)[..., None]
     img = np.where(sea[..., None], np.array([40, 110, 150]) * (1 - depth) + np.array([10, 40, 70]) * depth, img)
     prev = Image.fromarray(img.astype(np.uint8)).resize((NX * 3, NZ * 3), Image.NEAREST)
-    refp = ref_full.resize((NX * 3, NZ * 3))
+    refp = Image.open(ROOT / L["ref"]["image"]).convert("RGB").resize((NX * 3, NZ * 3))
     sheet = Image.new("RGB", (NX * 6 + 10, NZ * 3), (20, 20, 20))
     sheet.paste(refp, (0, 0))
     sheet.paste(prev, (NX * 3 + 10, 0))

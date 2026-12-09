@@ -2,7 +2,7 @@
 // Writes the Ember Isle terrain (tools/emberisle/build/terrain.json from terrain_gen.py) into the open Studio
 // place through Studio's MCP server, in 100 x 100-stud chunks.
 //
-//   node tools/emberisle/write_terrain.mjs [--studio <id|name>] [--clear] [--only i,j] [--no-ocean | --ocean-only]
+//   node tools/emberisle/write_terrain.mjs [--studio <id|name>] [--clear] [--only i,j | --area x0,z0,x1,z1] [--no-ocean | --ocean-only]
 //
 // Each chunk rewrites its full column, so reruns are clean; --clear also empties a 100-stud ring round the grid.
 // The map sits at layout.origin (6000, 0, 0) so its terrain never overlaps the other arenas at the world origin.
@@ -63,11 +63,18 @@ if (args.includes('--clear')) {
 
 const only = opt('--only')?.split(',').map(Number);
 const oceanOnly = args.includes("--ocean-only");
+// --area x0,z0,x1,z1 (layout studs): only the chunks touching that box, e.g. the volcano after a terrain_gen change.
+const area = opt('--area')?.split(',').map(Number);
+const outside = (ci, cj) => {
+  if (!area) return false;
+  const x0 = T.x0 + cj * T.cell, z0 = T.z0 + ci * T.cell, x1 = x0 + CH * T.cell, z1 = z0 + CH * T.cell;
+  return x1 <= Math.min(area[0], area[2]) || x0 >= Math.max(area[0], area[2]) || z1 <= Math.min(area[1], area[3]) || z0 >= Math.max(area[1], area[3]);
+};
 const mats = JSON.stringify(T.mats).replace('[', '{').replace(/]$/, '}');
 let n = 0;
 for (let ci = 0; ci < T.nz; ci += CH) {
   for (let cj = 0; cj < T.nx; cj += CH) {
-    if (oceanOnly || (only && (only[0] !== ci / CH || only[1] !== cj / CH))) continue;
+    if (oceanOnly || outside(ci, cj) || (only && (only[0] !== ci / CH || only[1] !== cj / CH))) continue;
     const nzC = Math.min(CH, T.nz - ci), nxC = Math.min(CH, T.nx - cj);
     const H = [], M = [];
     for (let i = ci; i < ci + nzC; i++) for (let j = cj; j < cj + nxC; j++) { H.push(T.h2[i * T.nx + j]); M.push(T.m[i * T.nx + j]); }
@@ -117,7 +124,7 @@ console.log(`wrote ${n} chunks to ${studio.name}`);
 
 // Open ocean round the island grid so the sea runs to the hazy horizon instead of ending at the grid edge:
 // water from Y -38 to 0 over a slate floor (level with the grid edge, so no shallow shelf shows through), 1000 studs out on every side, in 200-stud blocks (skip: --no-ocean).
-if (!args.includes('--no-ocean') && !only) {
+if (!args.includes('--no-ocean') && !only && !area) {
   const [w, d] = layout.size;
   const R = 1000, B = 200;
   let k = 0;
