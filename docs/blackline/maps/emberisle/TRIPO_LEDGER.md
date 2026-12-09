@@ -61,31 +61,35 @@ Rules:
 - Never resubmit while a result is uncertain.
 - Hard cap 1,500 credits.
 
-Status: **not started.** The Tripo connector needs re-auth (`/mcp`) before anything can run.
+Status: **18 of 18 done on 2026-12-09, 17:05-17:29 UTC.** About 1,230 credits by the tier rates above (an estimate; Tripo does not report a charge per task).
+- Every task succeeded on its first submit. None were resubmitted or failed.
+- Each model was exported as a GLB with 2048 textures and meshopt compression, then downloaded to `assets/kit/emberisle/tripo_raw/volcano/<id>.glb` (about 20 MB in all).
+- None are cleaned in Blender yet. None are uploaded to Roblox and none are placed in the map.
+- Face limits: P2 jobs 4,000-8,000; P1 jobs 1,500-3,000.
 
-| # | Asset id | Tier | Credits | Input | Status |
-|---|---|---|---|---|---|
-| 1 | mine_entrance | P2 | 115 | kit r2c1 | queued |
-| 2 | watchtower | P2 | 115 | kit r3c1 | queued |
-| 3 | freight_lift | P2 | 115 | kit r3c2 | queued |
-| 4 | cable_car | P2 | 115 | kit r3c3 | queued |
-| 5 | pipe_manifold | P2 | 115 | kit r4c1 | queued |
-| 6 | fan_generator | P2 | 115 | kit r4c2 | queued |
-| 7 | boulder | P1 | 45 | kit r1c1 | queued |
-| 8 | cliff_chunk | P1 | 45 | kit r1c2 | queued |
-| 9 | lava_slab | P1 | 45 | kit r1c3 | queued |
-| 10 | sulfur_rock | P1 | 45 | kit r1c4 | queued |
-| 11 | lava_channel | P1 | 45 | kit r1c5 | queued |
-| 12 | tunnel_segment | P1 | 45 | kit r2c2 | queued |
-| 13 | blast_door | P1 | 45 | kit r2c3 | queued |
-| 14 | vault_door | P1 | 45 | kit r2c4 | queued |
-| 15 | wellhead | P1 | 45 | kit r2c5 | queued |
-| 16 | pylon_top | P1 | 45 | kit r3c4 | queued |
-| 17 | console | P1 | 45 | kit r4c3 | queued |
-| 18 | beacon | P1 | 45 | kit r4c5 | queued |
-| 19 | geo_plant | P2 | 115 | outside view, 340 x 125 px aerial | **held:** the input is too small and cluttered |
-| 20 | summit_station | P2 | 115 | outside view, 135 x 55 px aerial | **held:** the input is too small and cluttered |
+| # | Asset id | Tier | Credits | Input | Status | Task id | Model id |
+|---|---|---|---|---|---|---|---|
+| 1 | mine_entrance | P2 | 115 | kit r2c1 | done, GLB downloaded | `01a25bc4-72a3-78cb-bcbc-34b4e67be4d0` | `01a25bc5-61d0-7767-9e2c-dde4c4cf0fa1` |
+| 2 | watchtower | P2 | 115 | kit r3c1 | done, GLB downloaded | `01a25bc5-b880-77e0-ad29-f91a8498bee3` | `01a25bc6-998a-770b-93b4-b7d708388122` |
+| 3 | freight_lift | P2 | 115 | kit r3c2 | done, GLB downloaded | `01a25bc6-fa2c-754d-bdcb-41696ebcfbbc` | `01a25bc7-ceda-771c-b669-026a6f4d4830` |
+| 4 | cable_car | P2 | 115 | kit r3c3 | done, GLB downloaded | `01a25bc8-c2f1-7d9c-a0cb-9e0d7665e343` | `01a25bc9-ed70-7830-af9f-ea6d73556b03` |
+| 5 | pipe_manifold | P2 | 115 | kit r4c1 | done, GLB downloaded | `01a25bca-ac79-71c8-90ed-8dd200aa9b35` | `01a25bcb-5ee1-7c97-a78f-edb3fcd122ed` |
+| 6 | fan_generator | P2 | 115 | kit r4c2 | done, GLB downloaded | `01a25bcb-dcb4-7eed-8db0-f8ba36bd0cf1` | `01a25bcc-ec03-7209-be4c-47ed9c8d20e5` |
+| 7 | boulder | P1 | 45 | kit r1c1 | done, GLB downloaded | `01a25bcd-1f23-7420-8b75-a688e0493b06` | `01a25bcd-b52f-78c1-b075-d4674ff0d8d4` |
+| 8 | cliff_chunk | P1 | 45 | kit r1c2 | done, GLB downloaded | `01a25bce-3912-7a53-b3d2-1f295f41d03c` | `01a25bce-c713-765d-9aa7-b9ce67c26d4d` |
+| 9 | lava_slab | P1 | 45 | kit r1c3 | done, GLB downloaded | `01a25bcf-48f0-78e3-92fa-8e0c362939df` | `01a25bcf-e978-7142-aa46-ec885b0cd8f4` |
+| 10 | sulfur_rock | P1 | 45 | kit r1c4 | done, GLB downloaded | `01a25bd0-542d-7b87-9a44-7fd7c9dbad09` | `01a25bd0-ff5c-799f-b5fa-2ebd3e72281d` |
+| 11 | lava_channel | P1 | 45 | kit r1c5 | done, GLB downloaded | `01a25bd1-526b-7714-a0bd-917a41c45345` | `01a25bd2-0d61-7f13-821b-92c21b38571c` |
+| 12 | tunnel_segment | P1 | 45 | kit r2c2 | done, GLB downloaded | `01a25bd2-4e48-76e4-9211-24a4ff99f132` | `01a25bd2-e55b-79eb-a4d4-aebc7586fc73` |
+| 13 | blast_door | P1 | 45 | kit r2c3 | done, GLB downloaded | `01a25bd3-5b84-7742-83b9-f860c5777ddc` | `01a25bd3-ea27-7d87-93b3-08ce8761a8c3` |
+| 14 | vault_door | P1 | 45 | kit r2c4 | done, GLB downloaded | `01a25bd4-565c-7b79-9118-a6bb78126802` | `01a25bd4-dbf9-71d7-80fc-c43261905f41` |
+| 15 | wellhead | P1 | 45 | kit r2c5 | done, GLB downloaded | `01a25bd5-64da-7ede-96f7-25283d6ee66d` | `01a25bd5-f022-7939-9b2c-dd692d25ecc6` |
+| 16 | pylon_top | P1 | 45 | kit r3c4 | done, GLB downloaded | `01a25bd6-73be-7589-90c1-5f9a10079c0f` | `01a25bd7-3772-75b8-98a2-5c6f2d07551c` |
+| 17 | console | P1 | 45 | kit r4c3 | done, GLB downloaded | `01a25bd7-82a4-7032-95a9-81395fa6ed9f` | `01a25bd8-1225-714d-8044-43512a8fb25b` |
+| 18 | beacon | P1 | 45 | kit r4c5 | done, GLB downloaded | `01a25bd8-8fc4-7c39-810e-4d3b7d865ca7` | `01a25bd9-16ca-7c2a-85f0-e5d74a7e04ca` |
+| 19 | geo_plant | P2 | 115 | outside view, 340 x 125 px aerial | **held:** the input is too small and cluttered | | |
+| 20 | summit_station | P2 | 115 | outside view, 135 x 55 px aerial | **held:** the input is too small and cluttered | | |
 
-The 18 queued jobs total **1,230 credits**. Rows 19–20 (230) are held until there is a clean, isolated picture
+The 18 jobs total **1,230 credits**. Rows 19–20 (230) are held until there is a clean, isolated picture
 of each. With them, the batch is 1,460, inside the 1,500 cap. If no clean picture turns up, the plant and summit
 station get built from the kit pieces and Studio parts instead.
