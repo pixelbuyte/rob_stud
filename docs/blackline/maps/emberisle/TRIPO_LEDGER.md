@@ -44,3 +44,48 @@ barrier (simple shapes).
 Running total spent (estimate): **810 / 810** (18 successful jobs, no retries, no failed or duplicate submissions).
 
 Raw downloads (meshopt GLB, 2K colour texture) are in `assets/kit/<lane>/tripo_raw/<id>.glb`; `tools/blender/build_emberisle_kit.py` turns them into the stud-scaled modules.
+
+## Volcano batch (owner approved "up to 1,500" in the emberisle-map session on 2026-12-09)
+
+Inputs: `crops/volcano/<id>.png`, made by `py -3 tools/emberisle_crop_volcano.py --sheet` from
+`ref/volcano_kit.jpg` (the owner's 5 x 4 prop sheet) and `ref/volcano_outside.jpg`. The sheet's stairs tile
+becomes Studio parts, and the crate is already in the kit.
+
+Tiers:
+- **P2:** Smart Mesh P2 + 2K + PBR, 115 credits a job.
+- **P1:** Smart Mesh P1 + 2K, 45 credits a job.
+
+Rules:
+- One job at a time.
+- Idempotency key `emberisle-volcano-<id>-v1`.
+- Never resubmit while a result is uncertain.
+- Hard cap 1,500 credits.
+
+Status: **not started.** The Tripo connector needs re-auth (`/mcp`) before anything can run.
+
+| # | Asset id | Tier | Credits | Input | Status |
+|---|---|---|---|---|---|
+| 1 | mine_entrance | P2 | 115 | kit r2c1 | queued |
+| 2 | watchtower | P2 | 115 | kit r3c1 | queued |
+| 3 | freight_lift | P2 | 115 | kit r3c2 | queued |
+| 4 | cable_car | P2 | 115 | kit r3c3 | queued |
+| 5 | pipe_manifold | P2 | 115 | kit r4c1 | queued |
+| 6 | fan_generator | P2 | 115 | kit r4c2 | queued |
+| 7 | boulder | P1 | 45 | kit r1c1 | queued |
+| 8 | cliff_chunk | P1 | 45 | kit r1c2 | queued |
+| 9 | lava_slab | P1 | 45 | kit r1c3 | queued |
+| 10 | sulfur_rock | P1 | 45 | kit r1c4 | queued |
+| 11 | lava_channel | P1 | 45 | kit r1c5 | queued |
+| 12 | tunnel_segment | P1 | 45 | kit r2c2 | queued |
+| 13 | blast_door | P1 | 45 | kit r2c3 | queued |
+| 14 | vault_door | P1 | 45 | kit r2c4 | queued |
+| 15 | wellhead | P1 | 45 | kit r2c5 | queued |
+| 16 | pylon_top | P1 | 45 | kit r3c4 | queued |
+| 17 | console | P1 | 45 | kit r4c3 | queued |
+| 18 | beacon | P1 | 45 | kit r4c5 | queued |
+| 19 | geo_plant | P2 | 115 | outside view, 340 x 125 px aerial | **held:** the input is too small and cluttered |
+| 20 | summit_station | P2 | 115 | outside view, 135 x 55 px aerial | **held:** the input is too small and cluttered |
+
+The 18 queued jobs total **1,230 credits**. Rows 19–20 (230) are held until there is a clean, isolated picture
+of each. With them, the batch is 1,460, inside the 1,500 cap. If no clean picture turns up, the plant and summit
+station get built from the kit pieces and Studio parts instead.

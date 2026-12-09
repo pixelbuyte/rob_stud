@@ -1,0 +1,342 @@
+{
+  "geo_plant": {
+    "source": "volcano_outside.jpg",
+    "box": [
+      500,
+      380,
+      840,
+      505
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "geo_plant.png",
+    "source_px": [
+      340,
+      125
+    ],
+    "low_res": false
+  },
+  "summit_station": {
+    "source": "volcano_outside.jpg",
+    "box": [
+      735,
+      150,
+      870,
+      205
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "summit_station.png",
+    "source_px": [
+      135,
+      55
+    ],
+    "low_res": true
+  },
+  "mine_entrance": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      0,
+      225,
+      224,
+      440
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "mine_entrance.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "watchtower": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      0,
+      440,
+      224,
+      680
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "watchtower.png",
+    "source_px": [
+      224,
+      240
+    ],
+    "low_res": false
+  },
+  "freight_lift": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      224,
+      440,
+      448,
+      680
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "freight_lift.png",
+    "source_px": [
+      224,
+      240
+    ],
+    "low_res": false
+  },
+  "cable_car": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      448,
+      440,
+      672,
+      680
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "cable_car.png",
+    "source_px": [
+      224,
+      240
+    ],
+    "low_res": false
+  },
+  "pipe_manifold": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      0,
+      680,
+      224,
+      895
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "pipe_manifold.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "fan_generator": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      224,
+      680,
+      448,
+      895
+    ],
+    "tier": "P2",
+    "credits": 115,
+    "file": "fan_generator.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "boulder": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      0,
+      0,
+      224,
+      225
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "boulder.png",
+    "source_px": [
+      224,
+      225
+    ],
+    "low_res": false
+  },
+  "cliff_chunk": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      224,
+      0,
+      448,
+      225
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "cliff_chunk.png",
+    "source_px": [
+      224,
+      225
+    ],
+    "low_res": false
+  },
+  "lava_slab": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      448,
+      0,
+      672,
+      225
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "lava_slab.png",
+    "source_px": [
+      224,
+      225
+    ],
+    "low_res": false
+  },
+  "sulfur_rock": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      672,
+      0,
+      896,
+      225
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "sulfur_rock.png",
+    "source_px": [
+      224,
+      225
+    ],
+    "low_res": false
+  },
+  "lava_channel": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      896,
+      0,
+      1120,
+      225
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "lava_channel.png",
+    "source_px": [
+      224,
+      225
+    ],
+    "low_res": false
+  },
+  "tunnel_segment": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      224,
+      225,
+      448,
+      440
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "tunnel_segment.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "blast_door": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      448,
+      225,
+      672,
+      440
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "blast_door.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "vault_door": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      672,
+      225,
+      896,
+      440
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "vault_door.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "wellhead": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      896,
+      225,
+      1120,
+      440
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "wellhead.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "pylon_top": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      672,
+      440,
+      896,
+      680
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "pylon_top.png",
+    "source_px": [
+      224,
+      240
+    ],
+    "low_res": false
+  },
+  "console": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      448,
+      680,
+      672,
+      895
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "console.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  },
+  "beacon": {
+    "source": "volcano_kit.jpg",
+    "box": [
+      896,
+      680,
+      1120,
+      895
+    ],
+    "tier": "P1",
+    "credits": 45,
+    "file": "beacon.png",
+    "source_px": [
+      224,
+      215
+    ],
+    "low_res": false
+  }
+}
