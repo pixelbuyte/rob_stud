@@ -1235,13 +1235,28 @@ end
 -- never show. Written in 64-stud tiles, yielding per row. The region is cleared first
 -- (FLOOR - 4 .. 8), so re-running is safe. Permanent in the place: the arena sits at its own offset, so the water
 -- never shows on another map and ArenaSystem needs no unload hook. Builder.clearWater() removes it.
+-- Cut points for one bay axis: the two ends plus every multiple of 64 in between. ORIGIN is a multiple of 4,
+-- so the inner cuts land on the 4-stud voxel grid. The old cuts (BAY start + 64k, e.g. z -98) split voxels
+-- between two FillBlocks, and the second call left them at 0.5 occupancy. In the top layer that made seams where
+-- the water surface sat at about Y -2 and the swim float held the head under water (Play test 2026-12-10).
+local function bayCuts(a: number, b: number): { number }
+	local cuts = { a }
+	local c = (math.floor(a / 64) + 1) * 64
+	while c < b do
+		table.insert(cuts, c)
+		c += 64
+	end
+	table.insert(cuts, b)
+	return cuts
+end
+
 local function fillBay(material: Enum.Material, y0: number, y1: number)
 	local T = workspace.Terrain
-	local step = 64
-	for x = BAY[1], BAY[2] - 1, step do
-		for z = BAY[3], BAY[4] - 1, step do
-			local sx = math.min(step, BAY[2] - x)
-			local sz = math.min(step, BAY[4] - z)
+	local xs, zs = bayCuts(BAY[1], BAY[2]), bayCuts(BAY[3], BAY[4])
+	for i = 1, #xs - 1 do
+		local x, sx = xs[i], xs[i + 1] - xs[i]
+		for j = 1, #zs - 1 do
+			local z, sz = zs[j], zs[j + 1] - zs[j]
 			local c = ORIGIN + Vector3.new(x + sx / 2, (y0 + y1) / 2, z + sz / 2)
 			T:FillBlock(CFrame.new(c), Vector3.new(sx, y1 - y0, sz), material)
 		end
