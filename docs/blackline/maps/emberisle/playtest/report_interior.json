@@ -1,6 +1,6 @@
 {
   "studio": "BlackLine (placeId: 97244264754755)",
-  "date": "2026-12-09T22:09:03.945Z",
+  "date": "2026-12-10T04:55:07.747Z",
   "checks": {
     "live": "true Active EmberIsle",
     "spawn": {
@@ -10,13 +10,13 @@
       "pos": [
         5524,
         30,
-        193
+        218
       ]
     },
     "static": {
       "lights": 124,
       "invisible": [],
-      "meshParts": 158,
+      "meshParts": 160,
       "shots": {
         "RelayStation": {
           "wall": 60,
@@ -56,7 +56,7 @@
         }
       },
       "queryableSkins": [],
-      "parts": 2294
+      "parts": 2297
     },
     "paths": [
       {
@@ -192,7 +192,7 @@
     ],
     "walks": [
       {
-        "seconds": 21,
+        "seconds": 22.6,
         "to": "cave_w",
         "gap": 0,
         "y": 14,
@@ -205,7 +205,7 @@
         "targetY": 15
       },
       {
-        "seconds": 21.7,
+        "seconds": 20.3,
         "to": "cave_e",
         "gap": 0,
         "y": 14,
@@ -218,7 +218,7 @@
         "targetY": 15
       },
       {
-        "seconds": 17.9,
+        "seconds": 17.6,
         "to": "cave_l2w",
         "gap": 0,
         "y": 32,
@@ -231,7 +231,7 @@
         "targetY": 33
       },
       {
-        "seconds": 15,
+        "seconds": 16.6,
         "to": "cave_l3",
         "gap": 0,
         "y": 50,
@@ -244,7 +244,7 @@
         "targetY": 51
       },
       {
-        "seconds": 14.7,
+        "seconds": 14.9,
         "to": "cave_l2e",
         "gap": 0,
         "y": 32,
@@ -257,7 +257,7 @@
         "targetY": 33
       },
       {
-        "seconds": 21.1,
+        "seconds": 31.4,
         "to": "cave_l2w",
         "gap": 0,
         "y": 32,
@@ -274,7 +274,7 @@
       "total": 7,
       "moved": 7,
       "still": [],
-      "seconds": 134,
+      "seconds": 143,
       "stateBefore": {
         "ScoreToWin": 30,
         "ScoreTeal": 0,
@@ -282,8 +282,8 @@
       },
       "stateAfter": {
         "ScoreToWin": 30,
-        "ScoreTeal": 2,
-        "ScoreAmber": 2
+        "ScoreTeal": 0,
+        "ScoreAmber": 3
       }
     }
   }

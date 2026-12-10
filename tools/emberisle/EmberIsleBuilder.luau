@@ -1242,6 +1242,21 @@ local function buildVolcanoInterior(parent: Instance)
 		-- beacons either side of the lift door on the summit deck
 		prop(props, "beacon", cx + 20 + sgn * 8, cz + LIFT.w1 + 1.5, 0, SUMMIT_Y, false)
 	end
+	-- Summit cable line (decor, out of reach): pylon_top is a station head (a deck about 14 up on one leg, a wheel
+	-- truss on top), set past the deck's west edge with its deck level with the summit. A cable runs from its truss
+	-- down the north flank to the mining camp by the watchtower; the cable car hangs on it a quarter of the way down.
+	do
+		local sx, sz = cx + 10 - 9, cz + 54
+		prop(props, "pylon_top", sx, sz, 90, SUMMIT_Y - 14, false)
+		local top = P(sx, SUMMIT_Y + 7, sz)
+		local campX, campZ = -40, -214
+		local bottom = P(campX, (groundAt(campX, campZ) or 20) + 26, campZ)
+		local span = bottom - top
+		part(props, "CableLine", CFrame.lookAt((top + bottom) / 2, bottom), Vector3.new(0.35, 0.35, span.Magnitude), S.Steel, { collide = false, query = false, shadow = false })
+		local hang = top + span * 0.25
+		local flat = Vector2.new(span.X, span.Z).Unit
+		prop(props, "cable_car", hang.X - O.X, hang.Z - O.Z, math.deg(math.atan2(-flat.Y, flat.X)), hang.Y - O.Y - 10.3, false)
+	end
 	-- a sealed blast door in the blast tunnel's south wall, 40 studs in (floor there is about 13)
 	prop(props, "blast_door", cx + 68 + 40, cz + 7 + 2.75, 0, CAVE_FLOOR + 1, false)
 end
