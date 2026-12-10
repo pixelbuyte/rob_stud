@@ -248,6 +248,20 @@ walks. I re-tested in solo Play on place v210 with the map unchanged, and nothin
   Slipways don't need it.
 * **Console:** no errors from SwimController.
 
+**Climb-out re-test after the vault rewrite (2026-12-10).** The main session replaced the climb with a scripted
+0.5 s vault and raised LedgeReach to 4.5. Screenshots are the `screens/climb_retest_*.jpg` files.
+
+* Relay west face, 2 studs out: 5 of 5. From 4 studs out: 5 of 5. Each landed about 0.56 s after Space, 1.5 studs
+  onto the quay, with no fall-backs.
+* Relay north slipway: 4 of 4 (regression check).
+* **Open-water float at (-6100,-3,-100): 0 of 2, caused by a seam in the bay water.**
+  * The water writer filled the bay in 64-stud blocks starting at the bay edge, so the cuts fell mid-voxel.
+  * The strip of top-layer voxels at z -100..-96 had 0.5 occupancy, which put the surface at about Y -2 there.
+  * The float followed that lower surface, so the head sat at about -1.2.
+  * 8 studs away the float held +0.39, as designed.
+  * Fixed in `AshwaterBuilder.luau` (17cafae): the cuts are now on the voxel grid. Rewriting the water in Studio
+    (`build-ashwater.mjs --water`) is still needed.
+
 ## Two-client test: steps for the owner
 
 The Studio MCP can only start single-player Play, so these steps need someone at Studio:
