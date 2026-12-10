@@ -225,7 +225,10 @@ The Studio MCP can only start single-player Play, so these steps need someone at
   `node tools/studio/build-ashwater.mjs --templates` and a rebuild.
 * **Two-client test and full 4v4.** The MCP can't start Clients and Servers; see "Two-client test: steps for the owner".
 * **Real phone.**
-* **Slipway fixes.** The water re-test (above) found 3 of 7 slipways unusable and none reliable. Encounter chambers still need a live check after a sync.
+* **Slipway re-test.** The builder change after the water re-test is done: every slipway is now 20 studs long
+  (gentler, about 27°), all tops land flush with their quay faces, and the blue and red shore slipways moved to z
+  +130 and -130, clear of the causeways. It still needs a rebuild and walk test in Studio, plus a live check of the
+  encounter chambers after a sync.
 * **Publish v161.** The place is saved: v160 (with Ashwater, published by the owner) and v161 (vote-card fix +
   Ashwater thumbnail, saved but not published yet). Publish with File > Publish to Roblox once no other session has
   unsaved edits open. To rebuild Ashwater, run `node tools/studio/build-ashwater.mjs` in any session.

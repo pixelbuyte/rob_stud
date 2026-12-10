@@ -676,18 +676,23 @@ local function buildTerrain(root: Instance)
 		ramp(f, "TerraceSteps", Vector3.new(232, Y, z), Vector3.xAxis, 8, 12, 12, S.Tile)
 	end
 	ramp(f, "RedHeadToResort", Vector3.new(232, Y, -130), Vector3.xAxis, 8, 12, 16, S.Tile)
-	-- Slipways out of the water (wading routes): concrete ramps from the bay floor to the quays.
+	-- Slipways out of the water (wading routes): concrete ramps from 4 studs under the surface up to the quay
+	-- top (Y -4 to Y 6 over SLIP_RUN). Each foot sits SLIP_RUN out from the quay face so the ramp top lands flush
+	-- with the edge, with no step. The 2026-12-09 Play test found the old 12-stud ramps too steep (players stuck
+	-- Swimming at the waterline), three of them ending in a 1.7-2.1 stud step, and the two shore slipways sitting
+	-- under the NE/SW causeway decks. The shore ones now sit at z +-130, about 20 studs clear of the causeways.
+	local SLIP_RUN = 20
 	local slips = {
-		{ Vector3.new(-150, -4, 20), -Vector3.xAxis }, -- shipyard east quay
-		{ Vector3.new(-30, -4, 60), -Vector3.zAxis }, -- relay south (comes up at z 48)
-		{ Vector3.new(30, -4, -60), Vector3.zAxis }, -- relay north
-		{ Vector3.new(120, -4, 150), Vector3.zAxis }, -- fishery
-		{ Vector3.new(190, -4, 40), Vector3.xAxis }, -- boardwalk
-		{ Vector3.new(-138, -4, 100), -Vector3.xAxis }, -- blue shore
-		{ Vector3.new(138, -4, -100), Vector3.xAxis }, -- red shore
+		{ Vector3.new(-160 + SLIP_RUN, -4, 20), -Vector3.xAxis }, -- shipyard east quay (face x -160)
+		{ Vector3.new(-30, -4, 48 + SLIP_RUN), -Vector3.zAxis }, -- relay south (face z 48)
+		{ Vector3.new(30, -4, -48 - SLIP_RUN), Vector3.zAxis }, -- relay north (face z -48)
+		{ Vector3.new(120, -4, 160 - SLIP_RUN), Vector3.zAxis }, -- fishery (face z 160)
+		{ Vector3.new(200 - SLIP_RUN, -4, 40), Vector3.xAxis }, -- boardwalk (face x 200)
+		{ Vector3.new(-150 + SLIP_RUN, -4, 130), -Vector3.xAxis }, -- blue shore (face x -150)
+		{ Vector3.new(150 - SLIP_RUN, -4, -130), Vector3.xAxis }, -- red shore (face x 150), blue's point reflection
 	}
 	for _, s in slips do
-		ramp(f, "Slipway", s[1], s[2], 10, 12, 12, S.Concrete)
+		ramp(f, "Slipway", s[1], s[2], 10, SLIP_RUN, 12, S.Concrete)
 	end
 	-- Cliff ring (unclimbable, visible boundary).
 	local rng = Random.new(1207)
