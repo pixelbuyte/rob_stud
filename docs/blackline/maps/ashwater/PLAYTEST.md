@@ -259,8 +259,12 @@ walks. I re-tested in solo Play on place v210 with the map unchanged, and nothin
   * The strip of top-layer voxels at z -100..-96 had 0.5 occupancy, which put the surface at about Y -2 there.
   * The float followed that lower surface, so the head sat at about -1.2.
   * 8 studs away the float held +0.39, as designed.
-  * Fixed in `AshwaterBuilder.luau` (17cafae): the cuts are now on the voxel grid. Rewriting the water in Studio
-    (`build-ashwater.mjs --water`) is still needed.
+  * Fixed in `AshwaterBuilder.luau` (17cafae): the cuts are now on the voxel grid.
+  * Rewritten in Studio with `build-ashwater.mjs --water` on 2026-12-10. In the inner bay's top water layer, partial
+    voxels went from 3,732 (0.5-occupancy strips every 64 studs) to 0. The arena model was unchanged (1,106 parts).
+  * Float after the rewrite: 4 of 4 spots, including the old seam. The head is held at +0.25..+0.55 (average about
+    0.40) and the state stays Swimming. Relay north slipway: 2 of 2. The main session saves the Terrain change.
+    Screenshot: `screens/water_fix_seam.jpg`.
 
 ## Two-client test: steps for the owner
 
