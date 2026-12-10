@@ -263,7 +263,7 @@ walks. I re-tested in solo Play on place v210 with the map unchanged, and nothin
   * Rewritten in Studio with `build-ashwater.mjs --water` on 2026-12-10. In the inner bay's top water layer, partial
     voxels went from 3,732 (0.5-occupancy strips every 64 studs) to 0. The arena model was unchanged (1,106 parts).
   * Float after the rewrite: 4 of 4 spots, including the old seam. The head is held at +0.25..+0.55 (average about
-    0.40) and the state stays Swimming. Relay north slipway: 2 of 2. The main session saves the Terrain change.
+    0.40) and the state stays Swimming. Relay north slipway: 2 of 2. The main session saved it as place v219.
     Screenshot: `screens/water_fix_seam.jpg`.
 
 ## Two-client test: steps for the owner
@@ -289,7 +289,7 @@ The Studio MCP can only start single-player Play, so these steps need someone at
 * **Real phone.**
 * **Swim climb-out onto quay walls** (UP at a wall) is broken: 0 of 5. That's a SwimController bug, and it's with the
   main session. The slipways all work (42 of 42 after the ground fix).
-* **Publish.** The main session saved the slipway rebuild as v209 (Ashwater has 1,106 parts). v160 was the
+* **Publish.** The slipway rebuild (v209) and the water fix (v219) are saved. v160 was the
   last version published with Ashwater; the vote-card fix and thumbnail (v161) and
   everything after are saved but not published. Publish with File > Publish to Roblox once no other session has
   unsaved edits open. To rebuild Ashwater, run `node tools/studio/build-ashwater.mjs` in any session (`--no-water`
