@@ -691,8 +691,40 @@ local function buildTerrain(root: Instance)
 		{ Vector3.new(-150 + SLIP_RUN, -4, 130), -Vector3.xAxis }, -- blue shore (face x -150)
 		{ Vector3.new(150 - SLIP_RUN, -4, -130), Vector3.xAxis }, -- red shore (face x 150), blue's point reflection
 	}
+	-- Slipway markers so a swimmer can find the way out: an amber band on the quay at the ramp top (0.2 proud,
+	-- non-colliding, so nothing trips) and two hazard posts with amber neon caps on the quay just outside the
+	-- 12-stud ramp width. One low PointLight per slipway (mobile light budget). Styles have no colour jitter,
+	-- so the seeded patchwork of later parts is unchanged.
+	local BEACON = { Color3.fromRGB(255, 170, 40), Enum.Material.Neon }
 	for _, s in slips do
 		ramp(f, "Slipway", s[1], s[2], 10, SLIP_RUN, 12, S.Concrete)
+		local d: Vector3 = s[2]
+		local side = d:Cross(Vector3.yAxis)
+		local top = s[1] + d * SLIP_RUN + Vector3.yAxis * 10 -- ramp top edge centre, flush with the quay at Y 6
+		local bandC = top + d * 0.5 + Vector3.yAxis * 0.1
+		boxPart(f, "SlipwayBand", CFrame.lookAt(bandC, bandC + d), Vector3.new(12, 0.2, 1), S.Hazard, {
+			collide = false,
+			query = false,
+			shadow = false,
+		})
+		for i, sgn in { 1, -1 } do
+			local base = top + side * (sgn * 6.6) + d * 0.6
+			boxPart(f, "SlipwayPost", CFrame.new(base + Vector3.yAxis * 3.5), Vector3.new(0.6, 7, 0.6), S.Hazard)
+			local cap = boxPart(f, "SlipwayBeacon", CFrame.new(base + Vector3.yAxis * 7.45), Vector3.new(0.9, 0.9, 0.9), BEACON, {
+				collide = false,
+				query = false,
+				shadow = false,
+			})
+			if i == 1 then
+				local l = Instance.new("PointLight")
+				l.Range = 14
+				l.Brightness = 0.6
+				l.Color = BEACON[1]
+				l.Shadows = false
+				l.Parent = cap
+				ctx.lights += 1
+			end
+		end
 	end
 	-- Cliff ring (unclimbable, visible boundary).
 	local rng = Random.new(1207)
