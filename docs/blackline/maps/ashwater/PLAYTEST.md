@@ -204,6 +204,29 @@ with the repo. Nothing was saved. Screenshots are the `screens/water_retest_*.jp
 * **Console:** no Ashwater errors. The only messages were DataStore access being off in Studio, a timeout in
   Roblox's own chat CorePackages, and one missing asset (rbxassetid://81504106).
 
+## Slipway re-test after the fix (2026-12-10)
+
+I rebuilt Ashwater from commit 0a02f1d with `build-ashwater.mjs --no-water`, so Terrain wasn't touched. The base was
+place v208, and the rebuild isn't saved. Then I ran a solo Play test: 4 tries per slipway, with a jump on try 4 only.
+Screenshots are the `screens/slip_retest_*.jpg` files.
+
+* **26 of 28 tries passed**, most in 2.5-3.3 s:
+  * Shipyard, relay south, boardwalk, blue shore and red shore: 4 of 4.
+  * Relay north and fishery: 3 of 4.
+  * Every try with a jump passed.
+* **Both misses failed the same way.** The character got about 7 studs up the ramp, to where the ramp meets the
+  water surface, then stayed Swimming (FloorMaterial Air) and never switched to Running. The same start, repeated,
+  failed about 1 time in 2. That makes it intermittent, not blocked geometry. Possible fixes, not done: a stepped toe
+  at the waterline, or nudging the character from Swimming to Running when it touches a Slipway.
+* **Encounter chambers, checked live.** There are 171 parts in 3 clusters:
+  * west: AshIsland, Greenhouse, Terrace;
+  * east-south: Hollow, Hall;
+  * east-north: Roost.
+  
+  All of them sit in the outer bay, at layout |X| 259-440. The nearest chamber part is 110 studs from any slipway,
+  66.8 studs from a spawn pier and 75 studs from a spawn point. No chamber sits on the water between slipways.
+* **Console:** no errors from Ashwater. One prop-placement note: 3 of 5 furniture pieces were placed.
+
 ## Two-client test: steps for the owner
 
 The Studio MCP can only start single-player Play, so these steps need someone at Studio:
@@ -213,8 +236,8 @@ The Studio MCP can only start single-player Play, so these steps need someone at
    * then `game.ServerStorage.CrosswireDev:Invoke("/cwduo")`
 3. In all three windows, run this line. Each should print `ashwater` and the same phase, scores and match index:
    `local s=game.ReplicatedStorage.CrosswireState print(s:GetAttribute("ArenaId"), s:GetAttribute("Phase"), s:GetAttribute("ScoreTeal"), s:GetAttribute("ScoreAmber"), s:GetAttribute("MatchIndex"))`
-4. Swim with both players. Exit by the relay south slipway (foot (-6030,-4,60)) and the relay north slipway (foot
-   (-5970,-4,-60)), and note any try that sticks.
+4. Swim with both players. Exit by the relay south slipway (foot (-6030,-4,68)) and the relay north slipway (foot
+   (-5970,-4,-68)), and note any try that sticks.
 5. Run `Invoke("/cwscore teal")` on the server and check that both HUDs match.
 6. Save a screenshot as `screens/water_retest_2clients.jpg`, then press Stop.
 
@@ -225,13 +248,10 @@ The Studio MCP can only start single-player Play, so these steps need someone at
   `node tools/studio/build-ashwater.mjs --templates` and a rebuild.
 * **Two-client test and full 4v4.** The MCP can't start Clients and Servers; see "Two-client test: steps for the owner".
 * **Real phone.**
-* **Slipway re-test.** The builder change after the water re-test is done: every slipway is now 20 studs long
-  (gentler, about 27°), all tops land flush with their quay faces, and the blue and red shore slipways moved to z
-  +130 and -130, clear of the causeways. It still needs a rebuild and walk test in Studio, plus a live check of the
-  encounter chambers after a sync.
-* **Publish v161.** The place is saved: v160 (with Ashwater, published by the owner) and v161 (vote-card fix +
-  Ashwater thumbnail, saved but not published yet). Publish with File > Publish to Roblox once no other session has
-  unsaved edits open. To rebuild Ashwater, run `node tools/studio/build-ashwater.mjs` in any session.
-* **Encounter chambers (wave-2, another session).** `ArenaSystem` adds `EncounterChambers` and `Encounters` to
-  Ashwater on every server start (see `ENCOUNTERS.md`). The water re-test also has to check that they don't block
-  swim routes or slipway exits.
+* **Slipway waterline stick (minor).** After the fix, 26 of 28 tries pass. Relay north and fishery sometimes leave
+  the character Swimming at the waterline. See "Slipway re-test after the fix".
+* **Save and publish.** The place was saved by the main session up to v208. The slipway rebuild is in the open place
+  but not saved yet. v160 was the last version published with Ashwater; the vote-card fix and thumbnail (v161) and
+  everything after are saved but not published. Publish with File > Publish to Roblox once no other session has
+  unsaved edits open. To rebuild Ashwater, run `node tools/studio/build-ashwater.mjs` in any session (`--no-water`
+  leaves Terrain alone).
