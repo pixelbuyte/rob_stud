@@ -207,7 +207,7 @@ with the repo. Nothing was saved. Screenshots are the `screens/water_retest_*.jp
 ## Slipway re-test after the fix (2026-12-10)
 
 I rebuilt Ashwater from commit 0a02f1d with `build-ashwater.mjs --no-water`, so Terrain wasn't touched. The base was
-place v208, and the rebuild isn't saved. Then I ran a solo Play test: 4 tries per slipway, with a jump on try 4 only.
+place v208. The main session saved the rebuild as v209. Then I ran a solo Play test: 4 tries per slipway, with a jump on try 4 only.
 Screenshots are the `screens/slip_retest_*.jpg` files.
 
 * **26 of 28 tries passed**, most in 2.5-3.3 s:
@@ -250,8 +250,8 @@ The Studio MCP can only start single-player Play, so these steps need someone at
 * **Real phone.**
 * **Slipway waterline stick (minor).** After the fix, 26 of 28 tries pass. Relay north and fishery sometimes leave
   the character Swimming at the waterline. See "Slipway re-test after the fix".
-* **Save and publish.** The place was saved by the main session up to v208. The slipway rebuild is in the open place
-  but not saved yet. v160 was the last version published with Ashwater; the vote-card fix and thumbnail (v161) and
+* **Publish.** The main session saved the slipway rebuild as v209 (Ashwater has 1,106 parts). v160 was the
+  last version published with Ashwater; the vote-card fix and thumbnail (v161) and
   everything after are saved but not published. Publish with File > Publish to Roblox once no other session has
   unsaved edits open. To rebuild Ashwater, run `node tools/studio/build-ashwater.mjs` in any session (`--no-water`
   leaves Terrain alone).
