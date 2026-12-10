@@ -64,7 +64,8 @@ Rules:
 Status: **18 of 18 done on 2026-12-09, 17:05-17:29 UTC.** About 1,230 credits by the tier rates above (an estimate; Tripo does not report a charge per task).
 - Every task succeeded on its first submit. None were resubmitted or failed.
 - Each model was exported as a GLB with 2048 textures and meshopt compression, then downloaded to `assets/kit/emberisle/tripo_raw/volcano/<id>.glb` (about 20 MB in all).
-- None are cleaned in Blender yet. None are uploaded to Roblox and none are placed in the map.
+- All 18 are cleaned in Blender (`build_emberisle_kit.py`) and uploaded (ids in `tools/emberisle/kit_assets.json`).
+  17 are placed; `tunnel_segment` is not, because its solid end disc would read as a wall you can walk through.
 - Face limits: P2 jobs 4,000-8,000; P1 jobs 1,500-3,000.
 
 | # | Asset id | Tier | Credits | Input | Status | Task id | Model id |
@@ -87,8 +88,8 @@ Status: **18 of 18 done on 2026-12-09, 17:05-17:29 UTC.** About 1,230 credits by
 | 16 | pylon_top | P1 | 45 | kit r3c4 | done, GLB downloaded | `01a25bd6-73be-7589-90c1-5f9a10079c0f` | `01a25bd7-3772-75b8-98a2-5c6f2d07551c` |
 | 17 | console | P1 | 45 | kit r4c3 | done, GLB downloaded | `01a25bd7-82a4-7032-95a9-81395fa6ed9f` | `01a25bd8-1225-714d-8044-43512a8fb25b` |
 | 18 | beacon | P1 | 45 | kit r4c5 | done, GLB downloaded | `01a25bd8-8fc4-7c39-810e-4d3b7d865ca7` | `01a25bd9-16ca-7c2a-85f0-e5d74a7e04ca` |
-| 19 | geo_plant | P2 | 115 | outside view, 340 x 125 px aerial | **held:** the input is too small and cluttered | | |
-| 20 | summit_station | P2 | 115 | outside view, 135 x 55 px aerial | **held:** the input is too small and cluttered | | |
+| 19 | geo_plant | P2 | 115 | outside view, 340 x 125 px aerial | **not generated:** built from parts and kit pieces (EmberIsleBuilder `GeoPlant`, 2026-12-10) | | |
+| 20 | summit_station | P2 | 115 | outside view, 135 x 55 px aerial | **not generated:** the lift exit, summit deck, beacons and the pylon_top cable line stand in for it | | |
 
 The 18 jobs total **1,230 credits**. Rows 19–20 (230) are held until there is a clean, isolated picture
 of each. With them, the batch is 1,460, inside the 1,500 cap. If no clean picture turns up, the plant and summit

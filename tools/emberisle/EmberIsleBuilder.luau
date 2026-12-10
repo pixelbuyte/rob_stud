@@ -52,6 +52,7 @@ local S = {
 	Sand = { Color3.fromRGB(196, 176, 140), Enum.Material.Plaster },
 	Terracotta = { Color3.fromRGB(176, 94, 62), Enum.Material.Brick },
 	Wood = { Color3.fromRGB(120, 84, 56), Enum.Material.WoodPlanks },
+	Rust = { Color3.fromRGB(112, 74, 54), Enum.Material.CorrodedMetal },
 	Hazard = { Color3.fromRGB(242, 172, 30), Enum.Material.SmoothPlastic },
 	HeliPad = { Color3.fromRGB(46, 48, 52), Enum.Material.Asphalt },
 	White = { Color3.fromRGB(236, 236, 230), Enum.Material.SmoothPlastic },
@@ -1411,6 +1412,58 @@ local function buildVolcano(parent: Instance)
 	onSlope("mine_entrance", 120, 150, true, 2)
 	prop(slope, "watchtower", -44, -208, 30, nil, false) -- beside the mine tunnel's cutting
 	prop(slope, "freight_lift", 287, -261, 90, nil, false) -- beside the blast tunnel's exit
+
+	-- Geothermal plant (volcano_outside.jpg; TRIPO_LEDGER row 19 built from parts and kit pieces instead): a terrace
+	-- cut into the north-west flank with a turbine hall, a pump shed, pipes along the front, cooling units and a
+	-- steaming stack. Local x runs along the slope, +z faces downhill. The buildings are solid boxes with no interior.
+	do
+		local ga, gr = 235, 125
+		local gx, gz = at(ga, gr)
+		local g = groundAt(gx, gz)
+		if g then
+			local out = Vector3.new(math.cos(math.rad(ga)), 0, math.sin(math.rad(ga)))
+			local F = frame(gx, gz, g, out)
+			local plant = folder(slope, "GeoPlant")
+			prepGround(F, -21, 23, -13, 13, 2, 22)
+			blk(plant, "Pad", F, -21, 23, -1, 0, -13, 13, S.Concrete)
+			blk(plant, "TurbineHall", F, -17, -3, 0, 10, -11, 1, S.Rust)
+			blk(plant, "HallRoof", F, -17.6, -2.4, 10, 10.8, -11.6, 1.6, S.DarkConcrete)
+			blk(plant, "PumpShed", F, -3, 8, 0, 7, -11, -3, S.Rust)
+			blk(plant, "ShedRoof", F, -3, 8.6, 7, 7.6, -11.6, -2.4, S.DarkConcrete)
+			local function lp(dx: number, dz: number): (number, number)
+				local w = W(F, dx, 0, dz)
+				return w.X - O.X, w.Z - O.Z
+			end
+			local yawOut = math.deg(math.atan2(-out.X, -out.Z)) -- kit front (-Z) toward downhill
+			local x1, z1 = lp(15, -4)
+			prop(plant, "fan_generator", x1, z1, yawOut, g)
+			local x2, z2 = lp(-6, 6)
+			prop(plant, "pipe_manifold", x2, z2, yawOut, g)
+			local x3, z3 = lp(12, 7)
+			prop(plant, "generator", x3, z3, yawOut, g, true)
+			local x4, z4 = lp(-18, 8)
+			prop(plant, "wellhead", x4, z4, yawOut + 90, g)
+			local stackBase = W(F, -8, 10.8, -6)
+			local stack = part(plant, "Stack", CFrame.new(stackBase + Vector3.new(0, 4, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(8, 2.4, 2.4), S.Steel, { shape = Enum.PartType.Cylinder })
+			local top = Instance.new("Attachment")
+			top.Name = "StackTop"
+			top.WorldPosition = stackBase + Vector3.new(0, 8.4, 0)
+			top.Parent = stack
+			emitter(top, "Steam", {
+				Rate = 1.2,
+				Lifetime = NumberRange.new(6, 9),
+				Speed = NumberRange.new(4, 6),
+				SpreadAngle = Vector2.new(8, 8),
+				Acceleration = Vector3.new(1, 0.5, 0.5),
+				Size = seq(0, 2, 0.5, 6, 1, 10),
+				Transparency = seq(0, 0.45, 1, 1),
+				Color = ColorSequence.new(Color3.fromRGB(235, 235, 232)),
+				LightInfluence = 1,
+				Texture = "rbxasset://textures/particles/smoke_main.dds",
+			})
+			lamp(plant, W(F, 0, 9, 10), 28)
+		end
+	end
 
 	local dmg = Instance.new("Script")
 	dmg.Name = "LavaDamage"
