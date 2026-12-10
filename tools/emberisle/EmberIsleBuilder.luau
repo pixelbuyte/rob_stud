@@ -281,6 +281,65 @@ local function template(name: string): Instance?
 	return nil
 end
 
+-- Invisible blockers for kit models that are placed non-solid. Their meshes keep CanCollide and CanQuery off,
+-- because the Tripo meshes get poor collision hulls (a fitted CollisionFidelity came out as a thin slab), so
+-- these boxes are what players bump into, stand on and shoot at. Each entry is { cx, cy, cz, sx, sy, sz, opts }
+-- in the kit GLB's own space (glTF X, Y up, Z; origin at the bottom centre), read off the GLB with a voxel dump.
+-- The imported templates are that space turned 180 degrees about Y, which addColliders applies.
+-- opts.tilt pitches the box about X in degrees; opts.see lets shots through (chain link).
+-- Doors and portals only get the frame, so tunnels stay open. Out-of-reach decor (cable_car) has none.
+local COLLIDERS = {
+	freight_lift = { { 0, 6.2, -1.6, 13.4, 16.4, 11.2 } },
+	watchtower = { { -0.1, 9.25, -0.2, 14, 22.5, 15.6 }, { 0, 27.25, 0, 14.3, 4.5, 16.4 } },
+	lava_channel = { { 0, 2.2, 0, 14.4, 8.4, 15.6 } },
+	sulfur_rock = { { 0, 1.3, 0, 5.4, 4.6, 5 } },
+	harbor_crane = {
+		{ -12.8, 7, 0, 11, 14, 11 },
+		{ 12.8, 7, 0, 11, 14, 11 },
+		{ -12.8, 7, -28, 11, 14, 11 },
+		{ 12.8, 7, -28, 11, 14, 11 },
+		{ 2.2, 10, -43, 9, 20, 9 },
+	},
+	floodlight_tower = { { 0.2, 3, -0.4, 8, 8, 7 }, { 0.6, 15.5, -0.4, 3, 17, 3 }, { 0, 26.5, -0.1, 11.4, 5, 7.6 } },
+	chain_fence = { { 0, 4.2, 0, 0.8, 8.4, 12, { see = true } } },
+	street_lamp = { { 0, 1.5, -1.5, 3.2, 5, 3.6 }, { 0.1, 10, -1.5, 1.2, 12, 1.2 } },
+	palm = { { 4.1, 7.5, -0.3, 2, 17, 2 } },
+	patrol_boat = { { 0, 4.25, -1, 13.6, 8.5, 46 }, { -0.2, 13, -2.5, 9, 9, 14 } },
+	blast_door = { { 0, 7, -0.75, 15.6, 14, 4 } },
+	vault_door = { { 0, 4.9, 0, 13, 9.8, 6.4 } },
+	beacon = { { 0, 4, 0, 2.4, 8, 3.6 } },
+	planter = { { 0, 1.95, 0, 6, 3.9, 3 } },
+	hydrant = { { 0, 1.25, 0, 1.4, 2.5, 1 } },
+	traffic_cone = { { 0, 1.1, 0, 1.2, 2.2, 1.2 } },
+	-- the opening is the tunnel's (20 wide, 16 high, centred); block the rock and lintel round it only
+	tunnel_portal = { { -13.8, 7.5, 0, 7.2, 15, 10 }, { 13.8, 7.5, 0, 7.2, 15, 10 }, { 0, 19.1, 0, 28, 5, 9 } },
+	-- station head: a deck sloping from 11 (Z +16) up to 14.5 (Z -8) where it meets the summit deck, one leg under
+	-- it, the wheel run along the deck, the A-frame and the pipe on top
+	pylon_top = {
+		{ 0, 12.15, 4, 21, 1.2, 24.4, { tilt = 8.3 } },
+		{ -1.5, 5.5, -4, 5, 11, 5 },
+		{ 4.7, 16.6, -2, 4, 3.4, 12.5 },
+		{ -1, 17, -3.5, 9, 5, 3 },
+		{ -0.25, 20, -3.5, 11, 1.4, 1.4 },
+	},
+}
+
+local function addColliders(m: Model, name: string)
+	local list = COLLIDERS[name]
+	if list == nil then
+		return
+	end
+	local piv = m:GetPivot() * CFrame.Angles(0, math.pi, 0)
+	for _, c in list do
+		local o = c[7] or {}
+		local cf = piv * CFrame.new(c[1], c[2], c[3])
+		if o.tilt then
+			cf *= CFrame.Angles(math.rad(o.tilt), 0, 0)
+		end
+		part(m, "Collider", cf, Vector3.new(c[4], c[5], c[6]), S.Concrete, { transparency = 1, shadow = false, query = not o.see })
+	end
+end
+
 local function place(parent: Instance, name: string, cf: CFrame, solid: boolean): Model?
 	local tpl = template(name)
 	if tpl == nil then
@@ -298,6 +357,9 @@ local function place(parent: Instance, name: string, cf: CFrame, solid: boolean)
 				d.CastShadow = d.CastShadow
 			end
 		end
+	end
+	if not solid then
+		addColliders(m :: Model, name)
 	end
 	m.Parent = parent
 	if solid then
@@ -343,6 +405,36 @@ local function prop(parent: Instance, name: string, x: number, z: number, yawDeg
 		return p
 	end
 	return m
+end
+
+-- Swing gantry across a path: an A-frame at each end and a rusty pipe `height` above the ground at the middle,
+-- running along yaw `alongDeg` (0 = +X, 90 = +Z). The pipe is only the look; the bar players grab is an
+-- invisible, collidable cylinder on the same axis tagged "SwingBar" (src SwingController and the server check
+-- read the tag). Players swing across the bar, so keep the ground on either side of it clear for about 5 studs.
+local function swingGantry(parent: Instance, name: string, x: number, z: number, alongDeg: number, len: number, height: number)
+	local g0 = groundAt(x, z) or 0
+	local along = Vector3.new(math.cos(math.rad(alongDeg)), 0, math.sin(math.rad(alongDeg)))
+	local side = Vector3.new(-along.Z, 0, along.X)
+	local m = Instance.new("Model")
+	m.Name = name
+	local c = P(x, g0 + height, z)
+	local axis = CFrame.lookAt(c, c + along) * CFrame.Angles(0, math.rad(90), 0) -- cylinder axis (local X) along the bar
+	part(m, "Pipe", axis, Vector3.new(len + 2, 1.3, 1.3), S.Rust, { shape = Enum.PartType.Cylinder, collide = false, query = false })
+	local bar = part(m, "SwingBar", axis, Vector3.new(len, 1, 1), S.Rust, { shape = Enum.PartType.Cylinder, transparency = 1, shadow = false })
+	game:GetService("CollectionService"):AddTag(bar, "SwingBar")
+	for _, k in { -1, 1 } do
+		local apex = c + along * (k * len / 2) - Vector3.new(0, 0.4, 0)
+		for _, s in { -1, 1 } do
+			local fx, fz = apex.X - O.X + side.X * s * 3.5, apex.Z - O.Z + side.Z * s * 3.5
+			local foot = P(fx, (groundAt(fx, fz) or g0) - 1, fz)
+			local d = (foot - apex).Magnitude
+			part(m, "Leg", CFrame.lookAt((apex + foot) / 2, foot), Vector3.new(0.8, 0.8, d), S.Rust)
+		end
+		local brace = apex - Vector3.new(0, height * 0.55, 0)
+		part(m, "Brace", CFrame.lookAt(brace, brace + side), Vector3.new(0.5, 0.5, 3.5 * 0.55 * 2 + 0.5), S.Rust)
+	end
+	m.Parent = parent
+	return bar
 end
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -1243,7 +1335,7 @@ local function buildVolcanoInterior(parent: Instance)
 		-- beacons either side of the lift door on the summit deck
 		prop(props, "beacon", cx + 20 + sgn * 8, cz + LIFT.w1 + 1.5, 0, SUMMIT_Y, false)
 	end
-	-- Summit cable line (decor, out of reach): pylon_top is a station head (a deck about 14 up on one leg, a wheel
+	-- Summit cable line: pylon_top (reachable from the summit deck, so it has colliders) is a station head (a deck about 14 up on one leg, a wheel
 	-- truss on top), set past the deck's west edge with its deck level with the summit. A cable runs from its truss
 	-- down the north flank to the mining camp by the watchtower; the cable car hangs on it a quarter of the way down.
 	do
@@ -1413,6 +1505,11 @@ local function buildVolcano(parent: Instance)
 	onSlope("mine_entrance", 120, 150, true, 2)
 	prop(slope, "watchtower", -44, -208, 30, nil, false) -- beside the mine tunnel's cutting
 	prop(slope, "freight_lift", 287, -261, 90, nil, false) -- beside the blast tunnel's exit
+
+	-- Swing bars across the two cave tunnel exits, 12 studs past each portal where the ground is flat (14 and
+	-- 18): the bar crosses the path, so players swing along it.
+	swingGantry(slope, "SwingGantryBlast", 304, -283, 90, 14, 10)
+	swingGantry(slope, "SwingGantryMine", -66.1, -216.9, 59.7, 14, 10)
 
 	-- Geothermal plant (volcano_outside.jpg; TRIPO_LEDGER row 19 built from parts and kit pieces instead): a terrace
 	-- cut into the west flank with a turbine hall, a pump shed, pipes along the front, cooling units and a

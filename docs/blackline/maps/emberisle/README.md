@@ -62,6 +62,21 @@ Every building is three layers (the same rules as the Ashwater map):
 3. **Props:** Tripo props cloned from `ServerStorage.EmberIsleKit` and `ServerStorage.SharedKit`. Cover props
    (barriers, sandbags, containers, tanks, trucks) fall back to Studio boxes of the same size when the kit isn't
    imported, so cover exists either way.
+   * Decor props (towers, lamps, palms, the crane, the boat, doors, the tunnel portals, the summit pylon and
+     the rest) are placed non-solid. Their Tripo meshes stay CanCollide=false and CanQuery=false, because a
+     fitted CollisionFidelity came out as a thin slab. Instead, `COLLIDERS` in the builder gives each one
+     invisible box `Collider` parts, measured from the kit GLB (GLB space; the templates are that space turned
+     180 degrees).
+   * Colliders block players and shots. The chain fence lets shots through. Doors and portals only get their
+     frame, so tunnels stay open. Only the cable car (out of reach) has none.
+   * **Swing bars:** two rusty A-frame gantries cross the cave tunnel exits (`SwingGantryBlast`,
+     `SwingGantryMine` under `Volcano.SlopeProps`). The bar is 10 studs up and 14 long. The grab bar is an
+     invisible collidable cylinder tagged `SwingBar` inside the visible pipe, which the src swing mechanic
+     reads.
+   * The summit pylon's own pipe is not a swing bar: it is only about 5 studs above the pylon deck, with the
+     A-frame under it.
+   * Check them with `node tools/emberisle/playtest_emberisle.mjs --props`, which writes
+     `playtest/report_props.json`.
 
 Enterable: RED base, BLUE base, relay station, warehouse, resort, four town houses, and the three tunnels. Every
 upper floor and roof is reached by a solid stair. There are no ladders: the houses first had roof ladders, and

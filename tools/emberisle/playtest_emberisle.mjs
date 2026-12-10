@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Ember Isle solo playtest with bots through Studio's MCP server.
 //
-//   node tools/emberisle/playtest_emberisle.mjs [--studio <id|name>] [--keep] [--skip-walk] [--walks-only] [--walks from:to,...]
+//   node tools/emberisle/playtest_emberisle.mjs [--studio <id|name>] [--keep] [--skip-walk] [--walks-only] [--walks from:to,...] [--interior] [--props]
 //
 // Needs the arena in ServerStorage.CrosswireArenas.EmberIsle (build_emberisle.mjs) and "EmberIsle" in the place's
 // Config.Arenas.Rotation. Starts play, forces the map (/cwmap emberisle), queues a solo match with bots, then checks:
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { StudioMcp } from '../studio/mcp.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.join(HERE, '..', '..', 'docs', 'blackline', 'maps', 'emberisle', 'playtest', process.argv.includes('--interior') ? 'report_interior.json' : process.argv.includes('--walks-only') ? 'report_walks.json' : 'report.json');
+const OUT = path.join(HERE, '..', '..', 'docs', 'blackline', 'maps', 'emberisle', 'playtest', process.argv.includes('--interior') ? 'report_interior.json' : process.argv.includes('--props') ? 'report_props.json' : process.argv.includes('--walks-only') ? 'report_walks.json' : 'report.json');
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -130,15 +130,132 @@ try {
     return game:GetService("HttpService"):JSONEncode({ bots = t, state = attrs, clock = os.clock() })`;
   const bots0 = JSON.parse(await run('Server', botSnap));
 
+  // --props: walk a real character into one of each prop that has invisible Colliders (it must be stopped at the
+  // collider, never inside it), through a tunnel portal and under both swing bars (it must get through), and
+  // stand it on the summit pylon's deck (it must not fall through).
+  if (args.includes('--props')) {
+    report.checks.props = await job('props', `
+      local a = workspace.EmberIsle
+      local p = game.Players:GetPlayers()[1]
+      local ch = p.Character
+      local hum, root = ch:FindFirstChildOfClass("Humanoid"), ch.HumanoidRootPart
+      hum.WalkSpeed = 16
+      local params = RaycastParams.new()
+      params.FilterType = Enum.RaycastFilterType.Exclude
+      params.FilterDescendantsInstances = { ch, workspace:FindFirstChild("CrosswireBots") }
+      local flat = Vector3.new(1, 0, 1)
+      local function r1(v) return { math.floor(v.X), math.floor(v.Y), math.floor(v.Z) } end
+      local function walk(from, to, secs)
+        ch:PivotTo(CFrame.lookAt(from, Vector3.new(to.X, from.Y, to.Z)))
+        root.AssemblyLinearVelocity = Vector3.zero
+        task.wait(0.4)
+        hum:MoveTo(to)
+        local track, t = {}, os.clock()
+        while os.clock() - t < secs do
+          table.insert(track, root.Position)
+          if ((root.Position - to) * flat).Magnitude < 2 then break end
+          task.wait(0.05)
+        end
+        hum:MoveTo(root.Position)
+        return track
+      end
+      local function inside(cols, pos)
+        for _, c in cols do
+          local l = c.CFrame:PointToObjectSpace(pos)
+          if math.abs(l.X) < c.Size.X / 2 and math.abs(l.Y) < c.Size.Y / 2 and math.abs(l.Z) < c.Size.Z / 2 then return c end
+        end
+        return nil
+      end
+      local out = {}
+      local function propTest(name, which)
+        local tried = 0
+        for _, m in a:GetDescendants() do
+          if m.Name == name and m:IsA("Model") and m:FindFirstChild("Collider") then
+            tried += 1
+            if tried > 4 then break end
+            local cols = {}
+            local orig = {}
+            for _, d in m:GetChildren() do if d.Name == "Collider" then table.insert(cols, d) orig[d] = d.CanQuery d.CanQuery = true end end
+            local c = cols[math.min(which or 1, #cols)]
+            local bottom = c.Position.Y - c.Size.Y / 2
+            local reach = math.max(c.Size.X, c.Size.Z) / 2 + 7
+            for k = 0, 15 do
+              local dir = Vector3.new(math.cos(math.rad(k * 22.5)), 0, math.sin(math.rad(k * 22.5)))
+              local s = c.Position * flat + dir * reach
+              local g = workspace:Raycast(Vector3.new(s.X, bottom + 30, s.Z), Vector3.new(0, -60, 0), params)
+              if g and math.abs(g.Position.Y - bottom) < 7 and g.Instance.Name ~= "Collider" then
+                local start = g.Position + Vector3.new(0, 3, 0)
+                local aim = Vector3.new(c.Position.X, start.Y, c.Position.Z)
+                local h = workspace:Raycast(start, aim - start, params)
+                if h and h.Instance:IsDescendantOf(m) and h.Instance.Name == "Collider" then
+                  local far = aim + (aim - start).Unit * reach
+                  local track = walk(start, far, 4)
+                  local pen
+                  for _, pos in track do pen = pen or inside(cols, pos) end
+                  local last = track[#track]
+                  for d, q in orig do d.CanQuery = q end
+                  table.insert(out, { test = "blocked", prop = name, from = r1(start), stoppedAt = r1(last),
+                    walked = math.floor(((last - start) * flat).Magnitude * 10) / 10, toCollider = math.floor(((h.Position - start) * flat).Magnitude * 10) / 10,
+                    pass = pen == nil and ((last - far) * flat).Magnitude > 3 })
+                  return
+                end
+              end
+            end
+          end
+        end
+        table.insert(out, { test = "blocked", prop = name, pass = false, error = "no clear approach found" })
+      end
+      for _, n in { "freight_lift", "watchtower", "lava_channel", "sulfur_rock", "harbor_crane", "floodlight_tower", "chain_fence",
+        "street_lamp", "palm", "blast_door", "vault_door", "beacon", "planter", "hydrant", "traffic_cone", "patrol_boat" } do
+        propTest(n, 1)
+        task.wait()
+      end
+      propTest("pylon_top", 4) -- the A-frame, walked into from the summit deck
+      propTest("tunnel_portal", 1)
+      -- through a tunnel portal: from 14 outside the red tunnel's north mouth to 14 inside
+      for _, pair in { { Vector3.new(5485, 0, 133), Vector3.new(5485, 0, 105) } } do
+        local function ground(v) local g = workspace:Raycast(Vector3.new(v.X, 37, v.Z), Vector3.new(0, -30, 0), params) return g.Position + Vector3.new(0, 3, 0) end -- under the tunnel ceiling (mouth floor 29)
+        local s, e = ground(pair[1]), ground(pair[2])
+        local track = walk(s, e, 6)
+        local last = track[#track]
+        table.insert(out, { test = "passes", what = "tunnel_red portal", stoppedAt = r1(last), pass = ((last - e) * flat).Magnitude < 3 })
+      end
+      -- under each swing bar, across it (the swing direction)
+      for _, bar in game:GetService("CollectionService"):GetTagged("SwingBar") do
+        if bar:IsDescendantOf(a) then
+          local side = bar.CFrame.RightVector:Cross(Vector3.yAxis).Unit
+          local function ground(v) local g = workspace:Raycast(v + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), params) return g.Position + Vector3.new(0, 3, 0) end
+          local s, e = ground(bar.Position + side * 8), ground(bar.Position - side * 8)
+          local track = walk(s, e, 5)
+          local last = track[#track]
+          table.insert(out, { test = "passes", what = bar.Parent.Name, barAboveGround = math.floor((bar.Position.Y - (s.Y - 3)) * 10) / 10, stoppedAt = r1(last), pass = ((last - e) * flat).Magnitude < 3 })
+        end
+      end
+      -- stand on the pylon deck
+      for _, m in a:GetDescendants() do
+        if m.Name == "pylon_top" and m:IsA("Model") then
+          local deck = m:FindFirstChild("Collider")
+          local top = deck.CFrame * CFrame.new(0, deck.Size.Y / 2 + 3, 0)
+          ch:PivotTo(top) root.AssemblyLinearVelocity = Vector3.zero
+          task.wait(2)
+          table.insert(out, { test = "stands", what = "pylon_top deck", deckTop = math.floor((top.Y - 3) * 10) / 10, y = math.floor(root.Position.Y * 10) / 10, pass = root.Position.Y > top.Y - 3 + 1.5 })
+          break
+        end
+      end
+      return out`, 400);
+    for (const t of report.checks.props) console.log(`${t.test} ${t.prop ?? t.what}: ${t.pass ? 'PASS' : 'FAIL'} ${JSON.stringify(t)}`);
+  }
+
   // Static checks.
-  if (!args.includes("--walks-only")) report.checks.static = await job('static', `
+  if (!args.includes("--walks-only") && !args.includes("--props")) report.checks.static = await job('static', `
     local a = workspace.EmberIsle
     local invisible, querySkins, parts, lights, meshes = {}, {}, 0, 0, 0
     for _, d in a:GetDescendants() do
       if d:IsA("BasePart") then
         parts += 1
         if d:IsA("MeshPart") then meshes += 1 end
-        if d.Transparency >= 0.9 and (d.CanCollide or d.CanQuery) and not d:IsA("SpawnLocation") and d.Name ~= "SpectatorView" then
+        -- prop Colliders and SwingBars are invisible by design (EmberIsleBuilder COLLIDERS / swingGantry)
+        if d.Transparency >= 0.9 and (d.CanCollide or d.CanQuery) and not d:IsA("SpawnLocation") and d.Name ~= "SpectatorView" and d.Name ~= "Collider" and d.Name ~= "SwingBar" then
           table.insert(invisible, d:GetFullName():gsub("^Workspace%.EmberIsle%.", "") .. (d.CanCollide and " [collide]" or " [query]"))
         end
         if d:GetAttribute("Skin") ~= nil or d.Name:find("Skin") then
@@ -183,7 +300,7 @@ try {
     ['red_spawn', 'blue_spawn'],
   ];
   const pts = Object.entries(P).map(([k, p]) => `${k} = ${v3(p)}`).join(', ');
-  if (!args.includes("--walks-only")) report.checks.paths = await job('paths', `
+  if (!args.includes("--walks-only") && !args.includes("--props")) report.checks.paths = await job('paths', `
     local PFS = game:GetService("PathfindingService")
     local pts = { ${pts} }
     for _, s in workspace.EmberIsle.Spawns:GetChildren() do
@@ -208,7 +325,7 @@ try {
   for (const r of report.checks.paths ?? []) console.log(`path ${r.from} -> ${r.to}: ${r.status} ${r.length} studs (${r.seconds}s walk) gap ${r.endGap}`);
 
   // A real character walks the stairs, the house ladder + roof hatch, the mezzanine and the relay stairs.
-  if (!args.includes('--skip-walk')) {
+  if (!args.includes('--skip-walk') && !args.includes('--props')) {
     const walks = opt('--walks') ? opt('--walks').split(',').map((w) => w.split(':')) : args.includes('--interior') ? INTERIOR_WALKS : [['red_spawn', 'red_roof'], ['blue_spawn', 'blue_roof'], ['red_spawn', 'wh_mezz'], ['resort_lobby', 'resort_upper'], ['resort_upper', 'resort_roof'], ['houseA_floor', 'houseA_upper'], ['houseA_upper', 'houseA_roof'], ['houseB_floor', 'houseB_upper'], ['houseB_upper', 'houseB_roof'], ['houseC_floor', 'houseC_upper'], ['houseC_upper', 'houseC_roof'], ['houseD_floor', 'houseD_upper'], ['houseD_upper', 'houseD_roof'], ['relay_upper', 'relay_roof']];
     report.checks.walks = await job('walks', `
       local PFS = game:GetService("PathfindingService")
