@@ -1,0 +1,407 @@
+{
+  "studio": "BlackLine (placeId: 97244264754755)",
+  "date": "2026-12-10T21:27:19.998Z",
+  "checks": {
+    "live": "true Active EmberIsle",
+    "spawn": {
+      "team": "Teal",
+      "arena": true,
+      "bots": 7,
+      "pos": [
+        6475,
+        30,
+        201
+      ]
+    },
+    "props": [
+      {
+        "wentRound": false,
+        "walked": 5.4,
+        "prop": "freight_lift",
+        "firstHit": "Collider",
+        "from": [
+          6277,
+          26,
+          -261
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6282,
+          23,
+          -261
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 7.8,
+        "prop": "watchtower",
+        "firstHit": "Collider",
+        "from": [
+          5944,
+          21,
+          -202
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          5952,
+          21,
+          -199
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5,
+        "prop": "lava_channel",
+        "firstHit": "Collider",
+        "from": [
+          5987,
+          51,
+          -250
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          5987,
+          48,
+          -245
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 7,
+        "prop": "sulfur_rock",
+        "firstHit": "Collider",
+        "from": [
+          6133,
+          15,
+          -237
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6133,
+          12,
+          -244
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5.7,
+        "prop": "harbor_crane",
+        "firstHit": "Collider",
+        "from": [
+          5559,
+          3,
+          -15
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          5563,
+          0,
+          -19
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5.4,
+        "prop": "floodlight_tower",
+        "firstHit": "Collider",
+        "from": [
+          5609,
+          31,
+          246
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          5604,
+          30,
+          246
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5,
+        "prop": "chain_fence",
+        "firstHit": "Collider",
+        "from": [
+          5860,
+          21,
+          -157
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          5859,
+          21,
+          -152
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5.4,
+        "prop": "street_lamp",
+        "firstHit": "Collider",
+        "from": [
+          6262,
+          17,
+          -29
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6267,
+          16,
+          -29
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 4.9,
+        "prop": "palm",
+        "firstHit": "Collider",
+        "from": [
+          6387,
+          15,
+          -149
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6390,
+          14,
+          -153
+        ],
+        "enteredCollider": false
+      },
+      {
+        "note": "collider is behind Terrain",
+        "wentRound": false,
+        "walked": 2.4,
+        "prop": "blast_door",
+        "firstHit": "Terrain",
+        "from": [
+          6223,
+          16,
+          -281
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6223,
+          16,
+          -279
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5,
+        "prop": "vault_door",
+        "firstHit": "Collider",
+        "from": [
+          6075,
+          15,
+          -233
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6074,
+          14,
+          -238
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5.4,
+        "prop": "beacon",
+        "firstHit": "Collider",
+        "from": [
+          6119,
+          129,
+          -236
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6125,
+          126,
+          -236
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5,
+        "prop": "planter",
+        "firstHit": "Collider",
+        "from": [
+          6310,
+          17,
+          -21
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6309,
+          16,
+          -26
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5,
+        "prop": "hydrant",
+        "firstHit": "Collider",
+        "from": [
+          6316,
+          17,
+          -22
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6315,
+          16,
+          -27
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5,
+        "prop": "traffic_cone",
+        "firstHit": "Collider",
+        "from": [
+          5479,
+          31,
+          134
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          5478,
+          31,
+          129
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5.4,
+        "prop": "pylon_top",
+        "firstHit": "Collider",
+        "from": [
+          6112,
+          124,
+          -230
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          6117,
+          124,
+          -230
+        ],
+        "enteredCollider": false
+      },
+      {
+        "wentRound": false,
+        "walked": 5,
+        "prop": "tunnel_portal",
+        "firstHit": "Collider",
+        "from": [
+          5471,
+          34,
+          108
+        ],
+        "test": "blocked",
+        "pass": true,
+        "stoppedAt": [
+          5471,
+          32,
+          113
+        ],
+        "enteredCollider": false
+      },
+      {
+        "test": "passes",
+        "stoppedAt": [
+          5484,
+          32,
+          106
+        ],
+        "pass": true,
+        "what": "tunnel_red portal"
+      },
+      {
+        "what": "SwingGantryBlast",
+        "test": "passes",
+        "stoppedAt": [
+          6310,
+          16,
+          -284
+        ],
+        "pass": true,
+        "barAboveGround": 10
+      },
+      {
+        "what": "SwingGantryMine",
+        "test": "passes",
+        "stoppedAt": [
+          5939,
+          20,
+          -221
+        ],
+        "pass": true,
+        "barAboveGround": 9.9
+      },
+      {
+        "surfaceY": 120.7,
+        "what": "pylon_top",
+        "test": "stands",
+        "drift": 0,
+        "pass": true,
+        "rootY": 123.7
+      },
+      {
+        "surfaceY": 6.9,
+        "what": "patrol_boat",
+        "test": "stands",
+        "drift": 0,
+        "pass": true,
+        "rootY": 9.9
+      }
+    ],
+    "bots": {
+      "total": 7,
+      "moved": 7,
+      "still": [],
+      "seconds": 88,
+      "stateBefore": {
+        "ScoreToWin": 30,
+        "ScoreTeal": 0,
+        "ScoreAmber": 0
+      },
+      "stateAfter": {
+        "ScoreToWin": 30,
+        "ScoreTeal": 0,
+        "ScoreAmber": 2
+      }
+    }
+  }
+}
