@@ -1378,7 +1378,8 @@ local function buildVolcano(parent: Instance)
 	buildVolcanoInterior(f)
 
 	-- Slope dressing (Tripo volcano props). Angles in degrees as for flows (0 = +X, 90 = +Z), r from the centre.
-	-- Kept off the mine tunnel / west flow (140-170), the blast tunnel / east flow (-10-30) and the summit path (80-100).
+	-- Kept off the mine tunnel / west flow (140-170), the blast tunnel / east flow (-10-30) and the summit path (80-100),
+	-- and off 225-330, where the cone ends in sea cliffs at the map's north edge (props there sat in the water).
 	local slope = folder(f, "SlopeProps")
 	local function at(a: number, r: number): (number, number)
 		return v.c[1] + r * math.cos(math.rad(a)), v.c[2] + r * math.sin(math.rad(a))
@@ -1393,13 +1394,13 @@ local function buildVolcano(parent: Instance)
 			prop(slope, name, x, z, outYaw(a) + (a * 7) % 40 - 20, g - (sink or 1), solid)
 		end
 	end
-	for _, s in { { 45, 120 }, { 60, 150 }, { 120, 110 }, { 200, 130 }, { 230, 160 }, { 260, 120 }, { 290, 150 }, { 320, 110 }, { 340, 170 } } do
+	for _, s in { { 45, 120 }, { 60, 150 }, { 120, 110 }, { 205, 140 }, { 185, 175 }, { 125, 145 }, { 65, 178 }, { 108, 160 }, { 200, 185 } } do
 		onSlope("boulder", s[1], s[2], true)
 	end
-	for _, s in { { 215, 100 }, { 275, 90 }, { 305, 175 }, { 125, 165 } } do
+	for _, s in { { 215, 100 }, { 130, 95 }, { 40, 165 }, { 125, 165 } } do
 		onSlope("cliff_chunk", s[1], s[2], true, 1.5)
 	end
-	for _, s in { { 60, 44 }, { 130, 48 }, { 200, 46 }, { 250, 42 }, { 310, 45 } } do
+	for _, s in { { 60, 44 }, { 130, 48 }, { 200, 46 }, { 250, 42 }, { 310, 42 } } do
 		onSlope("sulfur_rock", s[1], s[2], false, 0.5)
 	end
 	-- cooled lava where the two flows end (west flow a = 160, end 132; east flow a = 20, end 140)
@@ -1414,10 +1415,10 @@ local function buildVolcano(parent: Instance)
 	prop(slope, "freight_lift", 287, -261, 90, nil, false) -- beside the blast tunnel's exit
 
 	-- Geothermal plant (volcano_outside.jpg; TRIPO_LEDGER row 19 built from parts and kit pieces instead): a terrace
-	-- cut into the north-west flank with a turbine hall, a pump shed, pipes along the front, cooling units and a
+	-- cut into the west flank with a turbine hall, a pump shed, pipes along the front, cooling units and a
 	-- steaming stack. Local x runs along the slope, +z faces downhill. The buildings are solid boxes with no interior.
 	do
-		local ga, gr = 235, 125
+		local ga, gr = 195, 110 -- ground about 49 here, mid-slope on the land side
 		local gx, gz = at(ga, gr)
 		local g = groundAt(gx, gz)
 		if g then
