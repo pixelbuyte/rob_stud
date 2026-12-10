@@ -283,60 +283,27 @@ end
 
 -- Invisible blockers for kit models that are placed non-solid. Their meshes keep CanCollide and CanQuery off,
 -- because the Tripo meshes get poor collision hulls (a fitted CollisionFidelity came out as a thin slab), so
--- these boxes are what players bump into, stand on and shoot at. Each entry is { cx, cy, cz, sx, sy, sz, opts }
--- in the kit GLB's own space (glTF X, Y up, Z; origin at the bottom centre), read off the GLB with a voxel dump.
--- The imported templates are that space turned 180 degrees about Y, which addColliders applies.
--- opts.tilt pitches the box about X in degrees; opts.see lets shots through (chain link).
--- Doors and portals only get the frame, so tunnels stay open. Out-of-reach decor (cable_car) has none.
-local COLLIDERS = {
-	freight_lift = { { 0, 6.2, -1.6, 13.4, 16.4, 11.2 } },
-	watchtower = { { -0.1, 9.25, -0.2, 14, 22.5, 15.6 }, { 0, 27.25, 0, 14.3, 4.5, 16.4 } },
-	lava_channel = { { 0, 2.2, 0, 14.4, 8.4, 15.6 } },
-	sulfur_rock = { { 0, 1.3, 0, 5.4, 4.6, 5 } },
-	harbor_crane = {
-		{ -12.8, 7, 0, 11, 14, 11 },
-		{ 12.8, 7, 0, 11, 14, 11 },
-		{ -12.8, 7, -28, 11, 14, 11 },
-		{ 12.8, 7, -28, 11, 14, 11 },
-		{ 2.2, 10, -43, 9, 20, 9 },
-	},
-	floodlight_tower = { { 0.2, 3, -0.4, 8, 8, 7 }, { 0.6, 15.5, -0.4, 3, 17, 3 }, { 0, 26.5, -0.1, 11.4, 5, 7.6 } },
-	chain_fence = { { 0, 4.2, 0, 0.8, 8.4, 12, { see = true } } },
-	street_lamp = { { 0, 1.5, -1.5, 3.2, 5, 3.6 }, { 0.1, 10, -1.5, 1.2, 12, 1.2 } },
-	palm = { { 4.1, 7.5, -0.3, 2, 17, 2 } },
-	patrol_boat = { { 0, 4.25, -1, 13.6, 8.5, 46 }, { -0.2, 13, -2.5, 9, 9, 14 } },
-	blast_door = { { 0, 7, -0.75, 15.6, 14, 4 } },
-	vault_door = { { 0, 4.9, 0, 13, 9.8, 6.4 } },
-	beacon = { { 0, 4, 0, 2.4, 8, 3.6 } },
-	planter = { { 0, 1.95, 0, 6, 3.9, 3 } },
-	hydrant = { { 0, 1.25, 0, 1.4, 2.5, 1 } },
-	traffic_cone = { { 0, 1.1, 0, 1.2, 2.2, 1.2 } },
-	-- the opening is the tunnel's (20 wide, 16 high, centred); block the rock and lintel round it only
-	tunnel_portal = { { -13.8, 7.5, 0, 7.2, 15, 10 }, { 13.8, 7.5, 0, 7.2, 15, 10 }, { 0, 19.1, 0, 28, 5, 9 } },
-	-- station head: a deck sloping from 11 (Z +16) up to 14.5 (Z -8) where it meets the summit deck, one leg under
-	-- it, the wheel run along the deck, the A-frame and the pipe on top
-	pylon_top = {
-		{ 0, 12.15, 4, 21, 1.2, 24.4, { tilt = 8.3 } },
-		{ -1.5, 5.5, -4, 5, 11, 5 },
-		{ 4.7, 16.6, -2, 4, 3.4, 12.5 },
-		{ -1, 17, -3.5, 9, 5, 3 },
-		{ -0.25, 20, -3.5, 11, 1.4, 1.4 },
-	},
-}
+-- these boxes are what players bump into, stand on and shoot at. The boxes live in tools/emberisle/colliders.json
+-- (prepended as COLLIDERS_JSON by build_emberisle.mjs) and are fitted and scored against the kit GLBs with
+-- tools/emberisle/collider_fit.mjs. They are in the GLB's own space (X, Y up, Z; origin at the bottom centre);
+-- the imported templates are that space turned 180 degrees about Y, which addColliders applies.
+-- Per box: c = centre, s = size, rot = { rx, ry, rz } degrees (CFrame.Angles order), see = true lets shots
+-- through (lattice, railings, chain link). Doors and portals only get their frame, so tunnels stay open.
+-- Out-of-reach decor (cable_car) has no entry.
+local COLLIDERS = HttpService:JSONDecode(COLLIDERS_JSON)
 
 local function addColliders(m: Model, name: string)
-	local list = COLLIDERS[name]
-	if list == nil then
+	local spec = COLLIDERS[name]
+	if type(spec) ~= "table" or spec.boxes == nil then
 		return
 	end
 	local piv = m:GetPivot() * CFrame.Angles(0, math.pi, 0)
-	for _, c in list do
-		local o = c[7] or {}
-		local cf = piv * CFrame.new(c[1], c[2], c[3])
-		if o.tilt then
-			cf *= CFrame.Angles(math.rad(o.tilt), 0, 0)
+	for _, b in spec.boxes do
+		local cf = piv * CFrame.new(b.c[1], b.c[2], b.c[3])
+		if b.rot then
+			cf *= CFrame.Angles(math.rad(b.rot[1]), math.rad(b.rot[2]), math.rad(b.rot[3]))
 		end
-		part(m, "Collider", cf, Vector3.new(c[4], c[5], c[6]), S.Concrete, { transparency = 1, shadow = false, query = not o.see })
+		part(m, "Collider", cf, Vector3.new(b.s[1], b.s[2], b.s[3]), S.Concrete, { transparency = 1, shadow = false, query = not b.see })
 	end
 end
 

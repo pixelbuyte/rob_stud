@@ -1,6 +1,6 @@
 {
   "studio": "BlackLine (placeId: 97244264754755)",
-  "date": "2026-12-10T21:27:19.998Z",
+  "date": "2026-12-10T23:16:18.636Z",
   "checks": {
     "live": "true Active EmberIsle",
     "spawn": {
@@ -8,9 +8,9 @@
       "arena": true,
       "bots": 7,
       "pos": [
-        6475,
+        6474,
         30,
-        201
+        163
       ]
     },
     "props": [
@@ -20,7 +20,7 @@
         "prop": "freight_lift",
         "firstHit": "Collider",
         "from": [
-          6277,
+          6276,
           26,
           -261
         ],
@@ -29,26 +29,26 @@
         "stoppedAt": [
           6282,
           23,
-          -261
+          -262
         ],
         "enteredCollider": false
       },
       {
         "wentRound": false,
-        "walked": 7.8,
+        "walked": 5.7,
         "prop": "watchtower",
         "firstHit": "Collider",
         "from": [
-          5944,
-          21,
-          -202
+          5967,
+          27,
+          -215
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          5952,
-          21,
-          -199
+          5961,
+          23,
+          -215
         ],
         "enteredCollider": false
       },
@@ -66,65 +66,65 @@
         "pass": true,
         "stoppedAt": [
           5987,
-          48,
+          49,
           -245
         ],
         "enteredCollider": false
       },
       {
-        "wentRound": false,
-        "walked": 7,
+        "wentRound": true,
+        "walked": 15.7,
         "prop": "sulfur_rock",
         "firstHit": "Collider",
         "from": [
           6133,
-          15,
-          -237
+          12,
+          -238
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6133,
-          12,
-          -244
+          6139,
+          14,
+          -252
         ],
         "enteredCollider": false
       },
       {
         "wentRound": false,
-        "walked": 5.7,
+        "walked": 5.3,
         "prop": "harbor_crane",
         "firstHit": "Collider",
         "from": [
-          5559,
-          3,
-          -15
+          5594,
+          7,
+          -14
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          5563,
-          0,
+          5591,
+          6,
           -19
         ],
         "enteredCollider": false
       },
       {
         "wentRound": false,
-        "walked": 5.4,
+        "walked": 5,
         "prop": "floodlight_tower",
         "firstHit": "Collider",
         "from": [
-          5609,
+          5600,
           31,
-          246
+          255
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          5604,
-          30,
-          246
+          5600,
+          31,
+          249
         ],
         "enteredCollider": false
       },
@@ -149,37 +149,37 @@
       },
       {
         "wentRound": false,
-        "walked": 5.4,
+        "walked": 4.5,
         "prop": "street_lamp",
         "firstHit": "Collider",
         "from": [
-          6262,
+          6270,
           17,
-          -29
+          -22
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6267,
+          6269,
           16,
-          -29
+          -26
         ],
         "enteredCollider": false
       },
       {
-        "wentRound": false,
-        "walked": 4.9,
+        "wentRound": true,
+        "walked": 12.9,
         "prop": "palm",
         "firstHit": "Collider",
         "from": [
-          6387,
+          6385,
           15,
-          -149
+          -159
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6390,
+          6396,
           14,
           -153
         ],
@@ -188,7 +188,7 @@
       {
         "note": "collider is behind Terrain",
         "wentRound": false,
-        "walked": 2.4,
+        "walked": 2.6,
         "prop": "blast_door",
         "firstHit": "Terrain",
         "from": [
@@ -218,7 +218,7 @@
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6074,
+          6075,
           14,
           -238
         ],
@@ -226,20 +226,20 @@
       },
       {
         "wentRound": false,
-        "walked": 5.4,
+        "walked": 6.2,
         "prop": "beacon",
         "firstHit": "Collider",
         "from": [
-          6119,
-          129,
-          -236
+          6134,
+          126,
+          -233
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6125,
+          6128,
           126,
-          -236
+          -235
         ],
         "enteredCollider": false
       },
@@ -256,7 +256,7 @@
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6309,
+          6310,
           16,
           -26
         ],
@@ -275,7 +275,7 @@
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6315,
+          6316,
           16,
           -27
         ],
@@ -294,7 +294,7 @@
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          5478,
+          5479,
           31,
           129
         ],
@@ -306,16 +306,16 @@
         "prop": "pylon_top",
         "firstHit": "Collider",
         "from": [
-          6112,
-          124,
-          -230
+          6111,
+          126,
+          -232
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          6117,
-          124,
-          -230
+          6116,
+          125,
+          -232
         ],
         "enteredCollider": false
       },
@@ -325,16 +325,16 @@
         "prop": "tunnel_portal",
         "firstHit": "Collider",
         "from": [
-          5471,
-          34,
-          108
+          5484,
+          48,
+          109
         ],
         "test": "blocked",
         "pass": true,
         "stoppedAt": [
-          5471,
-          32,
-          113
+          5484,
+          49,
+          114
         ],
         "enteredCollider": false
       },
@@ -349,17 +349,6 @@
         "what": "tunnel_red portal"
       },
       {
-        "what": "SwingGantryBlast",
-        "test": "passes",
-        "stoppedAt": [
-          6310,
-          16,
-          -284
-        ],
-        "pass": true,
-        "barAboveGround": 10
-      },
-      {
         "what": "SwingGantryMine",
         "test": "passes",
         "stoppedAt": [
@@ -371,27 +360,67 @@
         "barAboveGround": 9.9
       },
       {
-        "surfaceY": 120.7,
+        "what": "SwingGantryBlast",
+        "test": "passes",
+        "stoppedAt": [
+          6310,
+          16,
+          -284
+        ],
+        "pass": true,
+        "barAboveGround": 10
+      },
+      {
+        "surfaceY": 120,
+        "feetAbove": -0.1,
         "what": "pylon_top",
         "test": "stands",
         "drift": 0,
         "pass": true,
-        "rootY": 123.7
+        "rootY": 123
       },
       {
-        "surfaceY": 6.9,
+        "surfaceY": 6.2,
+        "feetAbove": 0,
         "what": "patrol_boat",
         "test": "stands",
         "drift": 0,
         "pass": true,
-        "rootY": 9.9
+        "rootY": 9.2
+      },
+      {
+        "surfaceY": 11.4,
+        "feetAbove": 0.5,
+        "what": "sulfur_rock",
+        "test": "stands",
+        "drift": 1.4,
+        "pass": true,
+        "rootY": 14.9
+      },
+      {
+        "surfaceY": 17.5,
+        "feetAbove": 0,
+        "what": "planter",
+        "test": "stands",
+        "drift": 0,
+        "pass": true,
+        "rootY": 20.4
+      },
+      {
+        "surfaceY": 49,
+        "feetAbove": -0.1,
+        "what": "lava_channel",
+        "test": "stands",
+        "drift": 0,
+        "pass": true,
+        "rootY": 52
       }
     ],
     "bots": {
       "total": 7,
       "moved": 7,
       "still": [],
-      "seconds": 88,
+      "seconds": 91,
       "stateBefore": {
         "ScoreToWin": 30,
         "ScoreTeal": 0,
@@ -399,7 +428,7 @@
       },
       "stateAfter": {
         "ScoreToWin": 30,
-        "ScoreTeal": 0,
+        "ScoreTeal": 2,
         "ScoreAmber": 2
       }
     }

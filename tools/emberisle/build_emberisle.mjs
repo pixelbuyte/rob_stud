@@ -35,6 +35,7 @@ const read = (p) => fs.readFileSync(path.join(here, p), 'utf8');
 const source = [
   `local SHELLS_JSON = ${longString(read('shells.json'))}`,
   `local LAYOUT_JSON = ${longString(read('layout.json'))}`,
+  `local COLLIDERS_JSON = ${longString(read('colliders.json'))}`,
   `local DERIVED_JSON = ${longString(read('build/derived.json'))}`,
   `local LAVA_SRC = ${longString(read('LavaDamage.server.luau'))}`,
   `local LIFT_SRC = ${longString(read('VolcanoLift.server.luau'))}`,

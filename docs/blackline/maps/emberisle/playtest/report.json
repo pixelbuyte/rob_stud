@@ -1,6 +1,6 @@
 {
   "studio": "BlackLine (placeId: 97244264754755)",
-  "date": "2026-12-08T03:56:26.034Z",
+  "date": "2026-12-10T23:05:06.742Z",
   "checks": {
     "live": "true Active EmberIsle",
     "spawn": {
@@ -9,26 +9,26 @@
       "bots": 7,
       "pos": [
         5524,
-        35,
-        177
+        30,
+        162
       ]
     },
     "static": {
-      "lights": 105,
+      "lights": 125,
       "invisible": [],
-      "meshParts": 0,
+      "meshParts": 164,
       "shots": {
         "RelayStation": {
-          "wall": 53,
+          "wall": 60,
           "invisibleHits": 0,
-          "escape": 19,
+          "escape": 12,
           "other": 0
         },
         "Resort": {
-          "wall": 49,
-          "invisibleHits": 0,
-          "escape": 23,
-          "other": 0
+          "wall": 51,
+          "invisibleHits": 2,
+          "escape": 20,
+          "other": 1
         },
         "RedBase": {
           "wall": 62,
@@ -43,20 +43,20 @@
           "other": 0
         },
         "Warehouse": {
-          "wall": 59,
+          "wall": 66,
           "invisibleHits": 0,
-          "escape": 6,
-          "other": 7
+          "escape": 3,
+          "other": 3
         },
         "HouseA": {
           "wall": 59,
           "invisibleHits": 0,
-          "escape": 9,
-          "other": 4
+          "escape": 7,
+          "other": 6
         }
       },
       "queryableSkins": [],
-      "parts": 1782
+      "parts": 2587
     },
     "paths": [
       {
@@ -121,51 +121,51 @@
       },
       {
         "jumps": 1,
-        "seconds": 40,
+        "seconds": 39.4,
         "to": "relay_roof",
         "from": "red_spawn",
         "status": "Success",
-        "length": 640,
+        "length": 630,
         "endGap": 2,
         "climbs": 0
       },
       {
         "jumps": 1,
-        "seconds": 39,
+        "seconds": 38.7,
         "to": "relay_roof",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 624,
+        "length": 619,
         "endGap": 2,
         "climbs": 0
       },
       {
         "jumps": 0,
-        "seconds": 36.7,
+        "seconds": 36.8,
         "to": "relay_upper",
         "from": "red_spawn",
         "status": "Success",
-        "length": 587,
+        "length": 590,
         "endGap": 2,
         "climbs": 0
       },
       {
         "jumps": 1,
-        "seconds": 21.7,
+        "seconds": 22,
         "to": "wh_floor",
         "from": "red_spawn",
         "status": "Success",
-        "length": 348,
+        "length": 352,
         "endGap": 0,
         "climbs": 0
       },
       {
-        "jumps": 1,
-        "seconds": 24,
+        "jumps": 2,
+        "seconds": 23.5,
         "to": "wh_mezz",
         "from": "red_spawn",
         "status": "Success",
-        "length": 385,
+        "length": 376,
         "endGap": 2,
         "climbs": 0
       },
@@ -175,47 +175,47 @@
         "to": "wh_mezz",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 1005,
+        "length": 1004,
         "endGap": 2,
         "climbs": 0
       },
       {
         "jumps": 2,
-        "seconds": 26.1,
+        "seconds": 26,
         "to": "resort_lobby",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 418,
+        "length": 416,
         "endGap": 0,
         "climbs": 0
       },
       {
         "jumps": 3,
-        "seconds": 29.2,
+        "seconds": 29.1,
         "to": "resort_upper",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 468,
+        "length": 466,
         "endGap": 2,
         "climbs": 0
       },
       {
         "jumps": 4,
-        "seconds": 33.4,
+        "seconds": 33.5,
         "to": "resort_roof",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 535,
+        "length": 536,
         "endGap": 3,
         "climbs": 0
       },
       {
         "jumps": 1,
-        "seconds": 66.8,
+        "seconds": 67.4,
         "to": "resort_upper",
         "from": "red_spawn",
         "status": "Success",
-        "length": 1069,
+        "length": 1079,
         "endGap": 2,
         "climbs": 0
       },
@@ -225,17 +225,17 @@
         "to": "houseA_floor",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 284,
+        "length": 283,
         "endGap": 0,
         "climbs": 0
       },
       {
         "jumps": 1,
-        "seconds": 20.5,
+        "seconds": 20.4,
         "to": "houseA_upper",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 328,
+        "length": 327,
         "endGap": 2,
         "climbs": 0
       },
@@ -271,41 +271,41 @@
       },
       {
         "jumps": 2,
-        "seconds": 28.4,
+        "seconds": 28.6,
         "to": "houseC_upper",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 455,
+        "length": 458,
         "endGap": 2,
         "climbs": 0
       },
       {
         "jumps": 2,
-        "seconds": 31.2,
+        "seconds": 31.5,
         "to": "houseC_roof",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 499,
+        "length": 504,
         "endGap": 3,
         "climbs": 0
       },
       {
         "jumps": 2,
-        "seconds": 18.5,
+        "seconds": 18.6,
         "to": "houseD_floor",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 297,
+        "length": 298,
         "endGap": 0,
         "climbs": 0
       },
       {
         "jumps": 2,
-        "seconds": 21.4,
+        "seconds": 21.6,
         "to": "houseD_upper",
         "from": "blue_spawn",
         "status": "Success",
-        "length": 343,
+        "length": 346,
         "endGap": 2,
         "climbs": 0
       },
@@ -332,7 +332,7 @@
     ],
     "walks": [
       {
-        "seconds": 24.6,
+        "seconds": 21.5,
         "to": "red_roof",
         "gap": 0,
         "y": 56,
@@ -340,21 +340,12 @@
         "maxOut": 70,
         "from": "red_spawn",
         "status": "Success",
-        "stuckAt": [
-          [
-            5572,
-            60,
-            186,
-            5572,
-            54,
-            185
-          ]
-        ],
-        "stuckWaypoints": 1,
+        "stuckAt": [],
+        "stuckWaypoints": 0,
         "targetY": 57
       },
       {
-        "seconds": 25.6,
+        "seconds": 23.3,
         "to": "blue_roof",
         "gap": 0,
         "y": 56,
@@ -362,43 +353,74 @@
         "maxOut": 70,
         "from": "blue_spawn",
         "status": "Success",
-        "stuckAt": [
-          [
-            6432,
-            43,
-            157,
-            6432,
-            41,
-            158
-          ]
-        ],
-        "stuckWaypoints": 1,
+        "stuckAt": [],
+        "stuckWaypoints": 0,
         "targetY": 57
       },
       {
-        "seconds": 56.9,
+        "seconds": 88,
         "to": "wh_mezz",
         "gap": 0,
         "y": 21,
         "reached": true,
-        "maxOut": 302,
+        "maxOut": 282,
         "from": "red_spawn",
         "status": "Success",
         "stuckAt": [
           [
-            5594,
-            0,
-            18,
-            5595,
+            5568,
+            14,
+            78,
+            5568,
+            11,
+            77
+          ],
+          [
+            5582,
             3,
-            17
+            39,
+            5583,
+            2,
+            39
+          ],
+          [
+            5566,
+            -1,
+            -52,
+            5566,
+            2,
+            -55
+          ],
+          [
+            5566,
+            0,
+            -54,
+            5565,
+            4,
+            -58
+          ],
+          [
+            5569,
+            0,
+            -54,
+            5565,
+            6,
+            -62
+          ],
+          [
+            5566,
+            10,
+            -65,
+            5566,
+            8,
+            -66
           ]
         ],
-        "stuckWaypoints": 1,
+        "stuckWaypoints": 8,
         "targetY": 21
       },
       {
-        "seconds": 10.6,
+        "seconds": 10.8,
         "to": "resort_upper",
         "gap": 0,
         "y": 27,
@@ -411,9 +433,9 @@
         "targetY": 27
       },
       {
-        "seconds": 14.9,
+        "seconds": 15.8,
         "to": "resort_roof",
-        "gap": 0,
+        "gap": 1,
         "y": 40,
         "reached": true,
         "maxOut": 21,
@@ -421,19 +443,19 @@
         "status": "Success",
         "stuckAt": [
           [
-            6347,
-            40,
-            -181,
-            6348,
+            6343,
+            44,
+            -180,
+            6345,
             38,
-            -181
+            -180
           ]
         ],
         "stuckWaypoints": 1,
         "targetY": 41
       },
       {
-        "seconds": 6.9,
+        "seconds": 7,
         "to": "houseA_upper",
         "gap": 0,
         "y": 27,
@@ -446,7 +468,7 @@
         "targetY": 27
       },
       {
-        "seconds": 6.6,
+        "seconds": 6.8,
         "to": "houseA_roof",
         "gap": 0,
         "y": 38,
@@ -472,7 +494,7 @@
         "targetY": 27
       },
       {
-        "seconds": 7.1,
+        "seconds": 6.7,
         "to": "houseB_roof",
         "gap": 0,
         "y": 38,
@@ -485,7 +507,7 @@
         "targetY": 39
       },
       {
-        "seconds": 7.8,
+        "seconds": 7.7,
         "to": "houseC_upper",
         "gap": 0,
         "y": 27,
@@ -511,7 +533,7 @@
         "targetY": 39
       },
       {
-        "seconds": 7.5,
+        "seconds": 8.4,
         "to": "houseD_upper",
         "gap": 0,
         "y": 27,
@@ -524,7 +546,7 @@
         "targetY": 27
       },
       {
-        "seconds": 7.2,
+        "seconds": 7.5,
         "to": "houseD_roof",
         "gap": 0,
         "y": 38,
@@ -537,7 +559,7 @@
         "targetY": 39
       },
       {
-        "seconds": 8.3,
+        "seconds": 9.4,
         "to": "relay_roof",
         "gap": 0,
         "y": 47,
@@ -554,7 +576,7 @@
       "total": 7,
       "moved": 7,
       "still": [],
-      "seconds": 229,
+      "seconds": 261,
       "stateBefore": {
         "ScoreToWin": 30,
         "ScoreTeal": 0,
@@ -562,8 +584,8 @@
       },
       "stateAfter": {
         "ScoreToWin": 30,
-        "ScoreTeal": 2,
-        "ScoreAmber": 2
+        "ScoreTeal": 3,
+        "ScoreAmber": 3
       }
     }
   }

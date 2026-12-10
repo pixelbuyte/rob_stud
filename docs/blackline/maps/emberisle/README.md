@@ -64,11 +64,19 @@ Every building is three layers (the same rules as the Ashwater map):
    imported, so cover exists either way.
    * Decor props (towers, lamps, palms, the crane, the boat, doors, the tunnel portals, the summit pylon and
      the rest) are placed non-solid. Their Tripo meshes stay CanCollide=false and CanQuery=false, because a
-     fitted CollisionFidelity came out as a thin slab. Instead, `COLLIDERS` in the builder gives each one
-     invisible box `Collider` parts, measured from the kit GLB (GLB space; the templates are that space turned
-     180 degrees).
-   * Colliders block players and shots. The chain fence lets shots through. Doors and portals only get their
-     frame, so tunnels stay open. Only the cable car (out of reach) has none.
+     fitted CollisionFidelity came out as a thin slab. Instead, the builder gives each one invisible box
+     `Collider` parts from `tools/emberisle/colliders.json` (87 boxes for 18 props, in the kit GLB's own space;
+     the templates are that space turned 180 degrees).
+   * The boxes are fitted by script, not by hand: `node tools/emberisle/collider_fit.mjs <module> --auto --write`
+     voxelises the GLB and grows boxes on it, and `node tools/emberisle/collider_fit.mjs --all` scores every
+     prop (at least 95% of the mesh players can touch must be covered, and the tunnel mouth must stay empty).
+     - A gap a player doesn't fit through (under 3 wide or 5.5 tall) is filled.
+     - A top a player can stand on is set to the highest mesh point under it.
+     - Boxes marked `"keep": true` are hand-made and stay: the summit pylon's deck is three boxes tilted 7.96
+       degrees, measured from the deck's walking surface.
+   * Colliders block players and shots. Boxes marked `see` let shots through: the chain fence, and open frames
+     such as the watchtower legs. Tunnel portals only get their rock, so tunnels stay open. Only the cable car
+     (out of reach) has none.
    * **Swing bars:** two rusty A-frame gantries cross the cave tunnel exits (`SwingGantryBlast`,
      `SwingGantryMine` under `Volcano.SlopeProps`). The bar is 10 studs up and 14 long. The grab bar is an
      invisible collidable cylinder tagged `SwingBar` inside the visible pipe, which the src swing mechanic
@@ -76,7 +84,10 @@ Every building is three layers (the same rules as the Ashwater map):
    * The summit pylon's own pipe is not a swing bar: it is only about 5 studs above the pylon deck, with the
      A-frame under it.
    * Check them with `node tools/emberisle/playtest_emberisle.mjs --props`, which writes
-     `playtest/report_props.json`.
+     `playtest/report_props.json` (25 checks: walk into 17 props, pass through a portal and under both swing
+     bars, stand on 5 props).
+   * The full playtest's shot check reports 2 `invisibleHits` at the Resort. Both rays stop on the base
+     colliders of the two resort palms, which stand in for visible mesh, so they are expected.
 
 Enterable: RED base, BLUE base, relay station, warehouse, resort, four town houses, and the three tunnels. Every
 upper floor and roof is reached by a solid stair. There are no ladders: the houses first had roof ladders, and

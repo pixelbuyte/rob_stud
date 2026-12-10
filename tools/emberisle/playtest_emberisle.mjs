@@ -131,9 +131,10 @@ try {
   const bots0 = JSON.parse(await run('Server', botSnap));
 
   // --props: walk a real character straight into one of each prop that has invisible Colliders. It passes when
-  // the character moved and no point of its track (root or feet) was ever inside a Collider box; sliding round
-  // a thin collider is fine. Also: through a tunnel portal and under both swing bars (it must get through), and
-  // standing on the summit pylon's deck and the patrol boat (it must not fall through).
+  // the character moved and its body was never inside a Collider box below the box's top: sliding round a thin
+  // collider and stepping up onto a low one (a rock, a plinth) are fine, walking through one is not. Also:
+  // through a tunnel portal and under both swing bars (it must get through), and standing on a flat spot of the
+  // props players can get on top of (it must stay there).
   if (args.includes('--props')) {
     report.checks.props = await job('props', `
       local a = workspace.EmberIsle
@@ -170,14 +171,21 @@ try {
         local l = c.CFrame:PointToObjectSpace(pos)
         return math.abs(l.X) < c.Size.X / 2 and math.abs(l.Y) < c.Size.Y / 2 and math.abs(l.Z) < c.Size.Z / 2
       end
-      -- Was the character (root, or its feet 2.5 lower) ever inside a collider? Checks 8 points per track step,
-      -- so a 0.8-stud fence can't be skipped between samples.
+      -- Was the character's body ever inside a collider, below its top? Checked in the box's own space, over the
+      -- box's footprint shrunk by a stud (a character stepping up onto a low box dips into its edge for a moment),
+      -- 8 points per track step (so a thin fence can't be skipped). Feet at or above the top (within 0.6) mean it
+      -- is standing on the box, and a body wholly under the box is not in it.
+      local feetOff = hum.HipHeight + root.Size.Y / 2
       local function entered(cols, track)
         for i = 2, #track do
           for k = 0, 8 do
             local pos = track[i - 1]:Lerp(track[i], k / 8)
             for _, c in cols do
-              if inBox(c, pos) or inBox(c, pos - Vector3.new(0, 2.5, 0)) then return true end
+              local l = c.CFrame:PointToObjectSpace(pos)
+              if math.abs(l.X) < math.max(0.1, c.Size.X / 2 - 1) and math.abs(l.Z) < math.max(0.1, c.Size.Z / 2 - 1)
+                and l.Y - feetOff < c.Size.Y / 2 - 0.6 and l.Y + 2 > -c.Size.Y / 2 + 0.3 then
+                return true
+              end
             end
           end
         end
@@ -193,7 +201,8 @@ try {
             if tried > 6 then break end
             local cols, orig = {}, {}
             for _, d in m:GetChildren() do if d.Name == "Collider" then table.insert(cols, d) orig[d] = d.CanQuery d.CanQuery = true end end
-            local c = cols[math.min(which or 1, #cols)]
+            for ci = 1, math.min(#cols, 12) do
+            local c = cols[((which or 1) - 1 + ci - 1) % #cols + 1]
             local bottom = c.Position.Y - c.Size.Y / 2
             -- straight at the thin side first, then the long side, then the compass
             local lx, lz = (c.CFrame.RightVector * flat).Unit, (c.CFrame.LookVector * flat).Unit
@@ -208,15 +217,21 @@ try {
               local dir, reach = dd[1], dd[2] + 6
               local s = c.Position * flat + dir * reach
               local g = workspace:Raycast(Vector3.new(s.X, bottom + 8, s.Z), Vector3.new(0, -16, 0), params)
-              if g and g.Instance.Name ~= "Collider" then
+              if g and (g.Instance.Name ~= "Collider" or (g.Instance.Parent == m and g.Instance ~= c)) then
                 local start = g.Position + Vector3.new(0, 3, 0)
                 local low = Vector3.new(c.Position.X, math.min(c.Position.Y, g.Position.Y + 1.2), c.Position.Z)
                 local h = workspace:Raycast(g.Position + Vector3.new(0, 1.2, 0), (low - g.Position - Vector3.new(0, 1.2, 0)) * 1.2, params)
                 local cand = { m = m, cols = cols, orig = orig, start = start, dir = dir, reach = reach, c = c,
                   first = h and h.Instance.Name or "nothing", direct = h ~= nil and h.Instance.Name == "Collider" and h.Instance:IsDescendantOf(m) }
-                if cand.direct then fallback = cand break end
+                if cand.direct then
+                  if fallback and fallback.m ~= m then for d, q in fallback.orig do d.CanQuery = q end end
+                  fallback = cand
+                  break
+                end
                 fallback = fallback or cand
               end
+            end
+            if fallback and fallback.direct then break end
             end
             if fallback and fallback.direct then break end
             if not (fallback and fallback.m == m) then for d, q in orig do d.CanQuery = q end end
@@ -243,7 +258,7 @@ try {
         propTest(n, 1)
         task.wait()
       end
-      propTest("pylon_top", 4) -- the A-frame, walked into from the summit deck
+      propTest("pylon_top", 5) -- starts with the frame on the deck, walked into from the deck
       propTest("tunnel_portal", 1)
       -- through a tunnel portal: from 14 outside the red tunnel's north mouth to 14 inside
       for _, pair in { { Vector3.new(5485, 0, 133), Vector3.new(5485, 0, 105) } } do
@@ -264,27 +279,45 @@ try {
           table.insert(out, { test = "passes", what = bar.Parent.Name, barAboveGround = math.floor((bar.Position.Y - (s.Y - 3)) * 10) / 10, stoppedAt = r1(last), pass = ((last - e) * flat).Magnitude < 3 })
         end
       end
-      -- stand on the pylon deck and on the boat's hull (first Collider of each)
-      for _, n in { "pylon_top", "patrol_boat" } do
+      -- stand on the props players can get on top of: the lowest flat spot of the model's colliders
+      for _, n in { "pylon_top", "patrol_boat", "sulfur_rock", "planter", "lava_channel" } do
         for _, m in a:GetDescendants() do
           if m.Name == n and m:IsA("Model") and m:FindFirstChild("Collider") then
-            local deck = m:FindFirstChild("Collider")
-            -- a spot on the surface that is clear of the model's other colliders (the boat's cabin sits mid-hull)
-            local top
-            for _, off in { 0, deck.Size.Z / 2 - 5, -(deck.Size.Z / 2 - 5) } do
-              local spot = (deck.CFrame * CFrame.new(0, deck.Size.Y / 2, off)).Position + Vector3.new(0, 3.2, 0)
-              local clear = true
-              for _, d in m:GetChildren() do
-                if d.Name == "Collider" and d ~= deck and (inBox(d, spot) or inBox(d, spot - Vector3.new(0, 2.5, 0)) or inBox(d, spot + Vector3.new(0, 2, 0))) then clear = false end
+            local cols, orig = {}, {}
+            for _, d in m:GetChildren() do if d.Name == "Collider" then table.insert(cols, d) orig[d] = d.CanQuery d.CanQuery = true end end
+            local only = RaycastParams.new()
+            only.FilterType = Enum.RaycastFilterType.Include
+            only.FilterDescendantsInstances = cols
+            local cf, size = m:GetBoundingBox()
+            local down = Vector3.new(0, -(size.Y + 8), 0)
+            local step = math.clamp(math.min(size.X, size.Z) / 8, 0.4, 1.5)
+            local rim = math.min(step, 0.6) -- the spot must be level this far out on all four sides
+            local spot
+            for dx = -size.X / 2 + step, size.X / 2 - step, step do
+              for dz = -size.Z / 2 + step, size.Z / 2 - step, step do
+                local top = (cf * CFrame.new(dx, size.Y / 2 + 3, dz)).Position
+                local h = workspace:Raycast(top, down, only)
+                if h and h.Normal.Y > 0.9 then
+                  local level = true
+                  for _, o in { Vector3.new(rim, 0, 0), Vector3.new(-rim, 0, 0), Vector3.new(0, 0, rim), Vector3.new(0, 0, -rim) } do
+                    local h2 = workspace:Raycast(top + o, down, only)
+                    if not h2 or math.abs(h2.Position.Y - h.Position.Y) > 0.4 then level = false end
+                  end
+                  if level and (spot == nil or h.Position.Y < spot.Y - 0.2) then spot = h.Position end
+                end
               end
-              if clear then top = spot break end
             end
-            top = top or deck.Position + Vector3.new(0, deck.Size.Y / 2 + 3.2, 0)
-            put(CFrame.new(top))
-            task.wait(2.5)
-            local drift = ((root.Position - top) * flat).Magnitude
-            table.insert(out, { test = "stands", what = n, surfaceY = math.floor((top.Y - 3.2) * 10) / 10, rootY = math.floor(root.Position.Y * 10) / 10,
-              drift = math.floor(drift * 10) / 10, pass = root.Position.Y > top.Y - 3.2 + 1.5 and drift < 3 })
+            for d, q in orig do d.CanQuery = q end
+            if spot == nil then
+              table.insert(out, { test = "stands", what = n, pass = false, error = "no flat spot on its colliders" })
+            else
+              put(CFrame.new(spot + Vector3.new(0, feetOff + 0.3, 0)))
+              task.wait(2.5)
+              local drift = ((root.Position - spot) * flat).Magnitude
+              table.insert(out, { test = "stands", what = n, surfaceY = math.floor(spot.Y * 10) / 10, rootY = math.floor(root.Position.Y * 10) / 10,
+                feetAbove = math.floor((root.Position.Y - feetOff - spot.Y) * 10) / 10, drift = math.floor(drift * 10) / 10,
+                pass = math.abs(root.Position.Y - feetOff - spot.Y) < 0.7 and drift < 3 })
+            end
             break
           end
         end
