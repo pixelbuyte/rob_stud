@@ -227,6 +227,27 @@ Screenshots are the `screens/slip_retest_*.jpg` files.
   66.8 studs from a spawn pier and 75 studs from a spawn point. No chamber sits on the water between slipways.
 * **Console:** no errors from Ashwater. One prop-placement note: 3 of 5 furniture pieces were placed.
 
+## Slipways after the SwimController ground fix (2026-12-10)
+
+The main session changed `SwimController`: when your head is above water and walkable ground is under your feet
+(a ray down from the root that hits a surface with normal Y >= 0.6), the surface float switches off and the Humanoid
+walks. I re-tested in solo Play on place v210 with the map unchanged, and nothing was saved. Screenshots are the
+`screens/slip_retest2_*.jpg` files.
+
+* **Slipways: 42 of 42 tries passed, with no jumping, 6 of 6 on each slipway.** That includes the two starts that
+  stuck before (relay north 5 studs out on the centre line; fishery 4 studs out and 2 to the side). Most exits took
+  1.9-2.2 s. Two blue-shore tries took 3.5 s.
+* **Open-water float: pass.** With no input, the head is held between +0.27 and +0.54 above the surface (average
+  0.40), the state stays Swimming, and the character never touches the bay floor.
+* **UP climb-out onto a plain quay wall: fails, 0 of 5** (tested on the relay's west face, top Y 6). This is a
+  separate swim bug, not caused by the ground fix, and it's reported to the main session:
+  * From 4 studs out nothing happens, because the climb only looks 3 studs ahead (LedgeReach 3).
+  * From 2 studs out the lift fires, but the Humanoid switches to GettingUp as the lift ends, and the upward speed
+    collapses. The body peaks about 3 studs short of the quay top and falls back in.
+
+  Slipways don't need it.
+* **Console:** no errors from SwimController.
+
 ## Two-client test: steps for the owner
 
 The Studio MCP can only start single-player Play, so these steps need someone at Studio:
@@ -248,8 +269,8 @@ The Studio MCP can only start single-player Play, so these steps need someone at
   `node tools/studio/build-ashwater.mjs --templates` and a rebuild.
 * **Two-client test and full 4v4.** The MCP can't start Clients and Servers; see "Two-client test: steps for the owner".
 * **Real phone.**
-* **Slipway waterline stick (minor).** After the fix, 26 of 28 tries pass. Relay north and fishery sometimes leave
-  the character Swimming at the waterline. See "Slipway re-test after the fix".
+* **Swim climb-out onto quay walls** (UP at a wall) is broken: 0 of 5. That's a SwimController bug, and it's with the
+  main session. The slipways all work (42 of 42 after the ground fix).
 * **Publish.** The main session saved the slipway rebuild as v209 (Ashwater has 1,106 parts). v160 was the
   last version published with Ashwater; the vote-card fix and thumbnail (v161) and
   everything after are saved but not published. Publish with File > Publish to Roblox once no other session has
