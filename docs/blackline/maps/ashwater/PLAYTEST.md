@@ -158,13 +158,77 @@ buildings and the shore heads block the line. The pads are point reflections of 
 The skinned part and triangle count still needs adding after the kit import. Phone performance is not tested
 yet.
 
+## Water re-test in Play (2026-12-09)
+
+This was a solo Play test (`/cwmap ashwater`, `/cwsolo`, 7 bots) on the place saved as v193, which hasn't been synced
+with the repo. Nothing was saved. Screenshots are the `screens/water_retest_*.jpg` files.
+
+* **Swimming: pass.** The bay holds 16 studs of water (sand at Y -16, surface at Y 0). A player in open water stays
+  Swimming at about Y -3 and keeps full health. Next to quay parts the water surface dips to about Y -1.
+* **Slipways: 4 of 7 work, and none is reliable.** Each slipway is a 12 × 12 wedge rising from Y -4 to Y 6. In the
+  table, "dir" is the way the ramp climbs out of the water (layout axes: +X east, +Z south).
+
+  | Slipway (layout foot, dir) | Result | Cause |
+  |---|---|---|
+  | Shipyard (-150,20), -X | 0 of 4 | ShipyardYard.QuayEdge leaves a step of about 2.1 studs at the top, and the player sticks at the waterline |
+  | Relay south (-30,60), -Z | 2 of 3 | sticks at the waterline |
+  | Relay north (30,-60), +Z | 2 of 4 | sticks at the waterline |
+  | Fishery (120,150), +Z | 2 of 3 | step of about 1.7 studs at the top |
+  | Boardwalk (190,40), +X | 1 of 3 | step of about 1.7 studs at the top |
+  | Blue shore (-138,100), -X | 0 of 2 | **SWCauseway deck (Y 4..6) covers the top half of the ramp** |
+  | Red shore (138,-100), +X | 0 of 2 | **NECauseway deck covers the top half of the ramp** |
+
+  "Sticks at the waterline" means the character stays Swimming at about Y 0.5 on the underwater part of the ramp and
+  never switches to Running. The ramp is steep (10 up over 12 across, about 40°), its bottom 6 studs are under
+  water, and the water dips next to the parts.
+  Fix ideas, not done yet: move the two shore slipways out from under the causeways; shift the shipyard, fishery and
+  boardwalk slipways 2 studs outward so their tops land flush, like the relay slipways; make all slipways gentler
+  (about 10 up over 20 across) or add a short exit-water assist.
+* **Bots:** in 60 s of normal play no bot went into the water. Two bots dropped into the water by hand behaved
+  differently:
+  * One jump-climbed the 6-stud shipyard quay wall within about 15 s.
+  * One sat Swimming against the relay's west quay wall (no slipway there) for 40+ s, and got out after about
+    1-1.5 min.
+  
+  A code read of `BotSystem` found these water risks (none seen in this test):
+  * Sniper overwatch can pick the islet at layout (-100,110), which can't be climbed from the water.
+  * The fallback that walks a bot straight at its goal ignores water.
+  * The 3rd-strike unstuck (`holdPoint`) only works in Core mode, and Ashwater is a TDM map.
+  * A bot in deep water freezes during combat.
+  
+  These are notes for whoever owns BotSystem. I didn't fix them here.
+* **Encounter chambers:** not checked live. The Studio place has no `AshwaterEncounters` module yet (it isn't
+  synced), so no chambers were built. A static check of the coordinates in `ENCOUNTERS.md` found no chamber on a
+  slipway, a spawn pier or a through swim route. The Greenhouse and Terrace chambers fill dead-end water near the dry
+  dock. Check again in Play after a sync.
+* **Console:** no Ashwater errors. The only messages were DataStore access being off in Studio, a timeout in
+  Roblox's own chat CorePackages, and one missing asset (rbxassetid://81504106).
+
+## Two-client test: steps for the owner
+
+The Studio MCP can only start single-player Play, so these steps need someone at Studio:
+1. Test tab > Clients and Servers > 2 players > Start.
+2. In the Server window's command bar:
+   * `game.ServerStorage.CrosswireDev:Invoke("/cwmap ashwater")`
+   * then `game.ServerStorage.CrosswireDev:Invoke("/cwduo")`
+3. In all three windows, run this line. Each should print `ashwater` and the same phase, scores and match index:
+   `local s=game.ReplicatedStorage.CrosswireState print(s:GetAttribute("ArenaId"), s:GetAttribute("Phase"), s:GetAttribute("ScoreTeal"), s:GetAttribute("ScoreAmber"), s:GetAttribute("MatchIndex"))`
+4. Swim with both players. Exit by the relay south slipway (foot (-6030,-4,60)) and the relay north slipway (foot
+   (-5970,-4,-60)), and note any try that sticks.
+5. Run `Invoke("/cwscore teal")` on the server and check that both HUDs match.
+6. Save a screenshot as `screens/water_retest_2clients.jpg`, then press Stop.
+
 ## Not done
 
 * **Kit and prop import.** The Studio importer needs screen control, and the access request timed out twice. The
   map currently plays as a graybox. Steps: `README.md` > "Import the kit and props". It's two files, then
   `node tools/studio/build-ashwater.mjs --templates` and a rebuild.
-* **Two-client test and full 4v4.**
+* **Two-client test and full 4v4.** The MCP can't start Clients and Servers; see "Two-client test: steps for the owner".
 * **Real phone.**
-* **Play re-test after the water change** (swim, slipway exits, bots in deep water).
-* **Not saved.** The place was not saved; that also covers the parked ApartmentBuilding. Ashwater is in the open Studio's `ServerStorage.CrosswireArenas`;
-  rerun `node tools/studio/build-ashwater.mjs` in any session to rebuild it.
+* **Slipway fixes.** The water re-test (above) found 3 of 7 slipways unusable and none reliable. Encounter chambers still need a live check after a sync.
+* **Publish v161.** The place is saved: v160 (with Ashwater, published by the owner) and v161 (vote-card fix +
+  Ashwater thumbnail, saved but not published yet). Publish with File > Publish to Roblox once no other session has
+  unsaved edits open. To rebuild Ashwater, run `node tools/studio/build-ashwater.mjs` in any session.
+* **Encounter chambers (wave-2, another session).** `ArenaSystem` adds `EncounterChambers` and `Encounters` to
+  Ashwater on every server start (see `ENCOUNTERS.md`). The water re-test also has to check that they don't block
+  swim routes or slipway exits.
