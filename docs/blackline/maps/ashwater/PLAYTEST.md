@@ -287,11 +287,13 @@ The Studio MCP can only start single-player Play, so these steps need someone at
   `node tools/studio/build-ashwater.mjs --templates` and a rebuild.
 * **Two-client test and full 4v4.** The MCP can't start Clients and Servers; see "Two-client test: steps for the owner".
 * **Real phone.**
-* **Swim climb-out onto quay walls** (UP at a wall) is broken: 0 of 5. That's a SwimController bug, and it's with the
-  main session. The slipways all work (42 of 42 after the ground fix).
+* ~~Swim climb-out onto quay walls~~ fixed by the main session's vault rewrite: 10 of 10 (see "Climb-out re-test
+  after the vault rewrite"). The slipways all work (42 of 42 after the ground fix).
 * **Slipway exit markers (955a4b5).** Each slipway top now has an amber band, two posts with neon caps and one
   light: +35 parts and +7 lights, 1,141 BaseParts in total. Rebuilt in Studio on 2026-12-10 with `--no-water` and
-  saved as place v225. Not walk-tested in Play yet.
+  saved as place v225. Not walk-tested in Play yet. From the builder code the posts shouldn't block the exit:
+  the ramp is 12 wide (edge at ±6), the posts are centred at ±6.6 and 0.6 wide (inner face at ±6.3), and they
+  stand 0.6 studs inland of the ramp top. The band and caps don't collide.
 * **Publish.** The slipway rebuild (v209) and the water fix (v219) are saved. v160 was the
   last version published with Ashwater; the vote-card fix and thumbnail (v161) and
   everything after are saved but not published. Publish with File > Publish to Roblox once no other session has
