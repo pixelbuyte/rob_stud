@@ -290,8 +290,8 @@ The Studio MCP can only start single-player Play, so these steps need someone at
 * **Swim climb-out onto quay walls** (UP at a wall) is broken: 0 of 5. That's a SwimController bug, and it's with the
   main session. The slipways all work (42 of 42 after the ground fix).
 * **Slipway exit markers (955a4b5).** Each slipway top now has an amber band, two posts with neon caps and one
-  light: +35 parts and +7 lights, 1,141 BaseParts in total. Rebuilt in Studio on 2026-12-10 with `--no-water`; the
-  main session saves it. Not walk-tested in Play yet.
+  light: +35 parts and +7 lights, 1,141 BaseParts in total. Rebuilt in Studio on 2026-12-10 with `--no-water` and
+  saved as place v225. Not walk-tested in Play yet.
 * **Publish.** The slipway rebuild (v209) and the water fix (v219) are saved. v160 was the
   last version published with Ashwater; the vote-card fix and thumbnail (v161) and
   everything after are saved but not published. Publish with File > Publish to Roblox once no other session has
