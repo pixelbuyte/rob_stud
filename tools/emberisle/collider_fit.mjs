@@ -4,15 +4,21 @@
 //
 //   node tools/emberisle/collider_fit.mjs <module> [--boxes-file f.json] [--views] [--slice y0,y1]
 //        [--xslice x0,x1] [--zslice z0,z1] [--band y0,y1] [--open x0,x1,y0,y1,z0,z1] [--cell 0.5]
-//        [--viewcell 1] [--json] [--gate]
+//        [--viewcell 1] [--stand] [--json] [--gate]
 //
-//   node tools/emberisle/collider_fit.mjs <module> --auto [--max N] [--gap 3] [--write] [--out f.json] [--views]
+//   node tools/emberisle/collider_fit.mjs <module> --auto [--max N] [--gap 3] [--standcost N] [--write]
+//        [--out f.json] [--views] [--deckmap] [--deckmax N] [--overhang W] [--deckmin A]
 //   node tools/emberisle/collider_fit.mjs --all [--auto --write]      (one line per module)
 //
 // --auto fits the boxes itself (see autoFit below): it keeps the module's boxes marked "keep": true (hand-made
-// ones, for example rotated decks), grows axis-aligned boxes over the rest of the mesh, then scores the result.
+// ones), grows axis-aligned boxes over the rest of the mesh, then scores the result.
+// A module with a "deck" entry gets its sloped deck fitted first (see deckFit below; --deckmap draws which deck
+// the boxes cover, and --deckmax, --overhang and --deckmin try other settings). "limit" raises the 16-box gate
+// for one module.
 // --write puts the fitted boxes back into colliders.json. Per-module settings live under "auto" in
-// colliders.json: { "max": box budget, "gap": passable gap width in studs (default 3), "see": "auto" | "all" | "none" }.
+// colliders.json: { "max": box budget, "gap": passable gap width in studs (default 3), "see": "auto" | "all" | "none",
+// "stand": for props players walk on (a deck): what a cell of hover space above a walkable surface costs, in
+// covered cells (default 0 = off; 4 keeps a deck collider on the deck instead of level with its rails) }.
 //
 // Without --boxes-file it scores the module's entry in colliders.json. A boxes file is either a JSON array of
 // boxes or { "boxes": [...] }, each box { "c": [x,y,z], "s": [x,y,z], "rot": [rx,ry,rz]?, "see": true? }.
@@ -21,12 +27,17 @@
 // How it measures:
 //   - The mesh surface is voxelised (default 0.5-stud cells). Space is flood-filled from outside; cells the flood
 //     can't reach are the solid inside. The ground (y < 0) stops the flood. "mesh" below = surface + inside.
-//   - coverage: share of mesh cells inside any box. Reported for the band (the height players touch) and overall.
+//   - coverage: share of mesh cells inside any box, or within 0.3 stud of one. Reported for the band (the height
+//     players touch) and overall.
 //   - uncovered: clusters of band mesh cells no box covers (what a player could still walk into).
 //   - walk air: cells inside any box that are open air more than 1 stud from the mesh, in the band (a player is
 //     stopped by nothing there). shot air: the same for boxes without see=true, at any height (a shot is stopped
 //     by nothing there).
 //   - open: regions that must stay free of boxes (a tunnel mouth). Mesh inside one is not counted as mesh to cover.
+//   - stand: every spot of a box top in the band with a player's height free above it, compared with the visible
+//     surface under it. float = the top is more than 0.5 above the mesh (the player hovers), sink = the mesh is more
+//     than 0.5 above the top (feet go into it), shelf = no mesh within 3 studs below (standing on thin air).
+//     --stand draws it from above: '=' within 0.5, '^' float, 'v' sink, 'o' shelf.
 // Views: '#' mesh not covered, '@' mesh covered, '+' box with no mesh behind it, '.' empty.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,13 +51,13 @@ if (args.includes('--all')) {
   const J = JSON.parse(fs.readFileSync(path.join(HERE, 'colliders.json'), 'utf8'));
   let bad = 0;
   for (const m of Object.keys(J).filter((k) => !k.startsWith('_'))) {
-    const pass = args.filter((a) => a !== '--all' && a !== '--views');
+    const pass = args.filter((a) => a !== '--all' && a !== '--views' && a !== '--stand' && a !== '--deckmap');
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), m, ...pass, '--json'], { encoding: 'utf8' });
     let o = null;
     try { o = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { /* reported below */ }
     if (!o) { console.log(`${m.padEnd(17)} ERROR ${(r.stderr || r.stdout).trim().split('\n').pop()}`); bad++; continue; }
     if (o.gate !== 'pass') bad++;
-    console.log(`${m.padEnd(17)} boxes ${String(o.boxCount).padStart(2)}  band ${o.coverageBand.toFixed(3)}  all ${o.coverageAll.toFixed(3)}  walkAir ${String(o.walkAirVolume).padStart(7)} (${o.walkAirShare.toFixed(2)})  shotAir ${String(o.shotAirVolume).padStart(7)}  open ${o.openViolationVolume}  ${o.gate === 'pass' ? 'pass' : 'FAIL ' + o.gate.join('; ')}`);
+    console.log(`${m.padEnd(17)} boxes ${String(o.boxCount).padStart(2)}  band ${o.coverageBand.toFixed(3)}  all ${o.coverageAll.toFixed(3)}  walkAir ${String(o.walkAirVolume).padStart(7)} (${o.walkAirShare.toFixed(2)})  shotAir ${String(o.shotAirVolume).padStart(7)}  open ${o.openViolationVolume}  stand ${String(o.stand.area).padStart(6)} float ${String(o.stand.floatArea).padStart(5)} sink ${String(o.stand.sinkArea).padStart(5)} shelf ${String(o.stand.shelfArea).padStart(5)}  ${o.gate === 'pass' ? 'pass' : 'FAIL ' + o.gate.join('; ')}`);
   }
   process.exit(bad ? 1 : 0);
 }
@@ -61,7 +72,7 @@ if (!file) { console.error(`no GLB for ${mod} in assets/kit/emberisle or assets/
 const all = JSON.parse(fs.readFileSync(path.join(HERE, 'colliders.json'), 'utf8'));
 const entry = all[mod] ?? {};
 const AUTO = flag('--auto');
-let boxes = AUTO ? (entry.boxes ?? []).filter((b) => b.keep) : entry.boxes ?? [];
+let boxes = AUTO ? (entry.boxes ?? []).filter((b) => b.keep && !b.deck) : entry.boxes ?? [];
 if (opt('--boxes-file')) {
   const b = JSON.parse(fs.readFileSync(opt('--boxes-file'), 'utf8'));
   boxes = Array.isArray(b) ? b : b.boxes;
@@ -190,10 +201,15 @@ if (open.length) for (let q = 0; q < TOTAL; q++) {
   if (open.some((o) => p[0] > o[0] && p[0] < o[1] && p[1] > o[2] && p[1] < o[3] && p[2] > o[4] && p[2] < o[5])) openCell[q] = 1;
 }
 const VOLC = CELL ** 3;
+const yOf = (j) => org[1] + (j + 0.5) * CELL;
 const inBandQ = (q) => { const y = org[1] + (Math.floor(q / (NX * NZ)) + 0.5) * CELL; return y >= band[0] && y <= band[1]; };
-// calls fn(q) for every cell whose centre is inside box b
-const eachCell = (b, fn) => {
-  const R = rotMat(b.rot), h = b.s.map((v) => v / 2 + 1e-6);
+// A mesh cell counts as covered when its centre is within COVER_TOL of a box: the surface of a deck lies in cells
+// whose centres are a hair above the box that carries it, and chasing those with more boxes lifts the player off
+// the deck.
+const COVER_TOL = 0.3;
+// calls fn(q) for every cell whose centre is inside box b (grown by `grow` studs on every side)
+const eachCell = (b, fn, grow = 0) => {
+  const R = rotMat(b.rot), h = b.s.map((v) => v / 2 + 1e-6 + grow);
   const e = [0, 1, 2].map((r) => Math.abs(R[r][0]) * h[0] + Math.abs(R[r][1]) * h[1] + Math.abs(R[r][2]) * h[2]);
   const a = [0, 1, 2].map((k) => Math.max(0, Math.floor((b.c[k] - e[k] - org[k]) / CELL)));
   const z = [0, 1, 2].map((k) => Math.min(N[k] - 1, Math.floor((b.c[k] + e[k] - org[k]) / CELL)));
@@ -204,8 +220,10 @@ const eachCell = (b, fn) => {
     if (inside) fn(id(i, j, k));
   }
 };
+if (AUTO && entry.deck) boxes = boxes.concat(deckFit(entry.deck));
 if (AUTO) boxes = boxes.concat(autoFit());
-const inAny = new Uint8Array(TOTAL), inSolid = new Uint8Array(TOTAL);
+const inAny = new Uint8Array(TOTAL), inSolid = new Uint8Array(TOTAL), inTol = new Uint8Array(TOTAL);
+for (const b of boxes) eachCell(b, (q) => { inTol[q] = 1; }, COVER_TOL);
 const boxInfo = boxes.map((b, n) => {
   let cells = 0, meshCells = 0, airCells = 0;
   eachCell(b, (q) => {
@@ -215,6 +233,79 @@ const boxInfo = boxes.map((b, n) => {
   const vol = CELL ** 3;
   return { n: n + 1, label: b.label ?? '', see: !!b.see, volume: +(b.s[0] * b.s[1] * b.s[2]).toFixed(1), meshShare: cells ? +(meshCells / cells).toFixed(2) : 0, airVolume: +(airCells * vol).toFixed(1) };
 });
+
+// ---- deck fit -----------------------------------------------------------------------------------------------
+// A sloped deck players walk on ("deck": { "plane": [y0, dy/dx, dy/dz], "thick": 4, "max": 7 } in colliders.json):
+// the mesh surface within tol of the plane is covered, seen from above, with up to max rectangles, and each becomes
+// a box tilted to the plane with its top on it. A rectangle may only overhang the deck's outline where that gains
+// more deck than `overhang` times the thin air it adds, so notches and tapers in the outline stay open.
+function deckFit(cfg) {
+  const [p0, p1, p2] = cfg.plane, tol = cfg.tol ?? 0.4, thick = cfg.thick ?? 4, MAXD = +opt('--deckmax', cfg.max ?? 6), W = +opt('--overhang', cfg.overhang ?? 1.5);
+  const MINA = +opt('--deckmin', cfg.minArea ?? 1); // stop when the best rectangle left gains less deck than this (stud2)
+  const plane = (x, z) => p0 + p1 * x + p2 * z;
+  const D = new Uint8Array(NX * NZ);
+  for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+    const yp = plane(org[0] + (i + 0.5) * CELL, org[2] + (k + 0.5) * CELL);
+    const ja = Math.max(0, Math.floor((yp - tol - org[1]) / CELL)), jb = Math.min(NY - 1, Math.floor((yp + tol - org[1]) / CELL));
+    for (let j = ja; j <= jb; j++) { const q = id(i, j, k); if (surface[q] && Math.abs(topY[q] - yp) <= tol) { D[k * NX + i] = 1; break; } }
+  }
+  const PXd = NX + 1;
+  const prefix2 = (fn) => {
+    const P = new Int32Array(PXd * (NZ + 1));
+    for (let k = 0; k < NZ; k++) { let row = 0; for (let i = 0; i < NX; i++) { row += fn(k * NX + i); P[(k + 1) * PXd + i + 1] = row + P[k * PXd + i + 1]; } }
+    return P;
+  };
+  const sum2 = (P, r) => P[(r[3] + 1) * PXd + r[1] + 1] - P[r[2] * PXd + r[1] + 1] - P[(r[3] + 1) * PXd + r[0]] + P[r[2] * PXd + r[0]];
+  const PN = prefix2((v) => (D[v] ? 0 : 1)), cov = new Uint8Array(NX * NZ), lim = [0, NX - 1, 0, NZ - 1], rects = [];
+  while (rects.length < MAXD) {
+    const PU = prefix2((v) => (D[v] && !cov[v] ? 1 : 0));
+    const todo = [];
+    for (let v = 0; v < NX * NZ; v++) if (D[v] && !cov[v]) todo.push(v);
+    if (todo.length * CELL * CELL < MINA) break;
+    const step = Math.max(1, Math.floor(todo.length / 128));
+    let best = null, bestScore = 0;
+    for (let t = 0; t < todo.length; t += step) {
+      const i = todo[t] % NX, k = (todo[t] - i) / NX, r = [i, i, k, k];
+      for (;;) {
+        let bf = -1, bg = 0;
+        for (let f = 0; f < 4; f++) {
+          if (f & 1 ? r[f] >= lim[f] : r[f] <= lim[f]) continue;
+          const L = r.slice(), ax = f >> 1;
+          L[ax * 2] = L[ax * 2 + 1] = r[f] + (f & 1 ? 1 : -1);
+          const g = (sum2(PU, L) - W * sum2(PN, L)) / ((L[1] - L[0] + 1) * (L[3] - L[2] + 1));
+          if (g > bg) { bg = g; bf = f; }
+        }
+        if (bf < 0) break;
+        r[bf] += bf & 1 ? 1 : -1;
+      }
+      const sc = sum2(PU, r) - W * sum2(PN, r);
+      if (sc > bestScore) { bestScore = sc; best = r; }
+    }
+    if (!best || sum2(PU, best) * CELL * CELL < MINA) break;
+    for (let k = best[2]; k <= best[3]; k++) for (let i = best[0]; i <= best[1]; i++) cov[k * NX + i] = 1;
+    rects.push(best);
+  }
+  const a = Math.atan(-p2), c = Math.atan(p1 * Math.cos(a));
+  const n = [-Math.sin(c), Math.cos(a) * Math.cos(c), Math.sin(a) * Math.cos(c)];
+  const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
+  let deckCells = 0, got = 0, over = 0;
+  for (let v = 0; v < NX * NZ; v++) { if (D[v]) { deckCells++; if (cov[v]) got++; } else if (cov[v]) over++; }
+  if (flag('--deckmap')) {
+    console.log(`DECK (from above): columns X from ${org[0].toFixed(2)} step ${CELL}, rows Z (low edge); '=' deck under a box, '!' deck with no box, '+' box past the deck's edge`);
+    for (let k = NZ - 1; k >= 0; k--) {
+      let row = '';
+      for (let i = 0; i < NX; i++) { const v = k * NX + i; row += D[v] ? (cov[v] ? '=' : '!') : cov[v] ? '+' : '.'; }
+      if (/[=!+]/.test(row)) console.log(`${(org[2] + k * CELL).toFixed(2).padStart(8)} ${row}`);
+    }
+  }
+  if (!flag('--json')) console.log(`deck fit: ${rects.length} boxes cover ${(100 * got / Math.max(1, deckCells)).toFixed(1)}% of ${(deckCells * CELL * CELL).toFixed(0)} stud2 of deck, ${(over * CELL * CELL).toFixed(1)} stud2 past its edge`);
+  return rects.map((r, m) => {
+    const x0 = org[0] + r[0] * CELL, x1 = org[0] + (r[1] + 1) * CELL, z0 = org[2] + r[2] * CELL, z1 = org[2] + (r[3] + 1) * CELL;
+    const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, top = [xm, plane(xm, zm), zm];
+    return { c: top.map((v, t) => r3(v - n[t] * thick / 2)), s: [Math.max(0.75, r2((x1 - x0) / Math.cos(c))), thick, Math.max(0.75, r2((z1 - z0) / Math.cos(a)))],
+      rot: [r2((a * 180) / Math.PI), 0, r2((c * 180) / Math.PI)], deck: true, label: `deck ${m + 1}` };
+  });
+}
 
 // ---- auto fit -----------------------------------------------------------------------------------------------
 // What must be covered ("target"):
@@ -227,7 +318,7 @@ const boxInfo = boxes.map((b, n) => {
 // ground go 1 stud into it, and a box whose mesh is a frame you can see through is marked see.
 function autoFit() {
   const cfg = entry.auto ?? {};
-  const MAXB = +opt('--max', cfg.max ?? 8), SEE = cfg.see ?? 'auto';
+  const MAXB = +opt('--max', cfg.max ?? 8), SEE = cfg.see ?? 'auto', STAND = +opt('--standcost', cfg.stand ?? 0);
   const strides = [1, NX * NZ, NX]; // index step along x, y, z
   const filt = (src, radii, dilate) => {
     let cur = src;
@@ -269,6 +360,20 @@ function autoFit() {
     }
   }
   for (let q = NX * NZ * jGround; q < TOTAL; q++) if (outside[q] && !near[q] && !tgt[q]) cost[q] = 1;
+  // headroom: the stud of open air right above a surface a player can stand on (mesh with GAPH clear above it).
+  // A box that swallows it makes the player hover over the visible surface, so each such cell costs STAND target
+  // cells, whatever lambda is.
+  const head = new Uint8Array(TOTAL), nClear = Math.round(GAPH / CELL);
+  if (STAND > 0) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+    let clear = 0;
+    for (let j = NY - 1; j >= jGround; j--) {
+      const q = id(i, j, k);
+      if (!mesh[q]) { clear++; continue; }
+      const y = yOf(j);
+      if (clear >= nClear && y >= band[0] && y <= band[1]) for (let t = 1; t <= r1 && j + t < NY; t++) { const u = id(i, j + t, k); if (!tgt[u] && !forbid[u]) head[u] = 1; }
+      clear = 0;
+    }
+  }
 
   const PX = NX + 1, PZ = NZ + 1;
   const pid = (i, j, k) => (j * PZ + k) * PX + i;
@@ -285,9 +390,9 @@ function autoFit() {
   };
   const sum = (P, b) => P[pid(b[1] + 1, b[3] + 1, b[5] + 1)] - P[pid(b[0], b[3] + 1, b[5] + 1)] - P[pid(b[1] + 1, b[2], b[5] + 1)] - P[pid(b[1] + 1, b[3] + 1, b[4])]
     + P[pid(b[0], b[2], b[5] + 1)] + P[pid(b[0], b[3] + 1, b[4])] + P[pid(b[1] + 1, b[2], b[4])] - P[pid(b[0], b[2], b[4])];
-  const PC = prefix((q) => cost[q]), PO = prefix((q) => forbid[q]);
+  const PC = prefix((q) => cost[q]), PO = prefix((q) => forbid[q]), PH = prefix((q) => head[q]);
   const kept = new Uint8Array(TOTAL);
-  for (const b of boxes) eachCell(b, (q) => { kept[q] = 1; });
+  for (const b of boxes) eachCell(b, (q) => { kept[q] = 1; }, COVER_TOL);
   let totalBand = 0, totalAbove = 0, meshBandCells = 0;
   for (let q = 0; q < TOTAL; q++) {
     if (tgt[q] === 1) totalBand++; else if (tgt[q] === 2) totalAbove++;
@@ -307,7 +412,7 @@ function autoFit() {
           if (f & 1) { if (b[f] >= lim[f]) continue; L[ax * 2] = L[ax * 2 + 1] = b[f] + 1; } else { if (b[f] <= lim[f]) continue; L[ax * 2] = L[ax * 2 + 1] = b[f] - 1; }
           if (sum(PO, L) > 0) continue;
           const area = (L[1] - L[0] + 1) * (L[3] - L[2] + 1) * (L[5] - L[4] + 1);
-          const g = (wU * sum(PU, L) + wA * sum(PA, L) - lambda * sum(PC, L)) / area;
+          const g = (wU * sum(PU, L) + wA * sum(PA, L) - lambda * sum(PC, L) - STAND * sum(PH, L)) / area;
           if (g > bestG) { bestG = g; best = f; }
         }
         if (best < 0) return b;
@@ -327,7 +432,7 @@ function autoFit() {
       for (let q = 0; q < TOTAL; q++) if (tgt[q] === want && !cov[q] && c++ % step === 0) seeds.push(q);
       let best = null, bestScore = 0;
       for (const sd of seeds) {
-        const b = grow(sd, wU, wA), sc = wU * sum(PU, b) + wA * sum(PA, b) - lambda * sum(PC, b);
+        const b = grow(sd, wU, wA), sc = wU * sum(PU, b) + wA * sum(PA, b) - lambda * sum(PC, b) - STAND * sum(PH, b);
         if (sc > bestScore) { bestScore = sc; best = b; }
       }
       if (!best) break;
@@ -339,7 +444,11 @@ function autoFit() {
       PU = prefix((q) => (tgt[q] === 1 && !cov[q] ? 1 : 0)); PA = prefix((q) => (tgt[q] === 2 && !cov[q] ? 1 : 0));
     }
     let covered = 0, air = 0;
-    for (let q = NX * NZ * jGround; q < TOTAL; q++) { if (cov[q] && mesh[q] && !openCell[q] && inBandQ(q)) covered++; if (cov[q] && cost[q]) air++; }
+    const st = NX * NZ; // a mesh cell right above or below a covered cell is within COVER_TOL of the box
+    for (let q = st * jGround; q < TOTAL; q++) {
+      if (mesh[q] && !openCell[q] && inBandQ(q) && (cov[q] || cov[q - st] || (q + st < TOTAL && cov[q + st]))) covered++;
+      if (cov[q] && cost[q]) air++;
+    }
     return { out, coverage: meshBandCells ? covered / meshBandCells : 1, air };
   };
   let pick = null;
@@ -385,7 +494,6 @@ function autoFit() {
 
 // ---- metrics ------------------------------------------------------------------------------------------------
 const VOL = CELL ** 3;
-const yOf = (j) => org[1] + (j + 0.5) * CELL;
 const clusters = (maskFn, limit) => {
   const seen = new Uint8Array(TOTAL), out = [], stack = [];
   for (let q0 = 0; q0 < TOTAL; q0++) {
@@ -419,12 +527,66 @@ const inBand = (q) => { const y = yOf(Math.floor(q / (NX * NZ))); return y >= ba
 let meshBand = 0, covBand = 0, meshAll = 0, covAll = 0, walkAir = 0, shotAir = 0, boxBand = 0, solidCells = 0;
 for (let q = 0; q < TOTAL; q++) {
   const b = inBand(q), far = outside[q] && !near[q];
-  if (mesh[q] && !openCell[q] && yOf(Math.floor(q / (NX * NZ))) >= 0) { meshAll++; if (inAny[q]) covAll++; if (b) { meshBand++; if (inAny[q]) covBand++; } }
+  if (mesh[q] && !openCell[q] && yOf(Math.floor(q / (NX * NZ))) >= 0) { meshAll++; if (inTol[q]) covAll++; if (b) { meshBand++; if (inTol[q]) covBand++; } }
   if (inAny[q] && b) { boxBand++; if (far) walkAir++; }
   if (inSolid[q]) { solidCells++; if (far) shotAir++; }
 }
 let openHits = 0;
 for (let q = 0; q < TOTAL; q++) if (inAny[q] && openCell[q]) openHits++;
+
+// ---- standing surfaces --------------------------------------------------------------------------------------
+// For every grid column and every box: the exact height of the box's up-facing face there. It counts as a place to
+// stand when it is in the band and no box fills the GAPH studs above it. The visible surface is the highest mesh
+// point from 1.5 above that height to 3 below it.
+const STAND_TOL = 0.5;
+const standClass = new Uint8Array(NX * NZ); // worst per column: 1 ok, 2 float, 3 sink, 4 shelf
+const stand = (() => {
+  const faces = boxes.map((b) => {
+    const R = rotMat(b.rot), h = b.s.map((v) => v / 2);
+    let a = 0;
+    for (let c = 1; c < 3; c++) if (Math.abs(R[1][c]) > Math.abs(R[1][a])) a = c;
+    const sg = R[1][a] >= 0 ? 1 : -1, [u, w] = [0, 1, 2].filter((c) => c !== a);
+    return { b, R, h, a, sg, u, w, det: R[0][u] * R[2][w] - R[0][w] * R[2][u] };
+  });
+  const topAt = (f, x, z) => {
+    const { b, R, h, a, sg, u, w, det } = f;
+    if (Math.abs(det) < 1e-9) return null;
+    const dx = x - b.c[0] - R[0][a] * sg * h[a], dz = z - b.c[2] - R[2][a] * sg * h[a];
+    const pu = (dx * R[2][w] - R[0][w] * dz) / det, pw = (R[0][u] * dz - dx * R[2][u]) / det;
+    if (Math.abs(pu) > h[u] || Math.abs(pw) > h[w]) return null;
+    return b.c[1] + R[1][a] * sg * h[a] + R[1][u] * pu + R[1][w] * pw;
+  };
+  let n = 0, nFloat = 0, nSink = 0, nShelf = 0;
+  const gaps = [];
+  let worstFloat = null, worstSink = null;
+  for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+    const x = org[0] + (i + 0.5) * CELL, z = org[2] + (k + 0.5) * CELL;
+    for (const f of faces) {
+      const T = topAt(f, x, z);
+      if (T === null || T < Math.max(0.75, band[0] + 0.5) || T > band[1] + 0.5) continue;
+      const j0 = Math.max(0, Math.ceil((T + 0.05 - org[1]) / CELL - 0.5)), j1 = Math.min(NY - 1, Math.floor((T + GAPH - org[1]) / CELL - 0.5));
+      let clear = true;
+      for (let j = j0; j <= j1 && clear; j++) if (inAny[id(i, j, k)]) clear = false;
+      if (!clear) continue;
+      n++;
+      let M = null;
+      const jh = Math.min(NY - 1, Math.floor((T + 1.5 - org[1]) / CELL)), jl = Math.max(0, Math.floor((T - 3 - org[1]) / CELL));
+      for (let j = jh; j >= jl && M === null; j--) { const q = id(i, j, k); if (surface[q] && topY[q] <= T + 1.5) M = topY[q]; }
+      let cls = 1;
+      if (M === null) { nShelf++; cls = 4; } else {
+        const gap = T - M;
+        gaps.push(Math.abs(gap));
+        if (gap > STAND_TOL) { nFloat++; cls = 2; if (!worstFloat || gap > worstFloat.gap) worstFloat = { gap: +gap.toFixed(2), at: [+x.toFixed(1), +T.toFixed(1), +z.toFixed(1)] }; }
+        else if (gap < -STAND_TOL) { nSink++; cls = 3; if (!worstSink || -gap > worstSink.gap) worstSink = { gap: +(-gap).toFixed(2), at: [+x.toFixed(1), +T.toFixed(1), +z.toFixed(1)] }; }
+      }
+      if (cls > standClass[k * NX + i]) standClass[k * NX + i] = cls;
+    }
+  }
+  gaps.sort((a, b) => a - b);
+  const A = CELL * CELL, r1 = (v) => +(v * A).toFixed(1);
+  return { area: r1(n), floatArea: r1(nFloat), sinkArea: r1(nSink), shelfArea: r1(nShelf), gapMedian: gaps.length ? +gaps[gaps.length >> 1].toFixed(2) : 0,
+    gapP95: gaps.length ? +gaps[Math.floor(gaps.length * 0.95)].toFixed(2) : 0, worstFloat, worstSink };
+})();
 const result = {
   module: mod,
   meshBounds: { min: mn.map((v) => +v.toFixed(2)), max: mx.map((v) => +v.toFixed(2)) },
@@ -432,7 +594,7 @@ const result = {
   boxCount: boxes.length,
   coverageBand: meshBand ? +(covBand / meshBand).toFixed(3) : 1,
   coverageAll: meshAll ? +(covAll / meshAll).toFixed(3) : 1,
-  uncovered: clusters((q) => mesh[q] && !inAny[q] && !openCell[q] && inBand(q), 10).filter((c) => c.volume >= 1),
+  uncovered: clusters((q) => mesh[q] && !inTol[q] && !openCell[q] && inBand(q), 10).filter((c) => c.volume >= 1),
   walkAirVolume: +(walkAir * VOL).toFixed(1),
   walkAirShare: boxBand ? +(walkAir / boxBand).toFixed(3) : 0,
   walkAirPockets: clusters((q) => inAny[q] && outside[q] && !near[q] && inBand(q), 6).filter((c) => c.volume >= 4),
@@ -440,12 +602,14 @@ const result = {
   shotAirShare: solidCells ? +(shotAir / solidCells).toFixed(3) : 0,
   shotAirPockets: clusters((q) => inSolid[q] && outside[q] && !near[q], 6).filter((c) => c.volume >= 4),
   openViolationVolume: +(openHits * VOL).toFixed(1),
+  stand,
   boxes: boxInfo,
 };
 const fails = [];
 if (result.coverageBand < 0.95) fails.push(`band coverage ${result.coverageBand} < 0.95`);
 if (result.openViolationVolume > 0) fails.push(`boxes enter an open region (${result.openViolationVolume} stud3)`);
-if (result.boxCount > 16) fails.push(`${result.boxCount} boxes > 16`);
+const LIMIT = entry.limit ?? 16;
+if (result.boxCount > LIMIT) fails.push(`${result.boxCount} boxes > ${LIMIT}`);
 if (boxes.some((b) => Math.min(...b.s) < 0.6)) fails.push('a box dimension is under 0.6');
 result.gate = fails.length ? fails : 'pass';
 if (AUTO && opt('--out')) fs.writeFileSync(opt('--out'), JSON.stringify(boxes, null, 1));
@@ -468,8 +632,9 @@ const view = (title, ax, ay, keep) => {
     if (!mesh[q] && !inAny[q]) continue;
     const i = q % NX, r = (q - i) / NX, k = r % NZ, j = (r - k) / NZ, p = [i, j, k];
     if (keep && !keep(centre(i, j, k))) continue;
+    if (!mesh[q] && !inAny[q]) continue;
     const v = Math.floor(p[ay] / step) * W + Math.floor(p[ax] / step);
-    grid[v] |= mesh[q] ? (inAny[q] ? 2 : 1) : 4;
+    grid[v] |= mesh[q] ? (inTol[q] ? 2 : 1) : 4;
   }
   const rows = [];
   for (let b = H - 1; b >= 0; b--) {
@@ -497,4 +662,12 @@ if (flag('--views')) {
 for (const s of opts('--slice')) { const [a, b] = s.split(',').map(Number); view(`TOP slice Y ${a}..${b}`, 0, 2, (p) => p[1] >= a && p[1] < b); }
 for (const s of opts('--xslice')) { const [a, b] = s.split(',').map(Number); view(`SIDE slice X ${a}..${b}`, 2, 1, (p) => p[0] >= a && p[0] < b); }
 for (const s of opts('--zslice')) { const [a, b] = s.split(',').map(Number); view(`FRONT slice Z ${a}..${b}`, 0, 1, (p) => p[2] >= a && p[2] < b); }
+if (flag('--stand')) {
+  console.log(`STAND (from above): columns X from ${org[0].toFixed(2)} step ${CELL}, rows Z (value = low edge), '=' within ${STAND_TOL}, '^' float, 'v' sink, 'o' shelf`);
+  for (let k = NZ - 1; k >= 0; k--) {
+    let row = '';
+    for (let i = 0; i < NX; i++) row += ' =^vo'[standClass[k * NX + i]];
+    if (row.trim()) console.log(`${(org[2] + k * CELL).toFixed(2).padStart(8)} ${row.replace(/ /g, '.')}`);
+  }
+}
 if (flag('--gate') && fails.length) process.exit(1);

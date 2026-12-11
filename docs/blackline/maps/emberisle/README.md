@@ -65,15 +65,26 @@ Every building is three layers (the same rules as the Ashwater map):
    * Decor props (towers, lamps, palms, the crane, the boat, doors, the tunnel portals, the summit pylon and
      the rest) are placed non-solid. Their Tripo meshes stay CanCollide=false and CanQuery=false, because a
      fitted CollisionFidelity came out as a thin slab. Instead, the builder gives each one invisible box
-     `Collider` parts from `tools/emberisle/colliders.json` (87 boxes for 18 props, in the kit GLB's own space;
+     `Collider` parts from `tools/emberisle/colliders.json` (111 boxes for 18 props, in the kit GLB's own space;
      the templates are that space turned 180 degrees).
    * The boxes are fitted by script, not by hand: `node tools/emberisle/collider_fit.mjs <module> --auto --write`
      voxelises the GLB and grows boxes on it, and `node tools/emberisle/collider_fit.mjs --all` scores every
      prop (at least 95% of the mesh players can touch must be covered, and the tunnel mouth must stay empty).
      - A gap a player doesn't fit through (under 3 wide or 5.5 tall) is filled.
      - A top a player can stand on is set to the highest mesh point under it.
-     - Boxes marked `"keep": true` are hand-made and stay: the summit pylon's deck is three boxes tilted 7.96
-       degrees, measured from the deck's walking surface.
+     - Mesh within 0.3 stud of a box counts as covered, so a deck's surface needs no box above it.
+     - Boxes marked `"keep": true` are hand-made and stay through a refit.
+   * The score has a `stand` column for hovering: the area of box tops a player can stand on, and how much of it
+     is more than 0.5 stud above the visible surface (`float`), below it (`sink`) or over nothing (`shelf`).
+     `node tools/emberisle/collider_fit.mjs <module> --stand` draws it from above. Two props are walked on, so
+     their fits charge for hover (`"stand"` under `auto`):
+     - **Patrol boat:** the deck collider is level with the deck. The first fit sat about 1 stud above it, level
+       with the rails, over 440 of 638 square studs. The rails and the foredeck fitting are nine hand-made
+       boxes; the rail boxes let shots through. What still counts as `float` (102 square studs) is mostly the
+       tops of the rail boxes, which are wider than the rails.
+     - **Summit pylon:** the sloped deck (7.96 degrees) is fitted from the mesh as 11 tilted boxes that follow
+       its outline (`"deck"` in the pylon's entry; `--deckmap` draws the fit). Hover fell from 288 to 30 square
+       studs. The pylon has 24 boxes, so its entry raises the 16-box limit.
    * Colliders block players and shots. Boxes marked `see` let shots through: the chain fence, and open frames
      such as the watchtower legs. Tunnel portals only get their rock, so tunnels stay open. Only the cable car
      (out of reach) has none.

@@ -201,8 +201,13 @@ try {
             if tried > 6 then break end
             local cols, orig = {}, {}
             for _, d in m:GetChildren() do if d.Name == "Collider" then table.insert(cols, d) orig[d] = d.CanQuery d.CanQuery = true end end
+            -- which: the collider to try first, by index, or "see" for the first one shots pass through
+            local first = if type(which) == "number" then which else 1
+            if which == "see" then
+              for i, d in cols do if orig[d] == false then first = i break end end
+            end
             for ci = 1, math.min(#cols, 12) do
-            local c = cols[((which or 1) - 1 + ci - 1) % #cols + 1]
+            local c = cols[(first - 1 + ci - 1) % #cols + 1]
             local bottom = c.Position.Y - c.Size.Y / 2
             -- straight at the thin side first, then the long side, then the compass
             local lx, lz = (c.CFrame.RightVector * flat).Unit, (c.CFrame.LookVector * flat).Unit
@@ -258,7 +263,7 @@ try {
         propTest(n, 1)
         task.wait()
       end
-      propTest("pylon_top", 5) -- starts with the frame on the deck, walked into from the deck
+      propTest("pylon_top", "see") -- starts with the frame on the deck (its see-through box), walked into from the deck
       propTest("tunnel_portal", 1)
       -- through a tunnel portal: from 14 outside the red tunnel's north mouth to 14 inside
       for _, pair in { { Vector3.new(5485, 0, 133), Vector3.new(5485, 0, 105) } } do

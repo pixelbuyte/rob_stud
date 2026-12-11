@@ -131,12 +131,43 @@ route times.
 | armored_truck | 4,471 |
 | town_house | 3,386 |
 
+## Prop colliders (2026-12-10 and 2026-12-11)
+
+Every kit prop a player can reach blocks players. 18 props get invisible box colliders from
+`tools/emberisle/colliders.json`, fitted and scored against the kit GLBs by `tools/emberisle/collider_fit.mjs`.
+Cover props collide with their own mesh.
+
+| Test | Result | Build tested |
+|---|---|---|
+| Props (`--props`): walk into 17 props, pass through a portal and under both swing bars, stand on 5 props | 25 of 25 | Place version 225 |
+| Full playtest | 27 of 27 routes, 14 of 14 walks, 7 of 7 bots | One step before version 225 (the freight lift was still a cage, not one solid block) |
+| Interior playtest | 13 of 13 routes, 6 of 6 walks, 7 of 7 bots | The same |
+| Collider gate (`collider_fit.mjs --all`, no Studio) | 18 of 18 props | `colliders.json` of 2026-12-11 |
+
+**Changed on 2026-12-11, not in the place yet.** Studio was closed, so two props were refitted and scored against
+their GLBs only. Place version 225 still has their older boxes. The other 16 props are unchanged.
+
+| Prop | Problem | Now | Hover area before → after (square studs) |
+|---|---|---|---|
+| Patrol boat | The deck collider sat about 1 stud above the deck, level with the rails | Deck collider level with the deck; nine hand-made boxes for the rails and the foredeck fitting (22 boxes) | 440 of 638 → 102 of 744, mostly rail tops |
+| Summit pylon | Boxes for things on the deck lifted players off it | Sloped deck fitted from the mesh as 11 tilted boxes (24 boxes) | 288 of 694 → 30 of 581 |
+
+The full playtest's shot check reports 2 `invisibleHits` at the Resort. Both are the base colliders of the two
+resort palms, so they are expected.
+
 ## Not done yet
 
-- **Kit import.** The 26 GLBs aren't in the place yet, so cover props are same-size Studio boxes and buildings show
-  their part shells without the Tripo trim. The import uses Studio's 3D importer (GemMap preset, 24 files or fewer
-  per batch, then `node tools/emberisle/build_emberisle.mjs --normalize EmberIsleKit` and `... SharedKit`). It needs
-  screen control of Studio, so it wasn't done in this pass.
+- **Boat and pylon colliders in Studio.** Rebuild (`node tools/emberisle/build_emberisle.mjs`), then rerun
+  `--props`. The pylon walk-into check picks a collider by index, and the pylon's boxes are in a new order, so
+  check that it still walks into the structure on the deck.
+- **Playtests on the final build.** The full and interior playtests haven't been rerun since the freight lift
+  became a solid block.
+- **Cover props.** No walk-into test yet for props that collide with their own mesh (barriers, containers,
+  trucks, boulders).
+- **Collider tops in Studio.** The hover figures compare box tops with the GLBs. They haven't been compared with
+  the imported meshes in the place.
+- **Kit import.** Done on 2026-12-09 through Open Cloud (see the README). This playtest ran before it, with
+  same-size Studio boxes for cover props and bare part shells for buildings.
 - **Wider tests.** A two-client test, a full 4v4 (spawn exits, whether the relay is worth holding) and a check on a
   real phone.
 - **Config in the place.** "EmberIsle" was added to the place's `Config.Arenas.Rotation` in Studio only, and the
@@ -163,4 +194,7 @@ node tools/emberisle/write_terrain.mjs --clear        # terrain, water and ocean
 node tools/emberisle/build_emberisle.mjs              # arena into ServerStorage.CrosswireArenas.EmberIsle
 node tools/emberisle/playtest_emberisle.mjs           # full suite, writes playtest/report.json
 node tools/emberisle/playtest_emberisle.mjs --walks-only --walks houseA_floor:houseA_upper   # one leg
+node tools/emberisle/playtest_emberisle.mjs --props   # prop colliders and swing bars, writes playtest/report_props.json
+node tools/emberisle/collider_fit.mjs --all           # score every prop's colliders against its GLB (no Studio)
+node tools/emberisle/collider_fit.mjs patrol_boat --auto --write   # refit one prop
 ```
