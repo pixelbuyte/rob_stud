@@ -288,7 +288,8 @@ end
 -- tools/emberisle/collider_fit.mjs. They are in the GLB's own space (X, Y up, Z; origin at the bottom centre);
 -- the imported templates are that space turned 180 degrees about Y, which addColliders applies.
 -- Per box: c = centre, s = size, rot = { rx, ry, rz } degrees (CFrame.Angles order), see = true lets shots
--- through (lattice, railings, chain link). Doors and portals only get their frame, so tunnels stay open.
+-- through (lattice, railings, chain link). Roblox ignores CanQuery = false on a part that collides, so a see
+-- collider still answers raycasts: it is tagged "ShotThrough", and the weapon raycast has to exclude that tag. Doors and portals only get their frame, so tunnels stay open.
 -- Out-of-reach decor (cable_car) has no entry.
 local COLLIDERS = HttpService:JSONDecode(COLLIDERS_JSON)
 
@@ -303,7 +304,10 @@ local function addColliders(m: Model, name: string)
 		if b.rot then
 			cf *= CFrame.Angles(math.rad(b.rot[1]), math.rad(b.rot[2]), math.rad(b.rot[3]))
 		end
-		part(m, "Collider", cf, Vector3.new(b.s[1], b.s[2], b.s[3]), S.Concrete, { transparency = 1, shadow = false, query = not b.see })
+		local c = part(m, "Collider", cf, Vector3.new(b.s[1], b.s[2], b.s[3]), S.Concrete, { transparency = 1, shadow = false, query = not b.see })
+		if b.see then
+			c:AddTag("ShotThrough")
+		end
 	end
 end
 

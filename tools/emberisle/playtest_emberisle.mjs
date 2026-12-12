@@ -204,7 +204,7 @@ try {
             -- which: the collider to try first, by index, or "see" for the first one shots pass through
             local first = if type(which) == "number" then which else 1
             if which == "see" then
-              for i, d in cols do if orig[d] == false then first = i break end end
+              for i, d in cols do if d:HasTag("ShotThrough") then first = i break end end
             end
             for ci = 1, math.min(#cols, 12) do
             local c = cols[(first - 1 + ci - 1) % #cols + 1]
