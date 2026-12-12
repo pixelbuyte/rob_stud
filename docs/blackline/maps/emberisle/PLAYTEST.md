@@ -160,6 +160,10 @@ resort palms, so they are expected.
 - **Boat and pylon colliders in Studio.** Rebuild (`node tools/emberisle/build_emberisle.mjs`), then rerun
   `--props`. The pylon walk-into check picks a collider by index, and the pylon's boxes are in a new order, so
   check that it still walks into the structure on the deck.
+- **Shots through see-through colliders.** Roblox ignores CanQuery = false on a part that collides, so the
+  builder tags the `see` colliders `ShotThrough` (chain fence, pylon frame, boat rails). The weapon and bot
+  raycasts in `src` exclude that tag. After a rebuild: fire through the chain fence, and check that a bot spots a
+  player through it.
 - **Playtests on the final build.** The full and interior playtests haven't been rerun since the freight lift
   became a solid block.
 - **Cover props.** No walk-into test yet for props that collide with their own mesh (barriers, containers,
