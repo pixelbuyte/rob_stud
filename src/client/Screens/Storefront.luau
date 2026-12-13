@@ -93,7 +93,7 @@ local function build()
 	end
 	local tabs = { "Companions", "Gadgets", "Melee", "Cosmetics" }
 	local tabButtons: { TextButton } = {}
-	local page, index = 1, 1
+	local page, index = 1, if Run:IsStudio() and script:GetAttribute("PreviewCairn") == true then 4 else 1
 	local items: { any } = {}
 	local cards: { TextButton } = {}
 	local stage = box(body, "Showroom", 0, 50, 488, 226, ink)
@@ -136,12 +136,27 @@ local function build()
 	local cycle = button(stage, "Clip", "", 104, 187, 143, 32)
 	cycle.ZIndex = 8
 	cycle.Visible = false
+	local zoom = button(stage, "Zoom", "ZOOM +", 9, 187, 88, 32)
+	zoom.ZIndex = 8
+	local closeView = false
+	local function setZoom(on: boolean)
+		closeView = on
+		camera.FieldOfView = if on then 19 else 31
+		zoom.Text = if on then "ZOOM -" else "ZOOM +"
+	end
+	zoom.Activated:Connect(function()
+		setZoom(not closeView)
+	end)
 	local function updateClip()
 		cycle.Visible = vp.Visible
 			and model ~= nil
 			and model.PrimaryPart ~= nil
 			and model.PrimaryPart:IsA("MeshPart")
 			and #clips > 0
+		zoom.Visible = cycle.Visible
+		if not zoom.Visible then
+			setZoom(false)
+		end
 		if cycle.Visible then
 			cycle.Text = string.format("%s   %d/%d   >", clips[current][1], current, #clips)
 		end
@@ -216,7 +231,7 @@ local function build()
 	ItemStats.button(stage, UDim2.fromOffset(400, 9), function()
 		return items[index]
 	end)
-	local count = label(stage, "Index", 15, 195, 100, 21, 13, white)
+	local count = label(stage, "Index", 14, 32, 90, 17, 11, muted)
 	local panel = box(body, "Details", 496, 50, 260, 226, ink)
 	local stripe = box(panel, "Stripe", 0, 0, 4, 226, orange)
 	local badge = require(script.Parent.Parent.UI.RankBadge)
@@ -235,6 +250,7 @@ local function build()
 	action.TextColor3 = ink
 	action.TextSize = 15
 	Art.icon(action, "Arrow", 195, 12, ink)
+	local nextLevel = label(panel, "NextBond", 17, 107, 225, 15, 10, muted)
 	local track = box(panel, "Progress", 17, 103, 225, 4, slate)
 	local fill = box(track, "Fill", 0, 0, 0, 4, orange)
 	local wallet = label(body, "Wallet", 556, 0, 198, 42, 16, orange)
@@ -283,9 +299,12 @@ local function build()
 		mode.Visible = false
 		trial.Visible = pet and player:GetAttribute("FlowState") == "HQ" and not Common.owns(item.id)
 		cycle.Visible = false
+		zoom.Visible = false
+		setZoom(false)
 		current = 1
 		clips = {}
 		track.Visible = pet
+		nextLevel.Visible = pet
 		local accent = if pet then accents[index] else orange
 		gradient.Color = ColorSequence.new(accent:Lerp(ink, 0.57), ink)
 		stripe.BackgroundColor3 = accent
@@ -298,7 +317,9 @@ local function build()
 		code.Text = if pet then "BREAKWATER    /    COMPANIONS" else "BLACKLINE    /    " .. string.upper(tabs[page])
 		count.Text = string.format("%02d   /   %02d", index, #items)
 		title.Text = string.upper(item.displayName)
-		if emblem then emblem:Destroy() end
+		if emblem then
+			emblem:Destroy()
+		end
 		emblem = badge.draw(panel, item.rarity, 14, 6, 24)
 		tag.Text = string.upper(item.rarity .. "   /   " .. item.role)
 		desc.Text = item.description
@@ -329,11 +350,20 @@ local function build()
 				end
 				rig:Destroy()
 				model = detailed
+				if player:GetAttribute("Setting_reduceMotion") ~= true then
+					vp.Visible = true
+					hero.Visible = false
+					mode.Text = "ARTWORK"
+					if id == "Cairn" then
+						current = 3
+						yaw = 0.48
+					end
+				end
 				updateClip()
 				detailed:PivotTo(CFrame.identity)
 				detailed.Parent = vp
 				local cf, dimensions = detailed:GetBoundingBox()
-				local radius = math.max(dimensions.Y, dimensions.X / 1.55, dimensions.Z * 0.9) * 2.65
+				local radius = math.max(dimensions.Y, dimensions.X / 1.55, dimensions.Z * 0.9) * 2.35
 				camera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0.52, 0.18, -1).Unit * radius, cf.Position)
 			end)
 			local xp = player:GetAttribute("PetXP_" .. id) or 0
@@ -343,6 +373,9 @@ local function build()
 			local start = if xp < Rules.Level2 then 0 else Rules.Level2
 			fill.Size = UDim2.fromScale(math.clamp((xp - start) / (cap - start), 0, 1), 1)
 			fill.BackgroundColor3 = accent
+			nextLevel.Text = if xp >= Rules.Level3
+				then "MAX BOND"
+				else string.format("%d XP TO BOND LEVEL %d", cap - xp, Rules.level(xp) + 1)
 			tag.Text = string.format(
 				"LV %d    /    %s    /    %d LIVES",
 				Rules.level(xp),

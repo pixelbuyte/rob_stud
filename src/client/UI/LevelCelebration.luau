@@ -55,6 +55,7 @@ function Celebration.show(
 		part.Position = UDim2.fromOffset(x, y)
 		part.Rotation = rotation
 		part.BorderSizePixel = 0
+		part.ZIndex = panel.ZIndex + 1
 		part.Parent = panel
 		return part
 	end
@@ -69,7 +70,7 @@ function Celebration.show(
 		label.BackgroundTransparency = 1
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.Text = value
-		label.ZIndex = 3
+		label.ZIndex = panel.ZIndex + 2
 		label.Parent = panel
 	end
 	bar(0, 0, 5, 59, 0, 0)

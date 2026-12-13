@@ -38,7 +38,27 @@ function Stats.rows(item: any): { Row }
 		local lv = cfg.level(xp)
 		local multiplier = 1 + (lv - 1) * cfg.Upgrade
 		local cap = if lv == 1 then cfg.Level2 else cfg.Level3
-		add("LEVEL " .. lv, if lv == 3 then "MAX" else xp .. " / " .. cap .. " XP", nil, xp / cap)
+		local base = if lv == 1 then 0 else cfg.Level2
+		add("LEVEL " .. lv, if lv == 3 then "MAX" else xp .. " / " .. cap .. " XP", nil, (xp - base) / (cap - base))
+		for rank, threshold in { 0, cfg.Level2, cfg.Level3 } do
+			local bonus = 1 + (rank - 1) * cfg.Upgrade
+			local benefit = if pet == "Cairn"
+				then ("Gaze " .. math.floor(cfg.GazeDamage * bonus) .. (if rank >= 2 then " + horns" else ""))
+				elseif pet == "Brineback" then (
+					"Stomp "
+					.. math.floor(cfg.StompDamage * bonus)
+					.. " / venom "
+					.. math.floor(cfg.PoisonDamage * bonus)
+				)
+				else ("Scan every " .. fmt(cfg.ScanPeriod / bonus) .. "s")
+			add(
+				"BOND "
+					.. rank
+					.. "   /   "
+					.. (if rank == lv then "NOW" elseif rank < lv then "EARNED" else threshold .. " XP"),
+				benefit
+			)
+		end
 		add("HEALTH", cfg.Health[pet], " HP")
 		add("LIVES PER MATCH", cfg.Lives)
 		add("RESPAWN", cfg.Respawn, " s")
