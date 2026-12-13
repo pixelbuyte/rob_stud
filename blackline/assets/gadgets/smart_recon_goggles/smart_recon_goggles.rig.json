@@ -1,0 +1,114 @@
+{
+  "id": "smart_recon_goggles",
+  "displayName": "Smart Recon Goggles",
+  "category": "gadgets",
+  "kind": "wearable",
+  "contract": 1,
+  "trisTotal": 3064,
+  "bboxMin": [
+    -0.277,
+    -0.6925,
+    -0.328
+  ],
+  "bboxMax": [
+    2.097,
+    0.9311,
+    0.351
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        -0.277,
+        -0.6925,
+        -0.328
+      ],
+      "bboxMax": [
+        2.097,
+        0.9311,
+        0.351
+      ],
+      "tris": 2824,
+      "material": "M_ReconGoggles_Main"
+    },
+    "Glow": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bboxMin": [
+        0.0502,
+        -0.656,
+        -0.225
+      ],
+      "bboxMax": [
+        1.7698,
+        -0.642,
+        0.173
+      ],
+      "tris": 240,
+      "material": "M_ReconGoggles_Glow",
+      "glowColor": [
+        18,
+        243,
+        245
+      ]
+    }
+  },
+  "sockets": {
+    "Grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Support": [
+      1.82,
+      0.0,
+      0.0
+    ],
+    "Head": [
+      0.91,
+      0.12,
+      0.0
+    ],
+    "FaceFront": [
+      0.91,
+      -0.38,
+      0.0
+    ]
+  },
+  "palette": {
+    "primary": [
+      41,
+      45,
+      57
+    ],
+    "secondary": [
+      83,
+      89,
+      103
+    ],
+    "accent": [
+      40,
+      255,
+      250
+    ]
+  },
+  "skins": [
+    {
+      "tier": "standard",
+      "file": "skins/smart_recon_goggles_standard.png",
+      "glowColor": [
+        18,
+        243,
+        245
+      ]
+    }
+  ],
+  "notes": "Wearable. Align Head socket with R15 Head centre. Grip and Support are carry sockets. Fixed, no hinge."
+}

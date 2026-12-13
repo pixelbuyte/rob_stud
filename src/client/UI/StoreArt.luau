@@ -97,7 +97,7 @@ function Art.portrait(id: string): EditableImage?
 	cache[id] = image
 	return image
 end
--- Static shop models, independent of the animation rigs used in matches.
+local Rig = require(script.Parent.CompanionRig)
 -- Little-endian vertex count, signed XYZ / 2000, then triangles and RGB.
 local templates: { [string]: MeshPart } = {}
 function Art.model(id: string): Model?
@@ -135,9 +135,22 @@ function Art.model(id: string): Model?
 				local normal = mesh:AddNormal()
 				mesh:SetFaceNormals(face, { normal, normal, normal })
 			end
+			local center = mesh:GetCenter()
+			for _, vertex in verts do
+				mesh:SetPosition(vertex, mesh:GetPosition(vertex) - center)
+			end
+			local count = Rig.bind(id, mesh, verts)
 			local part = assets:CreateMeshPartAsync(Content.fromObject(mesh))
+			for i = 1, count do
+				local bone = Instance.new("Bone")
+				bone.Name = "Joint" .. i
+				bone.Parent = part
+			end
+			part.CanTouch = false
+			part.CastShadow = false
 			part.Anchored = true
 			part.CanCollide = false
+			part.CanQuery = false
 			part.Color = Color3.new(1, 1, 1)
 			part.Name = id
 			templates[id] = part

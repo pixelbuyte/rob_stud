@@ -198,7 +198,14 @@ end
 
 -- The Signal Tag charm from parts (no mesh exists for it yet).
 local function charmModel(id: string): Rig
-	local landmark = LandmarkCharm.build(id)
+	if id:sub(1,4)=="pet_" then
+ local model=require(script.Parent.Parent.Parent.UI.StoreArt).model(id:sub(5))
+ if model and model.PrimaryPart then
+  model:ScaleTo(1/model:GetExtentsSize().Y)
+  return {model=model,handle=model.PrimaryPart,parts={},motors={},sockets={}}
+ end
+end
+local landmark = LandmarkCharm.build(id)
 	if landmark and landmark.PrimaryPart then
 		return { model = landmark, handle = landmark.PrimaryPart, parts = {}, motors = {}, sockets = {} }
 	end

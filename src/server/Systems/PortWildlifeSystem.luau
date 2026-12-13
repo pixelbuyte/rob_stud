@@ -161,6 +161,7 @@ local function spawnAll()
 	began = os.clock()
 	for _, id in cfg.Names do
 		local m = Models.create(id, game:GetService("ServerStorage"):FindFirstChild("PortFauna"))
+		if m:FindFirstChild("Body") then m:SetAttribute("PortSpecies",id) end
 		local body = assert(m.PrimaryPart)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "Bond"
@@ -437,6 +438,7 @@ local function stomp(p: Player, cf: CFrame, t: number)
 		end
 	end)
 	if fired then
+		pets.Brineback:SetAttribute("ActionAt", t)
 		stompAt = t + cfg.StompCooldown
 		for i = -2, 2 do
 			local tip = cf.Position + (cf * CFrame.Angles(0, i * 0.44, 0)).LookVector * cfg.StompRadius
@@ -537,6 +539,7 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 		nextScout = t + cfg.ScanPeriod
 	end
 	if target and best <= cfg.BiteRange then
+		pets.Cairn:SetAttribute("ActionAt",t)
 		nextCharge = t + cfg.Cooldown
 		local horn = level(p, "Cairn") >= 2
 		local amount = cfg.Bite + (if horn then cfg.HornDamage else 0)
@@ -650,6 +653,7 @@ local function update()
 				Damage.damage(p, m, math.floor(cfg.PoisonDamage * scale(p, "Brineback")), "Brineback", cf.Position)
 			end)
 		end
+		if m:GetAttribute("Resting") ~= rest then m:SetAttribute("Resting",rest) end
 		Motion.animate(m, cf, angle)
 	end
 end

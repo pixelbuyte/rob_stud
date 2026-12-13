@@ -33,6 +33,7 @@ local ORDER = {
 	"ScoreboardController",
 	"FlowController",
 	"OperatorController",
+	"CompanionController",
 	"DesignShopPromptHelper",
 }
 -- [Bellvine] Monastery greenhouse trap effects, trapped HUD and rescue ping.
