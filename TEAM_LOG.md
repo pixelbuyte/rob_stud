@@ -23,3 +23,6 @@
 - 2026-12-13 Stats | Storefront and Armory item panels, B returns to selected item. 48 local catalog entries passed check-showroom.mjs, CompanionStats.jpg and AerieFlight.jpg captured. Next mobile, purchase and rejoin tests.
 - 2026-12-13 Recon goggles | Gear delivered 3,064-triangle Body and Glow, GLB reimport passed. Field Lab screen captures LabWear and LabVisor verified one avatar, scan, lock and freeze. Next additional avatars and touch testing.
 - 2026-12-13 B-01 | Destruction delivered frame and 24 removable panels. Standalone Studio check-client.luau observed 6, 20, 8, 8 panels remaining for horizontal, vertical and two diagonal checks. Reset restored 24, invalid index and ally rejected. Next two clients and map integration.
+- 2026-12-13 Results and store | Shared rank atlas, three tier changes through 30, earned XP rail and featured rarity icons. hq-smoke passed 1–30 and cap, 279 modules compiled, BLACKLINE-Ranks.rbxl reopened offline. Next check live results and mobile layout.
+- 2026-12-13 Art archive | Downloads/BLACKLINE-Archive/index.html links verified for 646 files including 63 models. 77 unreadable paths listed separately. Next recover offline inputs.
+- 2026-12-13 Cairn | Jaw blueprint and artist brief packaged with original blend and GLB in Downloads/Cairn-Jaw-Handoff.zip. Next Claude rigs and verifies the jaw track.

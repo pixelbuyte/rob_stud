@@ -19,6 +19,22 @@ Shared.Weapons={Registry={},Gadgets={}, Powers=run("shared/Weapons/Powers",{scri
 Shared.Skins=run("shared/Skins")
 Shared.Progression=run("shared/Progression",{script={Parent=Shared},require=env.require})
 local p=Shared.Progression
+do
+ local badge=run("client/UI/RankBadge")
+ local changes=0
+ for level=1,30 do
+  local cell,name=badge.level(level)
+  local expected=if level<10 then "Bronze" elseif level<20 then "Silver" elseif level<30 then "Gold" else "Emerald"
+  assert(name==expected)
+  if level>1 and cell~=badge.level(level-1) then changes+=1 end
+  local base=p.xpForLevel(level)
+  assert(p.levelFromXp(base)==level and p.levelFromXp(base+p.xpToNext(level)-1)==level)
+ end
+ assert(changes==3 and badge.level(100)==4 and p.xpToNext(100)==0)
+ local level,into,need=p.levelProgress(3025)
+ assert(level==5 and into==525 and need==1250)
+ print("Ranks 1-30, three art changes, 525/1250 toward 6 and level cap passed")
+end
 assert(p.Settings.reduceMotion.default==false)
 for _,v in {true,false} do local ok,res=p.cleanSetting("reduceMotion",v) assert(ok and res==v) end
 assert(not p.cleanSetting("reduceMotion",1))

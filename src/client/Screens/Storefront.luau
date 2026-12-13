@@ -219,7 +219,9 @@ local function build()
 	local count = label(stage, "Index", 15, 195, 100, 21, 13, white)
 	local panel = box(body, "Details", 496, 50, 260, 226, ink)
 	local stripe = box(panel, "Stripe", 0, 0, 4, 226, orange)
-	local tag = label(panel, "Rarity", 17, 10, 224, 18, 12, orange)
+	local badge = require(script.Parent.Parent.UI.RankBadge)
+	local emblem: ImageLabel? = nil
+	local tag = label(panel, "Rarity", 42, 10, 205, 18, 12, orange)
 	local title = label(panel, "ItemName", 16, 30, 232, 34, 25, white)
 	title.TextScaled = true
 	Kit.new("UITextSizeConstraint", { MaxTextSize = 25 }, title)
@@ -296,6 +298,8 @@ local function build()
 		code.Text = if pet then "BREAKWATER    /    COMPANIONS" else "BLACKLINE    /    " .. string.upper(tabs[page])
 		count.Text = string.format("%02d   /   %02d", index, #items)
 		title.Text = string.upper(item.displayName)
+		if emblem then emblem:Destroy() end
+		emblem = badge.draw(panel, item.rarity, 14, 6, 24)
 		tag.Text = string.upper(item.rarity .. "   /   " .. item.role)
 		desc.Text = item.description
 		if pet then

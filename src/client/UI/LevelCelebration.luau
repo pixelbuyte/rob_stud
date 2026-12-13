@@ -1,6 +1,7 @@
 --!strict
 -- Temporary results header. Never covers the actions or takes input.
 local TweenService = game:GetService("TweenService")
+local Badge = require(script.Parent.RankBadge)
 local Celebration = {}
 local lastSession = ""
 local current: CanvasGroup? = nil
@@ -20,7 +21,9 @@ function Celebration.show(
 	after: number,
 	xp: number,
 	reward: string?,
-	reduced: boolean
+	reduced: boolean,
+	into: number?,
+	need: number?
 )
 	if session == "" or session == lastSession or after <= before then
 		return
@@ -70,18 +73,23 @@ function Celebration.show(
 		label.Parent = panel
 	end
 	bar(0, 0, 5, 59, 0, 0)
-	for i = 1, 3 do
-		bar(25, 15 + i * 7, 16, 4, 28, 0)
-		bar(38, 15 + i * 7, 16, 4, -28, 0)
+	local index, name = Badge.level(after)
+	Badge.draw(panel, index, 10, 2, 52)
+	caption(string.upper(name) .. (if milestone then "   /   MILESTONE" else "   /   LEVEL UP"), 70, 6, 205, 11, accent)
+	caption("LEVEL " .. after .. " REACHED", 69, 21, 213, 20, white)
+	caption(if reward and reward ~= "" then reward else "+" .. xp .. " MATCH XP", 292, 6, 320, 12, accent)
+	local fraction = 0
+	if need and need > 0 and into then
+		fraction = math.clamp(into / need, 0, 1)
+		caption(string.format("%d / %d XP    →    LVL %d", into, need, after + 1), 292, 24, 325, 16, white)
+	elseif need == 0 then
+		fraction = 1
+		caption("MAX LEVEL", 292, 24, 300, 16, white)
+	else
+		caption("NEXT   /   LEVEL " .. (after + 1), 292, 24, 300, 16, white)
 	end
-	for i = 0, 10 do
-		bar(483 + i * 15, -15, 7, 95, 25, 0.92)
-	end
-	caption(if milestone then "MILESTONE" else "LEVEL UP", 70, 7, 151, 11, accent)
-	caption("LEVEL " .. after, 68, 20, 172, 26, white)
-	caption(if reward and reward ~= "" then "UNLOCKED" else "MATCH XP", 250, 8, 310, 11, accent)
-	caption(if reward and reward ~= "" then reward else "+" .. xp .. " XP", 250, 25, 355, 17, white)
-	local rail = bar(0, 56, 628, 3, 0, 0.1)
+	bar(0, 55, 628, 4, 0, 0.85)
+	local rail = bar(0, 55, if reduced then 628 * fraction else 0, 4, 0, 0)
 	if not reduced then
 		panel.GroupTransparency = 1
 		panel.Position = UDim2.fromOffset(6, -8)
@@ -89,10 +97,11 @@ function Celebration.show(
 			GroupTransparency = 0,
 			Position = UDim2.fromOffset(6, 4),
 		}):Play()
-		TweenService:Create(rail, TweenInfo.new(2.25, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 3) })
+		TweenService
+			:Create(rail, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { Size = UDim2.fromOffset(628 * fraction, 4) })
 			:Play()
 	end
-	task.delay(2.25, function()
+	task.delay(3.5, function()
 		if current ~= panel then
 			return
 		end

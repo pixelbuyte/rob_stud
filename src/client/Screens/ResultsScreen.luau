@@ -890,7 +890,10 @@ local function render(r: Refs, payload: Payload?, replayBar: boolean)
 		animateBar(r, payload.you)
 		local you = payload.you
 		local reward = you.rewards[#you.rewards]
-		Celebration.show(r.window, payload.sessionKey, you.levelBefore, you.levelAfter, you.xp, if reward then reward.name else nil, player:GetAttribute("Setting_reduceMotion") == true)
+		local total = you.xpAfter or player:GetAttribute("XP")
+		local need = Progression.xpToNext(you.levelAfter)
+		local into = if typeof(total) == "number" and Progression.levelFromXp(total) == you.levelAfter then total - Progression.xpForLevel(you.levelAfter) else nil
+		Celebration.show(r.window, payload.sessionKey, you.levelBefore, you.levelAfter, you.xp, if reward then reward.name else nil, player:GetAttribute("Setting_reduceMotion") == true, into, need)
 	end
 end
 
