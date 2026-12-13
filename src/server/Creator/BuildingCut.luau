@@ -1,44 +1,64 @@
 --!strict
--- [Creator] Building cuts (docs/blackline/CREATOR_MODE.md 3.6.4; owner decision D9). Loaded by
--- CreatorSystem as a handler (Slash, Restore, the BuildingSlash toggle) and required by Domain for
--- the cut API. It never requires CreatorSystem; it gets the CreatorContext in init().
+-- [Creator] Building cuts (docs/blackline/CREATOR_MODE.md 3.6.4; owner decision D9; true-geometry
+-- upgrade in docs/blackline/TRUE_SLASH.md). Loaded by CreatorSystem as a handler (Slash, Restore, the
+-- BuildingSlash toggle) and required by Domain for the cut API. It never requires CreatorSystem; it
+-- gets the CreatorContext in init(). TerrainCut (mountains) and Volcano (the eruption) are its helpers.
 --
 -- Module API (server only):
---   BuildingCut.eligible(part) -> boolean        a plain map Block Part that may be cut
+--   BuildingCut.eligible(part) -> boolean        a map part that may be cut
 --   BuildingCut.cutPart(part, planePoint, planeNormal, by?) -> boolean
---   BuildingCut.cutAlong(by, origin, direction, length, maxCuts) -> number    the Building Slash blade
---   BuildingCut.cutInSphere(by, centre, radius, maxCuts) -> number            the domain's random cuts
---   BuildingCut.restoreAll() -> number            every original back; every piece and debris gone
+--   BuildingCut.cutAlong(by, origin, direction, length, maxCuts, roll?) -> number   the Building Slash blade
+--   BuildingCut.cutInSphere(by, centre, radius, maxCuts) -> number                  the domain's random cuts
+--   BuildingCut.restoreAll() -> number            every original back; every piece, rock and lava gone
 --   BuildingCut.tryRestore(force?) -> (number, deferred)   Public: waits (nothing changes) while a
---                                                 non-creator human stands inside a cut volume;
---                                                 Restore retries it, resetWorld restores anyway
+--                                                 non-creator human stands inside a cut volume or in
+--                                                 carved terrain that would be refilled; Restore retries
+--                                                 it, resetWorld restores anyway
 --   BuildingCut.pushLoose(centre, radius, speed) -> number   shove loose cut debris (Burst; cuts nothing)
+--   BuildingCut.stats() -> { [string]: number }   counters for the dev console / tests
 --
--- What a cut does (PlaneSplit does the geometry):
---   * Only eligible parts: ClassName "Part" with Shape Block, inside the active arena, anchored,
---     collidable, visible, untagged (no ancestor tags either), none of Cut.ExcludeAttributes or
---     Cut.ExcludeNamePatterns on it or an ancestor, outside every EnvProtected volume, no joints or
---     welds, no part children, not a Model's PrimaryPart, within the Cut size limits, and not under
---     the runtime / cosmetic / dynamic / switches / objective folders, bots, dummies or a character.
---   * The cut plane is snapped to the part's closest local axis, so the split is exact: two boxes that
---     keep the CFrame rotation, colour and material and fill exactly the original volume.
---   * When the snapped axis is the part's vertical one, the piece above the cut is unanchored and
---     server-owned; if the true blade plane was tilted more than Cut.SlideTiltDegrees, it also gets a
---     push down the slope ("a side cut slides off, a straight cut drops"). A cut across a horizontal
---     axis has no piece above, so both pieces stay and the support check decides.
---   * Support: bounded BFS (Cut.SupportSearchParts) over anchored cuttable parts and cut pieces that
---     touch; a set is held up when it reaches a non-cuttable anchored collidable part (map structure),
---     a part resting on the arena floor, or the search cap. A set with no support falls too.
+-- True geometry (any angle). A cut plane is never snapped any more unless it is already within
+-- Cut.SnapDegrees of a box axis:
+--   * "box" path: a Block Part cut (nearly) along one of its own axes is split exactly by PlaneSplit
+--     into two Parts (cheap, synchronous). This is also the fallback for Block Parts when
+--     GeometryService is off or fails.
+--   * "csg" path: every other cut (tilted planes on blocks, and every cut of a wedge, cylinder, ball,
+--     MeshPart, UnionOperation or an earlier cut piece) asks GeometryService for the two halves:
+--     IntersectAsync(part, {blade}) is the +normal piece and SubtractAsync(part, {blade}) the other,
+--     where the blade is a big invisible cube whose bottom face lies on the cut plane
+--     (ConvexSlice.halfSpace). The result keeps the part's colour, material and attributes; the new
+--     face is the true slanted cut. Jobs queue (Cut.Csg.MaxQueue), run Cut.Csg.MaxConcurrent at a time
+--     and are dropped if the world resets while they run.
+--   * Before any engine call, ConvexSlice.split judges the cut on the exact shape of the part (Block
+--     Parts and every piece cut from one keep their exact convex shape server-side) or on its bounding
+--     box (meshes and unions): a plane that misses, or a piece thinner than Cut.MinPieceThickness or
+--     smaller than Cut.MinPieceVolume, is refused (no slivers).
+--   * Repeated cuts: standing cut pieces stay cuttable until generation Cut.MaxGenerations (1st cut ->
+--     generation 1 pieces, a 2nd cut of one -> generation 2, ...). Loose (falling) pieces never are.
+--   * Which piece falls: unless the plane is within Cut.StandingCutDegrees of vertical, the piece above
+--     the plane is unanchored and server-owned; when the plane is tilted more than Cut.SlideTiltDegrees
+--     from level it also gets Cut.SlideImpulse down the slope. The true slanted face makes it slide on
+--     its own too ("a diagonal cut slides off, a straight cut drops"). A near-vertical cut leaves both
+--     halves; the support check decides.
+--   * Support: bounded BFS (Cut.SupportSearchParts) over anchored cuttable parts and standing cut pieces
+--     that really touch (ConvexSlice.touching on exact shapes, bounding boxes for meshes); a set is held
+--     up when it reaches a non-cuttable anchored collidable part (map structure), terrain, a part
+--     resting on the arena floor, or the search cap. A set with no support falls.
 --   * Every original is cloned into ServerStorage.<Cut.SnapshotFolder> before it changes, and
---     restoreAll() puts every clone back (Restore action and every MatchSystem.WorldReset).
+--     restoreAll() puts every clone back (Restore action and every MatchSystem.WorldReset; on Public
+--     servers the Restore action waits through tryRestore while that would move a non-creator human). Building
+--     skins (non-collidable visual meshes in the same building model) are hidden when the building is
+--     first cut (Cut.HideSkinsOnCut) and shown again on restore.
 --   * Loose pieces live in ctx.runFolder(Cut.DebrisFolder) (never shot-queried, never cut again),
 --     at most Cut.MaxDebris (oldest destroyed first), each for Cut.DebrisLifetimeSeconds.
---   * At most Cut.MaxCutsPerSecond cuts server-wide and Cut.MaxSnapshots originals.
+--   * At most Cut.MaxCutsPerSecond cuts server-wide, Cut.MaxSnapshots originals, Cut.MaxPieces
+--     standing pieces.
 --
--- The Building Slash blade: the plane contains the look direction and the horizontal axis across it
--- (a horizontal sweep turned with the look pitch). Looking level cuts level; looking up or down tilts
--- the cut, so the top piece slides back down the slope. The lane is Slash.WidthStuds wide and stops
--- at the first piece of structure that cannot be cut.
+-- The Building Slash blade: the plane contains the look direction; its roll (the optional third Slash
+-- argument, radians, from the client's blade-angle selector) turns it around the look direction:
+-- 0 = a level sweep (turned with the look pitch), pi/2 = a vertical chop, +-pi/4 = diagonals. The lane
+-- is Slash.WidthStuds wide and stops at the first piece of structure that cannot be cut. Past the
+-- buildings the same blade cuts terrain (TerrainCut) and can wake the volcano (Volcano).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -48,9 +68,12 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage.CrosswireShared
 local CreatorConfig = require(Shared.CreatorConfig)
 local PlaneSplit = require(Shared.Util.PlaneSplit)
+local ConvexSlice = require(Shared.Util.ConvexSlice)
 local Validate = require(Shared.Util.Validate)
 local EnvConfig = require(Shared.Environment.EnvConfig)
 local ArenaSystem = require(script.Parent.Parent.Systems.ArenaSystem)
+local TerrainCut = require(script.Parent.TerrainCut)
+local Volcano = require(script.Parent.Volcano)
 
 -- The CreatorContext built by CreatorSystem (section 3.3). Kept as `any` so this handler never needs
 -- CreatorSystem's types.
@@ -59,15 +82,16 @@ type Ctx = any
 local BuildingCut = {}
 
 local CUT = CreatorConfig.Cut
+local CSG = CreatorConfig.Cut.Csg
 local SLASH = CreatorConfig.Slash
 local REMOTE = CreatorConfig.Remote
 
 local PIECE_ATTRIBUTE = "CreatorCutPiece"
+local GENERATION_ATTRIBUTE = "CreatorCutGeneration"
 local SOURCE_SLASH = "creator_slash"
 
 -- Geometry and search bounds (not gameplay tuning; the tuning is CreatorConfig.Cut / Slash).
 local MAX_TRANSPARENCY = 0.95 -- contract: only parts with Transparency below this are cut
-local VERTICAL_AXIS_MIN = math.sqrt(0.5) -- a snapped axis this close to world Y has a piece "above"
 local SCAN_MAX_PARTS = 256 -- parts one lane / sphere query may return
 local LANE_PROBES = 12 -- raycasts that walk the blade lane through cuttable parts
 local SUPPORT_QUERY_FACTOR = 3 -- one support check runs at most this many full searches of neighbours
@@ -76,6 +100,7 @@ local DOMAIN_CUT_BAND = 0.3 -- domain cuts land within this share of the part's 
 local EVICT_CLEARANCE = 1.6 -- studs a restored part pushes a character clear of its face
 local RESTORE_RETRY_SECONDS = 2 -- Public: a deferred Restore tries again this often
 local RESTORE_RETRIES = 15 -- ... this many times; then the next world reset restores it
+local SKIN_SCAN_LIMIT = 4000 -- descendants one building model may have for the skin search
 -- Arena folders that are never cut, whatever the arena (MapSystem.refs only describes Floodline).
 local ARENA_SKIP_FOLDERS = { "Cosmetic", "Dynamic", "Switches", "Objective", "Spawns" }
 
@@ -90,15 +115,35 @@ type Scan = {
 	ancestorOk: { [Instance]: boolean },
 	eligible: { [Instance]: boolean },
 }
+type Job = {
+	part: BasePart,
+	point: Vector3,
+	normal: Vector3,
+	split: ConvexSlice.Split,
+	exact: boolean, -- split was computed on the part's exact shape (not its bounding box)
+	world: number, -- `world` when queued; a restore in between drops the job
+}
+type SkinRecord = { part: BasePart, transparency: number }
 
 local ctx: Ctx = nil
 local snapshots: { Snapshot } = {}
 local pieces: { [BasePart]: boolean } = {} -- anchored cut pieces still standing in the map
+local shapes: { [BasePart]: ConvexSlice.Poly } = {} -- exact convex shape of standing CSG pieces
+local pieceCount = 0
 local loose: { Loose } = {} -- unanchored pieces and fallen originals, oldest first
 local cutTimes: { number } = {} -- os.clock() of recent cuts (server-wide rate cap)
+local busy: { [BasePart]: boolean } = {} -- parts with a GeometryService job queued or running
+local queue: { Job } = {}
+local running = 0
+local world = 0 -- bumped by restoreAll(): async work from an older world is thrown away
+local skinOf: { [Instance]: { BasePart } } = {} -- building model -> its visual skin parts (memo)
+local hiddenSkins: { SkinRecord } = {}
+local hiddenModels: { [Instance]: boolean } = {}
+local counters = { box = 0, csg = 0, csgFailed = 0, refused = 0, fell = 0 }
 local snapshotFolder: Folder? = nil
 local floorRoot: Model? = nil
 local floorY = -math.huge
+local geometryService: any = nil
 
 ----------------------------------------------------------------------------------------------------
 -- Helpers
@@ -112,6 +157,27 @@ local function aabb(cf: CFrame, size: Vector3): (Vector3, Vector3)
 		math.abs(r.Z) * h.X + math.abs(u.Z) * h.Y + math.abs(l.Z) * h.Z
 	)
 	return cf.Position - ext, cf.Position + ext
+end
+
+local function isBlock(part: Instance): boolean
+	return part.ClassName == "Part" and (part :: Part).Shape == Enum.PartType.Block
+end
+
+-- The exact convex shape of a block or a cut piece, else nil (meshes, unions, wedges...).
+local function exactShape(part: BasePart): ConvexSlice.Poly?
+	local known = shapes[part]
+	if known then
+		return known
+	end
+	if isBlock(part) then
+		return ConvexSlice.fromBox(part.CFrame, part.Size)
+	end
+	return nil
+end
+
+-- The exact shape, else the part's bounding box (CFrame / Size describe it for every BasePart).
+local function shapeOf(part: BasePart): ConvexSlice.Poly
+	return exactShape(part) or ConvexSlice.fromBox(part.CFrame, part.Size)
 end
 
 local function getSnapshotFolder(): Folder
@@ -213,12 +279,13 @@ local function underExcluded(inst: Instance, scan: Scan): boolean
 end
 
 -- Tags, excluded attributes, excluded name words and characters, for the part or one ancestor.
-local function instancePasses(inst: Instance): boolean
+-- `piece`: a standing cut piece carries CreatorCutPiece on purpose; that one attribute is allowed.
+local function instancePasses(inst: Instance, piece: boolean): boolean
 	if #inst:GetTags() > 0 then
 		return false
 	end
 	for _, name in CUT.ExcludeAttributes do
-		if inst:GetAttribute(name) ~= nil then
+		if inst:GetAttribute(name) ~= nil and not (piece and name == PIECE_ATTRIBUTE) then
 			return false
 		end
 	end
@@ -234,38 +301,66 @@ local function instancePasses(inst: Instance): boolean
 	return true
 end
 
-local function sizeFits(size: Vector3): boolean
-	local lo, hi = CUT.MinPartAxis, CUT.MaxPartAxis
-	return size.X >= lo and size.Y >= lo and size.Z >= lo
-		and size.X <= hi and size.Y <= hi and size.Z <= hi
-		and PlaneSplit.volume(size) <= CUT.MaxPartVolume
+local function sizeFits(part: BasePart): boolean
+	local size = part.Size
+	local block = isBlock(part)
+	local lo = CUT.MinPartAxis
+	local hi = if block then CUT.MaxPartAxis else CSG.MaxMeshAxis
+	if not (size.X >= lo and size.Y >= lo and size.Z >= lo and size.X <= hi and size.Y <= hi and size.Z <= hi) then
+		return false
+	end
+	if PlaneSplit.volume(size) > (if block then CUT.MaxPartVolume else CSG.MaxMeshVolume) then
+		return false
+	end
+	if part:IsA("PartOperation") then
+		local ok, triangles = pcall(function(): number
+			return (part :: any).TriangleCount
+		end)
+		if ok and typeof(triangles) == "number" and triangles > CSG.MaxTriangles then
+			return false
+		end
+	end
+	return true
+end
+
+local function classAllowed(inst: Instance): boolean
+	return CUT.Classes[inst.ClassName] == true
 end
 
 local function computeEligible(inst: Instance, scan: Scan): boolean
-	if inst.ClassName ~= "Part" then
+	if not inst:IsA("BasePart") or not classAllowed(inst) then
 		return false
 	end
-	local part = inst :: Part
-	if part.Shape ~= Enum.PartType.Block then
+	local part = inst :: BasePart
+	local piece = pieces[part] == true
+	if busy[part] then
 		return false
 	end
 	if not part.Anchored or not part.CanCollide or part.Transparency >= MAX_TRANSPARENCY then
 		return false
 	end
-	if not sizeFits(part.Size) then
+	if piece then
+		local generation = part:GetAttribute(GENERATION_ATTRIBUTE)
+		if typeof(generation) == "number" and generation >= CUT.MaxGenerations then
+			return false
+		end
+	elseif not isBlock(part) and geometryService == nil then
+		return false -- only blocks can be cut without the geometry engine
+	end
+	if not sizeFits(part) then
 		return false
 	end
 	if not part:IsDescendantOf(scan.root) or underExcluded(part, scan) then
 		return false
 	end
-	if not instancePasses(part) then
+	if not instancePasses(part, piece) then
 		return false
 	end
 	local ancestor = part.Parent
 	while ancestor and ancestor ~= scan.root do
 		local passes = scan.ancestorOk[ancestor]
 		if passes == nil then
-			passes = instancePasses(ancestor)
+			passes = instancePasses(ancestor, false)
 			scan.ancestorOk[ancestor] = passes
 		end
 		if not passes then
@@ -351,6 +446,22 @@ local function snapshot(part: BasePart): boolean
 	return true
 end
 
+local function forgetPiece(part: BasePart)
+	if pieces[part] then
+		pieces[part] = nil
+		pieceCount -= 1
+	end
+	shapes[part] = nil
+end
+
+local function addPiece(part: BasePart, shape: ConvexSlice.Poly?)
+	if not pieces[part] then
+		pieces[part] = true
+		pieceCount += 1
+	end
+	shapes[part] = shape
+end
+
 local function destroyLooseEntry(entry: Loose)
 	local index = table.find(loose, entry)
 	if index then
@@ -364,11 +475,12 @@ end
 -- An unanchored piece or fallen original: out of the map geometry, server-owned, capped, timed.
 local function loosen(part: BasePart, velocity: Vector3?)
 	local folder = debrisFolder()
-	pieces[part] = nil
+	forgetPiece(part)
 	if folder == nil then
 		part:Destroy()
 		return
 	end
+	counters.fell += 1
 	part:SetAttribute(PIECE_ATTRIBUTE, true)
 	part.CanTouch = false
 	part.Parent = folder
@@ -391,13 +503,9 @@ local function loosen(part: BasePart, velocity: Vector3?)
 	end)
 end
 
-local function makePiece(original: Part, box: PlaneSplit.Box, parent: Instance): Part
-	local p = Instance.new("Part")
+local function copySurface(original: BasePart, p: BasePart)
 	p.Name = original.Name
 	p.Anchored = true
-	p.Shape = Enum.PartType.Block
-	p.Size = box.size
-	p.CFrame = box.cframe
 	p.Color = original.Color
 	p.Material = original.Material
 	p.MaterialVariant = original.MaterialVariant
@@ -408,16 +516,10 @@ local function makePiece(original: Part, box: PlaneSplit.Box, parent: Instance):
 	p.CanCollide = original.CanCollide
 	p.CanQuery = original.CanQuery
 	p.CanTouch = original.CanTouch
-	p.TopSurface = original.TopSurface
-	p.BottomSurface = original.BottomSurface
-	p.LeftSurface = original.LeftSurface
-	p.RightSurface = original.RightSurface
-	p.FrontSurface = original.FrontSurface
-	p.BackSurface = original.BackSurface
 	for name, value in original:GetAttributes() do
 		p:SetAttribute(name, value)
 	end
-	-- Tiling textures still read right on a smaller box (decals would stretch, so they stay behind).
+	-- Tiling textures still read right on a smaller piece (decals would stretch, so they stay behind).
 	for _, child in original:GetChildren() do
 		if child:IsA("Texture") then
 			local copy = child:Clone() -- nil when the texture is not Archivable
@@ -426,17 +528,82 @@ local function makePiece(original: Part, box: PlaneSplit.Box, parent: Instance):
 			end
 		end
 	end
+	local generation = original:GetAttribute(GENERATION_ATTRIBUTE)
+	p:SetAttribute(GENERATION_ATTRIBUTE, (if typeof(generation) == "number" then generation else 0) + 1)
 	p:SetAttribute(PIECE_ATTRIBUTE, true)
+end
+
+local function makePiece(original: Part, box: PlaneSplit.Box, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Block
+	p.Size = box.size
+	p.CFrame = box.cframe
+	p.TopSurface = original.TopSurface
+	p.BottomSurface = original.BottomSurface
+	p.LeftSurface = original.LeftSurface
+	p.RightSurface = original.RightSurface
+	p.FrontSurface = original.FrontSurface
+	p.BackSurface = original.BackSurface
+	copySurface(original, p)
 	p.Parent = parent
 	return p
+end
+
+-- The non-collidable visual skin of the building `part` belongs to (Ember Isle's Tripo shells): it
+-- would hang in the air over a cut shell, so the first cut hides it (restore shows it again).
+local function hideSkins(part: BasePart, scan: Scan)
+	if not CUT.HideSkinsOnCut then
+		return
+	end
+	local model: Instance? = part.Parent
+	while model and model ~= scan.root and not model:IsA("Model") do
+		model = model.Parent
+	end
+	if model == nil or model == scan.root or hiddenModels[model] then
+		return
+	end
+	local skins = skinOf[model]
+	if skins == nil then
+		local found: { BasePart } = {}
+		local descendants = model:GetDescendants()
+		if #descendants <= SKIN_SCAN_LIMIT then
+			for _, d in descendants do
+				if d:IsA("MeshPart") and not d.CanCollide and not d.CanQuery and d.Transparency < 1 then
+					table.insert(found, d)
+				end
+			end
+		end
+		skinOf[model] = found
+		skins = found
+	end
+	hiddenModels[model] = true
+	for _, s in skins :: { BasePart } do
+		if s.Parent ~= nil then
+			table.insert(hiddenSkins, { part = s, transparency = s.Transparency })
+			s.Transparency = 1
+		end
+	end
+	if #(skins :: { BasePart }) > 0 and ctx then
+		local cf, size = (model :: Model):GetBoundingBox()
+		ctx.fx("SkinFade", cf, size)
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
 -- Support
 
-local function grounded(part: BasePart, scan: Scan): boolean
+local function lowestY(part: BasePart): number
+	local shape = shapes[part]
+	if shape then
+		local lo = ConvexSlice.bounds(shape)
+		return lo.Y
+	end
 	local lo = aabb(part.CFrame, part.Size)
-	return lo.Y <= arenaFloor(scan.root) + CUT.SupportPadding
+	return lo.Y
+end
+
+local function grounded(part: BasePart, scan: Scan): boolean
+	return lowestY(part) <= arenaFloor(scan.root) + CUT.SupportPadding
 end
 
 -- Parts a support search walks through: anchored cut pieces and anchored cuttable parts.
@@ -476,6 +643,7 @@ local function evaluate(start: BasePart, scan: Scan, params: OverlapParams, reso
 			break
 		end
 		budget.queries += 1
+		local pShape = shapeOf(p)
 		for _, n in workspace:GetPartBoundsInBox(p.CFrame, p.Size + padding, params) do
 			if n == p or seen[n] then
 				continue
@@ -485,6 +653,11 @@ local function evaluate(start: BasePart, scan: Scan, params: OverlapParams, reso
 				break
 			end
 			if not n.Anchored then
+				continue
+			end
+			-- Bounding boxes overlap; the true shapes must touch too (a slanted cut's upper corner
+			-- hangs over its neighbours' boxes without resting on them).
+			if not ConvexSlice.touching(pShape, shapeOf(n), CUT.SupportPadding * 2) then
 				continue
 			end
 			local known = resolved[n]
@@ -531,7 +704,7 @@ local function evaluate(start: BasePart, scan: Scan, params: OverlapParams, reso
 	end
 	for _, v in visited do
 		resolved[v] = false
-		if pieces[v] or snapshot(v) then
+		if not busy[v] and (pieces[v] or snapshot(v)) then
 			loosen(v, nil)
 		end
 	end
@@ -557,63 +730,257 @@ local function supportCheck(scan: Scan, starts: { BasePart }, regionCF: CFrame, 
 end
 
 ----------------------------------------------------------------------------------------------------
--- Cutting
+-- After a split (both paths): which piece falls, the glowing face, the support check.
 
--- Splits an eligible part. Returns true when it was cut.
-local function cutEligible(part: Part, planePoint: Vector3, planeNormal: Vector3, scan: Scan): boolean
-	-- A part a support check dropped earlier in this operation is still memoised as eligible.
-	if not part.Anchored or pieces[part] or not part:IsDescendantOf(scan.root) then
-		return false
+-- `above` pieces lie on the +normal side of the plane.
+local function settle(scan: Scan, above: { BasePart }, below: { BasePart }, normal: Vector3, cap: { Vector3 }, color: Color3,
+	material: Enum.Material, regionCF: CFrame, regionSize: Vector3)
+	local standing: { BasePart } = {}
+	local falling: { BasePart } = {}
+	local tilt = ConvexSlice.tiltFromLevel(normal)
+	local vertical = tilt >= math.rad(90 - CUT.StandingCutDegrees)
+	if vertical then
+		standing = table.move(below, 1, #below, #above + 1, table.clone(above))
+	elseif normal.Y > 0 then
+		standing, falling = below, above
+	else
+		standing, falling = above, below
 	end
-	if not cutBudgetLeft() or #snapshots >= CUT.MaxSnapshots then
-		return false
+	local push = ZERO
+	if not vertical and tilt > math.rad(CUT.SlideTiltDegrees) then
+		push = ConvexSlice.slideDirection(normal) * CUT.SlideImpulse
 	end
+	for _, p in falling do
+		loosen(p, push)
+	end
+	local slide = if #falling > 0 then (if push.Magnitude > 0 then push.Unit else Vector3.new(0, -1, 0)) else ZERO
+	ctx.fx("CutFace", ConvexSlice.sample(cap, CUT.MaxCapPoints), normal, color, material.Name, slide)
+	supportCheck(scan, standing, regionCF, regionSize)
+end
+
+----------------------------------------------------------------------------------------------------
+-- The "box" path (exact, synchronous; axis-aligned cuts of Block Parts and the no-CSG fallback)
+
+local function boxCut(part: Part, planePoint: Vector3, planeNormal: Vector3, scan: Scan): boolean
 	local split = PlaneSplit.split(part.CFrame, part.Size, planePoint, planeNormal, CUT.MinPieceThickness)
 	if split == nil then
 		return false
 	end
 	local parent = part.Parent
-	if parent == nil or not snapshot(part) then
+	local wasPiece = pieces[part] == true
+	if parent == nil or (not wasPiece and not snapshot(part)) then
 		return false
 	end
 	table.insert(cutTimes, os.clock())
-	local cf, size, color = part.CFrame, part.Size, part.Color
+	counters.box += 1
+	local cf, size, color, material = part.CFrame, part.Size, part.Color, part.Material
+	hideSkins(part, scan)
 	local pieceA = makePiece(part, split.a, parent)
 	local pieceB = makePiece(part, split.b, parent)
 	scan.eligible[part] = false
+	forgetPiece(part)
 	part:Destroy()
-	pieces[pieceA] = true
-	pieces[pieceB] = true
-
-	local standing: { BasePart } = { pieceA, pieceB }
-	if math.abs(split.worldNormal.Y) >= VERTICAL_AXIS_MIN then
-		local upperIsA = PlaneSplit.upperIndex(split) == "a"
-		local upper = if upperIsA then pieceA else pieceB
-		standing = { if upperIsA then pieceB else pieceA }
-		local push = ZERO
-		if PlaneSplit.tilt(planeNormal, split.worldNormal) > math.rad(CUT.SlideTiltDegrees) then
-			push = PlaneSplit.slideDirection(planeNormal, split.worldNormal) * CUT.SlideImpulse
-		end
-		loosen(upper, push)
-	end
-
+	addPiece(pieceA, nil)
+	addPiece(pieceB, nil)
+	-- The cap: the snapped face as a polygon (four corners).
 	local faceCF, faceSize = PlaneSplit.faceCFrame(split)
-	ctx.fx("Cut", faceCF, faceSize, color)
-	supportCheck(scan, standing, cf, size)
+	local hx, hy = faceSize.X / 2, faceSize.Y / 2
+	local cap = {
+		faceCF:PointToWorldSpace(Vector3.new(-hx, -hy, 0)),
+		faceCF:PointToWorldSpace(Vector3.new(hx, -hy, 0)),
+		faceCF:PointToWorldSpace(Vector3.new(hx, hy, 0)),
+		faceCF:PointToWorldSpace(Vector3.new(-hx, hy, 0)),
+	}
+	-- PlaneSplit's piece a is on the +snapped-normal side; judge falling with the true blade plane's
+	-- slide but the snapped plane's orientation (the real face is the snapped one).
+	local n = split.worldNormal
+	local tiltTrue = ConvexSlice.tiltFromLevel(planeNormal)
+	local tiltSnapped = ConvexSlice.tiltFromLevel(n)
+	local standingVertical = tiltSnapped >= math.rad(90 - CUT.StandingCutDegrees)
+	if standingVertical then
+		ctx.fx("CutFace", cap, n, color, material.Name, ZERO)
+		supportCheck(scan, { pieceA, pieceB }, cf, size)
+		return true
+	end
+	local upperIsA = PlaneSplit.upperIndex(split) == "a"
+	local upper = if upperIsA then pieceA else pieceB
+	local lower = if upperIsA then pieceB else pieceA
+	local push = ZERO
+	if tiltTrue > math.rad(CUT.SlideTiltDegrees) then
+		push = ConvexSlice.slideDirection(planeNormal) * CUT.SlideImpulse
+	end
+	loosen(upper, push)
+	ctx.fx("CutFace", cap, n, color, material.Name, if push.Magnitude > 0 then push.Unit else Vector3.new(0, -1, 0))
+	supportCheck(scan, { lower }, cf, size)
 	return true
 end
 
--- The Building Slash plane: contains `direction` and the horizontal axis across it.
-local function bladeNormal(direction: Vector3): Vector3
-	local right = direction:Cross(Vector3.yAxis)
-	if right.Magnitude < 1e-3 then
-		right = Vector3.xAxis -- looking straight up or down
+----------------------------------------------------------------------------------------------------
+-- The "csg" path (true slanted faces; GeometryService, asynchronous)
+
+local function csgOptions(): { [string]: any }
+	local fidelity = (Enum.CollisionFidelity :: any)[CSG.CollisionFidelity] or Enum.CollisionFidelity.Default
+	return {
+		CollisionFidelity = fidelity,
+		RenderFidelity = Enum.RenderFidelity.Automatic,
+		SplitApart = CSG.SplitApart,
+	}
+end
+
+local function resultParts(ok: boolean, result: any): { BasePart }?
+	if not ok or typeof(result) ~= "table" or #result == 0 then
+		return nil
 	end
-	local normal = right.Unit:Cross(direction)
-	if normal.Magnitude < 1e-6 then
-		return Vector3.yAxis
+	local out: { BasePart } = {}
+	for _, inst in result do
+		if typeof(inst) == "Instance" and inst:IsA("BasePart") then
+			table.insert(out, inst)
+		end
 	end
-	return normal.Unit
+	return if #out > 0 then out else nil
+end
+
+local function destroyAll(list: { BasePart }?)
+	if list then
+		for _, p in list do
+			p:Destroy()
+		end
+	end
+end
+
+local function finishJob(job: Job)
+	local part = job.part
+	busy[part] = nil
+	local service = geometryService
+	if service == nil or job.world ~= world or part.Parent == nil or not part:IsDescendantOf(workspace) then
+		return
+	end
+	local blade = Instance.new("Part")
+	blade.Name = "CreatorCutBlade"
+	blade.Anchored = true
+	blade.CanCollide = false
+	blade.CanQuery = false
+	blade.CanTouch = false
+	blade.Transparency = 1
+	blade.Color = part.Color
+	blade.Material = part.Material
+	local bcf, bsize = ConvexSlice.halfSpace(part.Position, part.Size.Magnitude / 2, job.point, job.normal)
+	blade.Size = bsize
+	blade.CFrame = bcf
+	local options = csgOptions()
+	local okA, resA = pcall(function()
+		return service:IntersectAsync(part, { blade }, options)
+	end)
+	local okB, resB = pcall(function()
+		return service:SubtractAsync(part, { blade }, options)
+	end)
+	blade:Destroy()
+	local above, below = resultParts(okA, resA), resultParts(okB, resB)
+	local scan = newScan()
+	if above == nil or below == nil or scan == nil or job.world ~= world or part.Parent == nil or not part:IsDescendantOf(scan.root) then
+		destroyAll(above)
+		destroyAll(below)
+		if above == nil or below == nil then
+			counters.csgFailed += 1
+			warn("[Creator] geometry cut failed: " .. tostring(if okA then resB else resA))
+			-- Fall back to the exact axis-snapped split for blocks.
+			if scan and isBlock(part) and part.Parent ~= nil and job.world == world then
+				boxCut(part :: Part, job.point, job.normal, scan)
+			end
+		end
+		return
+	end
+	local parent = part.Parent :: Instance
+	local wasPiece = pieces[part] == true
+	if not wasPiece and not snapshot(part) then
+		destroyAll(above)
+		destroyAll(below)
+		return
+	end
+	counters.csg += 1
+	local cf, size, color, material = part.CFrame, part.Size, part.Color, part.Material
+	hideSkins(part, scan)
+	for _, list in { above :: { BasePart }, below :: { BasePart } } do
+		for _, p in list do
+			copySurface(part, p)
+			if p:IsA("PartOperation") then
+				(p :: PartOperation).UsePartColor = true
+			end
+		end
+	end
+	-- Exact shapes for the next cut, only when the split was judged on the exact shape and the engine
+	-- gave one piece per side (SplitApart off or nothing to split apart).
+	local exact = job.exact and #(above :: { BasePart }) == 1 and #(below :: { BasePart }) == 1
+	for _, p in above :: { BasePart } do
+		addPiece(p, if exact then job.split.above else nil)
+		p.Parent = parent
+	end
+	for _, p in below :: { BasePart } do
+		addPiece(p, if exact then job.split.below else nil)
+		p.Parent = parent
+	end
+	scan.eligible[part] = false
+	forgetPiece(part)
+	part:Destroy()
+	settle(scan, above :: { BasePart }, below :: { BasePart }, job.normal, job.split.cap, color, material, cf, size)
+end
+
+local function pump()
+	while running < CSG.MaxConcurrent and #queue > 0 do
+		local job = table.remove(queue, 1) :: Job
+		running += 1
+		task.spawn(function()
+			local ok, err = pcall(finishJob, job)
+			if not ok then
+				busy[job.part] = nil
+				warn("[Creator] cut job failed: " .. tostring(err))
+			end
+			running -= 1
+			pump()
+		end)
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Cutting
+
+-- Judges and starts one cut of an eligible part. Returns true when the cut happened or was queued.
+local function cutEligible(part: BasePart, planePoint: Vector3, planeNormal: Vector3, scan: Scan): boolean
+	-- A part a support check dropped earlier in this operation is still memoised as eligible.
+	if not part.Anchored or busy[part] or not part:IsDescendantOf(scan.root) then
+		return false
+	end
+	if not Validate.finiteVector3(planeNormal) or planeNormal.Magnitude < 1e-6 then
+		return false
+	end
+	local n = planeNormal.Unit
+	local wasPiece = pieces[part] == true
+	if not cutBudgetLeft() or (not wasPiece and #snapshots >= CUT.MaxSnapshots) or pieceCount >= CUT.MaxPieces then
+		return false
+	end
+	local exact = exactShape(part)
+	local split = ConvexSlice.split(exact or ConvexSlice.fromBox(part.CFrame, part.Size), planePoint, n, CUT.MinPieceThickness,
+		CUT.MinPieceVolume)
+	if split == nil then
+		counters.refused += 1
+		return false
+	end
+	local block = isBlock(part) and shapes[part] == nil -- a real box (not a CSG piece)
+	if block and (geometryService == nil or not CSG.Enabled or ConvexSlice.axisSnap(part.CFrame, n, math.rad(CUT.SnapDegrees))) then
+		return boxCut(part :: Part, planePoint, n, scan)
+	end
+	if geometryService == nil or not CSG.Enabled then
+		return false
+	end
+	if #queue >= CSG.MaxQueue then
+		return false
+	end
+	table.insert(cutTimes, os.clock())
+	busy[part] = true
+	scan.eligible[part] = false
+	table.insert(queue, { part = part, point = planePoint, normal = n, split = split, exact = exact ~= nil, world = world })
+	pump()
+	return true
 end
 
 -- How far the blade travels: it passes through cuttable parts and stops at structure.
@@ -628,6 +995,7 @@ local function laneLength(origin: Vector3, direction: Vector3, range: number, sc
 		local inst = hit.Instance
 		local passThrough = eligibleWith(inst, scan)
 			or (inst:IsA("BasePart") and pieces[inst :: BasePart] == true)
+			or (inst:IsA("BasePart") and busy[inst :: BasePart] == true)
 			or (inst:IsA("BasePart") and (not inst.CanCollide or inst.Transparency >= MAX_TRANSPARENCY))
 		if not passThrough then
 			return math.clamp((hit.Position - origin):Dot(direction), 0, range)
@@ -655,18 +1023,25 @@ local function validDirection(direction: any): Vector3?
 	return d.Unit
 end
 
+local function validRoll(roll: any): number
+	if typeof(roll) == "number" and Validate.finiteNumber(roll) then
+		return math.clamp(roll, -math.pi, math.pi)
+	end
+	return 0
+end
+
 -- Cuts up to `maxCuts` parts along the lane. Returns (cuts, lane length used, blade normal).
-local function cutLane(origin: Vector3, direction: Vector3, length: number, maxCuts: number, scan: Scan): (number, number, Vector3)
-	local normal = bladeNormal(direction)
+local function cutLane(origin: Vector3, direction: Vector3, length: number, maxCuts: number, roll: number, scan: Scan): (number, number, Vector3)
+	local normal = ConvexSlice.blade(direction, roll)
 	local laneLen = laneLength(origin, direction, length, scan)
 	if laneLen <= 0 or maxCuts <= 0 then
 		return 0, laneLen, normal
 	end
 	local width = SLASH.WidthStuds
-	local candidates: { { part: Part, along: number } } = {}
+	local candidates: { { part: BasePart, along: number } } = {}
 	for _, p in workspace:GetPartBoundsInBox(laneFrame(origin, direction, laneLen), Vector3.new(width, width, laneLen), includeParams(scan, false)) do
 		if eligibleWith(p, scan) then
-			table.insert(candidates, { part = p :: Part, along = (p.Position - origin):Dot(direction) })
+			table.insert(candidates, { part = p, along = (p.Position - origin):Dot(direction) })
 		end
 	end
 	table.sort(candidates, function(x, y)
@@ -703,10 +1078,10 @@ function BuildingCut.cutPart(part: BasePart, planePoint: Vector3, planeNormal: V
 	if scan == nil or not eligibleWith(part, scan) then
 		return false
 	end
-	return cutEligible(part :: Part, planePoint, planeNormal, scan)
+	return cutEligible(part, planePoint, planeNormal, scan)
 end
 
-function BuildingCut.cutAlong(_by: Player, origin: Vector3, direction: Vector3, length: number, maxCuts: number): number
+function BuildingCut.cutAlong(_by: Player, origin: Vector3, direction: Vector3, length: number, maxCuts: number, roll: number?): number
 	local dir = validDirection(direction)
 	if dir == nil or not Validate.finiteVector3(origin) or not Validate.finiteNumber(length) or not Validate.finiteNumber(maxCuts) then
 		return 0
@@ -715,7 +1090,7 @@ function BuildingCut.cutAlong(_by: Player, origin: Vector3, direction: Vector3, 
 	if scan == nil then
 		return 0
 	end
-	local cuts = cutLane(origin, dir, math.clamp(length, 0, SLASH.RangeStuds), math.floor(maxCuts), scan)
+	local cuts = cutLane(origin, dir, math.clamp(length, 0, SLASH.RangeStuds), math.floor(maxCuts), validRoll(roll), scan)
 	return cuts
 end
 
@@ -728,10 +1103,10 @@ function BuildingCut.cutInSphere(_by: Player, centre: Vector3, radius: number, m
 	if scan == nil then
 		return 0
 	end
-	local candidates: { Part } = {}
+	local candidates: { BasePart } = {}
 	for _, p in workspace:GetPartBoundsInRadius(centre, radius, includeParams(scan, false)) do
 		if eligibleWith(p, scan) then
-			table.insert(candidates, p :: Part)
+			table.insert(candidates, p)
 		end
 	end
 	-- Shuffle so each pulse slices different parts of the facade.
@@ -747,8 +1122,8 @@ function BuildingCut.cutInSphere(_by: Player, centre: Vector3, radius: number, m
 		if part.Parent == nil then
 			continue
 		end
-		local axis, _, worldAxis = PlaneSplit.snapAxis(part.CFrame, Vector3.yAxis)
-		local height = if axis == "X" then part.Size.X elseif axis == "Y" then part.Size.Y else part.Size.Z
+		local lo, hi = ConvexSlice.extent(shapeOf(part), Vector3.yAxis)
+		local height = hi - lo
 		if height < 2 * CUT.MinPartAxis then
 			continue -- floor slabs and thin ledges: nothing worth slicing off
 		end
@@ -756,7 +1131,7 @@ function BuildingCut.cutInSphere(_by: Player, centre: Vector3, radius: number, m
 		local yaw = math.random() * 2 * math.pi
 		local normal = (CFrame.Angles(0, yaw, 0) * CFrame.Angles(tilt, 0, 0)).UpVector
 		local along = (math.random() * 2 - 1) * DOMAIN_CUT_BAND * height / 2
-		local point = part.Position + worldAxis * along
+		local point = Vector3.new(part.Position.X, (lo + hi) / 2 + along, part.Position.Z)
 		if cutEligible(part, point, normal, scan) then
 			cuts += 1
 		end
@@ -781,7 +1156,23 @@ function BuildingCut.pushLoose(centre: Vector3, radius: number, speed: number): 
 			end
 		end
 	end
+	pushed += TerrainCut.pushLoose(centre, radius, speed)
 	return pushed
+end
+
+function BuildingCut.stats(): { [string]: number }
+	return {
+		box = counters.box,
+		csg = counters.csg,
+		csgFailed = counters.csgFailed,
+		refused = counters.refused,
+		fell = counters.fell,
+		standing = pieceCount,
+		loose = #loose,
+		snapshots = #snapshots,
+		queued = #queue,
+		running = running,
+	}
 end
 
 -- Push characters out of a box that is about to become solid again (never trap anyone in a wall).
@@ -835,42 +1226,60 @@ local function evictFrom(cf: CFrame, size: Vector3)
 	end
 end
 
--- True when a human who is not in creator mode stands inside the box (Public servers never move them).
-local function protectedHumanIn(cf: CFrame, size: Vector3): boolean
-	local list: { Instance } = {}
+-- Characters of humans who are not in creator mode (Public servers never move them).
+local function protectedCharacters(): { Model }
+	local list: { Model } = {}
 	for _, p in Players:GetPlayers() do
 		if p.Character and p:GetAttribute("CreatorMode") ~= true then
 			table.insert(list, p.Character)
 		end
 	end
-	if #list == 0 then
+	return list
+end
+
+-- True when a human who is not in creator mode stands inside the box (Public servers never move them).
+local function protectedHumanIn(cf: CFrame, size: Vector3, characters: { Model }): boolean
+	if #characters == 0 then
 		return false
 	end
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = list
+	params.FilterDescendantsInstances = characters
 	return #workspace:GetPartBoundsInBox(cf, size, params) > 0
 end
 
--- Public servers: a restore that would push a non-creator human out of a wall waits instead.
+-- Public servers: a restore that would push a non-creator human out of a wall, or lift one out of
+-- terrain it refills, waits instead.
 local function restoreBlocked(): boolean
 	if ctx == nil or ctx.sessionKind() ~= "Public" then
 		return false
 	end
+	local characters = protectedCharacters()
+	if #characters == 0 then
+		return false
+	end
 	for _, record in snapshots do
 		local parent = record.parent
-		if parent:IsDescendantOf(workspace) and protectedHumanIn(record.clone.CFrame, record.clone.Size) then
+		if parent:IsDescendantOf(workspace) and protectedHumanIn(record.clone.CFrame, record.clone.Size, characters) then
 			return true
 		end
 	end
-	return false
+	local roots: { BasePart } = {}
+	for _, character in characters do
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			table.insert(roots, root)
+		end
+	end
+	return TerrainCut.wouldTrap(roots)
 end
 
 -- Bumped by every finished restore, so a stale deferred retry stops.
 local restoreGeneration = 0
 
--- Puts every original back. On Public servers, when a non-creator human stands inside a cut volume,
--- nothing changes (returns 0, true: deferred) unless `force` (the match / world reset) is set.
+-- Puts every original back. On Public servers, when a non-creator human stands inside a cut volume
+-- (or carved terrain), nothing changes (returns 0, true: deferred) unless `force` (the match / world
+-- reset) is set.
 function BuildingCut.tryRestore(force: boolean?): (number, boolean)
 	if not force and restoreBlocked() then
 		return 0, true
@@ -885,7 +1294,7 @@ local function scheduleRestoreRetry()
 	task.spawn(function()
 		for _ = 1, RESTORE_RETRIES do
 			task.wait(RESTORE_RETRY_SECONDS)
-			if restoreGeneration ~= generation or #snapshots == 0 then
+			if restoreGeneration ~= generation or (#snapshots == 0 and TerrainCut.stats().remembered == 0) then
 				return
 			end
 			local _, deferred = BuildingCut.tryRestore(false)
@@ -898,6 +1307,9 @@ end
 
 function BuildingCut.restoreAll(): number
 	restoreGeneration += 1
+	world += 1 -- every queued or running geometry job is now stale
+	table.clear(queue)
+	table.clear(busy)
 	for i = #loose, 1, -1 do
 		local part = loose[i].part
 		if part.Parent ~= nil then
@@ -915,6 +1327,8 @@ function BuildingCut.restoreAll(): number
 		end
 	end
 	table.clear(pieces)
+	table.clear(shapes)
+	pieceCount = 0
 	local restored = 0
 	for i = #snapshots, 1, -1 do
 		local record = snapshots[i]
@@ -937,13 +1351,25 @@ function BuildingCut.restoreAll(): number
 	end
 	table.clear(snapshots)
 	table.clear(cutTimes)
+	for i = #hiddenSkins, 1, -1 do
+		local record = hiddenSkins[i]
+		if record.part.Parent ~= nil then
+			record.part.Transparency = record.transparency
+		end
+	end
+	table.clear(hiddenSkins)
+	table.clear(hiddenModels)
+	table.clear(skinOf)
+	floorRoot = nil
+	restored += TerrainCut.restoreAll()
+	Volcano.reset()
 	return restored
 end
 
 ----------------------------------------------------------------------------------------------------
 -- Handler API (section 3.5)
 
-local function onSlash(player: Player, a: any, b: any): (boolean, string?)
+local function onSlash(player: Player, a: any, b: any, c: any): (boolean, string?)
 	local _, _, _, head = ctx.creatorBody(player)
 	if head == nil then
 		return false, CreatorConfig.Notices.NotAlive
@@ -957,11 +1383,12 @@ local function onSlash(player: Player, a: any, b: any): (boolean, string?)
 		ctx.audit(player, "slash origin", "too far from the head")
 		return false, nil
 	end
+	local roll = validRoll(c)
 	local origin = headPart.Position -- the server's head, never the client's claim
 	local scan = newScan()
-	local cuts, laneLen, normal = 0, SLASH.RangeStuds, bladeNormal(direction)
+	local cuts, laneLen, normal = 0, SLASH.RangeStuds, ConvexSlice.blade(direction, roll)
 	if scan then
-		cuts, laneLen, normal = cutLane(origin, direction, SLASH.RangeStuds, SLASH.MaxCuts, scan)
+		cuts, laneLen, normal = cutLane(origin, direction, SLASH.RangeStuds, SLASH.MaxCuts, roll, scan)
 	end
 	-- Enemies in the lane (policy-filtered by canAffect and ctx.damage).
 	local halfWidth = SLASH.WidthStuds / 2
@@ -976,7 +1403,21 @@ local function onSlash(player: Player, a: any, b: any): (boolean, string?)
 			end
 		end
 	end
-	ctx.fx("Slash", origin, direction, laneLen, normal)
+	-- Past the buildings: terrain and the volcano.
+	local terrainHit: Vector3? = nil
+	if scan then
+		local okTerrain, hit = pcall(TerrainCut.slash, player, origin, direction, normal, laneLen)
+		if okTerrain then
+			terrainHit = hit
+		else
+			warn("[Creator] terrain cut failed: " .. tostring(hit))
+		end
+		local okVolcano, err = pcall(Volcano.onSlash, player, origin, direction, terrainHit, laneLen, scan.root)
+		if not okVolcano then
+			warn("[Creator] volcano failed: " .. tostring(err))
+		end
+	end
+	ctx.fx("Slash", origin, direction, laneLen, normal, player.UserId)
 	if cuts > 0 then
 		ctx.audit(player, "slash", string.format("%d cut(s)", cuts))
 	end
@@ -986,6 +1427,15 @@ end
 function BuildingCut.init(context: Ctx)
 	ctx = context
 	getSnapshotFolder()
+	local ok, service = pcall(function()
+		return game:GetService("GeometryService")
+	end)
+	geometryService = if ok then service else nil
+	if geometryService == nil then
+		warn("[Creator] GeometryService unavailable: building cuts snap to the part's axes")
+	end
+	TerrainCut.init(context)
+	Volcano.init(context)
 end
 
 function BuildingCut.start(_context: Ctx) end
@@ -994,12 +1444,12 @@ function BuildingCut.onToggle(_player: Player, _toggleId: string, _on: boolean)
 	-- BuildingSlash only unlocks the Slash action; buildings stay cut until Restore or a reset.
 end
 
-function BuildingCut.onAction(player: Player, actionId: string, a: any, b: any, _c: any): (boolean, string?)
+function BuildingCut.onAction(player: Player, actionId: string, a: any, b: any, c: any): (boolean, string?)
 	if ctx == nil then
 		return false, nil
 	end
 	if actionId == "Slash" then
-		return onSlash(player, a, b)
+		return onSlash(player, a, b, c)
 	elseif actionId == "Restore" then
 		local restored, deferred = BuildingCut.tryRestore(false)
 		if deferred then

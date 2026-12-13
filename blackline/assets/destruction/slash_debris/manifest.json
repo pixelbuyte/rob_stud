@@ -1,0 +1,419 @@
+{
+ "id": "slash_debris",
+ "generator": "blackline/blender/destruction/slash_debris.py",
+ "seed": 4242,
+ "contract": 1,
+ "glb": "slash_debris.glb",
+ "axes": "every vector and size is in Roblox axes: Roblox = (-x, z, y) of Blender; +Y is up",
+ "normalization": "uniform scale; largest bounding-box dimension = 1 stud. Set MeshPart.Size = size * scale.",
+ "origin": "volume centroid. Roblox re-centres an imported MeshPart on its bounding box; bboxCenterOffset is (bbox centre - centroid), so centroid = MeshPart.CFrame * -bboxCenterOffset at scale 1",
+ "cutFace": "cutFaceAxis is the outward normal of the dead-flat cut face (always +Y here); center/area at scale 1",
+ "shading": "flat (per-face normals)",
+ "materials": {
+  "concrete": {
+   "material": "M_SlashDebris_Concrete",
+   "texture": "slash_concrete_col.png",
+   "size": 256,
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "atlas": "2x2 swatches: grey cast / fracture / sawn cut / cream stone"
+  },
+  "basalt": {
+   "material": "M_SlashDebris_Basalt",
+   "texture": "slash_basalt_col.png",
+   "size": 256,
+   "roughness": 0.72,
+   "metallic": 0.0,
+   "atlas": "2x2 swatches: dark basalt / fracture / polished cut / weathered"
+  }
+ },
+ "glow": {
+  "cutHot": [
+   255,
+   190,
+   120
+  ],
+  "slash": [
+   220,
+   20,
+   50
+  ],
+  "note": "cut-face glow is a preview-only material override in renders/chunks_hero.png; in Roblox use assets/vfx/slash/cut_glow.png or a Neon part"
+ },
+ "trisTotal": 1284,
+ "chunks": [
+  {
+   "name": "Chunk_Concrete_01",
+   "family": "concrete",
+   "tris": 98,
+   "size": [
+    1.0,
+    0.8026,
+    0.9685
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     -0.064,
+     0.3599,
+     -0.002
+    ],
+    "area": 0.2511
+   },
+   "bboxCenterOffset": [
+    -0.0033,
+    -0.0414,
+    0.0026
+   ],
+   "volume": 0.2616,
+   "layoutPosition": [
+    3.75,
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "name": "Chunk_Concrete_02",
+   "family": "concrete",
+   "tris": 96,
+   "size": [
+    0.9604,
+    0.9671,
+    1.0
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     -0.0475,
+     0.3687,
+     -0.2269
+    ],
+    "area": 0.3376
+   },
+   "bboxCenterOffset": [
+    -0.0006,
+    -0.1148,
+    -0.0738
+   ],
+   "volume": 0.249,
+   "layoutPosition": [
+    2.25,
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "name": "Chunk_Concrete_03",
+   "family": "concrete",
+   "tris": 140,
+   "size": [
+    1.0,
+    0.8267,
+    0.922
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     0.0667,
+     0.2969,
+     0.0078
+    ],
+    "area": 0.4533
+   },
+   "bboxCenterOffset": [
+    0.0513,
+    -0.1165,
+    -0.0334
+   ],
+   "volume": 0.286,
+   "layoutPosition": [
+    0.75,
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "name": "Chunk_Concrete_04",
+   "family": "concrete",
+   "tris": 98,
+   "size": [
+    0.7075,
+    0.5976,
+    1.0
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     0.0338,
+     0.2004,
+     -0.0421
+    ],
+    "area": 0.3806
+   },
+   "bboxCenterOffset": [
+    -0.0353,
+    -0.0984,
+    -0.0445
+   ],
+   "volume": 0.1505,
+   "layoutPosition": [
+    -0.75,
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "name": "Chunk_Concrete_05",
+   "family": "concrete",
+   "tris": 56,
+   "size": [
+    1.0,
+    0.7985,
+    0.7393
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     -0.2221,
+     0.3024,
+     -0.1112
+    ],
+    "area": 0.2416
+   },
+   "bboxCenterOffset": [
+    -0.0536,
+    -0.0969,
+    -0.007
+   ],
+   "volume": 0.1342,
+   "layoutPosition": [
+    -2.25,
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "name": "Chunk_Concrete_06",
+   "family": "concrete",
+   "tris": 124,
+   "size": [
+    1.0,
+    0.6496,
+    0.5314
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     -0.0023,
+     0.3025,
+     0.0145
+    ],
+    "area": 0.2685
+   },
+   "bboxCenterOffset": [
+    0.0148,
+    -0.0223,
+    0.0104
+   ],
+   "volume": 0.2238,
+   "layoutPosition": [
+    -3.75,
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "name": "Chunk_Rock_01",
+   "family": "basalt",
+   "tris": 102,
+   "size": [
+    0.6904,
+    0.7475,
+    1.0
+   ],
+   "cutFaceAxis": null,
+   "cutFace": null,
+   "bboxCenterOffset": [
+    0.0032,
+    -0.011,
+    -0.0045
+   ],
+   "volume": 0.1552,
+   "layoutPosition": [
+    3.75,
+    0.6,
+    1.5
+   ]
+  },
+  {
+   "name": "Chunk_Rock_02",
+   "family": "basalt",
+   "tris": 92,
+   "size": [
+    0.9723,
+    0.6197,
+    1.0
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     -0.006,
+     0.2193,
+     0.0172
+    ],
+    "area": 0.4575
+   },
+   "bboxCenterOffset": [
+    0.0264,
+    -0.0906,
+    0.0021
+   ],
+   "volume": 0.2188,
+   "layoutPosition": [
+    2.25,
+    0.6,
+    1.5
+   ]
+  },
+  {
+   "name": "Chunk_Rock_03",
+   "family": "basalt",
+   "tris": 100,
+   "size": [
+    0.8321,
+    0.893,
+    1.0
+   ],
+   "cutFaceAxis": null,
+   "cutFace": null,
+   "bboxCenterOffset": [
+    -0.0102,
+    0.037,
+    0.0055
+   ],
+   "volume": 0.2987,
+   "layoutPosition": [
+    0.75,
+    0.6,
+    1.5
+   ]
+  },
+  {
+   "name": "Chunk_Rock_04",
+   "family": "basalt",
+   "tris": 150,
+   "size": [
+    0.7129,
+    1.0,
+    0.9376
+   ],
+   "cutFaceAxis": null,
+   "cutFace": null,
+   "bboxCenterOffset": [
+    0.022,
+    -0.0212,
+    0.0185
+   ],
+   "volume": 0.1517,
+   "layoutPosition": [
+    -0.75,
+    0.6,
+    1.5
+   ]
+  },
+  {
+   "name": "Chunk_Rock_05",
+   "family": "basalt",
+   "tris": 108,
+   "size": [
+    0.9149,
+    0.5804,
+    1.0
+   ],
+   "cutFaceAxis": "+Y",
+   "cutFace": {
+    "normal": [
+     0,
+     1,
+     0
+    ],
+    "center": [
+     0.0204,
+     0.2416,
+     -0.0085
+    ],
+    "area": 0.5269
+   },
+   "bboxCenterOffset": [
+    0.0024,
+    -0.0486,
+    -0.0056
+   ],
+   "volume": 0.2725,
+   "layoutPosition": [
+    -2.25,
+    0.6,
+    1.5
+   ]
+  },
+  {
+   "name": "Chunk_Rock_06",
+   "family": "basalt",
+   "tris": 120,
+   "size": [
+    0.9057,
+    1.0,
+    0.691
+   ],
+   "cutFaceAxis": null,
+   "cutFace": null,
+   "bboxCenterOffset": [
+    0.0132,
+    -0.0085,
+    0.0377
+   ],
+   "volume": 0.1991,
+   "layoutPosition": [
+    -3.75,
+    0.6,
+    1.5
+   ]
+  }
+ ],
+ "verified": "re-imported GLB: 12 mesh nodes, names, triangle counts, dims (max = 1), identity rotation/scale, centroid at origin, closed manifold after weld, +Z cut-face area, 256 px base-colour textures; raw GLB: Y-up positions, 2 embedded images"
+}

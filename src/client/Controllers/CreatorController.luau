@@ -20,8 +20,14 @@
 --                       from the camera when standing still (D15), covering Dodge.DistanceStuds in
 --                       Dodge.DashSeconds, a small FOV kick, and CreatorAction "Dodge" (the server grants
 --                       the i-frames). Refused while the local cooldown hint runs.
---   Domain/Slash/Burst  one-shot CreatorActions (DomainCast, Slash with the eye position and LookVector,
---                       Burst) from Keys.Domain / Keys.Slash / Keys.Burst or the HUD.
+--   Domain/Burst        one-shot CreatorActions (DomainCast, Burst) from Keys.Domain / Keys.Burst or the HUD.
+--   Slash               hold Keys.Slash (or the HUD SLASH button) to aim: after Slash.PreviewAfterSeconds
+--                       CreatorFx.preview draws the blade sheet; release (or Slash.MaxHoldSeconds) swings.
+--                       The swing clip (Slash.SwingClip, PowerAnimPlayer.playClip) starts at once; at its
+--                       Impact cue the blade leaves: CreatorFx.predictSlash draws it and CreatorAction
+--                       "Slash" sends the eye position, LookVector and the blade roll. Keys.SlashAngle (or
+--                       the HUD angle button) cycles Slash.Angles (level, diagonal, vertical, diagonal) and
+--                       flashes the preview at the new angle. TRUE_SLASH.md 5.
 -- Everything per character (constraints, dash mover, held inputs) is torn down on CharacterRemoving;
 -- everything else (key bindings, the per-frame step, the HUD) when CreatorMode goes off.
 -- The server re-checks every action; nothing here is trusted.
@@ -37,11 +43,15 @@ local Client = script.Parent.Parent
 local CreatorClient = require(Client.UI.CreatorClient)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
+local CreatorFx = require(script.Parent.CreatorFx)
+local PowerAnimPlayer = require(script.Parent.PowerAnimPlayer)
+local ConvexSlice = require(Shared.Util.ConvexSlice)
 
 local player = Players.LocalPlayer
 
 local FLY = CreatorConfig.Fly
 local DODGE = CreatorConfig.Dodge
+local SLASH = CreatorConfig.Slash
 local KEYS = CreatorConfig.Keys
 local PRIORITY = Enum.ContextActionPriority.High.Value + FLY.ActionPriorityOffset
 
@@ -50,6 +60,9 @@ local DODGE_FOV_KICK = 7 -- degrees added at the peak of the dash
 local DODGE_FOV_SECONDS = 0.32 -- the kick rises and falls over this long
 local DODGE_END_KEEP = 0.25 -- share of the dash speed kept when the dash ends (no long slide)
 local ORIGIN_SHARE = 0.75 -- Slash: send the camera position while it is this close (x tolerance) to the head
+local SWING_FALLBACK_WINDUP = 0.1 -- seconds from the release to the blade when the swing clip is missing
+local SWING_MAX_WINDUP = 0.35
+local ANGLE_FLASH_SECONDS = 0.6 -- the preview shows the new blade angle this long after a change
 
 local ACTION_CONSOLE = "CreatorConsole"
 -- Ability key bindings: CAS action name -> ability id.
@@ -59,6 +72,7 @@ local ABILITY_ACTIONS: { [string]: string } = {
 	CreatorDodge = "Dodge",
 	CreatorDomain = "Domain",
 	CreatorSlash = "Slash",
+	CreatorSlashAngle = "SlashAngle",
 	CreatorBurst = "Burst",
 }
 local ABILITY_KEYS: { [string]: { any } } = {
@@ -67,6 +81,7 @@ local ABILITY_KEYS: { [string]: { any } } = {
 	Dodge = KEYS.Dodge,
 	Domain = KEYS.Domain,
 	Slash = KEYS.Slash,
+	SlashAngle = KEYS.SlashAngle,
 	Burst = KEYS.Burst,
 }
 
@@ -99,6 +114,11 @@ local held: { [string]: Held } = {
 	Ascend = { key = false, button = false },
 	Descend = { key = false, button = false },
 }
+
+-- Building Slash aim (hold to aim, release to swing).
+local aimStarted: number? = nil
+local swingPending = false
+local angleFlashUntil = 0
 
 local launcherMounted = false
 local consoleBound = false
@@ -437,14 +457,11 @@ local function castBurst()
 	end
 end
 
-local function castSlash()
-	if not CreatorClient.isOn("BuildingSlash") or CreatorClient.cooldownLeft("Slash") > 0 or not canAct() then
-		return
-	end
-	local camera = workspace.CurrentCamera
-	if camera == nil then
-		return
-	end
+local function slashAllowed(): boolean
+	return CreatorClient.isOn("BuildingSlash") and CreatorClient.cooldownLeft("Slash") <= 0 and canAct()
+end
+
+local function slashOrigin(camera: Camera): Vector3
 	local origin = camera.CFrame.Position
 	-- Outside the first-person match camera (HQ third person) the camera sits far behind the head:
 	-- send the head then, so the server's origin tolerance still passes.
@@ -456,7 +473,88 @@ local function castSlash()
 			origin = head.Position
 		end
 	end
-	CreatorClient.action("Slash", origin, camera.CFrame.LookVector)
+	return origin
+end
+
+local function showSlashPreview()
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local look = camera.CFrame.LookVector
+	local _, roll = CreatorClient.slashAngle()
+	CreatorFx.preview(slashOrigin(camera), look, ConvexSlice.blade(look, roll), SLASH.RangeStuds)
+end
+
+-- The swing: the body clip starts now (predicted); the blade leaves at the clip's Impact cue.
+local function swingSlash()
+	if swingPending or not slashAllowed() then
+		return
+	end
+	local windup = math.clamp(PowerAnimPlayer.clipImpact(SLASH.SwingClip) or SWING_FALLBACK_WINDUP, 0, SWING_MAX_WINDUP)
+	local character = player.Character
+	if character then
+		PowerAnimPlayer.playClip(character, SLASH.SwingClip, windup, true)
+	end
+	swingPending = true
+	task.delay(windup, function()
+		swingPending = false
+		local camera = workspace.CurrentCamera
+		if camera == nil or not slashAllowed() then
+			return
+		end
+		local origin = slashOrigin(camera)
+		local look = camera.CFrame.LookVector
+		local _, roll = CreatorClient.slashAngle()
+		if CreatorClient.action("Slash", origin, look, roll) then
+			CreatorFx.predictSlash(origin, look, ConvexSlice.blade(look, roll))
+		end
+	end)
+end
+
+local function beginSlashAim()
+	if slashAllowed() then
+		aimStarted = os.clock()
+	end
+end
+
+local function releaseSlashAim()
+	local started = aimStarted
+	aimStarted = nil
+	CreatorFx.hidePreview()
+	if started then
+		swingSlash()
+	end
+end
+
+local function cancelSlashAim()
+	aimStarted = nil
+	angleFlashUntil = 0
+	CreatorFx.hidePreview()
+end
+
+local function cycleSlashAngle()
+	if CreatorClient.isOn("BuildingSlash") then
+		CreatorClient.cycleSlashAngle()
+		angleFlashUntil = os.clock() + ANGLE_FLASH_SECONDS
+	end
+end
+
+-- Per frame while active: the aim preview, the hold limit, the angle flash.
+local function updateSlashAim()
+	local now = os.clock()
+	local started = aimStarted
+	if started and not CreatorClient.isOn("BuildingSlash") then
+		cancelSlashAim()
+		return
+	end
+	if started and now - started >= SLASH.MaxHoldSeconds then
+		releaseSlashAim()
+		return
+	end
+	if (started and now - started >= SLASH.PreviewAfterSeconds) or now < angleFlashUntil then
+		showSlashPreview()
+	end
 end
 
 -- Is an ability key worth sinking right now (its toggle on / flying)?
@@ -467,7 +565,7 @@ local function abilityLive(id: string): boolean
 		return CreatorClient.isOn("Dodge")
 	elseif id == "Domain" then
 		return CreatorClient.isOn("Domain")
-	elseif id == "Slash" then
+	elseif id == "Slash" or id == "SlashAngle" then
 		return CreatorClient.isOn("BuildingSlash")
 	elseif id == "Burst" then
 		return CreatorClient.isOn("OverloadBurst")
@@ -564,7 +662,14 @@ local function registerAbilities()
 	end)
 	register("Slash", function(pressed: boolean, _input: InputObject?)
 		if pressed then
-			castSlash()
+			beginSlashAim()
+		else
+			releaseSlashAim()
+		end
+	end)
+	register("SlashAngle", function(pressed: boolean, _input: InputObject?)
+		if pressed then
+			cycleSlashAngle()
 		end
 	end)
 	register("Burst", function(pressed: boolean, _input: InputObject?)
@@ -577,6 +682,7 @@ end
 -- Per frame -------------------------------------------------------------------------------------
 
 local function step(dt: number)
+	updateSlashAim()
 	local current = dash
 	if current and (os.clock() >= current.endsAt or current.root.Parent == nil) then
 		endDash()
@@ -604,6 +710,7 @@ end
 -- Lifecycle -------------------------------------------------------------------------------------
 
 local function clearCharacterState()
+	cancelSlashAim()
 	endDash()
 	stopFly()
 	releaseHeld()

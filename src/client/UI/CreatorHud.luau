@@ -54,7 +54,7 @@ export type OccupiedOptions = {
 	includeCreatorHud: boolean?, -- add this HUD's visible buttons (for overlays placed beside it)
 }
 
-type AbilityId = "Ascend" | "Descend" | "Dodge" | "Punch" | "HandShot" | "Domain" | "Slash" | "Goggles" | "Burst"
+type AbilityId = "Ascend" | "Descend" | "Dodge" | "Punch" | "HandShot" | "Domain" | "Slash" | "SlashAngle" | "Goggles" | "Burst"
 type Spec = {
 	id: AbilityId,
 	label: string,
@@ -90,6 +90,7 @@ local SPECS: { Spec } = {
 	{ id = "HandShot", label = "HAND SHOT", action = "HandShot", accent = UI.Magenta },
 	{ id = "Domain", label = "DOMAIN", action = "DomainCast", accent = UI.Crimson },
 	{ id = "Slash", label = "SLASH", action = "Slash", accent = UI.Crimson },
+	{ id = "SlashAngle", label = "LEVEL", accent = UI.Crimson }, -- label: the current blade angle
 	{ id = "Goggles", label = "GOGGLES", accent = UI.Cyan },
 	{ id = "Burst", label = "BURST", action = "Burst", accent = UI.Magenta },
 }
@@ -820,6 +821,11 @@ local function updateLit(button: Button)
 	if button.spec.id == "Goggles" then
 		local ok, open = pcall(CreatorClient.gogglesOpen)
 		lit = ok and open == true
+	elseif button.spec.id == "SlashAngle" then
+		local ok, _, _, name = pcall(CreatorClient.slashAngle)
+		if ok and typeof(name) == "string" and button.label.Text ~= name then
+			button.label.Text = name
+		end
 	end
 	if lit ~= button.lit then
 		button.lit = lit

@@ -1,0 +1,280 @@
+{
+ "kit": "slash",
+ "seed": 7331,
+ "generator": "blackline/blender/vfx/slash_vfx.py",
+ "alpha": "straight (not premultiplied); RGB defined under transparent pixels",
+ "colours": {
+  "slash": [
+   220,
+   20,
+   50
+  ],
+  "cutHot": [
+   255,
+   190,
+   120
+  ]
+ },
+ "textures": {
+  "crack_01": {
+   "size": [
+    512,
+    512
+   ],
+   "use": "Decal on the cut surface; cut line runs along U through the centre",
+   "style": "balanced: medium cracks on both sides, a few forks"
+  },
+  "crack_02": {
+   "size": [
+    512,
+    512
+   ],
+   "use": "Decal",
+   "style": "long and sparse: fewer, longer cracks with more forks"
+  },
+  "crack_03": {
+   "size": [
+    512,
+    512
+   ],
+   "use": "Decal",
+   "style": "one-sided: cut line above centre, heavy cracking below it (cut line 61 px above centre)"
+  },
+  "crack_04": {
+   "size": [
+    512,
+    512
+   ],
+   "use": "Decal",
+   "style": "short cut with radiating fans at both ends"
+  },
+  "crack_hot_01": {
+   "size": [
+    512,
+    512
+   ],
+   "use": "Decal, freshly cut; same geometry as crack_01",
+   "coolsTo": "crack_01"
+  },
+  "crack_hot_02": {
+   "size": [
+    512,
+    512
+   ],
+   "use": "Decal, freshly cut; same geometry as crack_02",
+   "coolsTo": "crack_02"
+  },
+  "cut_glow": {
+   "size": [
+    256,
+    256
+   ],
+   "use": "Decal / SurfaceGui on a cut face; hot line along U",
+   "lightEmission": 1
+  },
+  "slash_trail": {
+   "size": [
+    1024,
+    128
+   ],
+   "use": "Beam or Trail texture, streak along U, widest at U=0.33",
+   "lightEmission": 1
+  },
+  "dust_puff": {
+   "size": [
+    256,
+    256
+   ],
+   "use": "ParticleEmitter (concrete dust)"
+  },
+  "ash_puff": {
+   "size": [
+    256,
+    256
+   ],
+   "use": "ParticleEmitter (basalt ash)"
+  },
+  "spark": {
+   "size": [
+    64,
+    64
+   ],
+   "use": "ParticleEmitter, streak along U (use VelocityPerpendicular/Parallel)",
+   "lightEmission": 1
+  },
+  "ember": {
+   "size": [
+    64,
+    64
+   ],
+   "use": "ParticleEmitter",
+   "lightEmission": 1
+  },
+  "lava_blob": {
+   "size": [
+    128,
+    128
+   ],
+   "use": "ParticleEmitter / BillboardGui lava gob",
+   "lightEmission": 0.6
+  }
+ },
+ "verify": {
+  "crack_01": {
+   "size": [
+    512,
+    512
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 5.960464477539063e-08,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.0325,
+   "border_alpha_max": 0.0
+  },
+  "crack_02": {
+   "size": [
+    512,
+    512
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 5.960464477539063e-08,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.0339,
+   "border_alpha_max": 0.0
+  },
+  "crack_03": {
+   "size": [
+    512,
+    512
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 5.960464477539063e-08,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.0359,
+   "border_alpha_max": 0.0
+  },
+  "crack_04": {
+   "size": [
+    512,
+    512
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 0.003921575844287872,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.0297,
+   "border_alpha_max": 0.0
+  },
+  "crack_hot_01": {
+   "size": [
+    512,
+    512
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 0.003921598196029663,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.0385,
+   "border_alpha_max": 0.0
+  },
+  "crack_hot_02": {
+   "size": [
+    512,
+    512
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 0.003921627998352051,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.0367,
+   "border_alpha_max": 0.0
+  },
+  "cut_glow": {
+   "size": [
+    256,
+    256
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 5.960464477539063e-08,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.1953,
+   "border_alpha_max": 0.0
+  },
+  "slash_trail": {
+   "size": [
+    1024,
+    128
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 0.003921627998352051,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.241,
+   "border_alpha_max": 0.0078
+  },
+  "dust_puff": {
+   "size": [
+    256,
+    256
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 0.003921627998352051,
+   "alpha_max": 0.922,
+   "alpha_mean": 0.1129,
+   "border_alpha_max": 0.0
+  },
+  "spark": {
+   "size": [
+    64,
+    64
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 5.960464477539063e-08,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.046,
+   "border_alpha_max": 0.0
+  },
+  "ember": {
+   "size": [
+    64,
+    64
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 5.960464477539063e-08,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.0856,
+   "border_alpha_max": 0.0
+  },
+  "lava_blob": {
+   "size": [
+    128,
+    128
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 0.003921568393707275,
+   "alpha_max": 1.0,
+   "alpha_mean": 0.4895,
+   "border_alpha_max": 0.0
+  },
+  "ash_puff": {
+   "size": [
+    256,
+    256
+   ],
+   "depth": 32,
+   "channels": 4,
+   "roundtrip_err": 5.960464477539063e-08,
+   "alpha_max": 0.878,
+   "alpha_mean": 0.1493,
+   "border_alpha_max": 0.0
+  }
+ }
+}

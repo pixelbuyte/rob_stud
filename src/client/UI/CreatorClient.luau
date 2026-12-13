@@ -73,6 +73,7 @@ export type AbilityId =
 	| "HandShot"
 	| "Domain"
 	| "Slash"
+	| "SlashAngle"
 	| "Goggles"
 	| "Burst"
 	| "Freeze"
@@ -109,6 +110,7 @@ CreatorClient.AbilityIds = {
 	"HandShot",
 	"Domain",
 	"Slash",
+	"SlashAngle",
 	"Goggles",
 	"Burst",
 	"Freeze",
@@ -175,6 +177,7 @@ local toggleWindow, toggleCount = 0, 0
 local actionWindow, actionCount = 0, 0
 local abilityHandlers: { [string]: AbilityHandler } = {}
 local flying = false
+local slashAngle = 1 -- index into CreatorConfig.Slash.Angles (the blade roll the next Slash uses)
 local gogglesView = false
 local currentTarget: Model? = nil
 local targetConnections: { RBXScriptConnection } = {}
@@ -568,7 +571,7 @@ function CreatorClient.abilityVisible(id: string): boolean
 		return CreatorClient.isOn("HandCombat")
 	elseif id == "Domain" then
 		return CreatorClient.isOn("Domain")
-	elseif id == "Slash" then
+	elseif id == "Slash" or id == "SlashAngle" then
 		return CreatorClient.isOn("BuildingSlash")
 	elseif id == "Burst" then
 		return CreatorClient.isOn("OverloadBurst")
@@ -578,6 +581,23 @@ function CreatorClient.abilityVisible(id: string): boolean
 		return CreatorClient.isOn("Goggles") and gogglesView
 	end
 	return false
+end
+
+-- The Building Slash blade angle (D-TRUE-SLASH): an index into CreatorConfig.Slash.Angles. Local only;
+-- the roll travels as the third Slash argument and the server clamps it.
+function CreatorClient.slashAngle(): (number, number, string)
+	local angles: { number } = CreatorConfig.Slash.Angles
+	local names: { string } = CreatorConfig.Slash.AngleNames
+	local i = math.clamp(slashAngle, 1, math.max(#angles, 1))
+	return i, angles[i] or 0, names[i] or "LEVEL"
+end
+
+function CreatorClient.cycleSlashAngle(): string
+	local angles: { number } = CreatorConfig.Slash.Angles
+	slashAngle = slashAngle % math.max(#angles, 1) + 1
+	local _, _, name = CreatorClient.slashAngle()
+	CreatorClient.Changed:Fire("SlashAngle", slashAngle)
+	return name
 end
 
 function CreatorClient.setFlying(on: boolean)

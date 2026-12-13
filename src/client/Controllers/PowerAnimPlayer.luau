@@ -379,6 +379,39 @@ function PowerAnimPlayer.predict(powerId: string)
 	end
 end
 
+-- Clips that are not melee powers (the creator Building Slash swing, CreatorConfig.Slash.SwingClip):
+-- a stand-in PowerDef per clip id, with the clip's own Impact cue as its windup.
+local looseDefs: { [string]: PowerDef } = {}
+
+local function looseDef(clipId: string): PowerDef?
+	local def = looseDefs[clipId]
+	if def then
+		return def
+	end
+	local clip = clipFor(clipId)
+	if clip == nil then
+		return nil
+	end
+	local made = ({ id = clipId, windup = clip.impact } :: any) :: PowerDef
+	looseDefs[clipId] = made
+	return made
+end
+
+-- Seconds from the start of `clipId` to its Impact cue (nil: no such clip).
+function PowerAnimPlayer.clipImpact(clipId: string): number?
+	local clip = clipFor(clipId)
+	return if clip then clip.impact else nil
+end
+
+-- Plays a non-power clip on `character` with the same layers, re-timing and hit-stop as a power.
+-- `predicted`: the local player's own press before the server answered (cancelled if it never does).
+function PowerAnimPlayer.playClip(character: Model, clipId: string, impactIn: number, predicted: boolean?)
+	local def = looseDef(clipId)
+	if def and character.Parent then
+		begin(character, def, impactIn, predicted == true)
+	end
+end
+
 -- Fades the clip out (the windup was called off, the melee was put away).
 function PowerAnimPlayer.cancel(character: Model)
 	local layer = layers[character]

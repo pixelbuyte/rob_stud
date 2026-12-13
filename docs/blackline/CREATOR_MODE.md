@@ -210,7 +210,7 @@ Schema types:
 | Detonate | model | - | - | Targeting | - | validateTarget (range, LOS, policy) |
 | Track | model | - | - | Targeting | - | validateTarget |
 | DomainCast | - | - | - | Domain | Domain | caster alive; one domain per caster |
-| Slash | vec (origin) | dir | - | BuildingCut | BuildingSlash | `origin` within `Remote.OriginToleranceStuds` of the server head position |
+| Slash | vec (origin) | dir | num? (roll) | BuildingCut | BuildingSlash | `origin` within `Remote.OriginToleranceStuds` of the server head position; `c` is the blade roll in radians (`Slash.Angles`), clamped to [-pi, pi], 0 when missing (TRUE_SLASH.md 2) |
 | Burst | - | - | - | Domain | OverloadBurst | caster alive |
 | Punch | dir | int (1..4) | - | HandCombat | HandCombat | combo index must be the expected next index or 1; reach, cone and aim tolerance as in section 3.6.5 |
 | HandShot | vec (origin) | dir | - | HandCombat | HandCombat | origin tolerance; `HandCombat.Shot.PerSecond` rate; live-projectile caps |
@@ -271,8 +271,14 @@ The client ignores unknown kinds. The server sends to everyone (`ctx.fx`) unless
 | `DomainClose` | `(casterUserId: number)` | Domain | the obelisk shatters into shards; arcs fade |
 | `Shake` (to) | `(intensity: number, seconds: number)` | Domain | camera shake through `CameraController.addCinematicSource("CreatorShake", ...)` |
 | `Burst` | `(centre: Vector3, radius: number)` | Domain | stylized energy shell (white core, cyan-magenta rim), shock ring, no smoke or fireball |
-| `Slash` | `(origin: Vector3, direction: Vector3, length: number, normal: Vector3?)` | BuildingCut | a crimson blade arc along the line. `length` is the lane clipped at the first structure that cannot be cut; `normal` is the blade-plane normal (merge note: added by domain; a missing normal draws a level blade) |
-| `Cut` | `(face: CFrame, faceSize: Vector2, color: Color3)` | BuildingCut | glowing cut face (emissive plane that fades over `Cut.FaceGlowSeconds`) plus sparks |
+| `Slash` | `(origin: Vector3, direction: Vector3, length: number, normal: Vector3?, userId: number?)` | BuildingCut | a crimson blade arc along the line. `length` is the lane clipped at the first structure that cannot be cut; `normal` is the blade-plane normal (merge note: added by domain; a missing normal draws a level blade). `userId` is the slasher: other clients play the `Slash.SwingClip` swing on them; the slasher's own client skips the echo of a swing it already drew (TRUE_SLASH.md 5) |
+| `Cut` | `(face: CFrame, faceSize: Vector2, color: Color3)` | BuildingCut | glowing cut face (emissive plane that fades over `Cut.FaceGlowSeconds`) plus sparks (legacy; the true-geometry path sends `CutFace`) |
+| `CutFace` | `(outline: {Vector3}, normal: Vector3, color: Color3, material: string, slide: Vector3)` | BuildingCut | the true cut outline (at most `Cut.MaxCapPoints` points) as a face that cools from white-hot through crimson to `color`, neon cracks, sparks, dust and chips; `slide` is the falling piece's direction (zero when nothing falls) |
+| `SkinFade` | `(cframe: CFrame, size: Vector3)` | BuildingCut | a building's visual shell fades out when its walls are first cut |
+| `TerrainCut` | `(point: Vector3, normal: Vector3, along: Vector3, length: number, halfWidth: number, color: Color3, chunks: number)` | TerrainCut | a glowing slot along the blade sheet in the terrain, dust and grit |
+| `Erupt` | `(vent: Vector3, seconds: number, shakeRadius: number, craterRadius: number)` | Volcano | stylized lava fountain, ash plume, embers, glow and ground shake for `seconds` |
+| `EruptEnd` | `(vent: Vector3)` | Volcano | the eruption fades |
+| `LavaBombs` | `(seed: number, count: number, vent: Vector3, bias: Vector3, flights: {number})` | Volcano | glowing lava bombs on the arcs `LavaBallistics.bombs(seed, ...)` gives, each ending in a splash after its flight time |
 | `FreezeShell` | `(model: Model, untilAt: number)` | Targeting | ice-blue crystal shell around the model, plus a BillboardGui countdown |
 | `FreezeEnd` | `(model: Model)` | Targeting | the shell shatters |
 | `DetonateCharge` | `(model: Model, seconds: number)` | Targeting | red-white charge glyph ring (geometric only: concentric rings and ticks, no letters or symbols) around the model |

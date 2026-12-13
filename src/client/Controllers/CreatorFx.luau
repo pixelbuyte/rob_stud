@@ -17,8 +17,20 @@
 --   DomainClose(casterUserId)                    the obelisk shatters; arcs and rings fade
 --   Shake(intensity, seconds)                    camera shake ("CreatorShake" cinematic source)
 --   Burst(centre, radius)                        white core, cyan / magenta energy shells, shock ring
---   Slash(origin, direction, length, normal?)    a crimson blade sheet sweeping along the lane
+--   Slash(origin, direction, length, normal?, userId?)   a crimson blade sheet sweeping along the lane;
+--       with userId the caster's body swings (PowerAnimPlayer.playClip, Slash.SwingClip). The local
+--       player's own echo is skipped when predictSlash drew it already
 --   Cut(face, faceSize, color)                   a glowing cut face that cools over Cut.FaceGlowSeconds
+--   CutFace(points, normal, color, material, slide)   the true (any-angle) cut face: white-hot, cooling,
+--       with glowing cracks, sparks, chips and a dust puff leaning the way the piece falls; hit-stop
+--       and a camera kick when it answers the local player's slash
+--   SkinFade(cframe, size)                       a building's visual shell crumbles when first cut
+--   TerrainCut(point, normal, along, length, halfWidth, color, chunks)   the glowing slot in the rock,
+--       dust where the blade met the surface, grit
+--   Erupt(vent, duration, shakeRadius, craterRadius) / EruptEnd(vent)   lava fountain, ash plume,
+--       embers, glow, ground shake that fades with distance
+--   LavaBombs(seed, count, vent, bias, flightTimes)   the server's lava bombs (same seed, same arcs),
+--       splashing where the server says they land
 --   FreezeShell(model, untilAt) / FreezeEnd(model)       ice shell, crystals, countdown; shatters
 --   DetonateCharge(model, seconds) / DetonateBurst(position, radius)   ring-and-tick charge glyph
 --   Track(model, untilAt)                        cyan Highlight and a distance tag (metres)
@@ -49,6 +61,7 @@ local Client = script.Parent.Parent
 local Kit = require(Client.UI.Kit)
 local CreatorClient = require(Client.UI.CreatorClient)
 local CameraController = require(script.Parent.CameraController)
+local LavaBallistics = require(Shared.Util.LavaBallistics)
 
 local CreatorFx = {}
 
@@ -141,6 +154,21 @@ local shakeRemove: (() -> ())? = nil
 local shakeAmp = 0
 local shakeUntil = 0
 local shakeLength = 1
+
+-- Building Slash prediction (TRUE_SLASH.md 5): the local swing is drawn on the press; the server's
+-- echo inside PREDICT_WINDOW is not drawn again, and the first cut it answers with gives one hit-stop.
+local PREDICT_WINDOW = 0.6
+local lastPredict = -math.huge
+local lastBite = -math.huge
+
+local function powerAnim(): any
+	local module = script.Parent:FindFirstChild("PowerAnimPlayer")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, loaded = pcall(require, module)
+	return if ok then loaded else nil
+end
 
 ----------------------------------------------------------------------------------------------------
 -- Small helpers
@@ -963,9 +991,23 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Building cuts and the slash blade
 
-local function slash(origin: any, direction: any, length: any, normal: any)
+local function slash(origin: any, direction: any, length: any, normal: any, userId: any)
 	if not finiteVector(origin) or not finiteVector(direction) or not finite(length) then
 		return
+	end
+	if finite(userId) then
+		local caster = Players:GetPlayerByUserId(userId :: number)
+		local mine = caster == player
+		local recent = os.clock() - lastPredict < PREDICT_WINDOW
+		local character = if caster then caster.Character else nil
+		local anim = powerAnim()
+		-- Other casters swing now; the local swing was predicted on the press (this confirms it).
+		if character and anim and typeof(anim.playClip) == "function" and (not mine or recent) then
+			anim.playClip(character, SLASH.SwingClip, 0.06, false)
+		end
+		if mine and recent then
+			return
+		end
 	end
 	local dir = direction :: Vector3
 	if dir.Magnitude < 1e-3 then
@@ -1065,6 +1107,600 @@ local function cut(face: any, faceSize: any, color: any)
 		plate.Color = glow:Lerp(base, u)
 		return true
 	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- True-geometry cuts, terrain cuts and the volcano (docs/blackline/TRUE_SLASH.md 5)
+
+local CAP_MAX_POINTS = 16 -- sanity clamp on a CutFace outline from the server
+local CAP_THICKNESS = 0.1 -- the glowing face straddles the cut plane
+local CRACK_THICKNESS = 0.16 -- cracks stand a little proud of the glowing face
+local CRACKS_PER_FACE = 5
+local CRACK_STEPS = 4
+local CRACK_WIDTH = 0.14
+local CRACK_TURN = math.rad(38) -- largest bend between two crack segments
+local CRACK_LIFE_SHARE = 1.7 -- cracks glow this much longer than the face
+local DUST_PUFFS = 16
+local DUST_LIFE = 2.4
+local CHIPS_PER_CUT = 10
+local SKIN_SHARDS = 26
+local TERRAIN_DUST_POINTS = 6
+local TERRAIN_GLOW_LIFE = 2.2
+local VOLCANO_GRACE = 3 -- seconds an eruption keeps itself alive past its duration if EruptEnd is missed
+local VOLCANO_FADE = 3.5
+local VOLCANO_SHAKE_EVERY = 0.7
+local BOMB_TRAIL_LIFE = 0.45
+local PREVIEW_IDLE = 0.25 -- a preview not refreshed for this long hides itself
+local LAVA_CORE = Color3.fromRGB(255, 226, 150)
+local LAVA = Color3.fromRGB(255, 112, 32)
+local LAVA_DEEP = Color3.fromRGB(176, 34, 14)
+local ASH = Color3.fromRGB(58, 54, 56)
+local ASH_DARK = Color3.fromRGB(28, 26, 28)
+local DUST_GREY = Color3.fromRGB(168, 160, 150)
+local VOLCANO = CreatorConfig.Volcano
+local TERRAIN = CreatorConfig.TerrainCut
+
+local previewEffect: Effect? = nil
+
+
+local function materialNamed(name: any): Enum.Material
+	if typeof(name) == "string" then
+		local ok, item = pcall(function()
+			return (Enum.Material :: any)[name]
+		end)
+		if ok and typeof(item) == "EnumItem" then
+			return item :: Enum.Material
+		end
+	end
+	return Enum.Material.Concrete
+end
+
+-- Fills triangle a b c with two pooled Wedge parts `thickness` thick (the right-angle split of the
+-- triangle across its longest edge).
+local function triangle(e: Effect, a: Vector3, b: Vector3, c: Vector3, thickness: number, color: Color3, material: Enum.Material, transparency: number, out: { Part })
+	local ab, ac, bc = b - a, c - a, c - b
+	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if abd > acd and abd > bcd then
+		c, a = a, c
+	elseif acd > bcd and acd > abd then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local rightRaw = ac:Cross(ab)
+	if rightRaw.Magnitude < 1e-5 or bc.Magnitude < 1e-4 then
+		return -- degenerate (a sliver of the outline)
+	end
+	local right = rightRaw.Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	local w1 = newPart(e, Enum.PartType.Wedge, Vector3.new(thickness, height, math.abs(ab:Dot(back))),
+		CFrame.fromMatrix((a + b) / 2, right, up, back), color, material, transparency)
+	local w2 = newPart(e, Enum.PartType.Wedge, Vector3.new(thickness, height, math.abs(ac:Dot(back))),
+		CFrame.fromMatrix((a + c) / 2, -right, up, -back), color, material, transparency)
+	if w1 then
+		table.insert(out, w1)
+	end
+	if w2 then
+		table.insert(out, w2)
+	end
+end
+
+-- Inside a convex outline wound around `n` (on the plane)?
+local function insideOutline(p: Vector3, points: { Vector3 }, n: Vector3): boolean
+	local count = #points
+	for i = 1, count do
+		local a, b = points[i], points[i % count + 1]
+		if (b - a):Cross(p - a):Dot(n) < -1e-4 then
+			return false
+		end
+	end
+	return true
+end
+
+-- A one-shot dust puff: an invisible anchor facing `up` with a soft particle burst.
+local function dustBurst(e: Effect, at: Vector3, up: Vector3, color: Color3, count: number, speed: number, size: number)
+	local anchor = anchorPart(e, at)
+	if anchor == nil then
+		return
+	end
+	local u = if up.Magnitude > 1e-3 then up.Unit else Vector3.yAxis
+	anchor.CFrame = CFrame.new(at, at + u) * CFrame.Angles(-math.pi / 2, 0, 0) -- emitter "Top" = u
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Rate = 0
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Speed = NumberRange.new(speed * 0.4, speed)
+	emitter.SpreadAngle = Vector2.new(70, 70)
+	emitter.Lifetime = NumberRange.new(DUST_LIFE * 0.5, DUST_LIFE * 0.9)
+	emitter.Drag = 2.5
+	emitter.Acceleration = Vector3.new(0, -4, 0)
+	emitter.RotSpeed = NumberRange.new(-40, 40)
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.LightEmission = 0
+	emitter.LightInfluence = 1
+	emitter.Color = ColorSequence.new(color, color:Lerp(DUST_GREY, 0.5))
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.4),
+		NumberSequenceKeypoint.new(1, size * 1.6),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Parent = anchor
+	emitter:Emit(count)
+end
+
+-- The local player's own slash bit something: freeze the swing a few frames and kick the camera.
+local function hitStop()
+	local now = os.clock()
+	if now - lastPredict > PREDICT_WINDOW or lastBite >= lastPredict then
+		return
+	end
+	lastBite = now
+	local character = player.Character
+	local anim = powerAnim()
+	if character and anim and typeof(anim.hitStop) == "function" then
+		anim.hitStop(character, SLASH.HitStopSeconds)
+	end
+	shake(SLASH.CameraKick, 0.16)
+end
+
+-- CutFace(points, normal, color, materialName, slide): the true cut face, white-hot cooling to the
+-- part's colour, with glowing cracks, sparks, chips and a dust puff that leans the way the piece falls.
+local function cutFace(points: any, normal: any, color: any, materialName: any, slide: any)
+	if typeof(points) ~= "table" or not finiteVector(normal) or (normal :: Vector3).Magnitude < 1e-3 then
+		return
+	end
+	local outline: { Vector3 } = {}
+	for i, p in points do
+		if i > CAP_MAX_POINTS then
+			break
+		end
+		if finiteVector(p) then
+			table.insert(outline, p)
+		end
+	end
+	if #outline < 3 then
+		return
+	end
+	local n = (normal :: Vector3).Unit
+	local base = if typeof(color) == "Color3" then color :: Color3 else CRIMSON
+	local material = materialNamed(materialName)
+	local centre = Vector3.zero
+	for _, p in outline do
+		centre += p
+	end
+	centre /= #outline
+	local radius = 0
+	for _, p in outline do
+		radius = math.max(radius, (p - centre).Magnitude)
+	end
+	if radius < 0.05 or radius > CUT.MaxPartAxis * 2 then
+		return
+	end
+	local e = newEffect("CutFace", false, nil, nil)
+	local face: { Part } = {}
+	for i = 2, #outline - 1 do
+		triangle(e, outline[1], outline[i], outline[i + 1], CAP_THICKNESS, HOT_WHITE, Enum.Material.Neon, 0, face)
+	end
+	if #face == 0 then
+		endEffect(e, true)
+		return
+	end
+	-- Cracks: jagged glowing lines from near the centre toward the rim, staying on the face.
+	local u = (outline[2] - outline[1])
+	u = (u - n * u:Dot(n))
+	u = if u.Magnitude > 1e-4 then u.Unit else perpendicular(n)
+	local v = n:Cross(u)
+	local cracks: { Part } = {}
+	for _ = 1, scaled(CRACKS_PER_FACE) do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local at = centre + (u * math.cos(angle) + v * math.sin(angle)) * radius * rng:NextNumber(0, 0.25)
+		local step = radius / CRACK_STEPS * rng:NextNumber(0.6, 1.05)
+		for _ = 1, CRACK_STEPS do
+			angle += rng:NextNumber(-CRACK_TURN, CRACK_TURN)
+			local dir = u * math.cos(angle) + v * math.sin(angle)
+			local nextAt = at + dir * step
+			if not insideOutline(nextAt, outline, n) then
+				break
+			end
+			local mid = (at + nextAt) / 2
+			local seg = newPart(e, Enum.PartType.Block, Vector3.new(CRACK_WIDTH * rng:NextNumber(0.6, 1.2), CRACK_THICKNESS, step + CRACK_WIDTH),
+				CFrame.lookAt(mid, nextAt, n), CUT_HOT, Enum.Material.Neon, 0)
+			if seg == nil then
+				break
+			end
+			table.insert(cracks, seg)
+			at = nextAt
+		end
+	end
+	local anchor = anchorPart(e, centre)
+	if anchor then
+		emitSparks(anchor, scaled(CUT_SPARKS), HOT_WHITE, CUT_HOT, 8, 22, 0.7, 40)
+	end
+	local fall = if finiteVector(slide) and (slide :: Vector3).Magnitude > 1e-3 then (slide :: Vector3).Unit else n
+	dustBurst(e, centre, (fall + n * 0.5), base:Lerp(DUST_GREY, 0.6), scaled(DUST_PUFFS), 9, math.clamp(radius * 0.35, 0.8, 4))
+	local extent = Vector3.new(radius * 1.4, 0.6, radius * 1.4)
+	shatter(CFrame.fromMatrix(centre, u, n), extent, scaled(CHIPS_PER_CUT), { base, base:Lerp(ASH_DARK, 0.35) }, material, 14)
+	local life = math.max(CUT.FaceGlowSeconds, 0.1)
+	local crackLife = life * CRACK_LIFE_SHARE
+	local total = math.max(crackLife, DUST_LIFE)
+	local glow = base:Lerp(CUT_HOT, 0.75)
+	e.update = function(self: Effect, t: number, _dt: number): boolean
+		local age = t - self.born
+		if age >= total then
+			return false
+		end
+		local f = math.clamp(age / life, 0, 1)
+		-- White-hot for a beat, then the cut colour, then cooling into the part's own colour.
+		local colorNow = if f < 0.15 then HOT_WHITE:Lerp(glow, f / 0.15) else glow:Lerp(base, (f - 0.15) / 0.85)
+		for _, part in face do
+			part.Color = colorNow
+			part.Transparency = f ^ 0.8
+		end
+		local g = math.clamp(age / crackLife, 0, 1)
+		for _, part in cracks do
+			part.Color = CUT_HOT:Lerp(LAVA_DEEP, g)
+			part.Transparency = g ^ 1.6
+		end
+		return true
+	end
+	hitStop()
+end
+
+-- SkinFade(cframe, size): a building's visual shell crumbles away when its walls are first cut.
+local function skinFade(cf: any, size: any)
+	if typeof(cf) ~= "CFrame" or not finiteVector(size) or not finiteVector((cf :: CFrame).Position) then
+		return
+	end
+	local extent = (size :: Vector3):Min(Vector3.one * MAX_RADIUS)
+	shatter(cf :: CFrame, extent, scaled(SKIN_SHARDS), { DUST_GREY, Color3.fromRGB(120, 114, 108) }, Enum.Material.Concrete, 10)
+	local e = newEffect("SkinDust", false, nil, nil)
+	dustBurst(e, (cf :: CFrame).Position - Vector3.new(0, extent.Y * 0.3, 0), Vector3.yAxis, DUST_GREY, scaled(DUST_PUFFS * 2), 14,
+		math.clamp(extent.Magnitude * 0.08, 2, 7))
+	e.update = function(self: Effect, t: number, _dt: number): boolean
+		return t - self.born < DUST_LIFE
+	end
+end
+
+-- TerrainCut(point, normal, along, length, halfWidth, color, chunks): the slot in the rock glows along
+-- the blade sheet, dust and grit burst where the blade met the surface.
+local function terrainCut(point: any, normal: any, along: any, length: any, halfWidth: any, color: any, _chunks: any)
+	if not finiteVector(point) or not finiteVector(normal) or not finiteVector(along) or not finite(length) or not finite(halfWidth) then
+		return
+	end
+	local n = (normal :: Vector3)
+	local d = (along :: Vector3)
+	if n.Magnitude < 1e-3 or d.Magnitude < 1e-3 then
+		return
+	end
+	n = n.Unit
+	d = (d - n * d:Dot(n))
+	if d.Magnitude < 1e-3 then
+		return
+	end
+	d = d.Unit
+	local across = d:Cross(n).Unit
+	local len = math.clamp(length :: number, 1, TERRAIN.ReachStuds * 1.5)
+	local half = math.clamp(halfWidth :: number, 1, TERRAIN.HalfWidthStuds * 1.5)
+	local rock = if typeof(color) == "Color3" then color :: Color3 else DUST_GREY
+	local o = point :: Vector3
+	local e = newEffect("TerrainCut", false, nil, nil)
+	-- The glowing sheet lies inside the empty slot: it shows only through the cut itself.
+	local sheet = newPart(e, Enum.PartType.Block, Vector3.new(half * 2, math.max(TERRAIN.KerfStuds * 0.5, 0.4), len),
+		CFrame.fromMatrix(o + d * (len / 2), across, n), CUT_HOT, Enum.Material.Neon, 0.1)
+	local params = worldParams()
+	for i = 1, scaled(TERRAIN_DUST_POINTS) do
+		local w = (i / (TERRAIN_DUST_POINTS + 1) * 2 - 1) * half
+		local from = o + across * w - d * 6
+		local hit = workspace:Raycast(from, d * (len + 6), params)
+		local at = if hit then hit.Position else o + across * w
+		dustBurst(e, at, (-d + n * 0.4 + Vector3.yAxis * 0.6), rock, scaled(10), 16, 3)
+	end
+	shatter(CFrame.fromMatrix(o, across, n), Vector3.new(half, 2, 4), scaled(CHIPS_PER_CUT), { rock, rock:Lerp(ASH_DARK, 0.4) }, Enum.Material.Slate, 22)
+	local anchor = anchorPart(e, o)
+	if anchor then
+		emitSparks(anchor, scaled(CUT_SPARKS), HOT_WHITE, CUT_HOT, 12, 30, 0.8, 40)
+	end
+	e.update = function(self: Effect, t: number, _dt: number): boolean
+		local age = t - self.born
+		if age >= math.max(TERRAIN_GLOW_LIFE, DUST_LIFE) then
+			return false
+		end
+		if sheet then
+			local f = math.clamp(age / TERRAIN_GLOW_LIFE, 0, 1)
+			sheet.Color = CUT_HOT:Lerp(LAVA_DEEP, f)
+			sheet.Transparency = 0.1 + 0.9 * f
+		end
+		return true
+	end
+	hitStop()
+end
+
+-- Erupt(vent, duration, shakeRadius, craterRadius): fountain, ash plume, embers, glow, ground shake.
+local function erupt(vent: any, duration: any, shakeRadius: any, craterRadius: any)
+	if not finiteVector(vent) or not finite(duration) or not finite(shakeRadius) or not finite(craterRadius) then
+		return
+	end
+	local at = vent :: Vector3
+	local length = math.clamp(duration :: number, 0.5, 120)
+	local reach = math.clamp(shakeRadius :: number, 1, 5000)
+	local crater = math.clamp(craterRadius :: number, 2, MAX_RADIUS)
+	local q = CreatorFx.quality()
+	local e = newEffect("Erupt", true, "Volcano", "main")
+	local core = anchorPart(e, at)
+	if core == nil then
+		endEffect(e, true)
+		return
+	end
+	core.CFrame = CFrame.new(at) -- emitters point up (Top)
+	local function emitter(props: { [string]: any }): ParticleEmitter
+		local p = Instance.new("ParticleEmitter")
+		p.EmissionDirection = Enum.NormalId.Top
+		for k, val in props do
+			(p :: any)[k] = val
+		end
+		p.Parent = core
+		return p
+	end
+	local fountain = emitter({
+		Rate = math.floor(110 * q),
+		Speed = NumberRange.new(60, 105),
+		SpreadAngle = Vector2.new(16, 16),
+		Acceleration = Vector3.new(0, -VOLCANO.Gravity, 0),
+		Lifetime = NumberRange.new(1.3, 2.1),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3.2), NumberSequenceKeypoint.new(1, 1.2) }),
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, LAVA_CORE),
+			ColorSequenceKeypoint.new(0.4, LAVA),
+			ColorSequenceKeypoint.new(1, LAVA_DEEP),
+		}),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.6) }),
+		LightEmission = 1,
+		LightInfluence = 0,
+	})
+	local plume = emitter({
+		Rate = math.max(2, math.floor(12 * q)),
+		Speed = NumberRange.new(20, 34),
+		SpreadAngle = Vector2.new(12, 12),
+		Acceleration = Vector3.new(2, 1.5, 1),
+		Drag = 0.3,
+		Lifetime = NumberRange.new(8, 12),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-12, 12),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, crater * 0.3), NumberSequenceKeypoint.new(1, crater * 1.2) }),
+		Color = ColorSequence.new(ASH, ASH_DARK),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.5), NumberSequenceKeypoint.new(1, 1) }),
+		LightEmission = 0,
+		LightInfluence = 1,
+	})
+	local embers = emitter({
+		Rate = math.floor(45 * q),
+		Speed = NumberRange.new(25, 55),
+		SpreadAngle = Vector2.new(40, 40),
+		Acceleration = Vector3.new(0, -20, 0),
+		Lifetime = NumberRange.new(1.5, 3.5),
+		Size = NumberSequence.new(0.5, 0),
+		Color = ColorSequence.new(LAVA_CORE, LAVA),
+		LightEmission = 1,
+		LightInfluence = 0,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = LAVA
+	light.Range = 60
+	light.Brightness = 0
+	light.Parent = core
+	local column = newPart(e, Enum.PartType.Cylinder, Vector3.new(1, crater * 0.35, crater * 0.35),
+		CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90)), LAVA, Enum.Material.Neon, 0.25)
+	energyBurst(at + Vector3.new(0, 4, 0), crater * 0.9, LAVA_CORE, LAVA, LAVA_DEEP)
+	local function shakeAt(scale: number, seconds: number)
+		local cam = workspace.CurrentCamera
+		if cam == nil then
+			return
+		end
+		local distance = (cam.CFrame.Position - at).Magnitude
+		if distance < reach then
+			local near = 1 - distance / reach
+			shake((0.15 + 0.9 * near * near) * scale, seconds)
+		end
+	end
+	shakeAt(1.6, 1.6)
+	local endsAt = os.clock() + length
+	local nextShake = os.clock() + VOLCANO_SHAKE_EVERY
+	e.data.stopping = nil :: number?
+	e.update = function(self: Effect, t: number, _dt: number): boolean
+		local stopAt: number? = self.data.stopping
+		if stopAt == nil and t >= endsAt + VOLCANO_GRACE then
+			self.data.stopping = t
+			stopAt = t
+		end
+		if stopAt then
+			local f = (t - stopAt) / VOLCANO_FADE
+			if f >= 1 then
+				return false
+			end
+			fountain.Rate = 0
+			embers.Rate = 0
+			plume.Rate = 0
+			light.Brightness = 5 * (1 - f)
+			if column then
+				column.Transparency = 0.25 + 0.75 * f
+			end
+			return true
+		end
+		local rise = math.clamp((t - self.born) / 0.8, 0, 1)
+		local flicker = 0.8 + 0.2 * math.noise(t * 6, 1.3)
+		light.Brightness = 5 * rise * flicker
+		light.Range = 60 + 40 * rise
+		if column then
+			local height = crater * (0.8 + 0.5 * math.noise(t * 2.2, 4.1)) * rise
+			column.Size = Vector3.new(math.max(height, 1), crater * 0.35 * flicker, crater * 0.35 * flicker)
+			column.CFrame = CFrame.new(at + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			column.Color = LAVA:Lerp(LAVA_CORE, 0.3 * flicker)
+		end
+		if t >= nextShake then
+			nextShake = t + VOLCANO_SHAKE_EVERY
+			shakeAt(0.7, VOLCANO_SHAKE_EVERY + 0.3)
+		end
+		return true
+	end
+end
+
+local function eruptEnd(_vent: any)
+	local e = lookup("Volcano", "main")
+	if e and e.data.stopping == nil then
+		e.data.stopping = os.clock()
+	end
+end
+
+type BombDraw = { bomb: any, flight: number, part: Part?, splashed: boolean }
+
+-- LavaBombs(seed, count, vent, bias, flightTimes): the same arcs the server marched (one seed), each
+-- landing at the server's flight time with a lava splash; 0 = it flew out of the world.
+local function lavaBombs(seed: any, count: any, vent: any, bias: any, flights: any)
+	if not finite(seed) or not finite(count) or not finiteVector(vent) or not finiteVector(bias) or typeof(flights) ~= "table" then
+		return
+	end
+	local n = math.clamp(math.floor(count :: number), 0, VOLCANO.BombsPerWave)
+	if n == 0 then
+		return
+	end
+
+	local bombs = LavaBallistics.bombs(seed :: number, n, vent :: Vector3, {
+		speedMin = VOLCANO.BombSpeedMin,
+		speedMax = VOLCANO.BombSpeedMax,
+		elevationMin = VOLCANO.BombElevationMin,
+		elevationMax = VOLCANO.BombElevationMax,
+		spreadDegrees = VOLCANO.BombSpread,
+		bias = bias :: Vector3,
+		radiusMin = VOLCANO.BombRadiusMin,
+		radiusMax = VOLCANO.BombRadiusMax,
+		stagger = VOLCANO.BombStagger,
+	})
+	local e = newEffect("LavaBombs", false, nil, nil)
+	local draws: { BombDraw } = {}
+	local trails = CreatorFx.quality() >= 1
+	for i, bomb in bombs do
+		local flight = flights[i]
+		local t = if finite(flight) and (flight :: number) > 0 then math.min(flight :: number, VOLCANO.BombMaxFlightSeconds) else 0
+		local part = newPart(e, Enum.PartType.Ball, Vector3.one * bomb.radius * 2, FAR, LAVA, Enum.Material.Neon, 0)
+		if part and trails then
+			local a0 = Instance.new("Attachment")
+			a0.Position = Vector3.new(0, bomb.radius * 0.6, 0)
+			a0.Parent = part
+			local a1 = Instance.new("Attachment")
+			a1.Position = Vector3.new(0, -bomb.radius * 0.6, 0)
+			a1.Parent = part
+			local trail = Instance.new("Trail")
+			trail.Attachment0 = a0
+			trail.Attachment1 = a1
+			trail.Lifetime = BOMB_TRAIL_LIFE
+			trail.LightEmission = 1
+			trail.FaceCamera = true
+			trail.Color = ColorSequence.new(LAVA_CORE, LAVA_DEEP)
+			trail.Transparency = NumberSequence.new(0, 1)
+			trail.Parent = part
+		end
+		table.insert(draws, { bomb = bomb, flight = t, part = part, splashed = false })
+	end
+	local g = VOLCANO.Gravity
+	e.update = function(self: Effect, now: number, _dt: number): boolean
+		local age = now - self.born
+		local live = false
+		for _, d in draws do
+			local part = d.part
+			if part == nil or d.splashed then
+				continue
+			end
+			local tb = age - d.bomb.delay
+			local stopAt = if d.flight > 0 then d.flight else VOLCANO.BombMaxFlightSeconds
+			if tb < 0 then
+				live = true
+			elseif tb >= stopAt then
+				d.splashed = true
+				local landing = LavaBallistics.position(d.bomb, stopAt, g)
+				part.CFrame = FAR
+				part.Transparency = 1
+				if d.flight > 0 then
+					energyBurst(landing, VOLCANO.SplashRadius * 0.6, LAVA_CORE, LAVA, LAVA_DEEP)
+					local splash = newEffect("LavaSplash", false, nil, nil)
+					dustBurst(splash, landing, Vector3.yAxis, ASH, scaled(8), 12, 2.5)
+					splash.update = function(s: Effect, t2: number, _dt2: number): boolean
+						return t2 - s.born < DUST_LIFE
+					end
+				end
+			else
+				live = true
+				part.CFrame = CFrame.new(LavaBallistics.position(d.bomb, tb, g))
+				part.Color = LAVA:Lerp(LAVA_CORE, 0.5 + 0.5 * math.sin(now * 20 + d.bomb.radius * 7))
+			end
+		end
+		return live
+	end
+end
+
+-- The aim preview while the Slash key is held: the blade sheet and its two edges along the lane.
+function CreatorFx.preview(origin: Vector3, direction: Vector3, normal: Vector3, length: number)
+	if not finiteVector(origin) or not finiteVector(direction) or not finiteVector(normal) or not finite(length) then
+		return
+	end
+	if direction.Magnitude < 1e-3 or normal.Magnitude < 1e-3 then
+		return
+	end
+	local d = direction.Unit
+	local n = (normal - d * normal:Dot(d))
+	if n.Magnitude < 1e-3 then
+		return
+	end
+	n = n.Unit
+	local across = d:Cross(n).Unit
+	local len = math.clamp(length, 1, SLASH.RangeStuds * 1.5)
+	local width = SLASH.WidthStuds
+	local e = previewEffect
+	if e == nil or e.ended then
+		e = newEffect("SlashPreview", true, "SlashPreview", "local")
+		local made = e :: Effect
+		made.data.sheet = newPart(made, Enum.PartType.Block, Vector3.one, FAR, CRIMSON, Enum.Material.Neon, 0.85)
+		made.data.left = newPart(made, Enum.PartType.Block, Vector3.one, FAR, HOT_WHITE, Enum.Material.Neon, 0.35)
+		made.data.right = newPart(made, Enum.PartType.Block, Vector3.one, FAR, HOT_WHITE, Enum.Material.Neon, 0.35)
+		made.update = function(self: Effect, t: number, _dt: number): boolean
+			return t - (self.data.touched or 0) < PREVIEW_IDLE
+		end
+		previewEffect = made
+	end
+	local live = e :: Effect
+	live.data.touched = os.clock()
+	-- Start a little ahead of the eye so the sheet does not fill the screen.
+	local start = origin + d * 2
+	local mid = start + d * (len / 2)
+	local sheet: Part? = live.data.sheet
+	if sheet then
+		sheet.Size = Vector3.new(width, 0.05, len)
+		sheet.CFrame = CFrame.fromMatrix(mid, across, n)
+	end
+	for side, key in { [1] = "left", [-1] = "right" } :: { [number]: string } do
+		local edge: Part? = live.data[key]
+		if edge then
+			edge.Size = Vector3.new(0.08, 0.08, len)
+			edge.CFrame = CFrame.fromMatrix(mid + across * (width / 2) * side, across, n)
+		end
+	end
+end
+
+function CreatorFx.hidePreview()
+	local e = previewEffect
+	previewEffect = nil
+	if e and not e.ended then
+		endEffect(e, false)
+	end
+end
+
+-- The local player's slash, drawn at once (the server's echo inside PREDICT_WINDOW is skipped).
+function CreatorFx.predictSlash(origin: Vector3, direction: Vector3, normal: Vector3)
+	lastPredict = os.clock()
+	slash(origin, direction, SLASH.RangeStuds, normal, nil)
+	shake(SLASH.CameraKick * 0.6, 0.12)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1536,6 +2172,12 @@ local HANDLERS: { [string]: any } = {
 	end,
 	Slash = slash,
 	Cut = cut,
+	CutFace = cutFace,
+	SkinFade = skinFade,
+	TerrainCut = terrainCut,
+	Erupt = erupt,
+	EruptEnd = eruptEnd,
+	LavaBombs = lavaBombs,
 	FreezeShell = freezeShell,
 	FreezeEnd = freezeEnd,
 	DetonateCharge = detonateCharge,

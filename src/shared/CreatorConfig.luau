@@ -111,7 +111,24 @@ CreatorConfig.Domain = {
 	ObeliskRiseSeconds = 0.6,
 	ObeliskFloat = 3,
 }
-CreatorConfig.Slash = { RangeStuds = 80, WidthStuds = 5, Damage = 85, MaxCuts = 3 }
+CreatorConfig.Slash = {
+	RangeStuds = 80,
+	WidthStuds = 5,
+	Damage = 85,
+	MaxCuts = 3,
+	-- Blade angle presets (radians of roll around the look direction; Keys.SlashAngle cycles them).
+	-- 0 = level sweep, pi/4 and 3pi/4 = the two diagonals, pi/2 = vertical chop (a roll and the same roll
+	-- plus pi cut the same plane; every config number stays non-negative, creator-smoke section 10).
+	Angles = { 0, math.pi / 4, math.pi / 2, 3 * math.pi / 4 },
+	AngleNames = { "LEVEL", "DIAGONAL /", "VERTICAL", "DIAGONAL \\" },
+	-- Hold the key to aim (a preview line shows the cut), release to swing. A tap swings at once.
+	PreviewAfterSeconds = 0.12,
+	MaxHoldSeconds = 3,
+	-- Cinematic feel (client only): a short freeze of the swing when the blade bites, a camera kick.
+	HitStopSeconds = 0.06,
+	CameraKick = 0.35,
+	SwingClip = "creator_slash", -- src/shared/Weapons/AnimData/<id>.luau (R15 + first-person grip)
+}
 CreatorConfig.Burst = { Radius = 18, Damage = 70, Knockback = 90, KnockUp = 35, PropDamage = 150 }
 CreatorConfig.Cut = {
 	MinPartAxis = 1,
@@ -131,6 +148,84 @@ CreatorConfig.Cut = {
 	DebrisFolder = "CreatorCutDebris",
 	ExcludeNamePatterns = { "deck", "shutter", "spawn", "core", "deposit", "boundary", "barrier", "pad" },
 	ExcludeAttributes = { "SwitchId", "Skin", "WarningLamp", "Indestructible", "CreatorCutPiece" },
+	-- True-geometry cuts (docs/blackline/TRUE_SLASH.md 2). Classes that may be cut; everything but a
+	-- Block Part needs GeometryService (Csg below).
+	Classes = { Part = true, WedgePart = true, CornerWedgePart = true, MeshPart = true, UnionOperation = true,
+		IntersectOperation = true },
+	SnapDegrees = 4, -- a Block Part cut within this of one of its own axes is split exactly (no CSG)
+	MaxGenerations = 4, -- a standing piece may be cut again until it is this many cuts deep
+	MinPieceVolume = 0.5, -- cubic studs: smaller pieces are slivers (the cut is refused)
+	StandingCutDegrees = 12, -- a plane within this of vertical drops nothing by itself (support decides)
+	MaxPieces = 300, -- standing cut pieces in the world at once
+	MaxCapPoints = 12, -- cut-face outline points sent to clients
+	HideSkinsOnCut = true, -- hide a building's non-collidable visual shell when its walls are first cut
+	Csg = {
+		Enabled = true,
+		MaxConcurrent = 2, -- GeometryService jobs at once
+		MaxQueue = 12, -- waiting jobs; further cuts are dropped until the queue drains
+		MaxMeshAxis = 200, -- MeshParts / unions / pieces larger than this on any axis are never cut
+		MaxMeshVolume = 400000,
+		MaxTriangles = 20000, -- unions with more triangles are never cut (phones)
+		CollisionFidelity = "Default", -- Enum.CollisionFidelity name for the cut pieces
+		SplitApart = false,
+	},
+}
+-- Mountains and terrain (TerrainCut.luau): the slash blade carves Terrain past the buildings.
+CreatorConfig.TerrainCut = {
+	Enabled = true,
+	Resolution = 4, -- voxel size (studs); Terrain stores 4-stud voxels
+	KerfStuds = 4, -- width of the slot the blade removes
+	HalfWidthStuds = 40, -- the blade sheet reaches this far either side of the aim line
+	ReachStuds = 220, -- how far along the aim the terrain blade runs (from the first terrain hit)
+	LiftStuds = 90, -- how much terrain above the cut is examined for a detached peak
+	MaxRegionVoxels = 160000, -- a bigger read box is shrunk along the aim until it fits
+	MaxDetachVoxels = 6000, -- a loose piece bigger than this is only gashed (never dropped whole)
+	MaxChunks = 18, -- rock chunks per cut
+	ChunkVoxels = 2, -- starting chunk cell (voxels per side); grows until MaxChunks fit
+	MinChunkVoxels = 2,
+	MaxCutsPerMinute = 12,
+	MaxSnapshots = 40, -- terrain cuts remembered for restore (oldest kept; new cuts refused past this)
+	MaxRocks = 60, -- loose rock chunks in the world
+	RockLifetimeSeconds = 30,
+	RockMaterial = "Slate", -- fallback when a voxel material has no Part equivalent
+	SlideImpulse = 28,
+	DebrisFolder = "CreatorRockDebris",
+}
+-- The Ember Isle volcano (Volcano.luau): slashing the cone wakes it.
+CreatorConfig.Volcano = {
+	Enabled = true,
+	FolderName = "Volcano", -- the arena folder EmberIsleBuilder makes (LavaPool, Vent)
+	ConeRadiusStuds = 210, -- a slash whose blade reaches terrain within this of the crater counts
+	ConeDepthStuds = 140, -- ...and no more than this below the lava pool (the upper cone)
+	DurationSeconds = 14,
+	CooldownSeconds = 30, -- from the end of one eruption to the next possible one
+	WaveSeconds = 1.1,
+	BombsPerWave = 7,
+	MaxBombs = 70, -- per eruption
+	BombSpeedMin = 110,
+	BombSpeedMax = 170,
+	BombElevationMin = 50,
+	BombElevationMax = 78,
+	BombSpread = 180, -- degrees around the slasher's side (180 = all round)
+	BombRadiusMin = 1.6,
+	BombRadiusMax = 3.2,
+	BombStagger = 0.12,
+	BombMaxFlightSeconds = 9,
+	SplashRadius = 9,
+	SplashDamage = 45,
+	PoolRadius = 7,
+	PoolSeconds = 8,
+	PoolDps = 30,
+	MaxPools = 16,
+	FlowCount = 3, -- lava streams that run down the cone
+	FlowLengthStuds = 150,
+	FlowWidthStuds = 9,
+	FlowSpeed = 18, -- studs per second the front advances
+	FlowDps = 40,
+	HazardTickSeconds = 0.2,
+	ShakeRadius = 600, -- clients within this feel the ground shake (stronger nearer)
+	FolderNameRuntime = "CreatorVolcano",
+	Gravity = 110, -- stylised, floatier than workspace gravity so the arcs read and can be dodged
 }
 
 -- Hand combat ---------------------------------------------------------------------------------
@@ -240,6 +335,7 @@ CreatorConfig.Keys = {
 	Dodge = { Enum.KeyCode.Z },
 	Domain = { Enum.KeyCode.N },
 	Slash = { Enum.KeyCode.K },
+	SlashAngle = { Enum.KeyCode.I }, -- cycles Slash.Angles (V is melee, DPadUp is inspect)
 	Burst = { Enum.KeyCode.J },
 	Goggles = { Enum.KeyCode.U },
 	ZoomIn = { Enum.KeyCode.Equals },

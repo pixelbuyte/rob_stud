@@ -2,7 +2,7 @@
 -- True-geometry slash smoke test (docs/blackline/TRUE_SLASH.md). Run from the repository root:
 --   lune run tools/blackline/slash-smoke.luau
 -- Pure checks only (no Roblox services): ConvexSlice (any-angle convex cuts), TerrainSlice (terrain
--- carve plan and rock chunks), LavaBallistics (eruption bombs), SlashTuning (CreatorConfig keys).
+-- carve plan and rock chunks), LavaBallistics (eruption bombs).
 -- Prints "slash-smoke: N checks passed" and exits non-zero on the first failure.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
