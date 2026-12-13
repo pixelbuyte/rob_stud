@@ -15,6 +15,9 @@ local Shop = require(script.Parent.ShopScreen)
 local Art = require(script.Parent.Parent.UI.StoreArt)
 local Rig = require(script.Parent.Parent.UI.CompanionRig)
 local ItemStats = require(script.Parent.Parent.UI.ItemStats)
+local Styles = require(Shared.CompanionStyles)
+local Net = require(Shared.Net)
+local Reveal = require(script.Parent.Parent.UI.CompanionReveal)
 local Store = {}
 local accents = {
 	Color3.fromRGB(255, 195, 102),
@@ -29,8 +32,8 @@ local skills = {
 	"Venom    /    Stomp    /    Death Cloud",
 	"Charge    /    Horns    /    Violet Gaze",
 }
-local orange, white, muted = Color3.fromRGB(255, 165, 74), Color3.fromRGB(243, 246, 248), Color3.fromRGB(169, 184, 197)
-local ink, slate = Color3.fromRGB(11, 19, 31), Color3.fromRGB(28, 41, 57)
+local orange, white, muted = Color3.fromRGB(103, 222, 255), Color3.fromRGB(243, 246, 248), Color3.fromRGB(169, 184, 197)
+local ink, slate = Color3.fromRGB(8, 17, 36), Color3.fromRGB(24, 43, 73)
 local show: (() -> ())? = nil
 local function build()
 	local m =
@@ -78,7 +81,7 @@ local function build()
 		w: number,
 		h: number
 	): TextButton
-		return Kit.new("TextButton", {
+		local b: TextButton = Kit.new("TextButton", {
 			Name = name,
 			Position = UDim2.fromOffset(x, y),
 			Size = UDim2.fromOffset(w, h),
@@ -90,6 +93,27 @@ local function build()
 			BorderSizePixel = 0,
 			ZIndex = 4,
 		}, parent)
+		if name ~= "Rotate" then
+			Kit.new("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
+			local rim = Kit.new(
+				"UIStroke",
+				{
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					Thickness = 1,
+					Color = Color3.fromRGB(137, 197, 255),
+					Transparency = 0.77,
+				},
+				b
+			)
+			Kit.new("UIGradient", { Color = ColorSequence.new(white, Color3.fromRGB(192, 213, 242)), Rotation = 85 }, b)
+			b.MouseEnter:Connect(function()
+				rim.Transparency = 0.12
+			end)
+			b.MouseLeave:Connect(function()
+				rim.Transparency = 0.77
+			end)
+		end
+		return b
 	end
 	local tabs = { "Companions", "Gadgets", "Melee", "Cosmetics" }
 	local tabButtons: { TextButton } = {}
@@ -107,7 +131,7 @@ local function build()
 	for i = 0, 6 do
 		box(stage, "Grid", 0, i * 35, 488, 1, white).BackgroundTransparency = 0.96
 	end
-	local view = Preview.new(stage, UDim2.fromScale(1, 1), UDim2.new(), { hideModeToggle = true })
+	local view = Preview.new(stage, UDim2.fromScale(1, 1), UDim2.new(), { hideModeToggle = true, toolsRight = 87 })
 	local vp: ViewportFrame = Kit.new("ViewportFrame", {
 		Name = "CompanionStage",
 		BackgroundTransparency = 1,
@@ -202,6 +226,12 @@ local function build()
 			model:PivotTo(CFrame.Angles(0, yaw, 0))
 		end
 	end)
+	local lookButton = button(stage, "Style", "", 12, 54, 111, 30)
+	lookButton.ZIndex = 10
+	local film = button(stage, "Reveal", "PLAY INTRO", 279, 9, 111, 36)
+	film.TextColor3 = orange
+	film.ZIndex = 10
+	local chosen: { [string]: string } = {}
 	local code = label(stage, "Series", 14, 9, 300, 18, 11, orange)
 	local prev = button(stage, "Previous", "", 6, 92, 40, 44)
 	local nextItem = button(stage, "Next", "", 442, 92, 40, 44)
@@ -222,13 +252,16 @@ local function build()
 		if
 			item
 			and page == 1
-			and require(script.Parent.Parent.Controllers.CompanionController).preview(item.id:sub(5))
+			and require(script.Parent.Parent.Controllers.CompanionController).preview(
+				item.id:sub(5),
+				chosen[item.id:sub(5)]
+			)
 		then
 			m:close()
 			Kit.toast("HQ PREVIEW   /   " .. string.upper(item.displayName) .. "   /   " .. Rules.TrialSeconds .. "s")
 		end
 	end)
-	ItemStats.button(stage, UDim2.fromOffset(400, 9), function()
+	ItemStats.button(stage, UDim2.fromOffset(401, 9), function()
 		return items[index]
 	end)
 	local count = label(stage, "Index", 14, 32, 90, 17, 11, muted)
@@ -253,6 +286,8 @@ local function build()
 	local nextLevel = label(panel, "NextBond", 17, 107, 225, 15, 10, muted)
 	local track = box(panel, "Progress", 17, 103, 225, 4, slate)
 	local fill = box(track, "Fill", 0, 0, 0, 4, orange)
+	local lookText = label(panel, "Look", 134, 131, 107, 19, 11, muted)
+	lookText.TextXAlignment = Enum.TextXAlignment.Right
 	local wallet = label(body, "Wallet", 556, 0, 198, 42, 16, orange)
 	wallet.TextXAlignment = Enum.TextXAlignment.Right
 	local strip: ScrollingFrame = Kit.new("ScrollingFrame", {
@@ -273,7 +308,14 @@ local function build()
 		end
 		local owned = Common.owns(item.id)
 		price.Text = if owned then "OWNED" elseif Progression.isForSale(item.id) then Common.cr(item.price) else "REWARD"
-		action.Text = if owned then "VIEW IN ARMORY" else "REVIEW ITEM"
+		local species = item.id:sub(5)
+		local selected = chosen[species] or species
+		local wearing = player:GetAttribute("Charm") == item.id
+			and Styles.resolve(species, player:GetAttribute("CompanionLook")) == selected
+		action.Text = if owned and page == 1
+			then (if wearing then "EQUIPPED" else "EQUIP")
+			elseif owned then "VIEW IN ARMORY"
+			else "REVIEW ITEM"
 		for i, b in cards do
 			b.BackgroundColor3 = if i == index then (if page == 1 then accents[i] else orange) else slate
 			b.TextColor3 = if i == index then ink else white
@@ -295,6 +337,9 @@ local function build()
 		index = (i - 1) % #items + 1
 		local item = items[index]
 		local pet = item.collection == "Companions"
+		film.Visible = pet
+		lookButton.Visible = pet and Styles.partner[item.id:sub(5)] ~= nil
+		lookText.Visible = lookButton.Visible
 		hero.Visible = false
 		mode.Visible = false
 		trial.Visible = pet and player:GetAttribute("FlowState") == "HQ" and not Common.owns(item.id)
@@ -306,7 +351,11 @@ local function build()
 		track.Visible = pet
 		nextLevel.Visible = pet
 		local accent = if pet then accents[index] else orange
-		gradient.Color = ColorSequence.new(accent:Lerp(ink, 0.57), ink)
+		gradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 27, 58)),
+			ColorSequenceKeypoint.new(0.48, accent:Lerp(Color3.fromRGB(21, 64, 109), 0.65)),
+			ColorSequenceKeypoint.new(1, ink),
+		})
 		stripe.BackgroundColor3 = accent
 		action.BackgroundColor3 = accent
 		code.TextColor3 = accent
@@ -325,8 +374,32 @@ local function build()
 		desc.Text = item.description
 		if pet then
 			local id = item.id:sub(5)
+			local selected = chosen[id] or Styles.resolve(id, player:GetAttribute("CompanionLook"))
+			chosen[id] = selected
+			local alternate = selected ~= id
+			lookText.Text = string.upper(Styles.names[selected] or "")
+			lookButton.Text = if alternate then "STYLE   2 / 2" else "STYLE   1 / 2"
 			clips = Rig.actions[id] or {}
-			local img = Art.portrait(id)
+			if alternate then
+				clips = table.clone(clips)
+				for _, actionName in
+					(if id == "Cairn"
+						then { "DoubleBite", "HornToss", "UnlockRoar", "FaceOff", "SprintLoop", "SkyDescend_Land" }
+						else {
+							"RingLaunch",
+							"GroundSlam",
+							"DiveGrab",
+							"PerchLand",
+							"SkyDescend",
+							"LookAt",
+							"CarryLoop",
+							"Throw",
+						})
+				do
+					table.insert(clips, { string.upper(actionName), id .. "_" .. actionName })
+				end
+			end
+			local img = if alternate then nil else Art.portrait(id)
 			if img then
 				hero.ImageContent = Content.fromObject(img)
 				hero.Visible = true
@@ -340,7 +413,7 @@ local function build()
 			rig.Parent = vp
 			model = rig
 			task.defer(function()
-				local detailed = Art.model(id)
+				local detailed = Art.model(selected)
 				if not detailed then
 					return
 				end
@@ -355,7 +428,7 @@ local function build()
 					hero.Visible = false
 					mode.Text = "ARTWORK"
 					if id == "Cairn" then
-						current = 3
+						current = if alternate then 5 else 3
 						yaw = 0.48
 					end
 				end
@@ -379,7 +452,7 @@ local function build()
 			tag.Text = string.format(
 				"LV %d    /    %s    /    %d LIVES",
 				Rules.level(xp),
-				if xp >= Rules.Level3 then "MAX" else string.format("%d/%d XP", xp, cap),
+				string.upper(item.rarity),
 				Rules.Lives
 			)
 			local center, size = rig:GetBoundingBox()
@@ -393,6 +466,17 @@ local function build()
 		strip.CanvasPosition = Vector2.new(math.clamp((index - 1) * 191 - 286, 0, math.max(0, #items * 191 - 759)), 0)
 		refresh()
 	end
+	lookButton.Activated:Connect(function()
+		local id = items[index].id:sub(5)
+		if Styles.partner[id] then
+			chosen[id] = if chosen[id] == id then Styles.partner[id] else id
+			selectAt(index)
+		end
+	end)
+	film.Activated:Connect(function()
+		local id = items[index].id:sub(5)
+		Reveal.preview(id, chosen[id])
+	end)
 	local function category(n: number, selected: number?)
 		page = n
 		for i, b in tabButtons do
@@ -491,6 +575,10 @@ local function build()
 	end
 	action.Activated:Connect(function()
 		local item = items[index]
+		if item and page == 1 and Common.owns(item.id) then
+			Net.event("ShopEquip"):FireServer(item.id, chosen[item.id:sub(5)])
+			return
+		end
 		if item then
 			leave(function()
 				Shop.open(if page == 1 then "Cosmetics" else tabs[page], {
@@ -529,7 +617,7 @@ local function build()
 			selectAt(index + 1)
 		end
 	end)
-	for _, attr in { "Credits", "Owned" } do
+	for _, attr in { "Credits", "Owned", "CompanionLook", "Charm" } do
 		player:GetAttributeChangedSignal(attr):Connect(function()
 			if m:isOpen() then
 				refresh()
@@ -554,6 +642,9 @@ local function build()
 		end
 		connection = Run.RenderStepped:Connect(function()
 			local rig = model
+			if player.PlayerGui:FindFirstChild("Skyfall") then
+				return
+			end
 			if not rig or hero.Visible or player:GetAttribute("Setting_reduceMotion") == true then
 				return
 			end

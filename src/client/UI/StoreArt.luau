@@ -100,13 +100,18 @@ end
 local Rig = require(script.Parent.CompanionRig)
 -- Little-endian vertex count, signed XYZ / 2000, then triangles and RGB.
 local templates: { [string]: MeshPart } = {}
+local building = false
 function Art.model(id: string): Model?
+	while building do
+		task.wait()
+	end
+	building = true
 	local ok, result = pcall(function()
 		if not templates[id] then
 			local encoder = game:GetService("EncodingService")
 			local encoded: { [string]: string } = require(script.Parent.StoreGeometry)
 			local data = encoder:DecompressBuffer(
-				encoder:Base64Decode(buffer.fromstring(encoded[id])),
+				encoder:Base64Decode(buffer.fromstring(encoded[id] or require(script.Parent.PartnerGeometry)[id])),
 				Enum.CompressionAlgorithm.Zstd
 			)
 			local assets = game:GetService("AssetService")
@@ -121,16 +126,24 @@ function Art.model(id: string): Model?
 						/ 2000
 				)
 			end
+			local palette: { [number]: number } = {}
 			for p = 2 + 6 * n, buffer.len(data) - 9, 9 do
 				local face = mesh:AddTriangle(
 					verts[buffer.readu16(data, p)],
 					verts[buffer.readu16(data, p + 2)],
 					verts[buffer.readu16(data, p + 4)]
 				)
-				local c = mesh:AddColor(
-					Color3.fromRGB(buffer.readu8(data, p + 6), buffer.readu8(data, p + 7), buffer.readu8(data, p + 8)),
-					1
-				)
+				local key = buffer.readu16(data, p + 6) * 256 + buffer.readu8(data, p + 8)
+				local c = palette[key]
+					or mesh:AddColor(
+						Color3.fromRGB(
+							buffer.readu8(data, p + 6),
+							buffer.readu8(data, p + 7),
+							buffer.readu8(data, p + 8)
+						),
+						1
+					)
+				palette[key] = c
 				mesh:SetFaceColors(face, { c, c, c })
 				local normal = mesh:AddNormal()
 				mesh:SetFaceNormals(face, { normal, normal, normal })
@@ -140,6 +153,12 @@ function Art.model(id: string): Model?
 				mesh:SetPosition(vertex, mesh:GetPosition(vertex) - center)
 			end
 			local count = Rig.bind(id, mesh, verts)
+			-- Compact the finished topology before retaining it for the lifetime of the showroom.
+			local compact = assets:CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })
+			if compact then
+				mesh:Destroy()
+				mesh = compact
+			end
 			local part = assets:CreateMeshPartAsync(Content.fromObject(mesh))
 			for i = 1, count do
 				local bone = Instance.new("Bone")
@@ -162,6 +181,7 @@ function Art.model(id: string): Model?
 		mdl.PrimaryPart = part
 		return mdl
 	end)
+	building = false
 	if not ok then
 		warn("3D preview unavailable", id, result)
 		return nil

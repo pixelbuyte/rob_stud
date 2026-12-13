@@ -7,17 +7,28 @@ type Rig = { data: buffer, count: number, clips: { [string]: Clip } }
 local rigs: { [string]: Rig } = {}
 local Rig = {}
 Rig.actions = {
-	Aerie = { { "FLIGHT", "aerie_flight_loop" }, { "GLIDE", "aerie_glide_loop" }, { "SCREECH", "screech" }, {
-		"IDLE",
-		"idle",
-	} },
+	Aerie = {
+		{ "FLIGHT", "aerie_flight_loop" },
+		{ "GLIDE", "aerie_glide_loop" },
+		{ "SCREECH", "screech" },
+		{
+			"IDLE",
+			"idle",
+		},
+	},
 	Buoy = { { "WALK", "buoy_walk_loop" }, { "SCAN", "HeadScan" }, { "IDLE", "Idle" } },
 	Cairn = { { "RUN", "cairn_run_loop" }, { "LUNGE", "cairn_lunge" }, { "BITE", "LungeBite" }, { "IDLE", "Idle" } },
-	Brineback = { { "HOP", "brineback_hop" }, { "STOMP", "brineback_stomp" }, { "SLAM", "ShellSlam" }, { "IDLE", "Idle" } },
+	Brineback = {
+		{ "HOP", "brineback_hop" },
+		{ "STOMP", "brineback_stomp" },
+		{ "SLAM", "ShellSlam" },
+		{ "IDLE", "Idle" },
+	},
 } :: { [string]: { { string } } }
 function Rig.bind(id: string, mesh: EditableMesh, verts: { [number]: number }): number
 	local enc = game:GetService("EncodingService")
-	local data = enc:DecompressBuffer(enc:Base64Decode(buffer.fromstring(encoded[id])), Enum.CompressionAlgorithm.Zstd)
+	local packed = encoded[id] or require(script.Parent.PartnerClips)[id]
+	local data = enc:DecompressBuffer(enc:Base64Decode(buffer.fromstring(packed)), Enum.CompressionAlgorithm.Zstd)
 	local count = buffer.readu8(data, 0)
 	local bones = {}
 	for j = 1, count do

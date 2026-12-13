@@ -10,7 +10,7 @@
 --   WeaponEquip(slot: "Primary" | "Secondary" | "Melee" | "Gadget")   [Gadget prepares Equipped_Gadget1]
 --   AimPitch(pitch: number)   [unreliable, ~10 Hz; drives other players' third-person aim]
 --   Player flow (docs/blackline/FLOW_SPEC.md): FlowEnterHQ(), FlowReturnHQ(), QueueJoin(), QueueLeave(),
---     BriefingReady(), ShopBuy(itemIds), ShopEquip(itemId), ShopWishlist(itemId, on), DailyClaim(), SettingsSave(settings),
+--     BriefingReady(), ShopBuy(itemIds), ShopEquip(itemId, companionLook?), ShopWishlist(itemId, on), DailyClaim(), SettingsSave(settings),
 --     ResultsRequest()
 --   Equipment flow (docs/blackline/EQUIPMENT_SPEC.md): MeleeAbility(aim: Vector3?) (SKILLS_V2.md), TeamPick("Red" | "Blue"),
 --     CrouchState(on: boolean), LeaderboardRequest(period, stat); server -> client PowerFx(...), LeaderboardData(...)
@@ -81,6 +81,7 @@ export type EventName =
 	| "DesignCartBuy"
 	| "DailyClaim"
 	| "SettingsSave"
+	| "CompanionReveal"
 	| "FlowNotice"
 	| "Results"
 	| "ResultsRequest"
@@ -132,6 +133,7 @@ local EVENTS: { EventName } = {
 	"DesignCartBuy",
 	"DailyClaim",
 	"SettingsSave",
+	"CompanionReveal",
 	"FlowNotice",
 	"Results",
 	"ResultsRequest",

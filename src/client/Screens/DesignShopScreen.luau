@@ -913,14 +913,14 @@ local function buildPreview(body: Frame)
 			zIndex = 4,
 		})
 	end
-	local rotate = tool("ROTATE", 6)
+	local rotate = tool("ROTATE", 73)
 	rotate.Activated:Connect(function()
 		rotate:setSelected(view:rotate())
 	end)
-	tool("ZOOM", 54).Activated:Connect(function()
+	tool("ZOOM", 121).Activated:Connect(function()
 		view:zoomStep()
 	end)
-	tool("RESET", 102).Activated:Connect(function()
+	tool("RESET", 169).Activated:Connect(function()
 		view:reset()
 		rotate:setSelected(false)
 	end)
@@ -936,7 +936,7 @@ local function buildPreview(body: Frame)
 	})
 	tryButton.Activated:Connect(toggleTryOn)
 	refs.tryOn = tryButton
-	local label = Kit.panel(root, UDim2.new(1, -82, 0, 34), UDim2.fromOffset(76, 54), nil, {
+	local label = Kit.panel(root, UDim2.new(1, -111, 0, 42), UDim2.fromOffset(6, 7), nil, {
 		name = "PreviewLabel",
 		style = "fill",
 		color = COLORS.Graphite,
@@ -944,7 +944,7 @@ local function buildPreview(body: Frame)
 		sliceScale = 0.5,
 		zIndex = 4,
 	})
-	Kit.text(label, "PREVIEW:", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(6, 3), nil, {
+	Kit.text(label, "PREVIEW", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(6, 6), nil, {
 		name = "Caption",
 		font = FONTS.Heavy,
 		textSize = 9,
@@ -952,7 +952,7 @@ local function buildPreview(body: Frame)
 		alignX = LEFT,
 		zIndex = 5,
 	})
-	refs.previewName = Kit.text(label, "", UDim2.new(1, -12, 0, 15), UDim2.fromOffset(6, 15), nil, {
+	refs.previewName = Kit.text(label, "", UDim2.new(1, -12, 0, 15), UDim2.fromOffset(6, 19), nil, {
 		name = "ItemName",
 		font = FONTS.Heavy,
 		textSize = 11,

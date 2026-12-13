@@ -60,6 +60,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
+local Styles = require(game:GetService("ReplicatedStorage").CrosswireShared.CompanionStyles)
 local Wildlife = require(Shared.PortWildlife)
 local Mastery = require(Shared.Mastery)
 local Achievements = require(Shared.Achievements)
@@ -312,6 +313,9 @@ local function reconcile(raw: any): Profile
 	local charmItem = if charm ~= "" then Progression.shopItem(charm) else nil
 	if charm ~= "" and (charmItem == nil or charmItem.kind ~= "Charm" or not Progression.owns(profile.owned, charm)) then
 		profile.equipped.charm = ""
+	end
+	if typeof(raw.equipped) == "table" and profile.equipped.charm and profile.equipped.charm:sub(1,4)=="pet_" then
+		profile.equipped.companionLook = Styles.resolve(profile.equipped.charm:sub(5),raw.equipped.companionLook)
 	end
 	-- Weapon skins: equipped["skin:<weaponId>"] = an owned skin made for that weapon.
 	if typeof(raw.equipped) == "table" then
@@ -613,6 +617,7 @@ local function mirror(player: Player, profile: Profile)
 		player:SetAttribute("Equipped_" .. slot, profile.equipped[slot])
 	end
 	player:SetAttribute("Tracer", profile.equipped.tracer)
+	player:SetAttribute("CompanionLook",profile.equipped.companionLook or "")
 	player:SetAttribute("Charm", profile.equipped.charm or "")
 	player:SetAttribute("Banner", profile.equipped.banner or "")
 	local skins: { [string]: string } = {}

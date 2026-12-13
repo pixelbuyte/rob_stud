@@ -310,6 +310,12 @@ end
 -- The item's icon: Images.ItemIcons[id] (rendered from the real model) when uploaded, else the
 -- class icon (rifle / pistol / knife / drone ...), else initials. A tracer draws a glowing streak.
 function Common.itemIcon(parent: Instance, item: ShopItem, size: number, position: UDim2, anchor: Vector2?): GuiObject
+	if item.collection=="Companions" then
+		local image=require(script.Parent.Parent.Parent.UI.StoreArt).portrait(item.id:sub(5))
+		if image then
+			return Kit.new("ImageLabel",{Name="CompanionArt",Size=UDim2.fromOffset(size*1.35,size),Position=position,AnchorPoint=anchor or Vector2.zero,BackgroundTransparency=1,ImageContent=Content.fromObject(image),ScaleType=Enum.ScaleType.Fit,ZIndex=2},parent)
+		end
+	end
 	if item.kind == "Banner" then
 		local view = require(script.Parent.Parent.Parent.UI.PlayerBanner).new(parent, UDim2.fromOffset(size, size * .58), position, 2)
 		view.root.AnchorPoint = anchor or Vector2.zero
@@ -343,6 +349,10 @@ function Common.itemIcon(parent: Instance, item: ShopItem, size: number, positio
 			ZIndex = 2,
 		}, parent)
 		return image
+	end
+	if item.kind == "Gadget" then
+		local icon = require(script.Parent.GadgetDisplay).icon(parent, item.id, size, position, anchor)
+		if icon then return icon end
 	end
 	if item.kind == "Tracer" then
 		local holder: Frame = Kit.new("Frame", {

@@ -1,0 +1,276 @@
+--!strict
+local Shared = game:GetService("ReplicatedStorage").CrosswireShared
+local Net = require(Shared.Net)
+local State = require(Shared.State)
+local Styles = require(Shared.CompanionStyles)
+local Rules = require(Shared.PortWildlife)
+local Progression = require(Shared.Progression)
+local Stage = require(script.Parent.SkyStage)
+local Badge = require(script.Parent.RankBadge)
+local Run = game:GetService("RunService")
+local localPlayer = game:GetService("Players").LocalPlayer
+local Kit = require(script.Parent.Kit)
+local Reveal = {}
+local rgb = Color3.fromRGB
+local white = rgb(249, 252, 255)
+local cyan = rgb(92, 232, 255)
+local ink = rgb(5, 13, 34)
+local active: ScreenGui? = nil
+local started = false
+local nextScene: { [string]: number } = {}
+local pending: { () -> () } = {}
+local function render(owner: Player, id: string, look: string, scene: string, reason: string)
+	local item = Progression.shopItem("pet_" .. id)
+	if not item then
+		return
+	end
+	if active then
+		active:Destroy()
+	end
+	local gui = Kit.screen("Skyfall", 110)
+	active = gui
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local reduced = localPlayer:GetAttribute("Setting_reduceMotion") == true
+	local sky: TextButton = Kit.new(
+		"TextButton",
+		{ Name = "Sky", Text = "", AutoButtonColor = false, BackgroundColor3 = white, Size = UDim2.fromScale(1, 1), BorderSizePixel = 0 },
+		gui
+	)
+	Kit.new(
+		"UIGradient",
+		{
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, rgb(7, 20, 60)),
+				ColorSequenceKeypoint.new(0.28, rgb(30, 93, 182)),
+				ColorSequenceKeypoint.new(0.59, rgb(123, 216, 255)),
+				ColorSequenceKeypoint.new(1, rgb(37, 72, 136)),
+			}),
+		},
+		sky
+	)
+	local vp: ViewportFrame = Kit.new(
+		"ViewportFrame",
+		{
+			Name = "Film",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Ambient = rgb(153, 172, 210),
+			LightColor = rgb(255, 224, 195),
+			LightDirection = Vector3.new(0.65, -1, -0.7),
+		},
+		sky
+	)
+	local function layer(name: string, pos: UDim2, size: UDim2, anchor: Vector2): Frame
+		return Kit.new(
+			"Frame",
+			{ Name = name, AnchorPoint = anchor, Position = pos, Size = size, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 3 },
+			sky
+		)
+	end
+	local foot = layer("Ribbon", UDim2.fromScale(0, 1), UDim2.fromScale(1, 0.33), Vector2.yAxis)
+	foot.BackgroundTransparency = 0
+	foot.BackgroundColor3 = ink
+	Kit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.02) }, foot)
+	local head = layer("Rank", UDim2.fromScale(0.5, 0.055), UDim2.fromOffset(500, 84), Vector2.new(0.5, 0))
+	local data = layer("Identity", UDim2.fromScale(0.5, 0.967), UDim2.fromOffset(760, 114), Vector2.new(0.5, 1))
+	local scale = Instance.new("UIScale", head)
+	local scale2 = Instance.new("UIScale", data)
+	local function fit()
+		local x = math.min(sky.AbsoluteSize.X / 820, sky.AbsoluteSize.Y / 540, 1.5)
+		scale.Scale = x
+		scale2.Scale = x
+	end
+	fit()
+	sky:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	local function text(parent: Frame, name: string, value: string, y: number, h: number, col: Color3)
+		local l: TextLabel = Kit.new(
+			"TextLabel",
+			{
+				Name = name,
+				Text = value,
+				Position = UDim2.fromOffset(0, y),
+				Size = UDim2.new(1, 0, 0, h + 4),
+				TextSize = h,
+				Font = Enum.Font.GothamBlack,
+				TextColor3 = col,
+				BackgroundTransparency = 1,
+				TextStrokeColor3 = ink,
+				TextStrokeTransparency = 0.7,
+				ZIndex = 4,
+			},
+			parent
+		)
+		return l
+	end
+	local badge = Badge.draw(head, item.rarity, 221, 0, 58)
+	local ring =
+		text(head, "Tier", "S U P E R    R A R E     /     " .. string.upper(item.rarity), 59, 14, rgb(237, 205, 255))
+	local who = text(data, "Owner", "@" .. owner.Name .. "     /     " .. reason, 2, 15, cyan)
+	local name = text(data, "Companion", string.upper(item.displayName), 23, 47, white)
+	local lv = Rules.level(owner:GetAttribute("PetXP_" .. id) or 0)
+	local stats = string.format(
+		"BOND  %02d     /     %d HP     /     %d LIVES     /     %s",
+		lv,
+		Rules.Health[id],
+		Rules.Lives,
+		string.upper(item.description)
+	)
+	local details = text(data, "Skills", stats, 86, 14, white)
+	local skip: TextButton = Kit.new(
+		"TextButton",
+		{
+			Name = "Skip",
+			Text = "SKIP   ›",
+			Font = Enum.Font.GothamBold,
+			TextSize = 13,
+			TextColor3 = white,
+			BackgroundColor3 = ink,
+			BackgroundTransparency = 0.25,
+			Size = UDim2.fromOffset(88, 34),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -22, 0, 22),
+			BorderSizePixel = 0,
+			ZIndex = 8,
+		},
+		sky
+	)
+	Kit.new("UICorner", { CornerRadius = UDim.new(0, 7) }, skip)
+	local line = layer("Progress", UDim2.fromScale(0, 1), UDim2.fromOffset(0, 4), Vector2.yAxis)
+	line.BackgroundTransparency = 0
+	line.BackgroundColor3 = cyan
+	local frame: RBXScriptConnection? = nil
+	local cleanup: (() -> ())? = nil
+	local function close()
+		if active == gui then
+			gui:Destroy()
+		end
+	end
+	gui.Destroying:Connect(function()
+		if frame then
+			frame:Disconnect()
+		end
+		if cleanup then
+			cleanup()
+		end
+		if active == gui then
+			active = nil
+		end
+		if #pending > 0 then
+			task.defer(function()
+				if not active and #pending > 0 then
+					local nextFilm = table.remove(pending, 1)
+					if nextFilm then
+						nextFilm()
+					end
+				end
+			end)
+		end
+	end)
+	skip.Activated:Connect(close)
+	local arena = string.lower(tostring(State.get("ArenaId")))
+	local ok, draw, dispose = pcall(Stage.build, vp, id, look, scene, string.find(arena, "ember", 1, true) ~= nil)
+	if not ok then
+		warn("Skyfall set", draw)
+		close()
+		return
+	end
+	if active ~= gui then
+		dispose()
+		return
+	end
+	cleanup = dispose
+	local t = 0
+	local len = if reduced then 3 else Styles.duration
+	local function advance(dt: number)
+		t += math.min(dt, 0.15)
+		if t >= len or (reason ~= "PREVIEW" and localPlayer:GetAttribute("FlowState") == "InMatch") then
+			close()
+			return
+		end
+		local u = if reduced then 9 else t
+		local action = u > 2.3 and u < 7.5
+		gui:SetAttribute("Scene", scene)
+		head.Visible = not action
+		name.Text = if action
+			then Styles.captions[scene]
+			else string.upper(item.displayName) .. (if Styles.names[look]
+				then "   /   " .. string.upper(Styles.names[look])
+				else "")
+		name.TextSize = if action then 26 else 45
+		name.Position = UDim2.fromOffset(0, if action then 56 else 23)
+		details.Visible = not action
+		who.Visible = not action
+		local entry = math.clamp((u - 0.25) * 1.75, 0, 1)
+		if badge then
+			badge.Rotation = if reduced then 0 else -35 * (1 - entry)
+		end
+		ring.TextTransparency = 1 - entry
+		data.Position = UDim2.fromScale(0.5, 0.967 + 0.18 * (1 - entry) ^ 2)
+		line.Size = UDim2.new(t / len, 0, 0, 4)
+		if not reduced or t == dt then
+			draw(u)
+		end
+	end
+	local function safe(dt: number)
+		local success, err = pcall(advance, dt)
+		if not success then
+			warn("Skyfall scene", scene, err)
+			close()
+		end
+	end
+	safe(0)
+	if active == gui then
+		frame = Run.RenderStepped:Connect(safe)
+	end
+end
+function Reveal.preview(species: string, look: string?, which: string?)
+	local scenes = Styles.scenes[species]
+	if not scenes then
+		return
+	end
+	local i = (nextScene[species] or 0) % #scenes + 1
+	nextScene[species] = i
+	render(
+		localPlayer,
+		species,
+		Styles.resolve(species, look),
+		if which and table.find(scenes, which) then which else scenes[i],
+		"PREVIEW"
+	)
+end
+function Reveal.start()
+	if started then
+		return
+	end
+	started = true
+	local last = -math.huge
+	Net.event("CompanionReveal").OnClientEvent
+		:Connect(function(owner: Player, id: string, look: string, scene: string, purchased: boolean)
+			if not owner or not Styles.allowed(id, look) then
+				return
+			end
+			local mine = owner == localPlayer
+			if not mine and (active or os.clock() - last < Styles.revealInterval) then
+				return
+			end
+			if localPlayer:GetAttribute("FlowState") == "InMatch" then
+				Kit.toast("@" .. owner.Name .. (if purchased then " unlocked " else " equipped ") .. id)
+				return
+			end
+			local function play()
+				if not owner.Parent then
+					return
+				end
+				last = os.clock()
+				render(owner, id, look, scene, if purchased then "UNLOCKED" else "EQUIPPED")
+			end
+			if mine and active then
+				table.insert(pending, play)
+			else
+				play()
+			end
+		end)
+end
+return Reveal

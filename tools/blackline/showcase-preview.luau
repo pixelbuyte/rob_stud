@@ -48,7 +48,7 @@ local count = 0
 store.open()
 local function demo()
 	count += 1
-	local lv = ({ 5, 10, 20, 30 })[(count - 1) % 4 + 1]
+	local lv = if count<=4 then ({ 5, 10, 20, 30 })[count] else 2+(count-5)%29
 	local need = require(game.ReplicatedStorage.CrosswireShared.Progression).xpToNext(lv)
 	up.show(
 		h,
@@ -61,6 +61,9 @@ local function demo()
 		math.floor(need * 0.42),
 		need
 	)
+end
+if game.ReplicatedStorage:FindFirstChild("BlacklineModels") then
+	btn("MODELS",342,91,function() require(cl.UI.StudioGallery).open() end)
 end
 btn("SHOP", 246, 65, store.open)
 btn("LEVEL UP", 176, 125, demo)

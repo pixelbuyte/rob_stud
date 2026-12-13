@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage").CrosswireShared
 local DesignOutfit = require(Shared.DesignOutfit)
 local Kit = require(script.Parent.Parent.Parent.UI.Kit)
 
+local Stage = require(script.Parent.Parent.Armory.ModelStage)
 local AvatarPreview = {}
 local player = Players.LocalPlayer
 local ZOOM = { 1, 0.74, 0.51 }
@@ -38,9 +39,9 @@ local function createAvatar(items: { DesignOutfit.Item }): Model
 end
 
 function AvatarPreview.new(parent: Instance, size: UDim2, position: UDim2): View
-	local root = Kit.panel(parent, size, position, nil, { name = "AvatarPreview", style = "fill", color = Kit.Colors.Graphite })
+	local root = Kit.panel(parent, size, position, nil, { name = "AvatarPreview", style = "fill", color = Color3.fromRGB(17, 33, 57) })
 	local viewport: ViewportFrame = Kit.new("ViewportFrame", {
-		Name = "TryOn", Size = UDim2.new(1, 0, 1, -54), BackgroundTransparency = 1, Active = true,
+		Name = "TryOn", Position = UDim2.fromOffset(58, 50), Size = UDim2.new(1, -58, 1, -102), BackgroundTransparency = 1, Active = true,
 		Ambient = Color3.fromRGB(174, 170, 190), LightColor = Color3.fromRGB(255, 244, 228),
 		LightDirection = Vector3.new(-.35, -.65, .8), ZIndex = 2,
 	}, root)
@@ -63,7 +64,7 @@ function AvatarPreview.new(parent: Instance, size: UDim2, position: UDim2): View
 	local queued: { DesignOutfit.Item }? = nil
 
 	local function draw()
-		local offset = Vector3.new(math.sin(yaw), .04, -math.cos(yaw)) * distance * ZOOM[zoom]
+		local offset = Vector3.new(math.sin(yaw), .14, -math.cos(yaw)) * distance * ZOOM[zoom]
 		camera.CFrame = CFrame.lookAt(target + offset, target)
 	end
 
@@ -80,17 +81,8 @@ function AvatarPreview.new(parent: Instance, size: UDim2, position: UDim2): View
 		local box, bounds = model:GetBoundingBox()
 		world:ClearAllChildren()
 		model.Parent = world
-		local radius = math.max(bounds.X * .63, 1.8)
-		local floor = box.Position.Y - bounds.Y / 2
-		for index, color in { Kit.Colors.Cyan, Kit.Colors.GraphiteRaised } do
-			Kit.new("Part", {
-				Name = "Podium", Shape = Enum.PartType.Cylinder, Anchored = true, CanCollide = false,
-				Size = Vector3.new(.09, radius * 2, radius * 2), Color = color,
-				CFrame = CFrame.new(box.Position.X, floor - .045 - (2 - index) * .09, box.Position.Z)
-					* CFrame.Angles(0, 0, math.pi / 2),
-			}, world)
-		end
-		target = box.Position
+		Stage.stand(world, model)
+		target = box.Position - Vector3.new(0, bounds.Y * .02, 0)
 		local pixels = viewport.AbsoluteSize
 		local aspect = math.max(pixels.X, 1) / math.max(pixels.Y, 1)
 		distance = math.max(bounds.Y, bounds.X / aspect) * .62 / math.tan(math.rad(camera.FieldOfView / 2))

@@ -78,6 +78,9 @@ local SignalModule = require(Shared.Util.Signal)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Common = require(script.Parent.Armory.Common)
 local ItemStats = require(script.Parent.Parent.UI.ItemStats)
+local RankBadge = require(script.Parent.Parent.UI.RankBadge)
+local Wildlife = require(Shared.PortWildlife)
+local ProgressPanel = require(script.Parent.Armory.ProgressPanel)
 local Preview = require(script.Parent.Armory.Preview)
 local DailyPanel = require(script.Parent.Armory.DailyPanel)
 
@@ -176,10 +179,12 @@ local DISPLAY_ORDER = 35
 local SCROLLBAR = 4
 
 -- Look (presentation only).
-local ORANGE_HEX = "#FF7A1A"
-local INK = Color3.fromRGB(16, 18, 23) -- card fill
-local TILE_BG = Color3.fromRGB(22, 25, 31)
-local TILE_SELECTED = Color3.fromRGB(42, 33, 26)
+local ACCENT_HEX = "#6BDAFF"
+local ACCENT = Color3.fromHex(ACCENT_HEX)
+local ACTION = Color3.fromRGB(20, 98, 194)
+local INK = Color3.fromRGB(8, 18, 36) -- card fill
+local TILE_BG = Color3.fromRGB(20, 38, 62)
+local TILE_SELECTED = Color3.fromRGB(19, 72, 124)
 local LINE_FAINT = 0.86 -- UIStroke transparency of quiet outlines
 
 -- Client-side waits. Not gameplay tuning: the server decides every result.
@@ -294,9 +299,9 @@ local function escapeRich(text: string): string
 	return (string.gsub(text, "[&<>\"']", RICH_ESCAPES))
 end
 
--- "AR-47 /" with the slash in orange (RichText).
+-- Slash carries the shop accent (RichText).
 local function slashTitle(text: string): string
-	return escapeRich(text) .. ' <font color="' .. ORANGE_HEX .. '">/</font>'
+	return escapeRich(text) .. ' <font color="' .. ACCENT_HEX .. '">/</font>'
 end
 
 local function corner(parent: Instance, radius: number?)
@@ -494,7 +499,7 @@ end
 
 local function selectItem(id: string?)
 	selectedId = id
-	if id then
+	if id and filterText == "" then
 		selectedByTab[currentTab] = id
 	end
 	showInPreview(id)
@@ -727,7 +732,13 @@ local function buildTile(parent: Instance, item: ShopItem, order: number): Tile
 	root.LayoutOrder = order
 	root.ClipsDescendants = true -- the square icon box is taller than the tile
 	local outline = stroke(root, COLORS.Border, 1, LINE_FAINT)
-	Common.itemIcon(root, item, TILE_ICON, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	Common.itemIcon(root, item, if filterText ~= "" then 44 else TILE_ICON,
+		UDim2.fromScale(0.5, if filterText ~= "" then 0.38 else 0.5), Vector2.new(0.5, 0.5))
+	RankBadge.draw(root, item.rarity, 2, 1, 17)
+	if filterText ~= "" then
+		Kit.text(root, item.displayName, UDim2.new(1, -19, 0, 13), UDim2.new(0, 3, 1, -15), nil,
+			{ name = "ResultName", maxTextSize = 10, alignX = LEFT, truncate = true, zIndex = 4 })
+	end
 	local lock = Common.lock(root, 10, UDim2.new(1, -4, 1, -4), Vector2.new(1, 1))
 	local check = Common.check(root, 11, UDim2.new(1, -4, 1, -4), Vector2.new(1, 1))
 	local dot: Frame = Kit.new("Frame", {
@@ -735,7 +746,7 @@ local function buildTile(parent: Instance, item: ShopItem, order: number): Tile
 		Size = UDim2.fromOffset(7, 7),
 		Position = UDim2.new(1, -5, 0, 5),
 		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = COLORS.Orange,
+		BackgroundColor3 = ACCENT,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, root)
@@ -773,6 +784,30 @@ local function scrollRail(direction: number)
 	list.CanvasPosition = Vector2.new(0, y) -- the frame clamps the far end itself
 end
 
+-- A player can search from any tab without knowing which slot holds an item.
+-- Keep the normal tab selection intact so clearing the query restores it.
+local species: { [string]: string } = {
+	pet_Aerie = "eagle bird",
+	pet_Buoy = "robot dog bot",
+	pet_Brineback = "frog turtle",
+	pet_Cairn = "wolf",
+}
+
+local function matches(item: ShopItem, query: string): boolean
+	local fields = string.lower(table.concat({
+		item.displayName, item.id, item.role, item.rarity, item.collection or "",
+		item.kind, item.slot, item.category, species[item.id] or "",
+		if item.collection == "Companions" then "creatures pets" else "",
+	}, " "))
+	local simplified = fields:gsub("[_%-]", "")
+	for word in query:gmatch("%S+") do
+		if not fields:find(word, 1, true) and not simplified:find(word, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
 local function rebuildList()
 	for _, tile in tiles do
 		tile.root:Destroy()
@@ -780,10 +815,12 @@ local function rebuildList()
 	table.clear(tiles)
 	local list: ScrollingFrame = refs.list
 	if currentTab ~= "Daily" then
-		for index, item in Progression.itemsForTab(currentTab) do
-			local keywords = item.displayName .. " " .. item.role .. " " .. item.rarity .. " " .. (item.collection or "")
-			if string.find(string.lower(keywords), filterText, 1, true) then
-				table.insert(tiles, buildTile(list, item, index))
+		for _, tab in TABS do
+			if tab.id == "Daily" or (filterText == "" and tab.id ~= currentTab) then continue end
+			for _, item in Progression.itemsForTab(tab.id) do
+				if filterText == "" or matches(item, filterText) then
+					table.insert(tiles, buildTile(list, item, #tiles + 1))
+				end
 			end
 		end
 	end
@@ -793,7 +830,7 @@ local function rebuildList()
 	if oldTrapCard then
 		oldTrapCard:Destroy()
 	end
-	if currentTab == "Gadgets" and string.find("trap plants", filterText, 1, true) then
+	if (currentTab == "Gadgets" or filterText ~= "") and string.find("trap plants", filterText, 1, true) then
 		local controllers = script.Parent.Parent:FindFirstChild("Controllers")
 		local module = controllers and controllers:FindFirstChild("TrapPlantController")
 		if module and module:IsA("ModuleScript") then
@@ -818,6 +855,8 @@ local function rebuildList()
 	local emptyLabel: TextLabel = refs.listEmpty
 	emptyLabel.Text = if filterText == "" then "NOTHING HERE YET" else "NO MATCHES"
 	emptyLabel.Visible = currentTab ~= "Daily" and #tiles == 0 and not list:FindFirstChild("TrapPlantsCard")
+	local count = #tiles + (if list:FindFirstChild("TrapPlantsCard") then 1 else 0)
+	refs.title.Text = slashTitle(if filterText == "" then "SHOP" elseif count == 1 then "1 RESULT" else count .. " RESULTS")
 	task.defer(updateChevrons) -- after the canvas has grown
 end
 
@@ -840,6 +879,7 @@ local function setTab(tab: string)
 	filterText = ""
 	refs.search.Text = ""
 	refs.search.Visible = tab ~= "Daily"
+	refs.clearFilter.Visible = false
 	if tab ~= "Daily" then
 		lastItemTab = tab
 	end
@@ -869,8 +909,10 @@ end
 
 local function buildHeader(m: Modal)
 	local panel = m.panel
-	-- Kit.setOutline draws the panel's own chamfered outline (thin orange border of the mockup).
-	Kit.setOutline(panel, COLORS.Orange)
+	-- Back the chamfer with an opaque panel so the lobby never shows through the shop.
+	panel.BackgroundTransparency = 0
+	panel.BackgroundColor3 = INK
+	Kit.setOutline(panel, Color3.fromRGB(51, 112, 164))
 	local slash = panel:FindFirstChild("Slash")
 	if slash and slash:IsA("GuiObject") then
 		slash.Visible = false -- the title carries its own "/"
@@ -895,7 +937,7 @@ local function buildHeader(m: Modal)
 
 	-- Cart button: count badge, "C" key badge on keyboards; opens / closes the cart panel.
 	local cartButton = flatButton(panel, "CartButton", UDim2.fromOffset(42, 42), UDim2.new(1, -14, 0, HEADER_Y), Vector2.new(1, 0.5), INK, 3)
-	refs.cartButtonStroke = stroke(cartButton, COLORS.Orange, 1.5, 0)
+	refs.cartButtonStroke = stroke(cartButton, ACCENT, 1.5, 0)
 	Kit.icon(cartButton, "cart", UDim2.fromOffset(22, 22), UDim2.new(0.5, 0, 0.5, -3), Vector2.new(0.5, 0.5), { name = "Icon", zIndex = 4 })
 	local key = Kit.text(cartButton, "C", UDim2.fromOffset(12, 10), UDim2.new(0.5, 0, 1, -2), Vector2.new(0.5, 1), {
 		name = "Key",
@@ -909,7 +951,7 @@ local function buildHeader(m: Modal)
 		Size = UDim2.fromOffset(18, 18),
 		Position = UDim2.new(1, 5, 0, -5),
 		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = COLORS.Orange,
+		BackgroundColor3 = ACCENT,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 5,
@@ -919,6 +961,7 @@ local function buildHeader(m: Modal)
 	refs.cartBadgeLabel = Kit.text(badge, "0", UDim2.fromScale(1, 1), UDim2.new(), nil, {
 		name = "Value",
 		font = FONTS.Heavy,
+		color = INK,
 		textSize = 10,
 		zIndex = 6,
 	})
@@ -1028,7 +1071,7 @@ local function buildTabs(body: Frame)
 	}, row)
 	local left: Frame = Kit.new("Frame", {
 		Name = "Left",
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.new(0, 438, 1, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 1,
 	}, row)
@@ -1051,13 +1094,13 @@ local function buildTabs(body: Frame)
 			Size = UDim2.new(1, -18, 0, 2),
 			Position = UDim2.new(0.5, 0, 1, -1),
 			AnchorPoint = Vector2.new(0.5, 1),
-			BackgroundColor3 = COLORS.Orange,
+			BackgroundColor3 = ACCENT,
 			BorderSizePixel = 0,
 			Visible = false,
 			ZIndex = 3,
 		}, button)
 		button.Activated:Connect(function()
-			if currentTab ~= spec.id then
+			if currentTab ~= spec.id or filterText ~= "" then
 				setTab(spec.id)
 			end
 		end)
@@ -1076,24 +1119,48 @@ local function buildTabs(body: Frame)
 	corner(dot, 3)
 	refs.dailyDot = dot
 	local search: TextBox = Kit.new("TextBox", {
-		Name = "Filter", Position = UDim2.fromOffset(444, 2), Size = UDim2.new(1, -600, 1, -5),
-		Font = FONTS.Bold, TextSize = 12, TextColor3 = COLORS.Text,
-		PlaceholderText = "Search tab", PlaceholderColor3 = COLORS.Muted,
-		Text = "", ClearTextOnFocus = false, ClipsDescendants = true,
-		BackgroundColor3 = COLORS.Track, BorderSizePixel = 0, ZIndex = 4,
+		Name = "Filter",
+		Position = UDim2.fromOffset(444, 2),
+		Size = UDim2.new(1, -600, 1, -5),
+		Font = FONTS.Bold,
+		TextSize = 12,
+		TextColor3 = COLORS.Text,
+		PlaceholderText = "Search all",
+		PlaceholderColor3 = Color3.fromRGB(169, 201, 229),
+		Text = "",
+		ClearTextOnFocus = false,
+		TextEditable = true,
+		Active = true,
+		ClipsDescendants = true,
+		BackgroundColor3 = TILE_BG,
+		BorderSizePixel = 0,
+		ZIndex = 5,
 	}, row)
 	corner(search, 5)
+	local border = stroke(search, ACCENT, 1, 0.65)
+	local reset = flatButton(row, "ClearSearch", UDim2.new(0, 24, 1, -4), UDim2.new(1, -156, 0, 2), Vector2.new(1, 0), TILE_SELECTED, 6)
+	reset.Text = "×"
+	reset.TextColor3 = ACCENT
+	reset.TextSize = 19
+	reset.Font = FONTS.Heavy
+	reset.Visible = false
+	refs.clearFilter = reset
 	refs.search = search
+	reset.Activated:Connect(function() search.Text = "" end)
+	search.Focused:Connect(function() border.Transparency = 0 end)
+	search.FocusLost:Connect(function() border.Transparency = 0.65 end)
 	search:GetPropertyChangedSignal("Text"):Connect(function()
+		local hasText = search.Text ~= ""
+		reset.Visible = hasText and currentTab ~= "Daily"
+		search.Size = UDim2.new(1, if hasText then -628 else -600, 1, -5)
 		local query = string.lower(search.Text):sub(1, 64):gsub("^%s+", ""):gsub("%s+$", "")
-		if query == filterText or currentTab == "Daily" then
-			return
-		end
+		if query == filterText or currentTab == "Daily" then return end
 		filterText = query
 		rebuildList()
+		local preferred = if query == "" then selectedByTab[currentTab] else selectedId
 		for _, tile in tiles do
-			if tile.id == selectedId then
-				refresh()
+			if tile.id == preferred then
+				if preferred == selectedId then refresh() else selectItem(preferred) end
 				return
 			end
 		end
@@ -1103,12 +1170,13 @@ local function buildTabs(body: Frame)
 	-- SEASON pass window (SeasonSystem) and MY ITEMS (collections, wishlist, purchase history).
 	local right: Frame = Kit.new("Frame", {
 		Name = "Right",
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.new(1, -148, 0, 0),
+		Size = UDim2.new(0, 148, 1, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 1,
 	}, row)
 	Kit.list(right, Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
-	local seasonButton = quietButton(right, "Season", "SEASON", 66, COLORS.Orange, 1)
+	local seasonButton = quietButton(right, "Season", "SEASON", 66, ACCENT, 1)
 	seasonButton.Activated:Connect(function()
 		require(script.Parent.Armory.SeasonPanel).open()
 	end)
@@ -1125,9 +1193,9 @@ local function buildStage(body: Frame)
 	Kit.new("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(44, 46, 54)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(22, 23, 28)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 11, 14)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(31, 61, 96)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(17, 38, 65)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 15, 29)),
 		}),
 	}, stage)
 	stroke(stage, COLORS.Border, 1, LINE_FAINT)
@@ -1148,7 +1216,7 @@ local function buildStage(body: Frame)
 	end
 	-- Pillars and a floor line.
 	for _, x in { 0.2, 0.47, 0.74 } do
-		deco("Pillar", UDim2.new(0, 22, 1, 0), UDim2.fromScale(x, 0), Color3.fromRGB(6, 7, 9), 0.45)
+		deco("Pillar", UDim2.new(0, 22, 1, 0), UDim2.fromScale(x, 0), Color3.fromRGB(11, 24, 43), 0.68)
 	end
 	deco("Floor", UDim2.new(1, 0, 0, 1), UDim2.fromScale(0.5, 0.8), COLORS.Border, 0.9)
 	-- Ceiling lights.
@@ -1156,10 +1224,10 @@ local function buildStage(body: Frame)
 		deco("CeilingLight", UDim2.fromOffset(54, 3), UDim2.new(x, 0, 0, 10), Color3.fromRGB(232, 234, 238), 0.3, 2)
 		deco("CeilingGlow", UDim2.fromOffset(120, 46), UDim2.new(x, 0, 0, 12), Color3.fromRGB(232, 234, 238), 0.95, 23)
 	end
-	-- Warm floor lights.
+	-- Cyan floor lights.
 	for _, x in { 0.24, 0.62 } do
-		deco("FloorLight", UDim2.fromOffset(44, 4), UDim2.new(x, 0, 0.8, -12), COLORS.Orange, 0.15, 2)
-		deco("FloorGlow", UDim2.fromOffset(110, 30), UDim2.new(x, 0, 0.8, -24), COLORS.Orange, 0.9, 15)
+		deco("FloorLight", UDim2.fromOffset(44, 4), UDim2.new(x, 0, 0.8, -12), ACCENT, 0.15, 2)
+		deco("FloorGlow", UDim2.fromOffset(110, 30), UDim2.new(x, 0, 0.8, -24), ACCENT, 0.9, 15)
 	end
 	refs.stage = stage
 end
@@ -1251,12 +1319,12 @@ local function buildToggle(detail: Frame)
 	local holder = box(detail, "ModeToggle", UDim2.new(1, -CARD_PAD * 2, 0, TOGGLE_H), UDim2.fromOffset(CARD_PAD, TOGGLE_Y), nil, TILE_BG, 0, 3)
 	stroke(holder, COLORS.Border, 1, 0.75)
 	local function half(name: string, label: string, x: number): (TextButton, UIStroke)
-		local button = flatButton(holder, name, UDim2.new(0.5, -3, 1, -4), UDim2.new(x, if x == 0 then 2 else 1, 0, 2), nil, COLORS.OrangeDim, 4)
+		local button = flatButton(holder, name, UDim2.new(0.5, -3, 1, -4), UDim2.new(x, if x == 0 then 2 else 1, 0, 2), nil, ACTION, 4)
 		button.Text = label
 		button.Font = FONTS.Heavy
 		button.TextSize = 10
 		button.TextColor3 = COLORS.Text
-		local outline = stroke(button, COLORS.Orange, 1.5, 0)
+		local outline = stroke(button, ACCENT, 1.5, 0)
 		return button, outline
 	end
 	local avatar, avatarStroke = half("OnMyAvatar", "ON MY AVATAR", 0)
@@ -1272,6 +1340,19 @@ local function buildToggle(detail: Frame)
 	refs.toggleAvatarStroke = avatarStroke
 	refs.toggleModel = model
 	refs.toggleModelStroke = modelStroke
+	-- Companions have no Avatar toggle. Use that space for a live bond meter instead.
+	local bond = flatButton(detail, "Bond", holder.Size, holder.Position, nil, TILE_BG, 3)
+	bond.Visible = false
+	refs.bond = bond
+	refs.bondText = Kit.text(bond, "", UDim2.new(1, -16, 1, -6), UDim2.fromOffset(8, 0), nil,
+		{ name = "BondStatus", textSize = 11, alignX = LEFT, zIndex = 4 })
+	Kit.text(bond, ">", UDim2.fromOffset(16, 16), UDim2.new(1, -6, 0.5, -2), Vector2.new(1, 0.5),
+		{ textSize = 12, color = ACCENT, zIndex = 4 })
+	local track = box(bond, "Track", UDim2.new(1, -16, 0, 3), UDim2.new(0, 8, 1, -7), nil, TILE_SELECTED, 0, 4)
+	refs.bondFill = box(track, "Fill", UDim2.fromScale(0, 1), UDim2.new(), nil, ACCENT, 0, 5)
+	bond.Activated:Connect(function()
+		ProgressPanel.open("Bonds")
+	end)
 end
 
 local function buildDetail(body: Frame)
@@ -1280,7 +1361,8 @@ local function buildDetail(body: Frame)
 	refs.detail = detail
 	local innerW = -CARD_PAD * 2
 
-	refs.name = Kit.text(detail, "", UDim2.new(1, innerW - 32, 0, NAME_H), UDim2.fromOffset(CARD_PAD, NAME_Y), nil, {
+	refs.insignia = box(detail, "RarityBadge", UDim2.fromOffset(32, 32), UDim2.fromOffset(CARD_PAD, NAME_Y), nil, INK, 1, 3)
+	refs.name = Kit.text(detail, "", UDim2.new(1, innerW - 66, 0, NAME_H), UDim2.fromOffset(CARD_PAD + 34, NAME_Y), nil, {
 		name = "ItemName",
 		font = FONTS.Heavy,
 		textSize = 28,
@@ -1291,7 +1373,7 @@ local function buildDetail(body: Frame)
 	})
 	-- Long names ("AR-47 VANDAL /") shrink to fit before they truncate.
 	refs.name.TextScaled = true
-	Kit.new("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, refs.name)
+	Kit.new("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 10 }, refs.name)
 	-- Wishlist star (hidden for owned items).
 	local wish: TextButton = Kit.new("TextButton", {
 		Name = "Wishlist",
@@ -1311,7 +1393,7 @@ local function buildDetail(body: Frame)
 	refs.slot = Kit.text(detail, "", UDim2.new(1, innerW - 70, 0, 12), UDim2.fromOffset(CARD_PAD, SLOT_Y), nil, {
 		name = "SlotRole",
 		font = FONTS.Heavy,
-		textSize = 10,
+		maxTextSize = 10,
 		color = COLORS.Muted,
 		alignX = LEFT,
 		truncate = true,
@@ -1324,12 +1406,12 @@ local function buildDetail(body: Frame)
 		alignX = RIGHT,
 		zIndex = 3,
 	})
-	-- One-line description behind a thin orange bar.
+	-- Two lines of copy next to the accent rule.
 	Kit.new("Frame", {
 		Name = "DescriptionBar",
 		Size = UDim2.fromOffset(2, DESC_H - 2),
 		Position = UDim2.fromOffset(CARD_PAD, DESC_Y + 1),
-		BackgroundColor3 = COLORS.Orange,
+		BackgroundColor3 = ACCENT,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, detail)
@@ -1337,7 +1419,7 @@ local function buildDetail(body: Frame)
 		name = "Description",
 		font = FONTS.Bold,
 		textSize = 10,
-		color = Color3.fromRGB(214, 210, 202),
+		color = Color3.fromRGB(195, 215, 237),
 		alignX = LEFT,
 		alignY = Enum.TextYAlignment.Center,
 		wrap = true,
@@ -1384,7 +1466,7 @@ local function buildDetail(body: Frame)
 		local fill: Frame = Kit.new("Frame", {
 			Name = "Fill",
 			Size = UDim2.fromScale(0.5, 1),
-			BackgroundColor3 = COLORS.Orange,
+			BackgroundColor3 = ACCENT,
 			BorderSizePixel = 0,
 			ZIndex = 4,
 		}, track)
@@ -1406,7 +1488,7 @@ local function buildDetail(body: Frame)
 		name = "Header",
 		font = FONTS.Heavy,
 		textSize = 10,
-		color = COLORS.Orange,
+		color = ACCENT,
 		alignX = LEFT,
 		zIndex = 3,
 	})
@@ -1417,7 +1499,7 @@ local function buildDetail(body: Frame)
 			name = "Number" .. index,
 			font = FONTS.Heavy,
 			textSize = 10,
-			color = COLORS.Orange,
+			color = ACCENT,
 			alignX = LEFT,
 			zIndex = 3,
 		})
@@ -1494,6 +1576,7 @@ local function buildDetail(body: Frame)
 	local primary = Kit.button(detail, "PURCHASE", {
 		name = "Primary",
 		variant = "primary",
+		fill = ACTION,
 		size = UDim2.new(1, innerW, 0, BUY_H),
 		position = UDim2.fromOffset(CARD_PAD, DETAIL_H - CARD_PAD - BUY_H), -- layoutCard moves it
 		anchor = Vector2.zero,
@@ -1620,6 +1703,7 @@ local function buildCartBar(body: Frame)
 	local checkout = Kit.button(strip, "CHECKOUT", {
 		name = "Checkout",
 		variant = "primary",
+		fill = ACTION,
 		size = UDim2.fromOffset(CHECKOUT_W, CHECKOUT_H),
 		position = UDim2.new(1, -2, 0.5, 0),
 		anchor = Vector2.new(1, 0.5),
@@ -1633,7 +1717,7 @@ end
 -- The full cart panel (header cart button), over the detail card.
 local function buildCartPanel(body: Frame)
 	local panel = box(body, "Cart", UDim2.fromOffset(DETAIL_W, OVERLAY_H), UDim2.fromOffset(DETAIL_X, OVERLAY_Y), nil, INK, 0, 6, 10)
-	stroke(panel, COLORS.Orange, 1.5, 0)
+	stroke(panel, ACCENT, 1.5, 0)
 	panel.Active = true -- taps on the cart never reach the columns underneath
 	panel.Visible = false
 	refs.cartPanel = panel
@@ -1720,6 +1804,7 @@ local function buildCartPanel(body: Frame)
 	local confirm = Kit.button(panel, "CHECKOUT", {
 		name = "Confirm",
 		variant = "primary",
+		fill = ACTION,
 		size = UDim2.new(1, -16, 0, 40),
 		position = UDim2.new(0.5, 0, 1, -8),
 		anchor = Vector2.new(0.5, 1),
@@ -1740,13 +1825,13 @@ local function refreshTile(tile: Tile)
 	local status = statusOf(item)
 	local selected = tile.id == selectedId
 	tile.root.BackgroundColor3 = if selected then TILE_SELECTED else TILE_BG
-	tile.stroke.Color = if selected then COLORS.Orange else COLORS.Border
+	tile.stroke.Color = if selected then ACCENT else COLORS.Border
 	tile.stroke.Thickness = if selected then 2 else 1
 	tile.stroke.Transparency = if selected then 0 else LINE_FAINT
 	tile.lock.Visible = status == "Locked" or status == "Reward"
 	tile.check.Visible = status == "Owned"
 	tile.dot.Visible = status == "Equipped" or status == "Equipping"
-	tile.dot.BackgroundColor3 = if status == "Equipped" then COLORS.Orange else COLORS.Muted
+	tile.dot.BackgroundColor3 = if status == "Equipped" then ACCENT else COLORS.Muted
 	tile.cartMark.Visible = status == "InCart"
 end
 
@@ -1765,7 +1850,8 @@ local function refreshToggle(item: ShopItem?)
 	model.BackgroundTransparency = if onAvatar then 1 else 0.15
 	modelStroke.Enabled = not onAvatar
 	model.TextColor3 = if onAvatar then COLORS.Muted else COLORS.Text
-	refs.toggle.Visible = item ~= nil and item.kind ~= "Banner"
+	refs.toggle.Visible = item ~= nil and item.kind ~= "Banner" and item.collection ~= "Companions"
+	refs.bond.Visible = item ~= nil and item.collection == "Companions"
 end
 
 -- Stacks the card from the top, as in the mockup: the toggle right under the description, then the
@@ -1778,7 +1864,7 @@ local function layoutCard(cloak: boolean)
 	local priceH = if cloak then CLOAK_H else PRICE_H
 	local bottomH = priceH + 4 + BUY_H + CARD_PAD
 	local y = TOGGLE_Y
-	if toggle.Visible then
+	if toggle.Visible or refs.bond.Visible then
 		toggle.Position = UDim2.fromOffset(CARD_PAD, y)
 		y += TOGGLE_H + 6
 	end
@@ -1811,6 +1897,15 @@ local function refreshDetail()
 	local id = selectedId
 	local item = if id then Progression.shopItem(id) else nil
 	local detail: Frame = refs.detail
+	local badge: Frame = refs.insignia
+	local rarity = if item then item.rarity else nil
+	if badge:GetAttribute("Rarity") ~= rarity then
+		badge:SetAttribute("Rarity", rarity)
+		badge:ClearAllChildren()
+		if rarity then
+			RankBadge.draw(badge, rarity, 0, 0, 32)
+		end
+	end
 	-- [GadgetsV2] The cloak upgrade panel replaces the price box for an owned Ghost Module.
 	local cloak = false
 	if refs.cloakPanel then
@@ -1852,11 +1947,14 @@ local function refreshDetail()
 	refs.rarity.TextColor3 = Common.RarityColors[item.rarity] or COLORS.Muted
 	refs.desc.Text = item.description
 	if item.collection == "Companions" then
-		local rules = require(game:GetService("ReplicatedStorage").CrosswireShared.PortWildlife)
-		local xp = player:GetAttribute("PetXP_" .. item.id:sub(5)) or 0
-		local level = rules.level(xp)
-		local progress = if level == 3 then "MAX" else string.format("%d/%d XP", xp, if level == 1 then rules.Level2 else rules.Level3)
-		refs.desc.Text = string.format("LV %d  /  %s  /  %d lives. HQ cosmetic. Tame in Breakwater. %s",level,progress,rules.Lives,item.description)
+		local xp = tonumber(player:GetAttribute("PetXP_" .. item.id:sub(5))) or 0
+		local level = Wildlife.level(xp)
+		local base = if level == 1 then 0 else Wildlife.Level2
+		local cap = if level == 1 then Wildlife.Level2 else Wildlife.Level3
+		local progress = if level == 3 then "MAX" else string.format("%d / %d XP", xp, cap)
+		refs.bondText.Text = string.format("BOND LV %d     /     %s", level, progress)
+		refs.bondFill.Size = UDim2.fromScale(if level == 3 then 1 else math.clamp((xp - base) / (cap - base), 0, 1), 1)
+		refs.desc.Text = item.description .. "\nHQ follower. Tame in Breakwater."
 	end
 
 	local power = item.power
@@ -1902,8 +2000,8 @@ local function refreshDetail()
 	local cartLabel: TextLabel = refs.cartToggleLabel
 	if status == "InCart" then
 		cartLabel.Text = "- CART"
-		cartLabel.TextColor3 = COLORS.Orange
-		cartStroke.Color = COLORS.Orange
+		cartLabel.TextColor3 = ACCENT
+		cartStroke.Color = ACCENT
 		cartStroke.Transparency = 0
 	else
 		cartLabel.Text = "+ CART"
@@ -1976,7 +2074,7 @@ local function refreshDetail()
 	local starred = wishlisted(item.id)
 	wish.Visible = not Common.owns(item.id)
 	wish.Text = if starred then "\u{2605}" else "\u{2606}"
-	wish.TextColor3 = if starred then COLORS.Orange else COLORS.Muted
+	wish.TextColor3 = if starred then ACCENT else COLORS.Muted
 	layoutCard(cloak)
 end
 
@@ -2035,7 +2133,7 @@ local function buildPanelRow(parent: Instance, item: ShopItem, index: number, bu
 		name = "Price",
 		font = FONTS.Bold,
 		textSize = 10,
-		color = COLORS.Orange,
+		color = ACCENT,
 		alignX = LEFT,
 		truncate = true,
 		zIndex = 8,
@@ -2155,8 +2253,8 @@ end
 
 local function refreshTabs()
 	for id, tab in tabRefs do
-		local selected = id == currentTab
-		tab.button.TextColor3 = if selected then COLORS.Text else COLORS.Muted
+		local selected = id == currentTab and filterText == ""
+		tab.button.TextColor3 = if selected then ACCENT else COLORS.Muted
 		tab.underline.Visible = selected
 	end
 	local panel = daily
@@ -2356,11 +2454,11 @@ local function startWatching()
 			if key == Enum.KeyCode.Escape and focus == refs.search then focus:ReleaseFocus() end
 			return
 		end
-		if processed and key ~= Enum.KeyCode.Escape then return end
+		if processed and key ~= Enum.KeyCode.Escape and key ~= Enum.KeyCode.ButtonB then return end
 		if key == Enum.KeyCode.B or key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Escape then
-			if ItemStats.close() then return end
+			if ItemStats.close() or ProgressPanel.close() then return end
 			if cartOpen then setCartOpen(false) else closeWith("user") end
-		elseif key == Enum.KeyCode.C and not ItemStats.isOpen() then
+		elseif key == Enum.KeyCode.C and not ItemStats.isOpen() and not ProgressPanel.isOpen() then
 			setCartOpen(not cartOpen)
 		end
 	end))
@@ -2381,7 +2479,8 @@ local function startWatching()
 end
 
 local function onModalClosed()
- ItemStats.close()
+	ItemStats.close()
+	ProgressPanel.close()
 	refs.cartReceipt.Visible = false
 	refs.search:ReleaseFocus()
 	refs.cloakPanel:setVisible(false)

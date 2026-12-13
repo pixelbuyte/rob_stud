@@ -47,6 +47,30 @@ local DataService = require(script.Parent.DataService)
 local LoadoutSystem = require(script.Parent.LoadoutSystem)
 
 local ShopSystem = {}
+local Styles = require(game:GetService("ReplicatedStorage").CrosswireShared.CompanionStyles)
+local announced: {[Player]: {[string]:boolean}} = setmetatable({}, {__mode="k"}) :: any
+local function reveal(player:Player,id:string,look:string?,purchase:boolean)
+	if id:sub(1,4)~="pet_" then return end
+	local species=id:sub(5)
+	local list=Styles.scenes[species]
+	if not list then return end
+	local skin=Styles.resolve(species,look)
+	local seen=announced[player] or {}
+	announced[player]=seen
+	if seen[skin] then return end
+	seen[skin]=true
+	local scene=list[1]
+	if species=="Aerie" then scene=list[math.random(#list)]
+	elseif species=="Cairn" then
+		for _,other in game:GetService("Players"):GetPlayers() do
+			if other~=player and (not player.Team or player.Team~=other.Team) then
+				if other:GetAttribute("Charm")=="pet_Cairn" then scene="Rivals" break end
+				if other:GetAttribute("Charm")=="pet_Aerie" then scene="Perch" end
+			end
+		end
+	end
+	Net.event("CompanionReveal"):FireAllClients(player,species,skin,scene,purchase)
+end
 
 -- Anti-spam, not tuning. Each remote has its own window per player.
 local RATE_WINDOW = 1 -- seconds
@@ -198,6 +222,7 @@ local function onBuy(player: Player, itemIds: any)
 		bought = true
 	end)
 	if bought then
+		for _, id in cart :: { string } do reveal(player,id,nil,true) end
 		notice(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "))
 	else
 		notice(player, "ShopError", "The purchase didn't go through. Nothing was charged.")
@@ -212,7 +237,7 @@ local function liveCombat(player: Player): boolean
 	return (flow == nil or flow == "InMatch") and State.isCombatLive()
 end
 
-local function onEquip(player: Player, itemId: any)
+local function onEquip(player: Player, itemId: any, look: any)
 	if not allow(player, "ShopEquip") then
 		return
 	end
@@ -261,9 +286,15 @@ local function onEquip(player: Player, itemId: any)
 		end)
 		notice(player, "ShopEquipped", if remove then "Banner removed" else item.displayName)
 	elseif item.kind == "Charm" then
+		local pet = id:sub(1,4)=="pet_"
+		local species = id:sub(5)
+		if look ~= nil and (not pet or not Styles.allowed(species,look)) then return end
+		local style = if pet then Styles.resolve(species,look or profile.equipped.companionLook) else ""
 		DataService.update(player, function(data)
 			data.equipped.charm = id
+			data.equipped.companionLook=style
 		end)
+		if pet then reveal(player,id,style,false) end
 		notice(player, "ShopEquipped", item.displayName)
 	elseif item.kind == "Skin" then
 		local skin = Skins.get(id)

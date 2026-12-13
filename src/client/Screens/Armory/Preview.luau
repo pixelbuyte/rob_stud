@@ -39,6 +39,8 @@ local player = Players.LocalPlayer
 local COLORS = Kit.Colors
 local FONTS = Kit.Fonts
 
+local Display = require(script.Parent.GadgetDisplay)
+local ModelStage = require(script.Parent.ModelStage)
 local Preview = {}
 
 function Preview.canEquip(item: ShopItem?): boolean
@@ -68,8 +70,8 @@ local DRAG_YAW = 0.012 -- radians per pixel
 local DRAG_PITCH = 0.008
 local PITCH_MIN, PITCH_MAX = -1.25, 0.7
 local STEP_SECONDS = 2.4 -- each usage step shows this long
-local BACKDROP_TOP = Color3.fromRGB(24, 30, 40)
-local BACKDROP_BOTTOM = Color3.fromRGB(67, 76, 90)
+local BACKDROP_TOP = Color3.fromRGB(27, 50, 82)
+local BACKDROP_BOTTOM = Color3.fromRGB(7, 16, 31)
 local HOLO = Color3.fromRGB(70, 210, 255)
 
 type Rig = {
@@ -323,12 +325,27 @@ local function holdOn(avatar: Model, item: ShopItem, rig: Rig)
 	local mountName = if gadget then gadget.mountPart else nil
 	local mount = if mountName then avatar:FindFirstChild(mountName) else nil
 	if gadget and mount and mount:IsA("BasePart") then
+		if item.id == "recon_pulse" or item.id == "warp_grapple" then
+			local left = item.id == "recon_pulse"
+			aimArm(avatar, if left then "Left" else "Right", avatar:GetPivot() * Vector3.new(if left then -1.1 else 1.1, -.35, -1.4))
+			rig.model:PivotTo(mount.CFrame * CFrame.new(0, -.12, -mount.Size.Z/2))
+			return
+		end
 		rig.model:PivotTo(mount.CFrame * (gadget.mountOffset or CFrame.identity))
 		return
 	end
 	local hand = avatar:FindFirstChild("RightHand") or avatar:FindFirstChild("Right Arm")
 	if hand and hand:IsA("BasePart") then
-		aimArm(avatar, "Right", avatar:GetPivot() * Vector3.new(0.9, 0.3, -1.6))
+		aimArm(avatar, "Right", avatar:GetPivot() * Vector3.new(1.2, -.25, -1.5))
+		if item.id == "recon_drone" or item.id == "breach_charge" or item.id == "kinetic_barrier" then
+			-- Keep the showcase object level and off the avatar's face.
+			local bounds, ext = rig.model:GetBoundingBox()
+			local hover = if item.id == "recon_drone" then .26 else 0
+			local center = hand.Position + Vector3.new(.14, ext.Y/2 + hover, -.3)
+			local modelOffset = rig.model:GetPivot():ToObjectSpace(bounds)
+			rig.model:PivotTo(CFrame.new(center) * CFrame.Angles(0,-.25,0) * modelOffset:Inverse())
+			return
+		end
 		rig.model:PivotTo(hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - 0.15, 0))
 	end
 end
@@ -382,7 +399,7 @@ end
 
 -- View --------------------------------------------------------------------------------------------
 
-function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { hideModeToggle: boolean? }?): View
+function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { hideModeToggle: boolean?, toolsRight: number? }?): View
 	local embedded = options ~= nil and options.hideModeToggle == true
 	local root: Frame = Kit.new("Frame", {
 		Name = "Preview",
@@ -440,7 +457,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 	local tools: Frame = Kit.new("Frame", {
 		Name = "Tools",
 		Size = UDim2.fromOffset(192, 44),
-		Position = UDim2.new(1, -4, 0, 4),
+		Position = UDim2.new(1, -4 - ((options and options.toolsRight) or 0), 0, 4),
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 3,
@@ -505,6 +522,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 	local spinning = false
 	local startedAt = os.clock()
 	local active = false
+	local detail: ViewportFrame? = nil
 	local stepConn: RBXScriptConnection? = nil
 	local dragInput: InputObject? = nil
 	local dragLast = Vector2.zero
@@ -536,6 +554,10 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 	end
 
 	local function clearModels()
+		if detail then
+			detail:Destroy()
+			detail = nil
+		end
 		banner.show(nil)
 		clearDemo()
 		local r = rig
@@ -682,8 +704,9 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 		local extent = restExtent
 
 		if demo == "drone" then
-			if avatar == nil then
-				r.model:PivotTo(base * CFrame.new(0, math.sin(t * 2.2) * 0.12 * span, 0))
+			if player:GetAttribute("Setting_reduceMotion") ~= true then
+				local amplitude = if avatar then .04 else .12
+				r.model:PivotTo(base * CFrame.new(0, math.sin(t * 2.2) * amplitude * span, 0))
 			end
 			for name in r.motors do
 				if string.sub(name, 1, 6) == "Rotor_" then
@@ -835,13 +858,20 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 			r = charmModel(item.id)
 		else
 			local asset = assetOf(item)
-			r = fromRigBuilder(asset) or fromBounds(asset)
+			r = fromRigBuilder(asset)
+			if not r and item.kind == "Gadget" then
+				local model = Display.model(asset)
+				if model and model.PrimaryPart then
+					r = { model = model, handle = model.PrimaryPart, parts = {}, motors = {}, sockets = {} }
+				end
+			end
+			r = r or fromBounds(asset)
 			-- A skin shows itself; a weapon shows the skin the player has on it.
 			if r and r.parts then
 				Skins.apply(r.parts, if item.kind == "Skin" then item.id else Skins.equippedBy(player, item.id))
 			end
 		end
-		if mode == "Equipped" and Preview.canEquip(item) then
+		if r and mode == "Equipped" and Preview.canEquip(item) then
 			local a = cloneAvatar()
 			if a then
 				avatar = a
@@ -877,6 +907,12 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 			focus = box.Position
 			radius = math.max(extent.Magnitude / 2, 1)
 			defaultYaw, defaultPitch = math.pi - 0.6, -0.08
+			if item.kind == "Gadget" then
+				defaultYaw = if item.id == "recon_pulse" then math.pi + .42 else math.pi - .42
+				defaultPitch = -.12
+				local inset = Display.icon(root, item.id, 58, UDim2.new(1,-44,1,-14), Vector2.new(1,1))
+				detail = inset
+			end
 			if item.kind == "Charm" then
 				focus = built.model:GetPivot().Position
 				radius = 1.5
@@ -892,7 +928,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 				frameOn(built.model)
 			end
 			if item.kind == "Gadget" then
-				defaultYaw, defaultPitch = math.pi / 2 + 0.6, -0.45
+				defaultYaw, defaultPitch = if built.model:FindFirstChild("Grip") then math.pi - .55 else math.pi / 2 + .6, -.42
 			elseif item.kind == "Charm" then
 				defaultYaw, defaultPitch = .25, -.10
 			else
@@ -903,8 +939,13 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { 
 		spinning = item.kind == "Charm" and not avatar and player:GetAttribute("Setting_reduceMotion") ~= true
 		startedAt = os.clock()
 		setupDemo(item, built)
+		if a and item.kind ~= "Charm" then ModelStage.stand(fx, a) end
 		local steps = item.steps
 		stepChip.Visible = not embedded and steps ~= nil and #steps > 0
+		local footer = if embedded then 0 elseif stepChip.Visible then 88 else 52
+		viewport.Position = UDim2.fromOffset(0, 43)
+		viewport.Size = UDim2.new(1, 0, 1, -43 - footer)
+		if detail then detail.Position = UDim2.new(1, -44, 1, -14 - footer) end
 		paintControls()
 		updateCamera()
 	end

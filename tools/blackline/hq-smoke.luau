@@ -11,7 +11,7 @@ end
 
 -- Load the real configuration, progression and cosmetic modules.
 local config = run("shared/Config")
-local Shared = {Config=config}
+local Shared = {Config=config,CompanionStyles=run("shared/CompanionStyles")}
 local game={ReplicatedStorage={CrosswireShared=Shared}}
 function game:GetService(k) return self[k] end
 local env={game=game,require=function(m) return assert(m) end}
@@ -451,18 +451,19 @@ local function serverShopTests()
 	for _, actor in { alice, bob } do
 		profiles[actor] = { credits = 1000, owned = {}, wishlist = {}, equipped = {}, purchases = {} }
 	end
-	local remote, notices = {}, {}
+	local remote, notices, reveals = {}, {}, {}
 	Shared.Net = { event = function(name)
 		if not remote[name] then
 			remote[name] = {
 				OnServerEvent = signal(),
+				FireAllClients=function(_,owner,id,look,scene,new) table.insert(reveals,{owner,id,look,scene,new}) end,
 				FireClient = function(_, who, kind) notices[who] = kind end,
 			}
 		end
 		return remote[name]
 	end }
 	Shared.State = {}
-	game.Players = { PlayerRemoving = signal() }
+	game.Players = { PlayerRemoving = signal(),GetPlayers=function() return {} end }
 	local data = {
 		MaxPurchases = 10, isVolatile = function() return false end,
 		get = function(actor) return profiles[actor] end,
@@ -503,6 +504,17 @@ local function serverShopTests()
 		assert(profiles[bob].equipped.charm == id)
 	end
 	assert(profiles[bob].credits == 0)
+	assert(#reveals==4 and reveals[1][2]=="Cairn" and reveals[1][4]=="Relay" and reveals[1][5])
+	shopClock += 2
+	equip:Fire(alice,"pet_Cairn","CairnDusk")
+	assert(not profiles[alice].equipped.companionLook)
+	equip:Fire(bob,"pet_Cairn","AerieStorm")
+	assert(profiles[bob].equipped.charm=="pet_Buoy")
+	equip:Fire(bob,"pet_Cairn","CairnDusk")
+	equip:Fire(bob,"pet_Cairn","CairnDusk")
+	assert(#reveals==5 and reveals[5][3]=="CairnDusk" and not reveals[5][5])
+	assert(profiles[bob].equipped.companionLook=="CairnDusk")
+	print("Rejected cross-species and unowned styles; granted Dusk with one reveal")
 	print("Four companion purchases, duplicate rejection, exact prices and equip passed")
 	print("ShopSystem mock profiles passed: duplicate, mixed cart rollback, banner ownership and equip/remove")
 end

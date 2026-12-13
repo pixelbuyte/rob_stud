@@ -56,7 +56,8 @@ function Badge.draw(
 	icon.BackgroundTransparency = 1
 	icon.ImageContent = Content.fromObject(atlas)
 	icon.ImageRectOffset = Vector2.new((cell - 1) % 3 * 64, math.floor((cell - 1) / 3) * 64)
-	icon.ImageRectSize = Vector2.new(64, 64)
+	icon.ImageRectSize = Vector2.new(64, if not skills and cell == 6 then 56 else 64)
+	icon.ScaleType = Enum.ScaleType.Fit
 	icon.ZIndex = parent.ZIndex + 1
 	icon.Parent = parent
 	return icon

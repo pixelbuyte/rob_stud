@@ -4,20 +4,23 @@ local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local ui = script.Parent.Parent.UI
 local Art = require(ui.StoreArt)
+local Styles = require(game.ReplicatedStorage.CrosswireShared.CompanionStyles)
 local Rig = require(ui.CompanionRig)
 local cfg = require(game:GetService("ReplicatedStorage").CrosswireShared.PortWildlife)
 local localPlayer = Players.LocalPlayer
-local Controller = { untilTime = 0, trial = nil :: string? }
-function Controller.preview(id: string): boolean
+local Controller = { untilTime = 0, trial = nil :: string?, trialLook = nil :: string? }
+function Controller.preview(id: string, look: string?): boolean
 	if localPlayer:GetAttribute("FlowState") ~= "HQ" or not Rig.actions[id] then
 		return false
 	end
+	Controller.trialLook = Styles.resolve(id, look)
 	Controller.trial = "pet_" .. id
 	Controller.untilTime = os.clock() + cfg.TrialSeconds
 	return true
 end
 type Entry = {
 	id: string,
+	look: string,
 	model: Model?,
 	source: BasePart,
 	hidden: { [BasePart]: number },
@@ -45,15 +48,23 @@ local function remove(key: Instance)
 	end
 end
 local function acquire(key: Instance, id: string, source: BasePart): Entry
+	local owner = if key:IsA("Player") then key else Players:GetPlayerByUserId(key:GetAttribute("Tamer") or 0)
+	local style = if owner == localPlayer
+			and key == localPlayer
+			and Controller.trial
+		then Controller.trialLook
+		elseif owner then owner:GetAttribute("CompanionLook")
+		else nil
+	local look = Styles.resolve(id, style)
 	local existing = active[key]
-	if existing and existing.id == id and existing.source == source then
+	if existing and existing.id == id and existing.look == look and existing.source == source then
 		return existing
 	end
 	remove(key)
-	local e: Entry = { id = id, source = source, hidden = {}, nextRay = 0 }
+	local e: Entry = { id = id, look = look, source = source, hidden = {}, nextRay = 0 }
 	active[key] = e
 	task.defer(function()
-		local model = Art.model(id)
+		local model = Art.model(look) or (if look ~= id then Art.model(id) else nil)
 		if not model and key:IsA("Player") then
 			model = require(game.ReplicatedStorage.CrosswireShared.PortFauna).create(id, nil)
 		end
@@ -258,6 +269,7 @@ local function statusDisplay()
 	refresh()
 end
 function Controller.start()
+	require(ui.CompanionReveal).start()
 	statusDisplay()
 	local elapsed = 0
 	Run.Heartbeat:Connect(function(dt)
