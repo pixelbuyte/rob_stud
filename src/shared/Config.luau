@@ -613,7 +613,8 @@ Config.Hazards = {
 Config.Owner = {
 	Enabled = true,
 	CreditsFloor = 10000,
-	GrantKinds = { "Primary", "Secondary", "Melee", "Gadget" },
+	-- [Creator] "Weapon" is ShopItem.kind for guns ("Primary"/"Secondary" are slots), so guns are granted too.
+	GrantKinds = { "Weapon", "Primary", "Secondary", "Melee", "Gadget" },
 	ExtraUserIds = {} :: { number },
 }
 

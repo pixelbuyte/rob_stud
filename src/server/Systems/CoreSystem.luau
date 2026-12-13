@@ -60,6 +60,32 @@ local samplePos: Vector3 = Vector3.zero
 local sampleTime = 0
 local devCarry = false -- Studio dev teleport used during this carry (skips the checks)
 
+-- [Creator] Permissions.sessionKind() (src/server/Systems/Permissions.luau): creators never carry the
+-- Core on public servers. Required lazily and guarded, so a broken or missing creator module can never
+-- stop the Core (nothing is skipped then: without Permissions nobody gets CreatorMode anyway).
+local permissions: any = nil
+local function publicSession(): boolean
+	if permissions == nil then
+		local module = script.Parent:FindFirstChild("Permissions")
+		local ok: boolean = false
+		local result: any = nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module)
+		end
+		permissions = if ok and typeof(result) == "table" then result else false
+	end
+	if permissions and typeof(permissions.sessionKind) == "function" then
+		local ok, kind = pcall(permissions.sessionKind)
+		return not ok or kind == "Public"
+	end
+	return false
+end
+
+-- [Creator] CreatorMode is written by the server only (CreatorSystem), never trusted from a client.
+local function creatorOn(player: Player?): boolean
+	return player ~= nil and player:GetAttribute("CreatorMode") == true
+end
+
 local function announce(message: Types.Announcement)
 	Net.event("Announce"):FireAllClients(message)
 end
@@ -213,11 +239,20 @@ local function nearestTaker(): Carrier?
 	local position = corePart.Position
 	local best: Carrier? = nil
 	local bestDistance = Config.Core.PickupRadius
+	local isPublic: boolean? = nil -- [Creator] resolved once per call, only when a creator is near
 	for _, combatant in MapSystem.combatants() do
 		local root = combatant.model:FindFirstChild("HumanoidRootPart")
 		local humanoid = combatant.model:FindFirstChildOfClass("Humanoid")
 		local team = combatant.team
-		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and (team == "Teal" or team == "Amber") then
+		-- [Creator] Creators in creator mode never take the Core on a public server.
+		local barred = false
+		if creatorOn(combatant.player) then
+			if isPublic == nil then
+				isPublic = publicSession()
+			end
+			barred = isPublic == true
+		end
+		if not barred and root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and (team == "Teal" or team == "Amber") then
 			local distance = (root.Position - position).Magnitude
 			if distance <= bestDistance then
 				bestDistance = distance
@@ -266,9 +301,16 @@ local function step()
 		end
 		local now = os.clock()
 		if c.player then
+			-- [Creator] Fly / super speed / dodge move a creator faster than any walk: exempt like a dev
+			-- move. On a public server a creator never carries it at all (switched on mid-carry: drop).
+			local creator = creatorOn(c.player)
+			if creator and publicSession() then
+				CoreSystem.drop("creator")
+				return
+			end
 			-- The client owns its physics: verify the carrier could really have moved this far.
 			local devMove = c.model:GetAttribute("CrosswireDevMove")
-			if typeof(devMove) == "number" and now - devMove < 1 then
+			if creator or (typeof(devMove) == "number" and now - devMove < 1) then
 				devCarry = true
 				samplePos, sampleTime = root.Position, now
 			else

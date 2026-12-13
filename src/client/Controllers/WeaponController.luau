@@ -33,6 +33,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
+local CreatorConfig = require(Shared.CreatorConfig) -- [Creator] super speed limits (Speed.Min/Max/Default)
 local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local TeamUtil = require(Shared.Util.TeamUtil)
@@ -127,6 +128,36 @@ local EQUIP_REQUEST_TIMEOUT = 1
 local RELOAD_PREDICT_WINDOW = 0.6
 -- Camera-space tracer start when the viewmodel is not posed (hidden), roughly where it would be.
 local MUZZLE_FALLBACK = CFrame.new(0.4, -0.35, -1.6)
+
+-- [Creator] Creator mode reads (docs/blackline/CREATOR_MODE.md 5.2). Every attribute here is written by
+-- the server; the client only reads it for its own movement and to gate its own fire and aim.
+local creatorBoosted = false -- the unarmed (HQ) branch below raised WalkSpeed: put it back once
+
+-- Super speed multiplier: Creator_SpeedMul (clamped to Speed.Min..Max) while CreatorMode and
+-- Creator_SuperSpeed are on, else 1.
+local function creatorSpeedMul(): number
+	if player:GetAttribute("CreatorMode") ~= true or player:GetAttribute("Creator_SuperSpeed") ~= true then
+		return 1
+	end
+	local speed = CreatorConfig.Speed
+	local value = player:GetAttribute("Creator_SpeedMul")
+	if typeof(value) ~= "number" or value ~= value then
+		value = speed.Default
+	end
+	return math.clamp(value :: number, speed.Min, speed.Max)
+end
+
+-- Hand combat replaces the gun: no gun fire and no ADS while it is on (HandCombatController owns LMB/RMB).
+local function handsActive(): boolean
+	return player:GetAttribute("CreatorMode") == true and player:GetAttribute("Creator_HandCombat") == true
+end
+
+-- Frozen (StatusSystem "Frozen"): no walking, no shots (the server refuses them too).
+local function frozen(): boolean
+	local character = player.Character
+	local untilAt = if character then character:GetAttribute("FrozenUntil") else nil
+	return typeof(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
+end
 
 -- Marksman scope: a clear circle in a black field (a huge UIStroke on a round frame), crosshair, dot.
 local function buildScope()
@@ -258,7 +289,8 @@ end
 
 local function isAiming(): boolean
 	local def = current()
-	return alive and def ~= nil and def.fireMode ~= "Melee" and not aimLatch and (InputController.isAiming() or devAim)
+	-- [Creator] never with hand combat on (RMB is the hand shot then)
+	return alive and def ~= nil and def.fireMode ~= "Melee" and not aimLatch and not handsActive() and (InputController.isAiming() or devAim)
 end
 
 local function refreshCamera()
@@ -267,6 +299,7 @@ local function refreshCamera()
 		CameraController.setAim(false, Config.Blaster.AimFov, 1, 0.2)
 		return
 	end
+	-- [Creator] isAiming() is false while handsActive(), so ADS never zooms with hand combat on.
 	CameraController.setRecover(def.recoil.recover)
 	CameraController.setRecoilClimb(Registry.recoilClimb(def))
 	CameraController.setAim(isAiming(), def.adsFov, def.adsSensitivity * Config.Blaster.AdsSensitivityScale, def.adsSeconds)
@@ -794,9 +827,25 @@ local function step(dt: number)
 			speed *= factor
 		end
 		speed *= slowFactor()
+		speed *= creatorSpeedMul() -- [Creator] super speed
+		if frozen() then
+			speed = 0 -- [Creator] frozen: the server's 0 must not be overwritten here
+		end
+		creatorBoosted = false -- this branch owns WalkSpeed now
 		if math.abs(h.WalkSpeed - speed) > 0.05 then
 			h.WalkSpeed = speed
 		end
+	elseif h and alive and creatorSpeedMul() > 1 then
+		-- [Creator] Unarmed (HQ, no weapon def): super speed still applies on foot.
+		local speed = if frozen() or not onFoot then 0 else Config.Match.WalkSpeed * creatorSpeedMul()
+		creatorBoosted = true
+		if math.abs(h.WalkSpeed - speed) > 0.05 then
+			h.WalkSpeed = speed
+		end
+	elseif h and alive and creatorBoosted then
+		-- [Creator] Super speed went off while unarmed: back to the normal walk speed, once.
+		creatorBoosted = false
+		h.WalkSpeed = Config.Match.WalkSpeed
 	end
 
 	-- The server may have started a reload itself (empty magazine).
@@ -808,7 +857,8 @@ local function step(dt: number)
 
 	-- The model in hand shows only on foot, alive, armed and in the first-person match camera
 	-- (hidden while piloting the drone, and in HQ / menus where the camera is third person).
-	local show = alive and onFoot and (def ~= nil or holdingGadget) and CameraController.getMode() == "Match"
+	-- [Creator] hand combat draws procedural fists even with no weapon def (contract 5.8).
+	local show = alive and onFoot and (def ~= nil or holdingGadget or handsActive()) and CameraController.getMode() == "Match"
 	if show ~= viewmodelShown then
 		viewmodelShown = show
 		ViewmodelController.setVisible(show)
@@ -819,7 +869,8 @@ local function step(dt: number)
 		scope.Enabled = show and def ~= nil and def.scope == true and ViewmodelController.aimAmount() > 0.92
 	end
 
-	if alive and firing and not sprinting then
+	-- [Creator] Hand combat owns the trigger (HandCombatController); a frozen player can't fire.
+	if alive and firing and not sprinting and not handsActive() and not frozen() then
 		if def and slot then
 			tryFire(def, slot, pressed)
 		elseif holdingGadget then

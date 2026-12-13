@@ -28,7 +28,8 @@ local OWNER: any = (Config :: any).Owner or {}
 local EXTRA: { number } = if typeof(OWNER.ExtraUserIds) == "table" then OWNER.ExtraUserIds else {}
 local FLOOR: number = if typeof(OWNER.CreditsFloor) == "number" then OWNER.CreditsFloor else 10000
 local KINDS: { [string]: boolean } = {}
-for _, kind in (if typeof(OWNER.GrantKinds) == "table" then OWNER.GrantKinds else { "Primary", "Secondary", "Melee", "Gadget" }) do
+-- [Creator] default kinds include "Weapon" (ShopItem.kind for guns) to match Config.Owner.GrantKinds.
+for _, kind in (if typeof(OWNER.GrantKinds) == "table" then OWNER.GrantKinds else { "Weapon", "Primary", "Secondary", "Melee", "Gadget" }) do
 	KINDS[kind] = true
 end
 

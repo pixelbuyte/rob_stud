@@ -14,6 +14,11 @@
 -- weapons). A tapped card lights up at once (pending) and falls back to the server's answer if
 -- none arrives. A gadget can't sit in both slots: picking the one in the other slot swaps the two.
 -- During live play a pick applies from the next spawn (the note in the title bar says so).
+-- [Creator] D17 (docs/blackline/CREATOR_MODE.md 5.12): during live play a living player who has
+-- been out of combat long enough swaps at once (LoadoutSystem canSwapLive). The note reads the
+-- server's timers (Loadout_CombatUntil, Loadout_SwapReadyAt): "EQUIPS NOW", "IN COMBAT - EQUIPS
+-- IN Ns", "EQUIPS IN Ns" (swap cooldown) or "APPLIES ON NEXT SPAWN" (dead, downed, held, frozen).
+-- It refreshes on those attributes and every NOTE_REFRESH seconds while the picker is open.
 --
 -- HUD button: a LOADOUT button top left (under the Roblox top bar), hidden until FlowController
 -- calls setButtonVisible(true) (HQ and briefing only). L on a keyboard toggles the picker while
@@ -81,6 +86,7 @@ local HUD_DISPLAY_ORDER = 8 -- above the HUD (5) and the controls (6)
 local SEND_GAP = 0.15 -- seconds between picks from this client (the server rate-limits too)
 local PENDING_SECONDS = 2 -- how long a tapped card stays lit without the server's answer
 local MOUSE_STEP = "BlacklineLoadoutMouse"
+local NOTE_REFRESH = 0.5 -- [Creator] seconds between note updates while the picker is open (countdowns)
 
 local SLOTS: { string } = Progression.EquipSlots -- Primary, Secondary, Melee, Gadget1, Gadget2
 local SLOT_TITLE: { [string]: string } = {
@@ -123,6 +129,7 @@ local lastSend = 0
 local handingOff = false -- closing the picker to show the Armory; the session goes on
 local shopToken = 0
 local inShop: number? = nil -- token of the Armory visit the picker is waiting on
+local noteTicker = 0 -- [Creator] bumped to stop the note countdown loop
 
 -- Helpers -----------------------------------------------------------------------------------------
 
@@ -165,14 +172,53 @@ local function paintIcon(icon: GuiObject, color: Color3)
 	end
 end
 
+-- [Creator] D17: a server-time attribute the server wrote (0 when missing or junk).
+local function serverTimeAttribute(name: string): number
+	local value = player:GetAttribute(name)
+	if typeof(value) == "number" and value == value and value < math.huge then
+		return value
+	end
+	return 0
+end
+
+-- [Creator] D17: the states in which the server keeps a live pick for the next spawn anyway.
+local function heldUp(now: number): boolean
+	local character = player.Character
+	if character == nil then
+		return true
+	end
+	if character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") ~= nil or character:GetAttribute("DragonRider") ~= nil then
+		return true
+	end
+	local frozenUntil = character:GetAttribute("FrozenUntil")
+	return typeof(frozenUntil) == "number" and frozenUntil > now
+end
+
 -- (text, emphasised) for the title-bar note.
 local function noteState(): (string, boolean)
 	local flow = player:GetAttribute("FlowState")
 	if flow == nil or flow == "InMatch" then
-		-- Live play keeps the current life's weapons (server rule) and a dead player gets the pick
-		-- on respawn, so only a living player outside live play swaps on the spot.
-		if State.isCombatLive() or not isAlive() then
+		-- A dead player gets the pick on respawn.
+		if not isAlive() then
 			return "APPLIES ON NEXT SPAWN", true
+		end
+		if State.isCombatLive() then
+			-- [Creator] D17: live play swaps at once once the player is out of combat and the swap
+			-- cooldown is over (LoadoutSystem canSwapLive); until then a pick waits for the next spawn.
+			local now = workspace:GetServerTimeNow()
+			if heldUp(now) then
+				return "APPLIES ON NEXT SPAWN", true
+			end
+			local combatUntil = serverTimeAttribute("Loadout_CombatUntil")
+			local readyAt = math.max(combatUntil, serverTimeAttribute("Loadout_SwapReadyAt"))
+			if readyAt <= now then
+				return "EQUIPS NOW", false
+			end
+			local seconds = math.max(1, math.ceil(readyAt - now))
+			if combatUntil > now then
+				return string.format("IN COMBAT - EQUIPS IN %ds", seconds), true
+			end
+			return string.format("EQUIPS IN %ds", seconds), true
 		end
 		return "SWAPS NOW", false
 	end
@@ -190,6 +236,20 @@ local function panelSize(): Vector2
 end
 
 -- Refresh -----------------------------------------------------------------------------------------
+
+-- [Creator] D17: the title-bar note alone (cheap; the countdown loop calls it).
+local function refreshNote()
+	if not built then
+		return
+	end
+	local note: TextLabel? = refs.note
+	if note == nil then
+		return
+	end
+	local text, emphasised = noteState()
+	note.Text = text
+	note.TextColor3 = if emphasised then COLORS.Text else COLORS.Muted
+end
 
 local function refresh()
 	if not built then
@@ -223,10 +283,23 @@ local function refresh()
 			card.state.TextColor3 = COLORS.Muted
 		end
 	end
-	local note: TextLabel = refs.note
-	local text, emphasised = noteState()
-	note.Text = text
-	note.TextColor3 = if emphasised then COLORS.Text else COLORS.Muted
+	refreshNote()
+end
+
+-- [Creator] D17: keeps the note's countdown current while the picker is open.
+local function startNoteTicker()
+	noteTicker += 1
+	local token = noteTicker
+	task.spawn(function()
+		while noteTicker == token do
+			task.wait(NOTE_REFRESH)
+			local m = modal
+			if noteTicker ~= token or m == nil or not m:isOpen() then
+				break
+			end
+			refreshNote()
+		end
+	end)
 end
 
 -- Open / close plumbing ---------------------------------------------------------------------------
@@ -405,6 +478,7 @@ local function toggle()
 end
 
 local function onModalClosed()
+	noteTicker += 1 -- [Creator] stops the note countdown loop
 	unbindMouse()
 	InputController.clear()
 	if handingOff then
@@ -587,6 +661,9 @@ local function build()
 	end
 	player:GetAttributeChangedSignal("Owned"):Connect(refresh)
 	player:GetAttributeChangedSignal("FlowState"):Connect(refresh)
+	-- [Creator] D17: the server's live-swap timers.
+	player:GetAttributeChangedSignal("Loadout_CombatUntil"):Connect(refreshNote)
+	player:GetAttributeChangedSignal("Loadout_SwapReadyAt"):Connect(refreshNote)
 	State.changed("Phase", function(_phase: any)
 		refresh()
 	end)
@@ -645,6 +722,7 @@ openEditor = function(returnTo: string?)
 	m:open()
 	bindMouse()
 	rebuildRows()
+	startNoteTicker() -- [Creator] D17 countdowns
 end
 
 closeEditor = function()

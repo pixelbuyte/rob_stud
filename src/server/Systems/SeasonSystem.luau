@@ -20,6 +20,7 @@ local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local Season = require(Shared.Season)
 local DataService = require(script.Parent.DataService)
+local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] reward gate
 
 local SeasonSystem = {}
 
@@ -75,6 +76,9 @@ end
 -- Adds season XP (on top of tracked profile XP) and pays tiers reached. Returns the notice lines.
 local function settle(player: Player, extraXp: number?): { string }
 	pending[player] = nil
+	if extraXp == nil and Gate.rewardsBlocked(player) then
+		return {} -- [Creator] defensive: every XP source is gated already
+	end
 	local def = Season.current(now())
 	local lines: { string } = {}
 	if def == nil or player.Parent == nil then

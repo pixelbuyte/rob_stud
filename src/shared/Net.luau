@@ -46,6 +46,10 @@
 --   DragonControl(position: Vector3, yaw: number)   [unreliable, ~20 Hz; the rider's predicted pose]
 --   DragonFx(kind: string, model: Model, a: any?, b: any?)   server -> clients: "Impact" (centre, radius),
 --     "FlameWindup" (seconds), "FlameBurst" (origin, direction), "Screech"
+-- [Creator] Creator mode (docs/blackline/CREATOR_MODE.md; authorized creators only, server re-checks everything)
+--   CreatorToggle(toggleId: string, on: boolean)   client -> server (rate-limited)
+--   CreatorAction(actionId: string, a: any?, b: any?, c: any?)   client -> server (rate-limited, per-action schema)
+--   CreatorFx(kind: string, ...)   server -> clients: creator visuals (contract section 2.6)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -99,6 +103,10 @@ export type EventName =
 	-- [RoofGnawer] Monastery dragon (RoofGnawerSystem / RoofGnawerController)
 	| "DragonAction"
 	| "DragonFx"
+	-- [Creator] creator mode (CreatorSystem / CreatorClient / CreatorFx)
+	| "CreatorToggle"
+	| "CreatorAction"
+	| "CreatorFx"
 export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl" | "BikeControl" | "DragonControl" -- [RoofGnawer] DragonControl
 
 local EVENTS: { EventName } = {
@@ -150,6 +158,10 @@ local EVENTS: { EventName } = {
 	-- [RoofGnawer]
 	"DragonAction",
 	"DragonFx",
+	-- [Creator]
+	"CreatorToggle",
+	"CreatorAction",
+	"CreatorFx",
 }
 local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "DroneControl", "BikeControl", "DragonControl" } -- [RoofGnawer] DragonControl
 

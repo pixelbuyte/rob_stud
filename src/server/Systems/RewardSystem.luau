@@ -54,6 +54,7 @@ local TeamUtil = require(Shared.Util.TeamUtil)
 local DataService = require(script.Parent.DataService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local StatsSystem = require(script.Parent.StatsSystem)
+local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] reward gate
 
 export type ResultEntry = {
 	player: Player,
@@ -216,6 +217,9 @@ function RewardSystem.setSession(sessionKey: string?)
 end
 
 local function payKill(player: Player, victim: Model)
+	if Gate.rewardsBlocked(player) then
+		return -- [Creator] test session or a public creator: no live kill pay
+	end
 	local key = liveKey
 	if key == nil or paidVictims[victim] then
 		return
@@ -296,7 +300,8 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 		if profile == nil then
 			continue -- not loaded: nothing to grant into
 		end
-		if profile.rewarded[key] ~= nil then
+		-- [Creator] A test session or a public creator gets the same zero Award (no grant, no leaderboard).
+		if profile.rewarded[key] ~= nil or Gate.rewardsBlocked(p) then
 			-- Already granted (another call path or a rejoin to this server): report zero gain.
 			local award: Award = {
 				xp = 0,

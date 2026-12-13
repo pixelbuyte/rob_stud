@@ -19,6 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.CrosswireShared.Config)
+local EyeRestore = require(ReplicatedStorage.CrosswireShared.Util.EyeRestore) -- [Creator] D21a
 
 local RoofGnawerModel = {}
 
@@ -290,6 +291,33 @@ local function importedVisual(root: BasePart, visual: Model): boolean
 		end
 	end
 	copy.Parent = visual
+	-- [Creator] D21a (CREATOR_MODE.md 5.13): an imported kit keeps the placeholder's glowing eyes and
+	-- the "EyeGlow" light RoofGnawerController dims during Recovery (it looks under the "Head" part).
+	local restored = EyeRestore.apply(copy, CFG.EyeColor, "RoofGnawer")
+	local head: BasePart? = nil
+	for _, d in copy:GetDescendants() do
+		if d.Name == EyeRestore.LightName and d:IsA("PointLight") then
+			d:Destroy() -- one eye light only: the EyeGlow below, which Recovery dims
+		elseif head == nil and d.Name == "Head" and d:IsA("BasePart") then
+			head = d :: BasePart
+		end
+	end
+	if restored == 0 and head then
+		for _, s in { -1, 1 } do
+			local eye = basePart(if s < 0 then "EyeL" else "EyeR", Vector3.new(0.5, 0.32, 0.2), CFG.EyeColor, Enum.Material.Neon, copy)
+			eye.CastShadow = false
+			eye.CFrame = head.CFrame * CFrame.new(0.62 * s, 0.25, -1.31)
+			weld(head, eye)
+		end
+	end
+	local glow = Instance.new("PointLight")
+	glow.Name = "EyeGlow"
+	glow.Color = CFG.EyeColor
+	glow.Range = 8
+	glow.Brightness = 1.4
+	-- Where the controller looks: the first descendant named "Head" (a Bone or Attachment counts).
+	local found = copy:FindFirstChild("Head", true)
+	glow.Parent = if found and (found:IsA("BasePart") or found:IsA("Attachment")) then found else head or root
 	return true
 end
 

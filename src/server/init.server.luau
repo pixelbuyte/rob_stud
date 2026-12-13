@@ -29,6 +29,10 @@ local ORDER = { "MapSystem", "ArenaSystem", "DataService", "LeaderboardService",
 table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "BellvineSystem")
 -- [RoofGnawer] Monastery rooftop dragon: after the arena / match / weapon / vehicle systems, before DevCommands.
 table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "RoofGnawerSystem")
+-- [Creator] Permissions is dependency-free: before OwnerPerks (and so before SessionSystem / DevCommands).
+table.insert(ORDER, table.find(ORDER, "OwnerPerks") or #ORDER + 1, "Permissions")
+-- [Creator] CreatorSystem: after Weapon/Status/Bot/Loadout/Reward/Match systems, before DevCommands.
+table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "CreatorSystem")
 
 table.insert(ORDER, "PortWildlifeSystem")
 local loaded: { [string]: any } = {}

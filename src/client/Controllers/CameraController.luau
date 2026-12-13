@@ -84,10 +84,19 @@ local MAX_LOOK_SCALE = 3
 -- only, which the default camera rebuilds every frame, so nothing persists) and an FOV punch on top
 -- of the blended FOV, applied at the end of the Match step. The FOV punch is taken back off at the
 -- start of the next step (only when nobody else rewrote the FOV since).
+-- [Creator] Several named sources compose (PowerCinematics is "Default"; creator mode adds e.g.
+-- "CreatorShake" and "CreatorDodge"): sorted by name, offsets multiply and FOV punches add, the total
+-- punch clamped to +-30.
 export type CinematicSource = (dt: number, camera: Camera) -> (CFrame?, number)
-local cinematicSource: CinematicSource? = nil
+local cinematicSources: { [string]: CinematicSource } = {}
+local cinematicOrder: { string } = {} -- sorted keys of cinematicSources
 local cinematicFov = 0
 local cinematicWritten = 0
+
+-- [Creator] Zoom override (GogglesController): FOV and look sensitivity that win over the weapon's
+-- aim-down-sights values (WeaponController.refreshCamera -> setAim) in a match and in HQ.
+local zoomFov: number? = nil
+local zoomSensitivity: number? = nil
 
 local openingPart: BasePart? = nil
 local openingLookupAt = -math.huge
@@ -128,6 +137,11 @@ local function applyMouseSensitivity()
 	local value = 1
 	if mode == "Match" and not suspended then
 		value = if aimActive then aimSensitivity * adsMultiplier() else Config.Blaster.HipMouseSensitivity
+	end
+	-- [Creator] The goggles zoom sensitivity wins over ADS (match and HQ).
+	local zoomSens = zoomSensitivity
+	if zoomSens and (mode == "Match" or mode == "HQ") and not suspended then
+		value = zoomSens
 	end
 	UserInputService.MouseDeltaSensitivity = value
 end
@@ -241,9 +255,61 @@ function CameraController.getMode(): Mode
 	return mode
 end
 
--- PowerCinematics registers its camera move here (nil to remove).
+-- [Creator] Rebuilds the sorted source order after a source is added or removed.
+local function sortCinematics()
+	local order: { string } = {}
+	for name in cinematicSources do
+		table.insert(order, name)
+	end
+	table.sort(order)
+	cinematicOrder = order
+end
+
+-- PowerCinematics registers its camera move here (nil to remove). [Creator] It is the "Default"
+-- source of the multiplexed cinematic layer; its behaviour is unchanged.
 function CameraController.setCinematicSource(source: CinematicSource?)
-	cinematicSource = source
+	if source then
+		cinematicSources.Default = source
+	else
+		cinematicSources.Default = nil
+	end
+	sortCinematics()
+end
+
+-- [Creator] Adds a named cinematic source next to the others (domain shake, dodge FOV kick ...).
+-- Returns a remover that clears it only while `name` still holds this same function.
+function CameraController.addCinematicSource(name: string, source: CinematicSource): () -> ()
+	if typeof(name) ~= "string" or typeof(source) ~= "function" then
+		return function() end
+	end
+	cinematicSources[name] = source
+	sortCinematics()
+	return function()
+		if cinematicSources[name] == source then
+			cinematicSources[name] = nil
+			sortCinematics()
+		end
+	end
+end
+
+-- [Creator] Goggles zoom: a field of view (clamped 1..120) and look sensitivity that win over the
+-- weapon's ADS values. setZoomOverride(nil, nil) hands the camera back to the normal blend.
+function CameraController.setZoomOverride(fov: number?, sensitivity: number?)
+	if typeof(fov) == "number" and fov == fov then
+		zoomFov = math.clamp(fov, 1, 120)
+		zoomSensitivity = if typeof(sensitivity) == "number" and sensitivity == sensitivity
+			then math.clamp(sensitivity, SENSITIVITY_MIN, SENSITIVITY_MAX)
+			else nil
+	else
+		zoomFov = nil
+		zoomSensitivity = nil
+	end
+	applyMouseSensitivity()
+end
+
+-- [Creator] The player's base field of view (Setting_fov, clamped), for zoom maths.
+function CameraController.baseFov(): number
+	return baseFov()
 end
 
 local function humanoid(): Humanoid?
@@ -394,10 +460,14 @@ function CameraController.start()
 			if not UserInputService.MouseIconEnabled then
 				UserInputService.MouseIconEnabled = true
 			end
-			cam.FieldOfView += (baseFov() - cam.FieldOfView) * (1 - math.exp(-dt * 8))
+			-- [Creator] The goggles zoom wins over the base FOV here too.
+			local hqTarget = if mode == "HQ" and zoomFov then zoomFov else baseFov()
+			cam.FieldOfView += (hqTarget - cam.FieldOfView) * (1 - math.exp(-dt * 8))
 			return
 		end
-		local aimScale = if aimActive then aimSensitivity * adsMultiplier() else 1
+		-- [Creator] Touch look follows the goggles zoom sensitivity (it wins over ADS, like the mouse).
+		local zoomSens = zoomSensitivity
+		local aimScale = if zoomSens then zoomSens elseif aimActive then aimSensitivity * adsMultiplier() else 1
 		-- 1) The player's own look input since last frame (mouse, pad and touch free look, all
 		--    turned by the default camera). Touch free look is scaled to our rate here.
 		local yaw, pitch = yawPitchOf(cam.CFrame)
@@ -428,7 +498,9 @@ function CameraController.start()
 			pitch = newPitch
 			pendingLook = Vector2.zero
 		end
-		local target = if aimActive then aimFov else baseFov()
+		-- [Creator] The goggles zoom (setZoomOverride) wins over refreshCamera's ADS FOV.
+		local zoom = zoomFov
+		local target = if zoom then zoom elseif aimActive then aimFov else baseFov()
 		local blend = 1 - math.exp(-dt * 4 / aimSeconds)
 		cam.FieldOfView += (target - cam.FieldOfView) * blend
 		-- 3) Recoil: recover once the shots stop, then turn the camera by the change in offset only.
@@ -463,18 +535,28 @@ function CameraController.start()
 		trackPitch = pitch
 		trackValid = true
 		-- 4) Cinematic layer (after the look tracking, so it is never read back as look input).
-		local source = cinematicSource
-		if source then
-			local ok, offset, fov = pcall(source, dt, cam)
-			if ok then
-				if typeof(offset) == "CFrame" then
-					cam.CFrame *= offset
+		-- [Creator] Every named source in sorted order: offsets compose, FOV punches add, the total
+		-- clamped to +-30 and written once. A source that errors is skipped for this frame.
+		if #cinematicOrder > 0 then
+			local totalFov = 0
+			for _, name in cinematicOrder do
+				local source = cinematicSources[name]
+				if source then
+					local ok, offset, fov = pcall(source, dt, cam)
+					if ok then
+						if typeof(offset) == "CFrame" then
+							cam.CFrame *= offset
+						end
+						if typeof(fov) == "number" and fov == fov and fov ~= math.huge and fov ~= -math.huge then
+							totalFov += fov
+						end
+					end
 				end
-				if typeof(fov) == "number" and fov == fov and fov ~= 0 then
-					cinematicFov = math.clamp(fov, -30, 30)
-					cam.FieldOfView += cinematicFov
-					cinematicWritten = cam.FieldOfView
-				end
+			end
+			if totalFov ~= 0 then
+				cinematicFov = math.clamp(totalFov, -30, 30)
+				cam.FieldOfView += cinematicFov
+				cinematicWritten = cam.FieldOfView
 			end
 		end
 	end)

@@ -235,10 +235,11 @@ local function onEquip(player: Player, itemId: any)
 		return
 	end
 	if item.kind == "Weapon" or item.kind == "Melee" then
-		local deferred = liveCombat(player)
+		-- [Creator] D17: LoadoutSystem.select returns "(from your next spawn)" only when the pick waits
+		-- (a live swap out of combat goes into the hands at once), like the Gadget branch below.
 		local ok, reason = LoadoutSystem.select(player, item.slot, id)
 		if ok then
-			notice(player, "ShopEquipped", item.displayName .. (if deferred then " (from your next spawn)" else ""))
+			notice(player, "ShopEquipped", item.displayName .. (if reason then " " .. reason else ""))
 		else
 			notice(player, "ShopEquipError", reason or "That weapon can't be equipped.")
 		end

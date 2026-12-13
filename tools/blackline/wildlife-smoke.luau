@@ -34,7 +34,7 @@ local top, done = motion.climb(pos, _G.port.ClimbTime)
 assert(done and top.Y >= _G.port.RopeTop.Y)
 local _, _, landed = motion.sample("Aerie", 27)
 assert(landed)
-local source = fs.readFile("src/server/Systems/PortWildlifeSystem.luau")
+local source = (fs.readFile("src/server/Systems/PortWildlifeSystem.luau"):gsub("\r\n", "\n")) -- CRLF checkouts (core.autocrlf)
 local header = assert(source:match("local caught:.-local began%s*=%s*0"))
 local ability = assert(source:match("local function eagle.-\nend\nlocal function buoy")):gsub("local function buoy", "")
 local body = { Position = rb.Vector3.new(0, 3, 0), Parent = true, Anchored = false, CFrame = rb.CFrame.new(0, 3, 0) }

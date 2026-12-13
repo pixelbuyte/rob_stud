@@ -45,6 +45,11 @@
 --
 -- Other systems: WeaponSystem.damage(attacker, victim, amount, sourceId) applies damage through the
 -- same path as shots (melee powers).
+-- [Creator] (docs/blackline/CREATOR_MODE.md 5.1) setDamageModifier(fn) lets Creator/Targeting scale or
+-- cancel every hit after the ForceField check (Shielded, dodge i-frames, OneShot, creator powers;
+-- bypass skips rider armor and the revive down). A frozen player (FrozenUntil) can't shoot, reload or
+-- swing and a frozen bot holds fire; a Betrayed bot's shots can hit its own team. heldAmmo /
+-- setHeldAmmo read and write one slot's magazine and reserve (Creator/Equip live swaps).
 --
 -- Signals
 --   Eliminated(shooterTeam, shooterName, victimTeam, attacker: Player | Model | nil,
@@ -137,6 +142,16 @@ end
 local downHook: ((Model, Player?) -> boolean)? = nil
 function WeaponSystem.setDownHook(hook: ((Model, Player?) -> boolean)?)
 	downHook = hook
+end
+
+-- [Creator] Damage modifier (registered by Creator/Targeting, docs/blackline/CREATOR_MODE.md 5.1):
+-- (attacker Player or nil, victim character, damage, weaponId, attackerModel = the shooting bot's
+-- model when there is no shooting Player) -> (damage, bypass). 0 cancels the hit (Shielded, dodge
+-- i-frames); bypass = true skips rider armor and the revive down (creator powers, OneShot).
+export type DamageModifier = (attacker: Player?, victim: Model, damage: number, weaponId: string?, attackerModel: Model?) -> (number, boolean)
+local damageModifier: DamageModifier? = nil
+function WeaponSystem.setDamageModifier(fn: DamageModifier?)
+	damageModifier = fn
 end
 
 function WeaponSystem.environmentHook(): EnvironmentHook?
@@ -294,6 +309,12 @@ local function startReload(player: Player, state: PlayerState, held: Held)
 	end)
 end
 
+-- [Creator] StatusSystem "Frozen" (FrozenUntil, server time) on a character or bot model.
+local function isFrozen(model: Model): boolean
+	local t = model:GetAttribute("FrozenUntil")
+	return typeof(t) == "number" and t > workspace:GetServerTimeNow()
+end
+
 local function aliveCharacter(player: Player): (Model?, Humanoid?, BasePart?)
 	local character = player.Character
 	if character == nil then
@@ -303,16 +324,18 @@ local function aliveCharacter(player: Player): (Model?, Humanoid?, BasePart?)
 	local head = character:FindFirstChild("Head")
 	-- A downed player (ReviveSystem) can't shoot, reload or swing.
 	-- [Bellvine] Neither can a player held in Bellvine's root cage (BellvineSystem sets BellvineHeld).
-	if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not character:GetAttribute("Downed") and not character:GetAttribute("BellvineHeld") then
+	-- [Creator] Nor a frozen player (StatusSystem "Frozen").
+	if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not character:GetAttribute("Downed") and not character:GetAttribute("BellvineHeld") and not isFrozen(character) then
 		return character, humanoid, head
 	end
 	return nil, nil, nil
 end
 
 -- Exclude teammates (no friendly blocking), cosmetics, runtime objects and the shooter.
-local function shotParams(shooterTeam: Types.TeamName, shooterCharacter: Model): RaycastParams
+-- [Creator] A Betrayed bot (Creator/Targeting) fights its own team, so its teammates stay hittable.
+local function shotParams(shooterTeam: Types.TeamName, shooterCharacter: Model, betrayed: boolean?): RaycastParams
 	local exclude: { Instance } = { MapSystem.refs.cosmetic, MapSystem.runtime, shooterCharacter }
-	if not Config.Blaster.FriendlyFire then
+	if not Config.Blaster.FriendlyFire and not betrayed then
 		for _, other in Players:GetPlayers() do
 			if other.Character and TeamUtil.teamOf(other) == shooterTeam then
 				table.insert(exclude, other.Character)
@@ -444,6 +467,21 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 		confirm(shooter, "Shielded")
 		return false
 	end
+	-- [Creator] Damage modifier (Targeting): Shielded and dodge i-frames cancel the hit; creator powers
+	-- and OneShot set bypass, which skips rider armor and the revive down below.
+	local bypass = false
+	local modifier = damageModifier
+	if modifier then
+		local ok, n, b = pcall(modifier, shooter, character, amount, weaponId, attackerModel)
+		if ok and typeof(n) == "number" and Validate.finiteNumber(n) then
+			amount = math.max(0, n)
+			bypass = b == true
+		end
+		if amount <= 0 then
+			confirm(shooter, "Shielded")
+			return false
+		end
+	end
 	-- A downed player (ReviveSystem) is finished by any hit; their elimination was credited at the down.
 	if character:GetAttribute("Downed") then
 		character:SetAttribute("Downed", nil)
@@ -452,22 +490,26 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 		return true
 	end
 	-- NIGHTSHIFT rider armor (VehicleSystem sets "Armor" while riding) soaks damage before health.
-	local armor = character:GetAttribute("Armor")
-	if typeof(armor) == "number" and armor > 0 then
-		local absorbed = math.min(armor, amount)
-		character:SetAttribute("Armor", armor - absorbed)
-		amount -= absorbed
-		if amount <= 0 then
-			if victim then
-				Net.event("Damaged"):FireClient(victim, origin)
+	-- [Creator] Not for a bypass hit (creator power / OneShot).
+	if not bypass then
+		local armor = character:GetAttribute("Armor")
+		if typeof(armor) == "number" and armor > 0 then
+			local absorbed = math.min(armor, amount)
+			character:SetAttribute("Armor", armor - absorbed)
+			amount -= absorbed
+			if amount <= 0 then
+				if victim then
+					Net.event("Damaged"):FireClient(victim, origin)
+				end
+				confirm(shooter, "Hit")
+				return true
 			end
-			confirm(shooter, "Hit")
-			return true
 		end
 	end
 	local before = humanoid.Health
 	-- Lethal on a player with a teammate up: down them instead (the elimination still counts now).
-	local downed = before - amount <= 0 and downHook ~= nil and downHook(character, victim)
+	-- [Creator] A bypass hit is lethal through the revive down.
+	local downed = not bypass and before - amount <= 0 and downHook ~= nil and downHook(character, victim)
 	if not downed then
 		humanoid:TakeDamage(amount)
 	end
@@ -565,6 +607,11 @@ function WeaponSystem.npcFire(shooterModel: Model, shooterTeam: Types.TeamName, 
 	if not State.isCombatLive() or direction.Magnitude < 0.01 then
 		return nil
 	end
+	-- [Creator] A frozen bot holds fire; a Betrayed bot (Creator/Targeting) can hit its own team.
+	if isFrozen(shooterModel) then
+		return nil
+	end
+	local betrayed = shooterModel:GetAttribute("Betrayed") == true
 	local def = Registry.require(Registry.BotWeapon)
 	local dir = direction.Unit
 	-- Firing ends the spawn shield, not the Phase Dash's short invulnerability ("BlacklinePhase").
@@ -573,12 +620,12 @@ function WeaponSystem.npcFire(shooterModel: Model, shooterTeam: Types.TeamName, 
 			child:Destroy()
 		end
 	end
-	local params = shotParams(shooterTeam, shooterModel)
+	local params = shotParams(shooterTeam, shooterModel, betrayed)
 	local hit = resolve(nil, shooterTeam, params, origin, dir, def.range, nil, nil)
 	local amount = Registry.damageAt(def, (hit.position - origin).Magnitude)
 	if hit.character then
 		local head = hit.instance and hit.instance.Name == "Head"
-		damageCharacter(nil, shooterModel.Name, shooterTeam, origin, hit.character, hit.victim, hit.victimTeam, math.floor(amount * (if head then def.headMultiplier else 1) + 0.5), shooterModel, nil, def.id)
+		damageCharacter(nil, shooterModel.Name, shooterTeam, origin, hit.character, hit.victim, hit.victimTeam, math.floor(amount * (if head then def.headMultiplier else 1) + 0.5), shooterModel, if betrayed then true else nil, def.id)
 	else
 		hitWorld(nil, hit, amount, { false })
 	end
@@ -1036,6 +1083,42 @@ function WeaponSystem.gadgetUsed(player: Player, gadgetId: string)
 	if returnFromGadget(player, state) then
 		sendState(player, state)
 	end
+end
+
+-- [Creator/equip] Per-life ammo memory (LoadoutSystem live swaps). (nil, 0, 0) when that slot is
+-- empty or the player is unarmed.
+function WeaponSystem.heldAmmo(player: Player, slot: Registry.Slot): (string?, number, number)
+	local state = states[player]
+	if state == nil or not state.armed then
+		return nil, 0, 0
+	end
+	local held = state.held[slot]
+	if held == nil then
+		return nil, 0, 0
+	end
+	return held.def.id, held.ammo, held.reserve
+end
+
+-- [Creator/equip] Writes a remembered magazine and reserve back, only when the weapon in `slot` is
+-- still `id`. Ammo is clamped to 0..magazine and reserve to 0..Registry.reserveOf(def); a reload in
+-- progress is cancelled. Returns false (nothing changes) otherwise.
+function WeaponSystem.setHeldAmmo(player: Player, slot: Registry.Slot, id: string, ammo: number, reserve: number): boolean
+	local state = states[player]
+	if state == nil or not state.armed or typeof(id) ~= "string" then
+		return false
+	end
+	if not (Validate.finiteNumber(ammo) and Validate.finiteNumber(reserve)) then
+		return false
+	end
+	local held = state.held[slot]
+	if held == nil or held.def.id ~= id then
+		return false
+	end
+	cancelReload(held)
+	held.ammo = math.clamp(math.floor(ammo), 0, held.def.magazine)
+	held.reserve = math.clamp(math.floor(reserve), 0, Registry.reserveOf(held.def))
+	sendState(player, state)
+	return true
 end
 
 -- Damage from another system (melee powers) through the weapon damage path: team check, spawn

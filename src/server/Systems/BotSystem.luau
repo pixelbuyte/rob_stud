@@ -375,10 +375,40 @@ local function clearLine(from: Vector3, to: Vector3): boolean
 	return workspace:Raycast(from, to - from, geometry()) == nil
 end
 
-local function enemiesOf(team: Types.TeamName): { Model }
+-- [Creator] Betrayal (Creator/Targeting, docs/blackline/CREATOR_MODE.md 3.6.2 and 5.5): a bot whose
+-- model has Betrayed = true also fights its own team. The filter (bot, candidate) -> boolean says
+-- which same-team combatants it may pick (nil = all). bot.team and CrosswireTeam never change.
+local betrayalFilter: ((bot: Model, candidate: Model) -> boolean)? = nil
+function BotSystem.setBetrayalFilter(fn: ((bot: Model, candidate: Model) -> boolean)?)
+	betrayalFilter = fn
+end
+
+-- [Creator] StatusSystem "Frozen" (FrozenUntil, server time): the bot neither moves nor shoots.
+local function frozenNow(model: Model?): boolean
+	if model == nil then
+		return false
+	end
+	local untilAt = model:GetAttribute("FrozenUntil")
+	return typeof(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
+end
+
+-- [Creator] `me` (the asking bot's model, optional): when it is Betrayed, same-team combatants other
+-- than itself count as enemies too (through betrayalFilter).
+local function enemiesOf(team: Types.TeamName, me: Model?): { Model }
 	local list: { Model } = {}
+	local betrayed = me ~= nil and me:GetAttribute("Betrayed") == true
 	for _, combatant in MapSystem.combatants() do
-		if combatant.team ~= team then
+		local enemy = combatant.team ~= team
+		if not enemy and betrayed and me ~= nil and combatant.model ~= me then
+			local filter = betrayalFilter
+			if filter == nil then
+				enemy = true
+			else
+				local ok, allowed = pcall(filter, me, combatant.model)
+				enemy = ok and allowed == true
+			end
+		end
+		if enemy then
 			local humanoid = combatant.model:FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid.Health > 0 then
 				table.insert(list, combatant.model)
@@ -440,7 +470,7 @@ local function acquireTarget(bot: Bot): (Model?, Vector3?)
 	local bestPoint: Vector3? = nil
 	local bestScore = math.huge
 	local cone = math.cos(math.rad(75))
-	for _, enemy in enemiesOf(bot.team) do
+	for _, enemy in enemiesOf(bot.team, bot.model) do -- [Creator] betrayal
 		local point = aimPointOf(enemy)
 		if point then
 			local toward = point - head.Position
@@ -489,6 +519,9 @@ local function shoot(bot: Bot, aimPoint: Vector3, errorDegrees: number, now: num
 	local head, root = bot.head :: BasePart, bot.root :: BasePart
 	if now < bot.reloadUntil or now < bot.nextShot or bot.model == nil then
 		return nil
+	end
+	if frozenNow(bot.model) then
+		return nil -- [Creator] frozen: holds fire
 	end
 	if bot.ammo <= 0 then
 		bot.ammo = Config.Blaster.MagazineSize
@@ -556,7 +589,7 @@ local function maybeUseSwitch(bot: Bot, now: number): boolean
 
 	if State.get("BridgePhase") == "Ready" then
 		local crowd, carrierThere = 0, false
-		for _, enemy in enemiesOf(bot.team) do
+		for _, enemy in enemiesOf(bot.team, bot.model) do -- [Creator] betrayal
 			local point = aimPointOf(enemy)
 			if point and onDeck(point) then
 				crowd += 1
@@ -572,7 +605,7 @@ local function maybeUseSwitch(bot: Bot, now: number): boolean
 	end
 	if State.get("ShutterPhase") == "Ready" then
 		local held = 0
-		for _, enemy in enemiesOf(bot.team) do
+		for _, enemy in enemiesOf(bot.team, bot.model) do -- [Creator] betrayal
 			local point = aimPointOf(enemy)
 			if point and onPlatform(point) then
 				held += 1
@@ -590,7 +623,7 @@ local function huntGoal(bot: Bot, now: number): Vector3?
 	local root = bot.root :: BasePart
 	local best: Vector3? = nil
 	local bestDistance = math.huge
-	for _, enemy in enemiesOf(bot.team) do
+	for _, enemy in enemiesOf(bot.team, bot.model) do -- [Creator] betrayal
 		local point = aimPointOf(enemy)
 		if point then
 			local distance = (point - root.Position).Magnitude
@@ -1061,6 +1094,12 @@ local function step(bot: Bot)
 	if not live then
 		-- Warmup / pre-match / results: stand easy near the spawn.
 		humanoid.AutoRotate = true
+		humanoid:MoveTo(root.Position)
+		return
+	end
+
+	-- [Creator] Frozen (StatusSystem anchors the root): no aiming, moving, casting or shooting.
+	if frozenNow(bot.model) then
 		humanoid:MoveTo(root.Position)
 		return
 	end

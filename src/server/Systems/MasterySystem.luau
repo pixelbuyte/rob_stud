@@ -19,6 +19,7 @@ local Progression = require(Shared.Progression)
 local Registry = require(Shared.Weapons.Registry)
 local DataService = require(script.Parent.DataService)
 local StatsSystem = require(script.Parent.StatsSystem)
+local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] reward gate
 
 local MasterySystem = {}
 
@@ -93,6 +94,9 @@ end
 
 function MasterySystem.start()
 	StatsSystem.KillCounted:Connect(function(player: Player, _victim: Model, weaponId: string?)
+		if Gate.rewardsBlocked(player) then
+			return -- [Creator] test session or a public creator: no mastery XP
+		end
 		local weapon = MasterySystem.weaponFor(player, weaponId)
 		if weapon then
 			local ok, err = pcall(MasterySystem.addXp, player, weapon, Mastery.XpPerKill)

@@ -39,6 +39,12 @@ local ORDER = {
 table.insert(ORDER, "BellvineController")
 -- [RoofGnawer] Monastery rooftop dragon: wingbeats, landing circle, flame, claim prompt, rider HUD and controls.
 table.insert(ORDER, "RoofGnawerController")
+-- [Creator] creator mode: fly/HUD/console, goggles, hand combat, creator FX, shop overlay.
+table.insert(ORDER, "CreatorController")
+table.insert(ORDER, "GogglesController")
+table.insert(ORDER, "HandCombatController")
+table.insert(ORDER, "CreatorFx")
+table.insert(ORDER, "ShopExtras")
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

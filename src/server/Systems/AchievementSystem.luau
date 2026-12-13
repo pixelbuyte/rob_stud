@@ -26,6 +26,7 @@ local DataService = require(script.Parent.DataService)
 local StatsSystem = require(script.Parent.StatsSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local ReviveSystem = require(script.Parent.ReviveSystem)
+local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] reward gate
 
 local AchievementSystem = {}
 
@@ -146,6 +147,9 @@ function AchievementSystem.bump(player: Player, counter: string, amount: number)
 	if not table.find(Achievements.Counters, counter) or amount <= 0 then
 		return
 	end
+	if Gate.rewardsBlocked(player) then
+		return -- [Creator] test session or a public creator: no achievement progress
+	end
 	DataService.update(player, function(profile: any)
 		local n = state(profile).n
 		if string.sub(counter, 1, 4) == "best" then
@@ -157,6 +161,9 @@ function AchievementSystem.bump(player: Player, counter: string, amount: number)
 end
 
 local function onKill(player: Player, _victim: Model, weaponId: string?)
+	if Gate.rewardsBlocked(player) then
+		return -- [Creator] test session or a public creator: no achievement progress
+	end
 	local t = os.clock()
 	local life = lives[player]
 	if life == nil then
@@ -194,6 +201,9 @@ type MatchRow = { kills: number, deaths: number, damage: number, team: string }
 -- SessionSystem, after RewardSystem.award: per-match bests and Flawless. matchKey makes it count once.
 function AchievementSystem.recordMatch(snapshot: any, winner: string, players: { Player }, matchKey: string)
 	for _, player in players do
+		if Gate.rewardsBlocked(player) then
+			continue -- [Creator] test session or a public creator
+		end
 		local row: MatchRow? = snapshot.byPlayer[player]
 		if row then
 			local won = row.team ~= "" and row.team == winner

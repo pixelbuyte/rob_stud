@@ -45,8 +45,16 @@ local CoreSystem = require(script.Parent.CoreSystem)
 local SwitchSystem = require(script.Parent.SwitchSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local PropSystem = require(script.Parent.PropSystem)
+local Signal = require(Shared.Util.Signal) -- [Creator]
+local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] dependency-free reward gate
 
 local MatchSystem = {}
+
+-- [Creator] Hooks for creator mode (docs/blackline/CREATOR_MODE.md 5.9): MatchStarting(matchIndex)
+-- right after the match counter moves (the reward Gate resets here), WorldReset(reason) after every
+-- world reset, reason "MatchEnd" | "Setup" | "Start" (building cuts restore, creatures go).
+MatchSystem.MatchStarting = Signal.new()
+MatchSystem.WorldReset = Signal.new()
 
 local phase: Types.Phase = "Waiting"
 local scores: { [string]: number } = { Teal = 0, Amber = 0 }
@@ -157,19 +165,20 @@ local function winnerByScore(): string
 	return "Draw"
 end
 
-local function resetWorld()
+local function resetWorld(reason: string) -- [Creator] reason for MatchSystem.WorldReset
 	SwitchSystem.reset(defaultShutter()) -- cancels pending switch changes right away
 	CoreSystem.reset()
 	GadgetSystem.reset()
 	VehicleSystem.reset()
 	Environment.reset()
+	MatchSystem.WorldReset:Fire(reason) -- [Creator]
 end
 
 local function endMatch(winner: string)
 	prepared = nil
 	State.set("Winner", winner)
 	setPhase("PostMatch", State.now())
-	resetWorld()
+	resetWorld("MatchEnd") -- [Creator] reason
 	announce({ kind = "MatchEnd", team = winner })
 end
 
@@ -181,7 +190,7 @@ local function setupArena(arenaId: string): ArenaSystem.Arena
 	end
 	local arena = ArenaSystem.advance()
 	CoreSystem.setEnabled(arena.mode == "Core")
-	resetWorld()
+	resetWorld("Setup") -- [Creator] reason
 	PropSystem.populate(arena)
 	task.spawn(VehicleSystem.populate, arena) -- one NIGHTSHIFT bike per team near its spawn (never blocks the match)
 	-- Map-specific interactions (Environment lane): breakable partitions, loading doors, glass.
@@ -196,6 +205,7 @@ end
 local function runMatch(arenaId: string): string
 	matchIndex += 1
 	State.set("MatchIndex", matchIndex)
+	MatchSystem.MatchStarting:Fire(matchIndex) -- [Creator] the reward Gate starts a fresh match
 	scores.Teal, scores.Amber = 0, 0
 	publishScores()
 	pendingWinner = nil
@@ -376,9 +386,12 @@ function MatchSystem.init()
 		end
 	end)
 	-- Team deathmatch: every enemy elimination scores for the shooter's team (the kill feed shows it).
-	WeaponSystem.Eliminated:Connect(function(shooterTeam: Types.TeamName, shooterName: string, victimTeam: string)
+	WeaponSystem.Eliminated:Connect(function(shooterTeam: Types.TeamName, shooterName: string, victimTeam: string, attacker: any)
 		if ArenaSystem.isCoreMode() then
 			return
+		end
+		if Gate.isCreatorKill(attacker) then
+			return -- [Creator] creator kills never score (CREATOR_MODE.md 5.9)
 		end
 		if (victimTeam == "Teal" or victimTeam == "Amber") and victimTeam ~= shooterTeam then
 			onScored(shooterTeam, shooterName, true)
@@ -388,7 +401,7 @@ end
 
 function MatchSystem.start()
 	-- A clean, idle world until the first session deploys.
-	resetWorld()
+	resetWorld("Start") -- [Creator] reason
 	CoreSystem.setEnabled(ArenaSystem.isCoreMode())
 end
 

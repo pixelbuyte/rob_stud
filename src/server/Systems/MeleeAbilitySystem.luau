@@ -120,6 +120,14 @@ local MeleeAbilitySystem = {}
 
 local sessions: { [any]: Session } = setmetatable({}, { __mode = "k" }) :: any
 
+-- [Creator] Per-player cooldown scale (0..1) for player casts; Creator/Movement sets it (NoCooldowns
+-- returns 0). Bots keep Powers.Bot.CooldownScale. nil = every player pays the full cooldown.
+local cooldownHook: ((Player) -> number)? = nil
+
+function MeleeAbilitySystem.setCooldownScaleHook(fn: ((Player) -> number)?)
+	cooldownHook = fn
+end
+
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
@@ -166,6 +174,12 @@ local function aliveParts(model: Model?): (Humanoid?, BasePart?)
 	return nil, nil
 end
 
+-- [Creator] A creator-frozen body (StatusSystem "Frozen", FrozenUntil in server time) can't cast.
+local function frozenNow(model: Model?): boolean
+	local untilAt = if model then model:GetAttribute("FrozenUntil") else nil
+	return typeof(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
+end
+
 local function playerCaster(player: Player): Caster?
 	local character = player.Character
 	local humanoid, root = aliveParts(character)
@@ -176,6 +190,9 @@ local function playerCaster(player: Player): Caster?
 	if character and (character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") or character:GetAttribute("DragonRider")) then
 		return nil
 	end
+	if frozenNow(character) then -- [Creator]
+		return nil
+	end
 	if character and humanoid and root and team then
 		return { key = player, player = player, model = character, humanoid = humanoid, root = root, team = team }
 	end
@@ -184,7 +201,7 @@ end
 
 local function botCaster(model: Model, team: string): Caster?
 	local humanoid, root = aliveParts(model)
-	if humanoid and root and (team == "Teal" or team == "Amber") then
+	if humanoid and root and (team == "Teal" or team == "Amber") and not frozenNow(model) then -- [Creator] frozen bots can't cast
 		return { key = model, player = nil, model = model, humanoid = humanoid, root = root, team = team }
 	end
 	return nil
@@ -724,6 +741,21 @@ local function phaseSweep(start: Vector3, feetY: number, flat: Vector3, maxLen: 
 	return best
 end
 
+-- [Creator] The Phase Dash's invulnerability on its own: an invisible ForceField named
+-- Powers.PhaseShieldName (attacking never removes it, see WeaponSystem.removeShield) for `seconds`,
+-- plus the PhaseUntil attribute. resolveDash uses it; so does the creator dodge (Creator/Movement).
+function MeleeAbilitySystem.grantPhase(model: Model, seconds: number)
+	if not (seconds > 0) then
+		return -- also refuses NaN
+	end
+	local phase = Instance.new("ForceField")
+	phase.Name = Powers.PhaseShieldName
+	phase.Visible = false
+	phase.Parent = model
+	Debris:AddItem(phase, seconds)
+	model:SetAttribute("PhaseUntil", now() + seconds)
+end
+
 local function resolveDash(caster: Caster, s: Session, token: number, power: PowerDef, flat: Vector3, params: RaycastParams)
 	local root, humanoid = caster.root, caster.humanoid
 	local maxLen = Powers.studs(power.length or 0)
@@ -759,15 +791,7 @@ local function resolveDash(caster: Caster, s: Session, token: number, power: Pow
 		return power.damage
 	end, start)
 	-- Invulnerable while dashing (after dealing damage: hitting someone ends a spawn shield).
-	local seconds = power.dashSeconds or 0
-	if seconds > 0 then
-		local phase = Instance.new("ForceField")
-		phase.Name = Powers.PhaseShieldName
-		phase.Visible = false
-		phase.Parent = caster.model
-		Debris:AddItem(phase, seconds)
-		caster.model:SetAttribute("PhaseUntil", now() + seconds)
-	end
+	MeleeAbilitySystem.grantPhase(caster.model, power.dashSeconds or 0) -- [Creator] extracted, same behaviour
 	breakProps(caster, start + flat * travel, halfWidth + Powers.BodyRadiusStuds, power.damage)
 	fx(power, "impact", caster, Vector3.new(start.X, feet, start.Z), flat * math.max(travel, 0.01), hits)
 end
@@ -990,7 +1014,16 @@ local function onRequest(player: Player, aimArg: any)
 	if t < s.windupUntil or t < s.activeUntil or t < (s.readyAt[power.id] or 0) then
 		return
 	end
-	accept(caster, s, power, aimOf(aimArg), nil, 1)
+	-- [Creator] NoCooldowns: the hook scales this player's cooldown (clamped 0..1; errors count as 1).
+	local scale = 1
+	local hook = cooldownHook
+	if hook then
+		local ok, value = pcall(hook, player)
+		if ok and typeof(value) == "number" and value == value then
+			scale = math.clamp(value, 0, 1)
+		end
+	end
+	accept(caster, s, power, aimOf(aimArg), nil, scale)
 end
 
 -- Cancels a pending windup / remaining pulses. `keepCooldowns` false also clears every cooldown.
@@ -1009,6 +1042,11 @@ local function clearPlayer(player: Player, keepCooldowns: boolean)
 	if player.Parent == Players then
 		publish(player, if inMatch(player) then slotPowerId(player) else nil, s)
 	end
+end
+
+-- [Creator] Recharge (Creator/QuickTests): cancels a pending windup and clears every cooldown.
+function MeleeAbilitySystem.clearCooldowns(player: Player)
+	clearPlayer(player, false)
 end
 
 -- The power a player's slot-3 melee carries, published for the HUD.

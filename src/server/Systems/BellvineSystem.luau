@@ -580,6 +580,12 @@ local function startHold(player: Player, floorPos: Vector3): boolean
 	if not (character and humanoid and root and team) then
 		return false
 	end
+	-- [Creator] A creator freeze (StatusSystem "Frozen") already anchors this root; holding it too
+	-- would let whichever releases first unanchor a body the other still holds.
+	local frozenUntil = character:GetAttribute("FrozenUntil")
+	if typeof(frozenUntil) == "number" and frozenUntil > now() then
+		return false
+	end
 	holdSeq += 1
 	local id = holdSeq
 	local wasAnchored = root.Anchored

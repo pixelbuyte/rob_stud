@@ -44,6 +44,7 @@ local MapSystem = require(script.Parent.MapSystem)
 local Signal = require(Shared.Util.Signal)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
+local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] creator kills never count
 
 export type Row = {
 	name: string,
@@ -224,7 +225,15 @@ local function recordOf(who: any): Record?
 	return nil
 end
 
+-- [Creator] Bodies killed by creator powers: their death is not counted (weak keys, no leak), and a death
+-- already counted before the Eliminated signal arrived is taken back.
+local creatorDeaths: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local countedDeaths: { [Model]: Record } = setmetatable({}, { __mode = "k" }) :: any
+
 local function onDamaged(attacker: any, victimCharacter: any, victimPlayer: any, amount: any)
+	if Gate.isCreatorKill(attacker) then
+		return -- [Creator] no damage stat, no assist credit
+	end
 	if not live() or typeof(amount) ~= "number" or amount <= 0 then
 		return
 	end
@@ -246,6 +255,21 @@ end
 
 local function onEliminated(_shooterTeam: any, _shooterName: any, _victimTeam: any, attacker: any, victimCharacter: any, victimPlayer: any, weaponId: any)
 	if not live() then
+		return
+	end
+	if Gate.isCreatorKill(attacker) then
+		-- [Creator] No kill, no death, no KillCounted, no assists for a creator kill.
+		if typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
+			local victimModel: Model = victimCharacter
+			damageLog[victimModel] = nil
+			creatorDeaths[victimModel] = true
+			local counted = countedDeaths[victimModel]
+			if counted then
+				countedDeaths[victimModel] = nil
+				counted.deaths = math.max(0, counted.deaths - 1)
+				publish(counted)
+			end
+		end
 		return
 	end
 	local killer = recordOf(attacker)
@@ -286,10 +310,16 @@ local function onMedkitHealed(player: any, amount: any)
 	end
 end
 
-local function countDeath(record: Record?)
+local function countDeath(record: Record?, body: Model?)
+	if body and creatorDeaths[body] then
+		return -- [Creator] killed by a creator power
+	end
 	if record and live() then
 		record.deaths += 1
 		publish(record)
+		if body then
+			countedDeaths[body] = record -- [Creator] so a late creator Eliminated can take it back
+		end
 	end
 end
 
@@ -331,7 +361,7 @@ local function watchBot(model: Instance)
 	if humanoid then
 		humanoid.Died:Connect(function()
 			if bot.Parent == MapSystem.bots then
-				countDeath(records[botKey(bot.Name)])
+				countDeath(records[botKey(bot.Name)], bot) -- [Creator] body passed for the creator-kill check
 			end
 		end)
 	end
@@ -475,9 +505,9 @@ function StatsSystem.init()
 	WeaponSystem.Eliminated:Connect(onEliminated)
 	CoreSystem.Scored:Connect(onScored)
 	HealthSystem.MedkitHealed:Connect(onMedkitHealed)
-	TeamSystem.CharacterDied:Connect(function(player: Player, _character: Model)
+	TeamSystem.CharacterDied:Connect(function(player: Player, character: Model)
 		if TeamSystem.inMatch(player) then
-			countDeath(records[playerKey(player)])
+			countDeath(records[playerKey(player)], character) -- [Creator] body passed for the creator-kill check
 		end
 	end)
 	MapSystem.bots.ChildAdded:Connect(watchBot)

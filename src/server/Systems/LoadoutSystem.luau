@@ -21,11 +21,26 @@
 --     magazine). Gadgets are queued here and applied on the next spawn or when combat ends:
 --     GadgetSystem reads Equipped_Gadget1/2 at use time and cooldowns are per gadget, so a
 --     mid-fight swap would let an owner chain every gadget.
+--   * [Creator] D17 (docs/blackline/CREATOR_MODE.md 5.11), for every player: during live combat a
+--     living, armed, deployed player who has neither dealt nor taken damage for
+--     CreatorConfig.Equip.OutOfCombatSeconds, and whose swap cooldown (Equip.SwapCooldownSeconds)
+--     is over, gets the pick at once (canSwapLive): a weapon goes into the hand through
+--     WeaponSystem.setLoadout (its normal equip delay applies), a gadget is written now. Downed,
+--     Bellvine-held, dragon riders and frozen players wait as before. Per-life ammo memory: the
+--     weapon swapped out keeps its magazine and reserve (WeaponSystem.heldAmmo), and swapping back
+--     restores them (WeaponSystem.setHeldAmmo), so a swap never refills. Only the first draw of a
+--     weapon in a life is full; the memory is dropped on a new character and when live combat ends.
+--   * [Creator] LoadoutSystem.selectNow: creators in creator mode (CreatorAction "EquipNow", the
+--     Creator/Equip handler) skip ownership, combat, live and cooldown checks.
 --
 -- Attributes on the Player (replicated, so the screens show the server's answer):
 --   Equipped_<slot> for all five slots (DataService mirrors them too), and the older
 --   Loadout_<Primary|Secondary|Melee> that older readers use. Queued_<Gadget1|Gadget2>: a gadget
 --   pick waiting for the next spawn (nil when none).
+--   [Creator] Loadout_CombatUntil (server time: last damage dealt or taken + OutOfCombatSeconds;
+--   written at most every Equip.AttributeThrottleSeconds, with a trailing write) and
+--   Loadout_SwapReadyAt (server time of the next allowed live swap). Display only: the server
+--   checks its own tables.
 --
 -- On join the saved loadout is applied (WeaponSystem.setPreferred) once DataService is ready;
 -- anything no longer valid or not owned falls back to the defaults and the profile is corrected.
@@ -37,6 +52,13 @@
 --     if already equipped, otherwise puts it in the slot holding a free gadget (Gadget1 = slot 4 first)
 --   LoadoutSystem.gadgets(player): { string }                    { Gadget1, Gadget2 } ids
 --   LoadoutSystem.weaponAllowed(player, slot, id): boolean       the weapon rule above
+--   [Creator] LoadoutSystem.selectNow(player, slot, id): (boolean, string?)   creators only (the
+--     Creator/Equip handler has already checked authorization, creator mode and that the id fits the
+--     slot): equips at once with no ownership / combat / live / cooldown checks. Weapons go through
+--     setLoadout plus the ammo memory; owned items are saved to the profile, unowned ones only live
+--     on the Player attributes (re-applied after every profile change) and in this server's loadout.
+--   [Creator] LoadoutSystem.clearCreatorPicks(player)            puts back the saved loadout for
+--     every slot holding an unowned selectNow pick (creator mode off / DISABLE ALL)
 --
 -- Validation: rate limit first (cheap), then slot and id types and length, then the slot rules.
 -- Failures answer with FlowNotice("LoadoutError", text); a queued gadget answers
@@ -44,8 +66,10 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService") -- [Creator] D17 (Studio counts a nil FlowState as deployed)
 
 local Shared = ReplicatedStorage.CrosswireShared
+local CreatorConfig = require(Shared.CreatorConfig) -- [Creator] D17 tuning (Equip.*)
 local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local State = require(Shared.State)
@@ -72,6 +96,18 @@ local windows: { [Player]: Window } = {}
 local applying: { [Player]: boolean } = {}
 -- Gadget picks made during live combat, applied on the next spawn (slot -> id).
 local queued: { [Player]: { [string]: string } } = {}
+
+-- [Creator] D17 live swaps (CREATOR_MODE.md 5.11) ----------------------------------------------
+local EQUIP = CreatorConfig.Equip
+type AmmoMemo = { ammo: number, reserve: number }
+local combatAt: { [Player]: number } = {} -- server time of the last damage dealt or taken
+local swapAt: { [Player]: number } = {} -- server time when the next live swap is allowed
+local ammoMemory: { [Player]: { [string]: AmmoMemo } } = {} -- this life: weapon id -> rounds left
+local combatWrittenAt: { [Player]: number } = {} -- os.clock() of the last Loadout_CombatUntil write
+local combatPending: { [Player]: boolean } = {} -- a trailing Loadout_CombatUntil write is scheduled
+-- Unowned picks a creator made with selectNow (slot -> id). They never reach the profile, and
+-- DataService re-mirrors Equipped_* from the profile on every update, so they are written back then.
+local creatorPicks: { [Player]: { [string]: string } } = {}
 
 local function allow(player: Player): boolean
 	local now = os.clock()
@@ -185,6 +221,168 @@ local function gadgetAllowed(player: Player, id: string): boolean
 	return Progression.owns(ownedSet(player), id)
 end
 
+-- [Creator] D17 helpers -------------------------------------------------------------------------
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function writeCombatUntil(player: Player)
+	combatWrittenAt[player] = os.clock()
+	local at = combatAt[player]
+	if at then
+		player:SetAttribute("Loadout_CombatUntil", at + EQUIP.OutOfCombatSeconds)
+	end
+end
+
+-- Damage dealt or taken: the out-of-combat clock restarts. The attribute is throttled, with one
+-- trailing write so it never ends up older than the server's own clock.
+local function markCombat(player: Player)
+	if player.Parent ~= Players then
+		return
+	end
+	combatAt[player] = serverNow()
+	local last = combatWrittenAt[player]
+	local elapsed = if last then os.clock() - last else math.huge
+	if elapsed >= EQUIP.AttributeThrottleSeconds then
+		writeCombatUntil(player)
+	elseif not combatPending[player] then
+		combatPending[player] = true
+		task.delay(EQUIP.AttributeThrottleSeconds - elapsed, function()
+			combatPending[player] = nil
+			if player.Parent == Players then
+				writeCombatUntil(player)
+			end
+		end)
+	end
+end
+
+local function markSwap(player: Player)
+	local at = serverNow() + EQUIP.SwapCooldownSeconds
+	swapAt[player] = at
+	player:SetAttribute("Loadout_SwapReadyAt", at)
+end
+
+-- During live combat, may this pick go into the player's hands now?
+local function canSwapLive(player: Player): boolean
+	local flow = player:GetAttribute("FlowState")
+	if not (flow == "InMatch" or (flow == nil and RunService:IsStudio())) then
+		return false
+	end
+	if not State.isCombatLive() or not isAlive(player) or not WeaponSystem.isArmed(player) then
+		return false
+	end
+	local now = serverNow()
+	local lastCombat = combatAt[player]
+	if lastCombat and now - lastCombat < EQUIP.OutOfCombatSeconds then
+		return false
+	end
+	local readyAt = swapAt[player]
+	if readyAt and now < readyAt then
+		return false
+	end
+	local character = player.Character
+	if character == nil then
+		return false
+	end
+	if character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") ~= nil or character:GetAttribute("DragonRider") ~= nil then
+		return false
+	end
+	local frozenUntil = character:GetAttribute("FrozenUntil")
+	if typeof(frozenUntil) == "number" and frozenUntil > now then
+		return false
+	end
+	return true
+end
+
+-- Puts a weapon into the player's hands now, through the per-life ammo memory: the weapon leaving
+-- the slot is remembered, and a weapon already drawn this life comes back with what it had.
+-- Returns (ok, changed); changed is false when that weapon already sits in the slot (nothing
+-- happens, so re-picking can never refill). Uses WeaponSystem.heldAmmo / setHeldAmmo
+-- (CREATOR_MODE.md 5.1): (nil, 0, 0) for an empty slot or an unarmed player, who only gets the
+-- slot preference from setLoadout.
+local function equipWeaponNow(player: Player, slot: Slot, id: string): (boolean, boolean)
+	local heldId, ammo, reserve = WeaponSystem.heldAmmo(player, slot)
+	if heldId == id then
+		return true, false
+	end
+	local memory = ammoMemory[player]
+	if memory == nil then
+		memory = {}
+		ammoMemory[player] = memory
+	end
+	local book = memory :: { [string]: AmmoMemo }
+	if heldId ~= nil then
+		book[heldId] = { ammo = ammo, reserve = reserve }
+	end
+	if not WeaponSystem.setLoadout(player, id) then
+		return false, false
+	end
+	local saved = book[id]
+	if saved and WeaponSystem.isArmed(player) and not WeaponSystem.setHeldAmmo(player, slot, id, saved.ammo, saved.reserve) then
+		warn("[Loadout] ammo memory not restored for", player.Name, id)
+	end
+	return true, true
+end
+
+-- Drops gadget picks queued for the next spawn that a live write just replaced.
+local function dropQueued(player: Player, slot: string, id: string)
+	local pending = queued[player]
+	if pending == nil then
+		return
+	end
+	pending[slot] = nil
+	local other = otherGadgetSlot(slot)
+	if pending[other] == id then
+		pending[other] = nil
+	end
+	if next(pending) == nil then
+		queued[player] = nil
+	end
+	publishQueued(player)
+end
+
+-- Unowned creator picks: weapon slots one by one, gadget slots always as the full pair.
+local function setCreatorPick(player: Player, slot: string, id: string)
+	local picks = creatorPicks[player]
+	if picks == nil then
+		picks = {}
+		creatorPicks[player] = picks
+	end
+	(picks :: { [string]: string })[slot] = id
+end
+
+-- Returns true when the slot held a creator pick.
+local function dropCreatorPick(player: Player, slot: string): boolean
+	local picks = creatorPicks[player]
+	if picks == nil or picks[slot] == nil then
+		return false
+	end
+	picks[slot] = nil
+	if isGadgetSlot(slot) then
+		picks[otherGadgetSlot(slot)] = nil -- the pair is only ever kept whole
+	end
+	if next(picks) == nil then
+		creatorPicks[player] = nil
+	end
+	return true
+end
+
+-- After DataService re-mirrored Equipped_* from the profile, write the creator picks back.
+local function reapplyCreatorPicks(player: Player)
+	local picks = creatorPicks[player]
+	if picks == nil then
+		return
+	end
+	for slot, id in picks do
+		if Registry.isSlot(slot) then
+			setWeaponAttributes(player, slot :: Slot, id)
+		else
+			player:SetAttribute("Equipped_" .. slot, id)
+		end
+	end
+end
+
 local function selectWeapon(player: Player, slot: Slot, id: string): (boolean, string?)
 	local def = Registry.get(id)
 	if def == nil or def.slot ~= slot then
@@ -206,6 +404,8 @@ local function selectWeapon(player: Player, slot: Slot, id: string): (boolean, s
 		return false, "That weapon isn't available."
 	end
 	local unchanged = player:GetAttribute("Loadout_" .. slot) == id
+	-- [Creator] A normal pick ends an unowned creator pick in this slot (the attributes follow below).
+	dropCreatorPick(player, slot)
 	setWeaponAttributes(player, slot, id)
 	DataService.update(player, function(profile)
 		profile.equipped[slot] = id
@@ -214,7 +414,22 @@ local function selectWeapon(player: Player, slot: Slot, id: string): (boolean, s
 	if not unchanged and canSwapNow(player) then
 		WeaponSystem.setLoadout(player, id)
 	end
-	return true, if inLiveCombat(player) then NEXT_SPAWN else nil
+	if inLiveCombat(player) then
+		-- [Creator] D17: out of combat the pick goes into the hands now (swap cooldown, ammo memory).
+		-- The slot is compared with what is actually held, so a pick made earlier "for the next
+		-- spawn" can be drawn now, and a weapon already held is never re-equipped.
+		if canSwapLive(player) then
+			local ok, changed = equipWeaponNow(player, slot, id)
+			if ok then
+				if changed then
+					markSwap(player)
+				end
+				return true, nil
+			end
+		end
+		return true, NEXT_SPAWN
+	end
+	return true, nil
 end
 
 -- Writes a gadget pick into the profile (swapping the slots when needed) and mirrors it.
@@ -233,7 +448,9 @@ local function writeGadget(player: Player, slot: string, id: string)
 	end
 end
 
-local function selectGadget(player: Player, slot: string, id: string): (boolean, string?)
+-- `live` ([Creator] D17): the canSwapLive answer when the caller already has it (equipGadget makes
+-- two picks that are one swap); nil asks here.
+local function selectGadget(player: Player, slot: string, id: string, live: boolean?): (boolean, string?)
 	if not DataService.isLoaded(player) then
 		return false, "Your profile is still loading."
 	end
@@ -245,6 +462,10 @@ local function selectGadget(player: Player, slot: string, id: string): (boolean,
 		return false, "Unlock " .. def.displayName .. " in the Armory first."
 	end
 	local before = DataService.get(player)
+	-- [Creator] A normal pick ends unowned creator gadget picks: the saved pair shows again.
+	if dropCreatorPick(player, slot) and before then
+		setGadgetAttributes(player, before.equipped)
+	end
 	if before and before.equipped[slot] == id then
 		local pending = queued[player]
 		if pending then
@@ -257,6 +478,14 @@ local function selectGadget(player: Player, slot: string, id: string): (boolean,
 		return true, nil -- already there; no write, no save
 	end
 	if inLiveCombat(player) then
+		-- [Creator] D17: out of combat the gadget is written now (it is in hand at once).
+		local swapLive = if live ~= nil then live else canSwapLive(player)
+		if swapLive then
+			dropQueued(player, slot, id)
+			writeGadget(player, slot, id)
+			markSwap(player)
+			return true, nil
+		end
 		local pending = queued[player]
 		if pending == nil then
 			pending = {}
@@ -316,10 +545,112 @@ function LoadoutSystem.equipGadget(player: Player, id: string): (boolean, string
 	if previous == id then
 		return true, nil -- already in slot 4
 	end
+	-- [Creator] D17: both picks are one swap, so the live answer is taken once (the first pick
+	-- starts the swap cooldown, which would otherwise queue the second).
+	local live = inLiveCombat(player) and canSwapLive(player)
 	if previous and previous ~= "" then
-		selectGadget(player, "Gadget2", previous)
+		selectGadget(player, "Gadget2", previous, live)
 	end
-	return selectGadget(player, "Gadget1", id)
+	return selectGadget(player, "Gadget1", id, live)
+end
+
+-- [Creator] EquipNow for creators (CREATOR_MODE.md 3.6.6 / 5.11). The caller (Creator/Equip, behind
+-- CreatorSystem) has checked authorization and creator mode; this re-checks only that the id is a
+-- real item for that slot. No ownership, combat, live-play or swap-cooldown checks. Owned items are
+-- saved like a normal pick; unowned ones stay out of the profile (see creatorPicks).
+function LoadoutSystem.selectNow(player: Player, slot: string, id: string): (boolean, string?)
+	if typeof(slot) ~= "string" or typeof(id) ~= "string" or #id == 0 or #id > MAX_ID_LENGTH then
+		return false, "Unknown item."
+	end
+	if Registry.isSlot(slot) then
+		local weaponSlot = slot :: Slot
+		local def = Registry.get(id)
+		if def == nil or def.slot ~= weaponSlot then
+			return false, "That weapon isn't available."
+		end
+		if not WeaponSystem.setPreferred(player, weaponSlot, id) then
+			return false, "That weapon isn't available."
+		end
+		if DataService.isLoaded(player) and LoadoutSystem.weaponAllowed(player, weaponSlot, id) then
+			dropCreatorPick(player, slot)
+			DataService.update(player, function(profile)
+				profile.equipped[weaponSlot] = id
+			end)
+		else
+			setCreatorPick(player, slot, id)
+		end
+		setWeaponAttributes(player, weaponSlot, id)
+		-- In hand now when armed and alive (otherwise setLoadout just keeps it for the next spawn).
+		local ok = equipWeaponNow(player, weaponSlot, id)
+		if not ok then
+			return false, "That weapon isn't available."
+		end
+		return true, nil
+	elseif isGadgetSlot(slot) then
+		if Gadgets.get(id) == nil then
+			return false, "That gadget isn't available."
+		end
+		dropQueued(player, slot, id)
+		if DataService.isLoaded(player) and gadgetAllowed(player, id) then
+			dropCreatorPick(player, slot)
+			writeGadget(player, slot, id)
+			return true, nil
+		end
+		-- Unowned: only the attributes change (GadgetSystem reads them at use time). The pair is
+		-- kept whole so both slots never hold the same gadget.
+		local other = otherGadgetSlot(slot)
+		local current = Gadgets.equippedId(player, slot :: Gadgets.Slot)
+		local pair: { [string]: string } = {
+			[slot] = id,
+			[other] = Gadgets.equippedId(player, other :: Gadgets.Slot) or defaultGadget(other),
+		}
+		if pair[other] == id then
+			pair[other] = if current and current ~= id then current else freeGadgetExcept(other, id)
+		end
+		setCreatorPick(player, "Gadget1", pair.Gadget1)
+		setCreatorPick(player, "Gadget2", pair.Gadget2)
+		setGadgetAttributes(player, pair)
+		return true, nil
+	end
+	return false, "Unknown loadout slot."
+end
+
+-- [Creator] Creator mode off / DISABLE ALL: every slot holding an unowned selectNow pick goes back
+-- to the saved loadout. A weapon in hand is swapped back at once through the ammo memory when the
+-- player is armed and alive; otherwise from the next spawn. Owned picks stay (they are real picks).
+function LoadoutSystem.clearCreatorPicks(player: Player)
+	local picks = creatorPicks[player]
+	if picks == nil then
+		return
+	end
+	creatorPicks[player] = nil
+	local profile = DataService.get(player)
+	local equipped: { [string]: string } = if profile then profile.equipped else Progression.DefaultEquipped
+	local gadgetsTouched = false
+	for slot in picks do
+		if Registry.isSlot(slot) then
+			local weaponSlot = slot :: Slot
+			local saved = equipped[weaponSlot]
+			if typeof(saved) ~= "string" or not LoadoutSystem.weaponAllowed(player, weaponSlot, saved) then
+				saved = Registry.StarterLoadout[weaponSlot]
+			end
+			if WeaponSystem.setPreferred(player, weaponSlot, saved) then
+				setWeaponAttributes(player, weaponSlot, saved)
+				if WeaponSystem.isArmed(player) and isAlive(player) then
+					equipWeaponNow(player, weaponSlot, saved)
+				end
+			end
+		else
+			gadgetsTouched = true
+		end
+	end
+	if gadgetsTouched then
+		local pair: { [string]: string } = {
+			Gadget1 = equipped.Gadget1 or defaultGadget("Gadget1"),
+			Gadget2 = equipped.Gadget2 or defaultGadget("Gadget2"),
+		}
+		setGadgetAttributes(player, pair)
+	end
 end
 
 local function onSelect(player: Player, slot: any, id: any)
@@ -401,6 +732,7 @@ local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function()
 		-- A new life: queued gadget picks apply now (before the player can use a gadget).
 		flushQueued(player)
+		ammoMemory[player] = nil -- [Creator] D17: a new life draws every weapon full again
 	end)
 	task.spawn(applySaved, player)
 end
@@ -412,6 +744,13 @@ function LoadoutSystem.init()
 		windows[player] = nil
 		applying[player] = nil
 		queued[player] = nil
+		-- [Creator] D17 state
+		combatAt[player] = nil
+		swapAt[player] = nil
+		ammoMemory[player] = nil
+		combatWrittenAt[player] = nil
+		combatPending[player] = nil
+		creatorPicks[player] = nil
 	end)
 	-- Combat over (PostMatch, a reset): queued gadget picks apply.
 	State.changed("Phase", function(_phase: any)
@@ -419,7 +758,24 @@ function LoadoutSystem.init()
 			for player in table.clone(queued) do
 				flushQueued(player)
 			end
+			-- [Creator] D17: live swaps only happen in live combat, and the next one starts armed afresh.
+			table.clear(ammoMemory)
 		end
+	end)
+	-- [Creator] D17: damage dealt or taken (players only; bots have no loadout) restarts the
+	-- out-of-combat clock. Damaged(attacker: Player | Model | nil, victimCharacter, victimPlayer?, amount).
+	WeaponSystem.Damaged:Connect(function(attacker: any, _victimCharacter: any, victim: any)
+		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
+			markCombat(attacker :: Player)
+		end
+		if typeof(victim) == "Instance" and victim:IsA("Player") then
+			markCombat(victim :: Player)
+		end
+	end)
+	-- [Creator] DataService re-mirrors Equipped_* from the profile after every update; put the unowned
+	-- creator picks back on top.
+	DataService.Changed:Connect(function(player: Player, _profile: any)
+		reapplyCreatorPicks(player)
 	end)
 end
 

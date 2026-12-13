@@ -15,6 +15,12 @@ function Fauna.create(id:string, library:Instance?): Model
 				obj.CanQuery=false
 			end
 		end
+		-- [Creator] D21b: restore glowing eyes on imported templates (EyeRestore is idempotent).
+		local util = (script.Parent :: any):FindFirstChild("Util")
+		local eyes = if util then util:FindFirstChild("EyeRestore") else nil
+		if eyes and eyes:IsA("ModuleScript") then
+			(require(eyes) :: any).apply(copy, nil, id)
+		end
 		if copy.PrimaryPart then return copy end
 		copy:Destroy()
 	end

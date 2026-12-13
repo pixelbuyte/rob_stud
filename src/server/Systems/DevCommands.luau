@@ -135,6 +135,9 @@ local function makeDummy(enemy: string, name: string, position: Vector3): Model
 	dummy.Parent = MapSystem.dummies
 	return dummy
 end
+-- [Creator] Exported for the creator console's SPAWN DUMMY (src/server/Creator/QuickTests.luau). Calling it
+-- does not need Studio; the /cw commands below stay Studio-only.
+DevCommands.makeDummy = makeDummy
 
 -- The floor under a point (map geometry only), or nil.
 local function floorBelow(point: Vector3): Vector3?

@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.CrosswireShared
 local Contracts = require(Shared.Contracts)
 local DataService = require(script.Parent.DataService)
+local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] reward gate
 
 local ContractSystem = {}
 
@@ -134,6 +135,9 @@ end
 -- SessionSystem: the frozen match snapshot, the winning team and who is still here.
 function ContractSystem.recordMatch(snapshot: any, winner: string, players: { Player }, matchKey: string)
 	for _, player in players do
+		if Gate.rewardsBlocked(player) then
+			continue -- [Creator] test session or a public creator: no contract progress
+		end
 		local row = snapshot.byPlayer[player]
 		if row then
 			local ok, err = pcall(ContractSystem.recordPlayer, player, row, row.team ~= "" and row.team == winner, matchKey)

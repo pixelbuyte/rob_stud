@@ -16,6 +16,9 @@
 --   Prepared gadget (quickbar slot 4, setGadget): the gadget's rig (Gadgets.buildHeld) in the right
 --     hand, posed like a melee item (no ADS, no left hand); a use plays the swing timeline.
 --   A def whose mesh isn't imported yet builds its proxyAsset rig (Registry.rigAsset).
+--   [Creator] Hand combat (docs/blackline/CREATOR_MODE.md 5.8): setHandsMode(true) unparents the
+--     weapon and poses both arms as fists in a guard (punch / handShot timelines per arm, glowing
+--     knuckle plates); handMuzzle() is the palm the hand rounds leave from. HandCombatController drives it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -87,6 +90,24 @@ local swingSide = 1
 -- its blend weight; the handle is lerped toward it on top of every other pose layer.
 local powerPose: CFrame? = nil
 local powerWeight = 0
+
+-- [Creator] Hand combat state (setHandsMode / punch / handShot / handMuzzle). Pose numbers below are
+-- camera-space studs at viewmodel size, like the other poses in this file.
+export type HandSide = "Left" | "Right"
+export type PunchKind = "Jab" | "Cross" | "Uppercut"
+export type HandsStyle = { arm: Color3?, glow: Color3? }
+local HAND_SIDES: { HandSide } = { "Left", "Right" }
+local HANDS_REACH = 1.5 -- fist to the (off-screen) shoulder; long enough that a full punch never shows the arm's end
+local HAND_SHOT_SECONDS = 0.11 -- palm push and recoil of one hand round
+local HAND_FLASH_SECONDS = 0.09 -- knuckle flash after a hand round
+local handsMode = false
+local handsStyle: HandsStyle = {}
+local handLines: { [string]: Timeline } = {} -- per side
+local handKinds: { [string]: string } = {} -- per side: a PunchKind or "Shot"
+local handFlashAt: { [string]: number } = {}
+local handMuzzles: { [string]: CFrame } = {}
+local knuckles: { [string]: Part } = {}
+local knuckleLight: PointLight? = nil
 
 local function now(): number
 	return os.clock()
@@ -178,7 +199,31 @@ local function newArm(parent: Instance, side: string): Arm
 	return arm
 end
 
+-- [Creator] Hand combat colours: dark sleeves and gloves, glowing cuffs and knuckles.
+local function applyHandsColors()
+	local arm = handsStyle.arm or Config.Viewmodel.SleeveColor
+	local glow = handsStyle.glow or TeamUtil.color(TeamUtil.teamOf(player))
+	for _, a in { rightArm, leftArm } do
+		if a then
+			a.sleeve.Color = arm
+			a.hand.Color = arm:Lerp(Color3.new(1, 1, 1), 0.12)
+			a.cuff.Color = glow
+		end
+	end
+	for _, knuckle in knuckles do
+		knuckle.Color = glow
+	end
+	local light = knuckleLight
+	if light then
+		light.Color = glow
+	end
+end
+
 local function recolorArms()
+	if handsMode then
+		applyHandsColors() -- [Creator] hand combat keeps its own colours
+		return
+	end
 	local skin = skinColor()
 	local team = TeamUtil.color(TeamUtil.teamOf(player))
 	for _, arm in { rightArm, leftArm } do
@@ -199,10 +244,11 @@ local function setArmVisible(arm: Arm?, on: boolean)
 end
 
 -- Forearm from an elbow below the screen edge to the hand; hand block centred on the target.
-local function placeArm(arm: Arm, camera: CFrame, forearmDir: Vector3, target: Vector3)
+-- `reach` ([Creator] hand combat) overrides the forearm length, in studs at viewmodel size.
+local function placeArm(arm: Arm, camera: CFrame, forearmDir: Vector3, target: Vector3, reach: number?)
 	local thick = Config.Viewmodel.ArmThickness * scale
 	local handSize = Config.Viewmodel.HandSize * scale
-	local shoulder = target + camera:VectorToWorldSpace(forearmDir.Unit) * (Config.Viewmodel.ForearmLength * scale)
+	local shoulder = target + camera:VectorToWorldSpace(forearmDir.Unit) * (reach or Config.Viewmodel.ForearmLength * scale)
 	local offset = target - shoulder
 	local length = offset.Magnitude
 	if length < 0.01 then
@@ -244,7 +290,7 @@ local function mount(newDef: Def, b: RigBuilder.Built)
 		end
 	end
 	local rootModel = root
-	if rootModel then
+	if rootModel and not handsMode then -- [Creator] hand combat keeps the weapon out of view
 		b.model.Parent = rootModel
 	end
 	built = b
@@ -359,7 +405,7 @@ function ViewmodelController.muzzle(): CFrame?
 	local b = built
 	local socket = if b then b.sockets.Muzzle else nil
 	local handleCF = poseHandle
-	if not visible or socket == nil or handleCF == nil then
+	if not visible or handsMode or socket == nil or handleCF == nil then -- [Creator] no weapon in hand combat
 		return nil
 	end
 	return handleCF * socket.CFrame
@@ -434,6 +480,9 @@ function ViewmodelController.cancelReload()
 end
 
 function ViewmodelController.inspect()
+	if handsMode then
+		return -- [Creator] F is the hand shot in hand combat, never an inspect
+	end
 	if reloadLine == nil and swingLine == nil and progress(equipLine) == nil then
 		inspectLine = { start = now(), duration = 2.4 }
 	end
@@ -449,13 +498,16 @@ end
 function ViewmodelController.weaponModel(): (Model?, Def?, number)
 	local b = built
 	local d = def
-	if not visible or b == nil or d == nil then
+	if not visible or handsMode or b == nil or d == nil then -- [Creator] the weapon is put away in hand combat
 		return nil, nil, scale
 	end
 	return b.model, d, scale * (d.displayScale or 1)
 end
 
 function ViewmodelController.swing(duration: number)
+	if handsMode then
+		return -- [Creator] the fists punch instead (ViewmodelController.punch)
+	end
 	swingLine = { start = now(), duration = math.max(0.25, duration * 0.8) }
 	swingSide = -swingSide
 	inspectLine = nil
@@ -569,8 +621,242 @@ local function animateParts(): Vector3?
 	return nil
 end
 
+-- [Creator] Hand combat --------------------------------------------------------------------------
+
+-- Glowing plate on the front of each fist; the right one carries the hand-round flash light.
+local function ensureKnuckles()
+	local rootModel = root
+	if rootModel == nil then
+		return
+	end
+	for _, side in HAND_SIDES do
+		local knuckle = knuckles[side]
+		if knuckle == nil or knuckle.Parent ~= rootModel then
+			knuckle = Instance.new("Part")
+			knuckle.Name = side .. "Knuckle"
+			knuckle.Material = Enum.Material.Neon
+			knuckle.Size = Vector3.one * 0.05
+			knuckle.Transparency = 1
+			cosmetic(knuckle)
+			knuckle.Parent = rootModel
+			knuckles[side] = knuckle
+			if side == "Right" then
+				local light = Instance.new("PointLight")
+				light.Range = 6
+				light.Shadows = false
+				light.Enabled = false
+				light.Parent = knuckle
+				knuckleLight = light
+			end
+		end
+	end
+end
+
+-- Hides the weapon and shows both fists (on), or puts the weapon back with a short draw (off).
+-- `style` colours the arms (HandCombatController passes CreatorConfig.HandCombat colours).
+function ViewmodelController.setHandsMode(on: boolean, style: HandsStyle?)
+	if style then
+		handsStyle = style
+	end
+	if on == handsMode then
+		if on then
+			applyHandsColors()
+		end
+		return
+	end
+	handsMode = on
+	table.clear(handLines)
+	table.clear(handKinds)
+	table.clear(handFlashAt)
+	table.clear(handMuzzles)
+	lastCamera = nil
+	local b = built
+	if on then
+		ensureKnuckles()
+		aimAlpha = 0
+		inspectLine = nil
+		swingLine = nil
+		if b then
+			b.model.Parent = nil
+		end
+		applyHandsColors()
+		return
+	end
+	for _, knuckle in knuckles do
+		knuckle.Transparency = 1
+	end
+	local light = knuckleLight
+	if light then
+		light.Enabled = false
+	end
+	for _, a in { rightArm, leftArm } do
+		if a then
+			a.sleeve.Color = Config.Viewmodel.SleeveColor
+		end
+	end
+	recolorArms()
+	local rootModel = root
+	local d = def
+	if b and rootModel then
+		b.model.Parent = rootModel
+		if d then
+			-- The weapon comes back up like a fresh draw.
+			local delay = Config.CombatCore.EquipDelay[d.category] or Config.CombatCore.EquipDelayDefault
+			equipLine = { start = now(), duration = math.max(0.15, math.min(d.equipSeconds, delay)) }
+		end
+	else
+		setArmVisible(rightArm, false)
+		setArmVisible(leftArm, false)
+	end
+end
+
+function ViewmodelController.handsMode(): boolean
+	return handsMode
+end
+
+-- One punch on one arm (jab, cross or uppercut) over `duration` seconds.
+function ViewmodelController.punch(side: HandSide, kind: PunchKind, duration: number)
+	if not handsMode then
+		return
+	end
+	handLines[side] = { start = now(), duration = math.max(0.08, duration) }
+	handKinds[side] = kind
+end
+
+-- A hand round: a palm push and recoil plus a knuckle flash. A punch already playing on that arm keeps
+-- its pose (only the flash shows).
+function ViewmodelController.handShot(side: HandSide)
+	if not handsMode then
+		return
+	end
+	local t = now()
+	handFlashAt[side] = t
+	if handKinds[side] ~= "Shot" and progress(handLines[side]) ~= nil then
+		return
+	end
+	handLines[side] = { start = t, duration = HAND_SHOT_SECONDS }
+	handKinds[side] = "Shot"
+end
+
+-- World CFrame of a palm as posed this frame (LookVector along the view), or nil when the fists
+-- are not shown. Right palm by default.
+function ViewmodelController.handMuzzle(side: HandSide?): CFrame?
+	if not handsMode or not visible then
+		return nil
+	end
+	return handMuzzles[side or "Right"]
+end
+
+-- Camera-space fist position, forearm direction and knuckle glow (0..1) for one arm this frame.
+local function handPose(side: HandSide): (Vector3, Vector3, number)
+	local sign = if side == "Left" then -1 else 1
+	local guard = Vector3.new(0.38 * sign, -0.41, -0.97)
+	local guardDir = Vector3.new(0.5 * sign, -0.85, 0.55)
+	local flash = 0
+	local flashAt = handFlashAt[side]
+	if flashAt then
+		flash = math.max(0, 1 - (now() - flashAt) / HAND_FLASH_SECONDS)
+		if flash <= 0 then
+			handFlashAt[side] = nil
+		end
+	end
+	local t = progress(handLines[side])
+	if t == nil then
+		handLines[side] = nil
+		handKinds[side] = nil
+		return guard, guardDir, flash
+	end
+	local kind = handKinds[side]
+	local strikePos: Vector3
+	local strikeDir: Vector3
+	local dipPos = guard
+	local strike = 0
+	local dip = 0
+	if kind == "Uppercut" then
+		-- Drops low, then drives up through the centre.
+		dipPos = Vector3.new(0.32 * sign, -0.66, -0.92)
+		strikePos = Vector3.new(0.05 * sign, -0.02, -1.35)
+		strikeDir = Vector3.new(0.2 * sign, -1, 0.35)
+		dip = plateau(t, 0, 0.2, 0.28, 0.45)
+		strike = ramp(t, 0.28, 0.55) * (1 - ramp(t, 0.68, 1))
+	elseif kind == "Cross" then
+		strikePos = Vector3.new(0.04 * sign, -0.2, -1.8)
+		strikeDir = Vector3.new(0.3 * sign, -0.45, 1)
+		strike = ramp(t, 0.05, 0.38) * (1 - ramp(t, 0.5, 1))
+	elseif kind == "Jab" then
+		strikePos = Vector3.new(0.07 * sign, -0.22, -1.7)
+		strikeDir = Vector3.new(0.3 * sign, -0.45, 1)
+		strike = ramp(t, 0, 0.3) * (1 - ramp(t, 0.45, 1))
+	else
+		-- Hand round: the open palm pushes forward and kicks back.
+		strikePos = Vector3.new(0.3 * sign, -0.3, -1.25)
+		strikeDir = Vector3.new(0.4 * sign, -0.6, 1)
+		strike = ramp(t, 0, 0.18) * (1 - ramp(t, 0.18, 1))
+	end
+	local pos = guard:Lerp(dipPos, dip):Lerp(strikePos, strike)
+	local dir = guardDir:Lerp(strikeDir, math.max(strike, dip * 0.5))
+	return pos, dir, math.max(strike, flash)
+end
+
+-- Fists in place of the weapon: guard pose with sway, walk bob and a sprint drop, punch timelines per
+-- arm, glowing knuckles, and the palm frames handMuzzle() returns. No recoil springs, no ADS.
+local function stepHands(dt: number, ctx: Context, camCF: CFrame)
+	aimAlpha = 0
+	sprintAlpha += ((if ctx.sprinting then 1 else 0) - sprintAlpha) * (1 - math.exp(-dt * 10))
+	if lastCamera then
+		local delta = lastCamera:ToObjectSpace(camCF)
+		local rx, ry = delta:ToEulerAnglesYXZ()
+		sway.vel += Vector3.new(-rx, -ry, 0) * 130 * Config.Viewmodel.SwayAmount
+	end
+	lastCamera = camCF
+	stepSpring(sway, dt)
+	local moving = if ctx.grounded then ctx.moveSpeed else 0
+	bobClock += dt * (3 + 4.5 * moving * (1 + sprintAlpha * 0.35))
+	local bobAmount = Config.Viewmodel.BobAmount * moving * scale
+	local breathe = math.sin(os.clock() * 1.6) * 0.012 * scale
+	local bob = CFrame.new(math.cos(bobClock) * 0.03 * bobAmount, math.sin(bobClock * 2) * 0.025 * bobAmount + breathe, 0)
+	local sprint = CFrame.identity:Lerp(CFrame.new(0, -0.22, 0.08) * CFrame.Angles(math.rad(-22), 0, 0), smooth(sprintAlpha))
+	local swayCF = CFrame.new(sway.pos.Y * 0.08 * scale, -sway.pos.X * 0.06 * scale, 0)
+		* CFrame.Angles(sway.pos.X * 0.35, sway.pos.Y * 0.35, sway.pos.Y * 0.15)
+	local frame = camCF * sprint * bob * swayCF
+	local handSize = Config.Viewmodel.HandSize * scale
+	local strongest = 0
+	for _, side in HAND_SIDES do
+		local arm = if side == "Left" then leftArm else rightArm
+		if arm then
+			local localPos, dir, glow = handPose(side)
+			setArmVisible(arm, true)
+			placeArm(arm, frame, dir, frame:PointToWorldSpace(localPos), HANDS_REACH)
+			local palm = arm.hand.CFrame * CFrame.new(0, 0, -handSize * 0.5)
+			handMuzzles[side] = CFrame.new(palm.Position) * camCF.Rotation
+			local knuckle = knuckles[side]
+			if knuckle then
+				knuckle.Size = Vector3.new(handSize * 0.92, handSize * 0.42, 0.03 * scale)
+				knuckle.CFrame = palm * CFrame.new(0, 0, -knuckle.Size.Z * 0.5)
+				knuckle.Transparency = 0.55 * (1 - glow)
+			end
+		end
+	end
+	local rightFlashAt = handFlashAt.Right
+	if rightFlashAt then
+		strongest = math.max(0, 1 - (now() - rightFlashAt) / HAND_FLASH_SECONDS)
+	end
+	local light = knuckleLight
+	if light then
+		light.Enabled = strongest > 0.05
+		light.Brightness = 3 * strongest
+	end
+end
+
 function ViewmodelController.step(dt: number, ctx: Context)
 	local camera = workspace.CurrentCamera
+	-- [Creator] Hand combat: fists instead of the weapon (setHandsMode unparented the weapon model).
+	if handsMode then
+		if visible and camera then
+			stepHands(math.min(dt, 1 / 20), ctx, camera.CFrame)
+		end
+		return
+	end
 	local b = built
 	local d = def
 	if not visible or camera == nil or b == nil or d == nil then
