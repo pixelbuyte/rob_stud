@@ -151,6 +151,8 @@ type Refs = {
 	rewardCaption: TextLabel,
 	rewardName: TextLabel,
 	timer: Timer,
+	goal: TextLabel,
+	goalStatus: TextLabel,
 	armory: Button,
 	playAgain: Button,
 	returnHQ: Button,
@@ -784,8 +786,47 @@ local function fillReward(r: Refs, payload: Payload?)
 end
 
 -- `payload` nil shows the waiting state.
+-- Session-only goals use the final server summary. No rewards or currency are granted.
+local goalKey = ""
+local goalIndex = 0
+local goalTarget = 0
+local goalResult = ""
+local goalNext = ""
+local function roundGoal(payload: Payload): (string, string)
+	if payload.sessionKey == "" then
+		return "", ""
+	end
+	if payload.sessionKey ~= goalKey then
+		goalKey = payload.sessionKey
+		local values = { payload.you.xp, payload.you.assists, if payload.outcome == "Victory" then 1 else 0 }
+		if goalIndex > 0 then
+			local score = values[goalIndex]
+			goalResult = if score >= goalTarget then "GOAL COMPLETE" else string.format("GOAL  %d/%d", score, goalTarget)
+		else
+			goalResult = "PERSONAL GOAL"
+		end
+		goalIndex = goalIndex % #values + 1
+		if goalIndex == 1 then
+			goalTarget = math.max(1, math.floor(payload.you.xp) + 1)
+			goalNext = string.format("NEXT  %d XP", goalTarget)
+		elseif goalIndex == 2 then
+			goalTarget = 1
+			goalNext = "NEXT  1 ASSIST"
+		else
+			goalTarget = 1
+			goalNext = "NEXT  WIN"
+		end
+	end
+	return goalResult, goalNext
+end
+
 local function render(r: Refs, payload: Payload?, replayBar: boolean)
 	r.loading.Visible = payload == nil
+	if payload then
+		r.goalStatus.Text, r.goal.Text = roundGoal(payload)
+	else
+		r.goalStatus.Text, r.goal.Text = "", ""
+	end
 	hasPayload = payload ~= nil
 	applyTab(r)
 	fillMatch(r, payload)
@@ -1319,7 +1360,13 @@ local function build(): Refs
 		anchor = Vector2.new(0, 1),
 		textSize = 15,
 	})
-	local timer = Kit.timer(window, UDim2.fromOffset(110, 14), UDim2.new(0, EDGE + 176, 1, -12 - BUTTON_H / 2), Vector2.new(0, 0.5), {
+	local goalStatus = Kit.text(window, "", UDim2.fromOffset(110, 14), UDim2.new(0, EDGE + 176, 1, -60), nil, {
+		name = "GoalStatus", textSize = 10, color = COLORS.Muted, font = FONTS.Heavy, truncate = true,
+	})
+	local goal = Kit.text(window, "", UDim2.fromOffset(110, 16), UDim2.new(0, EDGE + 176, 1, -46), nil, {
+		name = "NextGoal", textSize = 12, color = COLORS.Cyan, font = FONTS.Heavy, truncate = true,
+	})
+	local timer = Kit.timer(window, UDim2.fromOffset(110, 14), UDim2.new(0, EDGE + 176, 1, -20), Vector2.new(0, 0.5), {
 		name = "ReturnCountdown",
 		textSize = 11,
 		color = COLORS.Muted,
@@ -1385,6 +1432,8 @@ local function build(): Refs
 		rewardCaption = rewardCaption,
 		rewardName = rewardName,
 		timer = timer,
+		goal = goal,
+		goalStatus = goalStatus,
 		armory = armory,
 		playAgain = playAgain,
 		returnHQ = returnHQ,

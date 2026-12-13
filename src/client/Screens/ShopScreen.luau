@@ -513,6 +513,22 @@ local function setPreviewMode(mode: Preview.Mode)
 	refresh()
 end
 
+-- One receipt at a time, anchored outside the inspection focal point.
+local receiptVersion = 0
+local function cartReceipt(action: string)
+	receiptVersion += 1
+	local version = receiptVersion
+	local label: TextLabel = refs.cartReceipt
+	label.Text = string.format("%s   /   CART %d of %d", action, #cart, Progression.MaxCartItems)
+	label.TextColor3 = if action == "ADDED" then COLORS.Good else COLORS.Text
+	label.Visible = true
+	task.delay(1.65, function()
+		if version == receiptVersion then
+			label.Visible = false
+		end
+	end)
+end
+
 local function addToCart(id: string)
 	if isBusy() or inCart(id) or Common.owns(id) or not Progression.isForSale(id) then
 		return
@@ -522,6 +538,7 @@ local function addToCart(id: string)
 		return
 	end
 	table.insert(cart, id)
+	cartReceipt("ADDED")
 	local p = purchase
 	if p and p.state ~= "pending" then
 		purchase = nil
@@ -536,6 +553,7 @@ local function removeFromCart(id: string)
 	local index = table.find(cart, id)
 	if index then
 		table.remove(cart, index)
+		cartReceipt("REMOVED")
 		local p = purchase
 		if p and p.state == "error" then
 			purchase = nil
@@ -1066,7 +1084,7 @@ local function buildTabs(body: Frame)
 	corner(search, 5)
 	refs.search = search
 	search:GetPropertyChangedSignal("Text"):Connect(function()
-		local query = string.lower(string.sub(search.Text, 1, 64))
+		local query = string.lower(search.Text):sub(1, 64):gsub("^%s+", ""):gsub("%s+$", "")
 		if query == filterText or currentTab == "Daily" then
 			return
 		end
@@ -1213,6 +1231,14 @@ local function buildPreview(body: Frame)
 	if empty and empty:IsA("TextLabel") then
 		empty.TextColor3 = COLORS.Muted -- readable on the dark stage
 	end
+	refs.cartReceipt = Kit.new("TextLabel", {
+		Name = "CartReceipt", AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(170, 28),
+		BackgroundColor3 = COLORS.Track, BackgroundTransparency = 0.06,
+		BorderSizePixel = 0, Font = FONTS.Bold, TextSize = 12,
+		Text = "", Visible = false, ZIndex = 8,
+	}, view.root)
+	corner(refs.cartReceipt, 5)
 	preview = view
 end
 
@@ -2336,6 +2362,7 @@ local function startWatching()
 end
 
 local function onModalClosed()
+	refs.cartReceipt.Visible = false
 	refs.search:ReleaseFocus()
 	refs.cloakPanel:setVisible(false)
 	local reason = closeReason or "external"

@@ -166,8 +166,10 @@ end
 local function activate(arena: Arena)
 	local current = active
 	if current and current ~= arena then
+		if current.id == "Breakwater" then require(script.Parent.Parent.Map.BreakwaterArena).water(false) end
 		current.model.Parent = storage
 	end
+	if arena.id == "Breakwater" then require(script.Parent.Parent.Map.BreakwaterArena).water(true) end
 	arena.model.Parent = workspace
 	active = arena
 	applyLighting(arena)
@@ -193,6 +195,10 @@ function ArenaSystem.init()
 		if not ok then
 			warn("[Crosswire] Monastery arena build failed: " .. tostring(err))
 		end
+	end
+
+	if not storage:FindFirstChild("Breakwater") then
+		require(script.Parent.Parent.Map.BreakwaterArena).build(storage, Config)
 	end
 
 	-- Floodline first: it is already in Workspace and its lighting is whatever the place has.
