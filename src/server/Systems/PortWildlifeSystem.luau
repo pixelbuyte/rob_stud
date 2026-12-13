@@ -10,6 +10,12 @@ local Data = require(script.Parent.DataService)
 local cfg = require(Shared.PortWildlife)
 local Models = require(Shared.PortFauna)
 local Motion = require(Shared.PortMotion)
+-- [Cinematic] Companion skills (double bite, horn toss, ring trap, ground slam, volcano drop).
+local Net = require(Shared.Net)
+local CinematicConfig = require(Shared.CinematicConfig)
+local Gate = require(script.Parent.Parent.Creator.Gate) -- non-counting companion skills
+local BuildingCut = require(script.Parent.Parent.Creator.BuildingCut) -- the slam cracks buildings
+local SK = require(Shared.Config).CompanionSkills
 local System = {}
 local pets: { [string]: Model } = {}
 local owners: { [string]: Player } = {}
@@ -109,6 +115,9 @@ local nextScan, nextCharge = 0, 0
 local nextScout = 0
 local previous = 0
 local wolf: Vector3? = nil
+-- [Cinematic] Set by the companion skills block below (clear() is defined before it): lets every held
+-- victim go and resets the skill cooldowns.
+local resetSkills: () -> () = function() end
 local function root(p: Player?): BasePart?
 	if not p or p.Parent ~= Players or p:GetAttribute("FlowState") ~= "InMatch" then
 		return nil
@@ -140,6 +149,7 @@ local function clear(keepLives: boolean?)
 	command = false
 	gazeAt = 0
 	stompAt = 0
+	resetSkills() -- [Cinematic] held victims go back where the hold began, unanchored
 	drop()
 	retract()
 	used = false
@@ -337,6 +347,597 @@ local function nearby(p: Player, origin: Vector3, radius: number, visit: (Model,
 		end
 	end
 end
+-- [Cinematic] Skill visuals for every client (CompanionSkillFx); "Shake" goes only to the players who feel it.
+local function fxAll(kind: string, ...: any)
+	Net.event("CompanionSkillFx"):FireAllClients(kind, ...)
+end
+local function fxTo(player: Player, kind: string, ...: any)
+	Net.event("CompanionSkillFx"):FireClient(player, kind, ...)
+end
+----------------------------------------------------------------------------------------------------
+-- [Cinematic] Companion skills BEGIN. Server-authoritative; every number is Config.CompanionSkills (SK).
+-- tools/blackline/wildlife-smoke.luau loads this block on its own with stand-ins for SK, cfg, Damage,
+-- Gate, BuildingCut, Players, Team, Arena, workspace, RaycastParams, nearby, owners, pets, caught,
+-- ride, fxAll and fxTo, so the block uses no other local of this file. Times are the skill clock `t`
+-- (seconds since the companions spawned), like every other cooldown here.
+--
+-- Cairn (cairnLunge, from charge() when its bite lands): the same lunge bites a second enemy within
+--   DoubleBiteRadius (DoubleBiteShare of the bite, source "Cairn", counts), and, off HornTossCooldown,
+--   horn-tosses a third enemy within HornTossRange that was not bitten: HornTossDamage through
+--   Damage.hazardDamage ("HornToss": nobody is credited, team deathmatch never scores it), then the
+--   root is anchored and flown HornTossHeight up and back down over HornTossSeconds.
+-- Aerie (aerieStep, from update() while it flies for its owner; never while ridden, resting, lifting
+--   or too close to the end of the flight), first match wins:
+--   VOLCANO DROP  a held (tossed or ring-trapped) enemy within GrabRange: dive (GrabSeconds), carry to
+--                 the hottest lava part in the arena (BaseParts with a LavaDps attribute, within
+--                 LavaSearchRadius) or DropHeight straight up, then the talons open and the body falls
+--                 (scripted, anchored) into the lava or back to where it stood; LavaDropDamage /
+--                 DropDamage on landing ("VolcanoDrop", non-counting). VolcanoCooldown.
+--   GROUND SLAM   an enemy within SlamSearchRange (flat): dive (SlamDiveSeconds) to the floor under it;
+--                 SlamDamage ("AerieSlam", counts) to every enemy within SlamRadius in line of sight,
+--                 BuildingCut.cutInSphere (SlamMaxCuts; restored on every world reset) and pushLoose;
+--                 camera shake for the players inside (Public sessions: only the owner and their team,
+--                 as the creator domain does). SlamCooldown.
+--   RING TRAP     the nearest enemy within RingRange in line of sight: the rings fly (RingTravelSeconds);
+--                 at the clamp the target must still be a valid enemy within RingBreakRange: RingDamage
+--                 ("RingTrap", counts), then the root is anchored for RingHoldSeconds (let go early when
+--                 the eagle is farther than RingBreakRange). RingCooldown, also on a miss.
+-- Non-counting: before any HornToss / VolcanoDrop damage the body gets Gate.markNonCounting for the
+-- rest of the skill plus NonCountingTagSeconds, so the lava or the fall that follows never counts either.
+-- A cancelled skill (owner lost, eagle down, match over) puts the victim back where the hold began,
+-- unanchors it and clears the tag while it lives. A hold ends when its body dies, leaves, gets a
+-- ForceField or is unanchored by another system. A respawn is a new body: no hold, no tag.
+local SKILL_BITE = "Cairn"
+local SKILL_TOSS = "HornToss"
+local SKILL_RING = "RingTrap"
+local SKILL_SLAM = "AerieSlam"
+local SKILL_DROP = "VolcanoDrop"
+local UP = Vector3.yAxis
+local EPSILON = 1e-3 -- division guard for zero-length phases
+type Hold = {
+	kind: string, -- "Toss" | "Ring" | "Grab" | "Carry" | "Fall"
+	model: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	owner: Player,
+	team: string?,
+	home: CFrame, -- root CFrame where the first hold began; a cancel puts it back here
+	lift: number, -- root height above the floor at home
+	start: number,
+	ends: number,
+	from: CFrame,
+	to: Vector3, -- Fall: the landing root position
+	lava: boolean,
+}
+type EagleAct = {
+	kind: string, -- "Dive" | "Grab" | "Carry" | "Return"
+	start: number,
+	ends: number,
+	from: CFrame,
+	to: Vector3, -- Dive: the slam centre on the floor; Grab / Carry: where the eagle goes
+	hold: Hold?,
+	drop: Vector3, -- Grab: where the talons open
+	carry: number, -- Grab: seconds of the carry that follows
+	fall: number, -- Grab / Carry: seconds of the fall that follows
+}
+type RingShot = { model: Model, root: BasePart, owner: Player, clampAt: number }
+local holds: { [Model]: Hold } = {}
+local eagleAct: EagleAct? = nil
+local ringShot: RingShot? = nil
+local ringHold: Hold? = nil
+local eagleAt: Vector3? = nil -- the eagle's position last step (ring break range)
+local ready = { toss = 0, ring = 0, slam = 0, drop = 0 } -- skill clock when each is off cooldown
+local aerieBusy = false -- read by eagle(): no lift while an Aerie skill runs
+local lavaRoot: Instance? = nil
+local lavaList: { BasePart } = {}
+-- The living body of a model (root and humanoid), else nil.
+local function bodyOf(m: Model): (BasePart?, Humanoid?)
+	if m.Parent == nil then
+		return nil, nil
+	end
+	local r = m:FindFirstChild("HumanoidRootPart")
+	local h = m:FindFirstChildOfClass("Humanoid")
+	if r and r:IsA("BasePart") and h and h.Health > 0 then
+		return r, h
+	end
+	return nil, nil
+end
+local function teamOfModel(m: Model): string?
+	local player = Players:GetPlayerFromCharacter(m)
+	if player then
+		return Team.teamOf(player)
+	end
+	local team = m:GetAttribute("CrosswireTeam")
+	return if type(team) == "string" then team else nil
+end
+local function isEnemy(p: Player, m: Model): boolean
+	local mine = Team.teamOf(p)
+	local theirs = teamOfModel(m)
+	return mine ~= nil and theirs ~= nil and mine ~= theirs
+end
+local function floorUnder(at: Vector3, m: Model): Vector3?
+	local ignore: { Instance } = { m }
+	for _, pet in pets do
+		table.insert(ignore, pet)
+	end
+	local query = RaycastParams.new()
+	query.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(at, Vector3.new(0, -SK.FloorProbe, 0), query)
+	return if hit then hit.Position else nil
+end
+-- Lets a held body go: moved to `at` when given, unanchored.
+local function letGo(entry: Hold, at: CFrame?)
+	if holds[entry.model] == entry then
+		holds[entry.model] = nil
+	end
+	if ringHold == entry then
+		ringHold = nil
+	end
+	local r = entry.root
+	if r.Parent ~= nil then
+		if at then
+			r.CFrame = at
+		end
+		r.Anchored = false
+	end
+end
+-- A skill that did not finish: back where the hold began, unanchored, the tag cleared while it lives.
+local function cancelHold(entry: Hold)
+	letGo(entry, entry.home)
+	if entry.humanoid.Health > 0 then
+		Gate.clearNonCounting(entry.model)
+	end
+	fxAll("Release", entry.model)
+end
+-- False (and the hold is gone) when the body died, was downed, left, got a ForceField or was let go
+-- elsewhere.
+local function checkHold(entry: Hold): boolean
+	local r, h = bodyOf(entry.model)
+	local downed = entry.model:GetAttribute("Downed") == true
+	if
+		r ~= nil
+		and r == entry.root
+		and h ~= nil
+		and r.Anchored
+		and not downed
+		and entry.model:FindFirstChildOfClass("ForceField") == nil
+	then
+		return true
+	end
+	if downed then
+		-- Downed mid-hold by something else: let go where it is and leave the tag alone. A real kill has
+		-- already cleared it (StatsSystem), and nothing here may tag the body again (no land(), no drop
+		-- damage), so the death that follows counts as that kill's death.
+		letGo(entry, nil)
+		fxAll("Release", entry.model)
+		return false
+	end
+	local alive = h ~= nil
+	letGo(entry, nil) -- a dead body falls from where it is; its tag stays for that death
+	if alive then
+		Gate.clearNonCounting(entry.model)
+	end
+	fxAll("Release", entry.model)
+	return false
+end
+local function newHold(kind: string, owner: Player, m: Model, r: BasePart, h: Humanoid, t: number, seconds: number): Hold
+	local floor = floorUnder(r.Position, m)
+	local entry: Hold = {
+		kind = kind,
+		model = m,
+		root = r,
+		humanoid = h,
+		owner = owner,
+		team = teamOfModel(m),
+		home = r.CFrame,
+		lift = if floor then math.clamp(r.Position.Y - floor.Y, SK.RootLiftMin, SK.RootLiftMax) else SK.RootLift,
+		start = t,
+		ends = t + seconds,
+		from = r.CFrame,
+		to = r.Position,
+		lava = false,
+	}
+	holds[m] = entry
+	r.Anchored = true
+	return entry
+end
+local function land(entry: Hold)
+	letGo(entry, CFrame.new(entry.to) * entry.home.Rotation)
+	Gate.markNonCounting(entry.model, SKILL_DROP, SK.NonCountingTagSeconds)
+	Damage.hazardDamage(entry.model, if entry.lava then SK.LavaDropDamage else SK.DropDamage, SKILL_DROP, entry.to)
+	fxAll("Drop", entry.to - UP * entry.lift, entry.lava)
+end
+-- Toss arcs, ring holds and falls; grabs and carries follow the eagle (stepEagle).
+local function stepHolds(t: number)
+	for _, entry in table.clone(holds) do
+		if holds[entry.model] ~= entry or not checkHold(entry) then
+			continue
+		end
+		local u = math.clamp((t - entry.start) / math.max(entry.ends - entry.start, EPSILON), 0, 1)
+		if entry.kind == "Toss" then
+			if u >= 1 then
+				letGo(entry, entry.home)
+			else
+				entry.root.CFrame = entry.home + UP * (math.sin(u * math.pi) * SK.HornTossHeight)
+			end
+		elseif entry.kind == "Ring" then
+			local at = eagleAt
+			if u >= 1 then
+				letGo(entry, entry.home)
+			elseif at == nil or (at - entry.root.Position).Magnitude > SK.RingBreakRange then
+				cancelHold(entry)
+			end
+		elseif entry.kind == "Fall" then
+			if u >= 1 then
+				land(entry)
+			else
+				entry.root.CFrame = CFrame.new(entry.from.Position:Lerp(entry.to, u * u)) * entry.home.Rotation
+			end
+		end
+	end
+end
+local function hornToss(p: Player, from: Vector3, m: Model, r: BasePart, h: Humanoid, t: number): boolean
+	local tagged = Gate.nonCountingTag(m) ~= nil
+	Gate.markNonCounting(m, SKILL_TOSS, SK.HornTossSeconds + SK.NonCountingTagSeconds)
+	if not Damage.hazardDamage(m, SK.HornTossDamage, SKILL_TOSS, from) then
+		if not tagged then
+			Gate.clearNonCounting(m) -- nothing happened
+		end
+		return false
+	end
+	ready.toss = t + SK.HornTossCooldown
+	if h.Health <= 0 or r.Parent == nil or r.Anchored or m:GetAttribute("Downed") == true then
+		return true -- the toss finished or downed them: no flight; the tag covers that death
+	end
+	newHold("Toss", p, m, r, h, t, SK.HornTossSeconds)
+	fxAll("Toss", m, SK.HornTossHeight, SK.HornTossSeconds)
+	return true
+end
+-- Cairn's lunge after its bite on `first` landed (`amount` = that bite): second bite, then the horn toss.
+local function cairnLunge(p: Player, at: Vector3, first: Model, amount: number, t: number)
+	local bitten: { [Model]: boolean } = { [first] = true }
+	local second: Model? = nil
+	local best = SK.DoubleBiteRadius
+	nearby(p, at, SK.DoubleBiteRadius, function(m, b)
+		local d = (b.Position - at).Magnitude
+		if not bitten[m] and not holds[m] and d <= best then
+			second, best = m, d
+		end
+	end)
+	local bite = second
+	if bite then
+		bitten[bite] = true
+		Damage.damage(p, bite, amount * SK.DoubleBiteShare, SKILL_BITE, at)
+	end
+	if t < ready.toss then
+		return
+	end
+	local third: Model? = nil
+	local thirdRoot: BasePart? = nil
+	best = SK.HornTossRange
+	nearby(p, at, SK.HornTossRange, function(m, b)
+		local d = (b.Position - at).Magnitude
+		if not bitten[m] and not holds[m] and m:GetAttribute("Downed") ~= true and d <= best then
+			third, thirdRoot, best = m, b, d
+		end
+	end)
+	local m, r = third, thirdRoot
+	local h = if m then m:FindFirstChildOfClass("Humanoid") else nil
+	if m and r and h then
+		hornToss(p, at, m, r, h, t)
+	end
+end
+local function startRing(p: Player, eagleModel: Model, at: Vector3, t: number): boolean
+	local pick: Model? = nil
+	local pickRoot: BasePart? = nil
+	local best = SK.RingRange
+	nearby(p, at, SK.RingRange, function(m, b)
+		local d = (b.Position - at).Magnitude
+		if not holds[m] and m:GetAttribute("Downed") ~= true and d <= best then
+			pick, pickRoot, best = m, b, d
+		end
+	end)
+	local m, r = pick, pickRoot
+	if not m or not r then
+		return false
+	end
+	ready.ring = t + SK.RingCooldown
+	ringShot = { model = m, root = r, owner = p, clampAt = t + SK.RingTravelSeconds }
+	fxAll("Rings", eagleModel, m, SK.RingTravelSeconds, SK.RingHoldSeconds)
+	return true
+end
+local function clampRing(p: Player, shot: RingShot, at: Vector3, t: number)
+	ringShot = nil
+	local m = shot.model
+	local r, h = bodyOf(m)
+	if
+		not r
+		or not h
+		or r ~= shot.root
+		or r.Anchored
+		or shot.owner ~= p
+		or holds[m]
+		or m:FindFirstChildOfClass("ForceField")
+		or m:GetAttribute("Downed") == true
+		or (r.Position - at).Magnitude > SK.RingBreakRange
+		or not isEnemy(p, m)
+	then
+		fxAll("Release", m) -- the rings miss
+		return
+	end
+	if not Damage.damage(p, m, SK.RingDamage, SKILL_RING, at) or h.Health <= 0 or r.Anchored or m:GetAttribute("Downed") == true then
+		fxAll("Release", m)
+		return
+	end
+	ringHold = newHold("Ring", p, m, r, h, t, SK.RingHoldSeconds)
+end
+local function startSlam(p: Player, cf: CFrame, t: number): boolean
+	local at = cf.Position
+	local pick: Model? = nil
+	local pickRoot: BasePart? = nil
+	local best = SK.SlamSearchRange
+	nearby(p, at, SK.SlamSearchRange + cfg.Height, function(m, b)
+		local flat = Vector3.new(b.Position.X - at.X, 0, b.Position.Z - at.Z).Magnitude
+		if not holds[m] and flat <= best then
+			pick, pickRoot, best = m, b, flat
+		end
+	end)
+	local m, r = pick, pickRoot
+	if not m or not r then
+		return false
+	end
+	local centre = floorUnder(r.Position, m) or (r.Position - UP * SK.RootLift)
+	ready.slam = t + SK.SlamCooldown
+	eagleAct = { kind = "Dive", start = t, ends = t + SK.SlamDiveSeconds, from = cf, to = centre, hold = nil, drop = centre, carry = 0, fall = 0 }
+	return true
+end
+local function slamImpact(p: Player, centre: Vector3)
+	fxAll("Slam", centre, SK.SlamRadius)
+	nearby(p, centre + UP * SK.RootLift, SK.SlamRadius, function(m)
+		if not holds[m] then
+			Damage.damage(p, m, SK.SlamDamage, SKILL_SLAM, centre)
+		end
+	end)
+	local ok, err = pcall(function()
+		BuildingCut.cutInSphere(p, centre, SK.SlamRadius, SK.SlamMaxCuts)
+		BuildingCut.pushLoose(centre, SK.SlamRadius, SK.SlamDebrisPush)
+	end)
+	if not ok then
+		warn("[Cinematic] slam building cut failed: " .. tostring(err))
+	end
+	local public = Gate.sessionKind() == "Public"
+	local team = Team.teamOf(p)
+	for _, other in Players:GetPlayers() do
+		if public and other ~= p and (team == nil or Team.teamOf(other) ~= team) then
+			continue -- Public: only the owner and their team feel it (as the creator domain does)
+		end
+		local c = other.Character
+		local r = c and c:FindFirstChild("HumanoidRootPart")
+		if r and r:IsA("BasePart") and (r.Position - centre).Magnitude <= SK.SlamRadius then
+			fxTo(other, "Shake", SK.SlamShake, SK.SlamShakeSeconds)
+		end
+	end
+end
+local function lavaParts(): { BasePart }
+	local arena = Arena.active()
+	local rootModel: Instance? = if arena then arena.model else nil
+	if rootModel ~= lavaRoot then
+		lavaRoot = rootModel
+		lavaList = {}
+		if rootModel then
+			for _, d in rootModel:GetDescendants() do
+				if d:IsA("BasePart") and type(d:GetAttribute("LavaDps")) == "number" then
+					table.insert(lavaList, d)
+				end
+			end
+		end
+	end
+	return lavaList
+end
+-- The top centre of the hottest lava part within LavaSearchRadius (flat) of `from`; the nearest wins a tie.
+local function lavaTarget(from: Vector3): Vector3?
+	local best: Vector3? = nil
+	local bestDps, bestDistance = -math.huge, math.huge
+	for _, part in lavaParts() do
+		local dps = part:GetAttribute("LavaDps")
+		if part.Parent == nil or type(dps) ~= "number" then
+			continue
+		end
+		local pcf, size = part.CFrame, part.Size
+		local half = (math.abs(pcf.RightVector.Y) * size.X + math.abs(pcf.UpVector.Y) * size.Y + math.abs(pcf.LookVector.Y) * size.Z) / 2
+		local top = pcf.Position + UP * half
+		local distance = Vector3.new(top.X - from.X, 0, top.Z - from.Z).Magnitude
+		if distance <= SK.LavaSearchRadius and (dps > bestDps or (dps == bestDps and distance < bestDistance)) then
+			best, bestDps, bestDistance = top, dps, distance
+		end
+	end
+	return best
+end
+local function startGrab(p: Player, eagleModel: Model, cf: CFrame, t: number, left: number): boolean
+	local at = cf.Position
+	local pick: Hold? = nil
+	local best = SK.GrabRange
+	for m, entry in holds do
+		if
+			(entry.kind == "Toss" or entry.kind == "Ring")
+			and entry.humanoid.Health > 0
+			and entry.root.Parent ~= nil
+			and m:GetAttribute("Downed") ~= true
+			and isEnemy(p, m)
+		then
+			local d = (entry.root.Position - at).Magnitude
+			if d <= best then
+				pick, best = entry, d
+			end
+		end
+	end
+	local entry = pick
+	if not entry then
+		return false
+	end
+	local grabAt = entry.root.Position
+	local lava = lavaTarget(grabAt)
+	local dropAt = if lava then lava + UP * SK.LavaDropHeight else entry.home.Position + UP * SK.DropHeight
+	local landing = if lava then lava + UP * entry.lift else entry.home.Position
+	local carry = math.clamp((dropAt - grabAt).Magnitude / SK.CarrySpeed, SK.CarryMinSeconds, SK.CarryMaxSeconds)
+	local height = math.max(dropAt.Y - SK.TalonOffset - landing.Y, 0)
+	local fall = math.clamp(math.sqrt(2 * height / math.max(workspace.Gravity, EPSILON)), EPSILON, SK.FallMaxSeconds)
+	if left < SK.GrabSeconds + carry + fall then
+		return false -- the flight ends first
+	end
+	ready.drop = t + SK.VolcanoCooldown
+	if ringHold == entry then
+		ringHold = nil
+		fxAll("Release", entry.model) -- the talons take over from the rings
+	end
+	entry.kind = "Grab"
+	entry.owner = p
+	entry.start = t
+	entry.ends = t + SK.GrabSeconds
+	entry.from = entry.root.CFrame
+	entry.to = landing
+	entry.lava = lava ~= nil
+	Gate.markNonCounting(entry.model, SKILL_DROP, SK.GrabSeconds + carry + fall + SK.NonCountingTagSeconds)
+	eagleAct = {
+		kind = "Grab",
+		start = t,
+		ends = t + SK.GrabSeconds,
+		from = cf,
+		to = grabAt + UP * SK.TalonOffset,
+		hold = entry,
+		drop = dropAt,
+		carry = carry,
+		fall = fall,
+	}
+	fxAll("Carry", eagleModel, entry.model, SK.GrabSeconds + carry)
+	return true
+end
+-- The eagle faces where it goes (level); straight up or down keeps its old heading.
+local function face(from: Vector3, to: Vector3, fallback: CFrame): CFrame
+	local d = to - from
+	local flat = Vector3.new(d.X, 0, d.Z)
+	if flat.Magnitude < EPSILON then
+		return CFrame.new(from) * fallback.Rotation
+	end
+	return CFrame.lookAt(from, from + flat)
+end
+local function returning(at: Vector3, rotation: CFrame, t: number): EagleAct
+	return { kind = "Return", start = t, ends = t + SK.ReturnSeconds, from = CFrame.new(at) * rotation.Rotation, to = at, hold = nil, drop = at, carry = 0, fall = 0 }
+end
+local function stepEagle(p: Player, cf: CFrame, act: EagleAct, t: number): CFrame
+	local u = math.clamp((t - act.start) / math.max(act.ends - act.start, EPSILON), 0, 1)
+	if act.kind == "Dive" then
+		local pos = act.from.Position:Lerp(act.to + UP * SK.TalonOffset, u * u)
+		if u >= 1 then
+			eagleAct = returning(pos, act.from, t)
+			slamImpact(p, act.to)
+		end
+		return face(pos, act.to, act.from)
+	elseif act.kind == "Grab" or act.kind == "Carry" then
+		local entry = act.hold
+		if entry == nil or holds[entry.model] ~= entry or not checkHold(entry) then
+			local from = eagleAt or cf.Position
+			eagleAct = returning(from, cf, t) -- the victim is gone: back to the flight path
+			return CFrame.new(from) * cf.Rotation
+		end
+		if act.kind == "Grab" then
+			local pos = act.from.Position:Lerp(act.to, u)
+			if u >= 1 then
+				entry.kind = "Carry"
+				entry.start = t
+				entry.ends = t + act.carry
+				eagleAct = {
+					kind = "Carry",
+					start = t,
+					ends = t + act.carry,
+					from = CFrame.new(act.to) * act.from.Rotation,
+					to = act.drop,
+					hold = entry,
+					drop = act.drop,
+					carry = act.carry,
+					fall = act.fall,
+				}
+			end
+			return face(pos, act.to, act.from)
+		end
+		local pos = act.from.Position:Lerp(act.to, u * u * (3 - 2 * u))
+		entry.root.CFrame = CFrame.new(pos - UP * SK.TalonOffset) * entry.home.Rotation
+		if u >= 1 then
+			-- the talons open: the body falls (stepHolds) and the eagle goes back to its flight path
+			entry.kind = "Fall"
+			entry.start = t
+			entry.ends = t + act.fall
+			entry.from = entry.root.CFrame
+			eagleAct = returning(pos, act.from, t)
+		end
+		return face(pos, act.to, act.from)
+	end
+	local pos = act.from.Position:Lerp(cf.Position, u)
+	if u >= 1 then
+		eagleAct = nil
+		return cf
+	end
+	return CFrame.new(pos) * cf.Rotation
+end
+-- The Aerie's skills for this step (owner `p` alive and in the match); returns the eagle's CFrame.
+local function aerieStep(p: Player, eagleModel: Model, cf: CFrame, t: number, rest: boolean): CFrame
+	local shot = ringShot
+	if shot and t >= shot.clampAt then
+		clampRing(p, shot, eagleAt or cf.Position, t)
+	end
+	local out = cf
+	local act = eagleAct
+	if act then
+		out = stepEagle(p, cf, act, t)
+	elseif not ride and not caught and not rest then
+		local cycle = cfg.FlightSeconds + cfg.RestSeconds
+		local left = cycle - t % cycle
+		if t >= ready.drop and ringShot == nil and startGrab(p, eagleModel, cf, t, left - SK.ReturnSeconds) then
+			out = cf
+		elseif ringShot == nil and ringHold == nil then
+			if t >= ready.slam and left > SK.SlamDiveSeconds + SK.ReturnSeconds and startSlam(p, cf, t) then
+				out = cf
+			elseif t >= ready.ring and left > SK.RingTravelSeconds + SK.RingHoldSeconds then
+				startRing(p, eagleModel, cf.Position, t)
+			end
+		end
+	end
+	eagleAt = out.Position
+	aerieBusy = eagleAct ~= nil or ringShot ~= nil or ringHold ~= nil
+	return out
+end
+-- The Aerie lost its owner, its life or its flight: rings and talons let go.
+local function cancelAerie()
+	local shot = ringShot
+	ringShot = nil
+	if shot then
+		fxAll("Release", shot.model)
+	end
+	local held = ringHold
+	if held then
+		cancelHold(held)
+	end
+	local act = eagleAct
+	eagleAct = nil
+	local entry = if act then act.hold else nil
+	if entry and holds[entry.model] == entry and (entry.kind == "Grab" or entry.kind == "Carry") then
+		cancelHold(entry)
+	end
+	aerieBusy = false
+end
+resetSkills = function()
+	cancelAerie()
+	for _, entry in table.clone(holds) do
+		cancelHold(entry)
+	end
+	table.clear(holds)
+	ready.toss, ready.ring, ready.slam, ready.drop = 0, 0, 0, 0
+	eagleAt = nil
+	lavaRoot = nil
+	lavaList = {}
+end
+-- [Cinematic] Companion skills END
+----------------------------------------------------------------------------------------------------
 local function eagle(p: Player, cf: CFrame, t: number): CFrame
 	if t >= visionAt then
 		visionAt = t + cfg.ScanPeriod / scale(p, "Aerie")
@@ -350,6 +951,7 @@ local function eagle(p: Player, cf: CFrame, t: number): CFrame
 	if
 		not caught
 		and not used
+		and not aerieBusy -- [Cinematic] no lift while a ring trap, slam or volcano drop runs
 		and (t % (cfg.FlightSeconds + cfg.RestSeconds)) < cfg.FlightSeconds + cfg.RestSeconds - cfg.LiftTime
 	then
 		nearby(p, cf.Position, cfg.CatchRadius, function(m, b)
@@ -493,6 +1095,7 @@ local function hitPet(part: Instance, amount: number, attacker: Player?): boolea
 				drop()
 				release()
 				used = false
+				cancelAerie() -- [Cinematic] rings and talons let go
 			end
 			if id == "Buoy" then
 				retract()
@@ -549,6 +1152,7 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 			end
 		end
 		Damage.damage(p, target, amount, "Cairn", pos)
+		cairnLunge(p, pos, target, amount, t) -- [Cinematic] second bite and horn toss
 	end
 	local d = goal - pos
 	if d.Magnitude < 0.01 then
@@ -632,8 +1236,10 @@ local function update()
 			skill.Enabled = prompt.Enabled
 			if p and r then
 				cf = eagle(p, cf, t)
+				cf = aerieStep(p, m, cf, t, rest) -- [Cinematic] ring trap, ground slam, volcano drop
 			else
 				drop()
+				cancelAerie() -- [Cinematic]
 			end
 		end
 		if id == "Aerie" and ride then
@@ -656,8 +1262,10 @@ local function update()
 		if m:GetAttribute("Resting") ~= rest then m:SetAttribute("Resting",rest) end
 		Motion.animate(m, cf, angle)
 	end
+	stepHolds(t) -- [Cinematic] toss arcs, ring holds, falls
 end
 function System.init()
+	Gate.setNonCountingSkills(CinematicConfig.NonCountingSkills) -- [Cinematic] (StatsSystem sets it too)
 	Damage.addWorldHandler(hitPet)
 end
 function System.start()

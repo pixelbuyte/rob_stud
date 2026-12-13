@@ -446,21 +446,33 @@ rewardTests()
 
 -- ShopSystem itself, with isolated profiles and in-memory remotes.
 local function serverShopTests()
-	local alice, bob = {}, {}
+	local function actor(userId)
+		return { UserId = userId, GetAttribute = function() return nil end }
+	end
+	local alice, bob = actor(1), actor(2)
 	local profiles = {}
 	for _, actor in { alice, bob } do
 		profiles[actor] = { credits = 1000, owned = {}, wishlist = {}, equipped = {}, purchases = {} }
 	end
-	local remote, notices = {}, {}
+	local remote, notices, cues = {}, {}, {}
 	Shared.Net = { event = function(name)
 		if not remote[name] then
 			remote[name] = {
 				OnServerEvent = signal(),
-				FireClient = function(_, who, kind) notices[who] = kind end,
+				FireClient = function(_, who, kind, a, b)
+					if name == "CinematicCue" then
+						table.insert(cues, { who = who, kind = kind, id = a, look = b })
+					else
+						notices[who] = kind
+					end
+				end,
 			}
 		end
 		return remote[name]
 	end }
+	Shared.CinematicConfig = run("shared/CinematicConfig", { script = { Parent = Shared }, require = env.require })
+	local badges = {}
+	game.BadgeService = { AwardBadge = function(_, userId, badgeId) table.insert(badges, { userId, badgeId }) end }
 	Shared.State = {}
 	game.Players = { PlayerRemoving = signal() }
 	local data = {
@@ -473,6 +485,7 @@ local function serverShopTests()
 	fakeOS.clock = function() return shopClock end
 	local shop = run("server/Systems/ShopSystem", {
 		os = fakeOS,
+		task = { spawn = function(fn, ...) fn(...) end },
 		game = game, require = env.require, workspace = { GetServerTimeNow = function() return 10 end },
 		script = { Parent = { DataService = data, LoadoutSystem = {} } },
 	})
@@ -504,6 +517,37 @@ local function serverShopTests()
 	end
 	assert(profiles[bob].credits == 0)
 	print("Four companion purchases, duplicate rejection, exact prices and equip passed")
+	-- [Cinematic] each companion purchase sends one unlock cue to the buyer; no badge while the ids are 0.
+	assert(#cues == 4)
+	for i, id in { "Cairn", "Aerie", "Brineback", "Buoy" } do
+		assert(cues[i].who == bob and cues[i].kind == "unlock" and cues[i].id == id)
+	end
+	assert(#badges == 0)
+	-- [Cinematic] looks: owned companion with two looks only, known looks only, "A" clears the stored look.
+	local look = remote.CompanionLook.OnServerEvent
+	shopClock += 2
+	look:Fire(bob, "Cairn", "B")
+	assert(profiles[bob].equipped["look:Cairn"] == "B" and notices[bob] == "ShopEquipped")
+	look:Fire(bob, "Cairn", "female")
+	assert(profiles[bob].equipped["look:Cairn"] == "B" and notices[bob] == "ShopEquipError")
+	look:Fire(bob, "Cairn", "A")
+	assert(profiles[bob].equipped["look:Cairn"] == nil and notices[bob] == "ShopEquipped")
+	shopClock += 2
+	look:Fire(bob, "Buoy", "B")
+	assert(profiles[bob].equipped["look:Buoy"] == nil and notices[bob] == "ShopEquipError")
+	look:Fire(alice, "Aerie", "B")
+	assert(profiles[alice].equipped["look:Aerie"] == nil and notices[alice] == "ShopEquipError")
+	look:Fire(bob, { "Cairn" }, "B")
+	look:Fire(bob, "Cairn", 2)
+	assert(profiles[bob].equipped["look:Cairn"] == nil)
+	-- [Cinematic] a nonzero badge id is awarded once on purchase.
+	config.CompanionBadges.Cairn = 12345
+	profiles[alice].credits = p.shopItem("pet_Cairn").price
+	shopClock += 2
+	buy:Fire(alice, { "pet_Cairn" })
+	assert(profiles[alice].owned.pet_Cairn and #badges == 1 and badges[1][1] == 1 and badges[1][2] == 12345)
+	config.CompanionBadges.Cairn = 0
+	print("Companion unlock cues, badge, look picks (owned, known looks, A clears) passed")
 	print("ShopSystem mock profiles passed: duplicate, mixed cart rollback, banner ownership and equip/remove")
 end
 serverShopTests()

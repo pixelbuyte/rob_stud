@@ -600,6 +600,8 @@ Config.Hazards = {
 		lava = "Lava", -- Ember Isle volcano (EmberIsle.Volcano.LavaDamage)
 		bellvine = "Bellvine", -- [Bellvine] Monastery greenhouse plant sweep (Config.Bellvine.DamageSourceId)
 		roof_gnawer = "Roof Gnawer", -- [RoofGnawer] Monastery dragon's pounce (Config.RoofGnawer.DamageSourceId)
+		HornToss = "Cairn", -- [Cinematic] non-counting companion skills (Config.CompanionSkills)
+		VolcanoDrop = "Aerie",
 	} :: { [string]: string },
 	DefaultKillerName = "Hazard",
 	DevBoomDistance = 10, -- /cwboom: studs in front of the player (radius 14, so about 20 damage at the root)
@@ -867,5 +869,86 @@ Config.RoofGnawer = {
 	FlameColor = Color3.fromRGB(255, 120, 40),
 }
 -- ===== end [RoofGnawer] =====
+
+-- ===== [Cinematic] Companion skills on the battlefield (PortWildlifeSystem, client CompanionSkillFx).
+-- Seconds, studs and hit points. The companion fights where PortWildlife says (Breakwater today);
+-- every result is server-side. HornToss and VolcanoDrop are CinematicConfig.NonCountingSkills: their
+-- damage goes through WeaponSystem.hazardDamage (nobody gets credit, team deathmatch never scores it) and
+-- the victim's body is tagged (Gate.markNonCounting) so the lava or the fall that follows never counts
+-- either. Bites, the ring trap and the ground slam count as normal companion damage. =====
+Config.CompanionSkills = {
+	-- Cairn: one lunge bites up to two enemies, then a horn toss launches a third into the air.
+	DoubleBiteRadius = 7, -- second bite: another enemy this close to the wolf when the first bite lands
+	DoubleBiteShare = 0.75, -- the second bite's damage, as a share of the first
+	HornTossRange = 10, -- the third enemy (not bitten this lunge) this close to the wolf
+	HornTossDamage = 10, -- small; non-counting
+	HornTossHeight = 14, -- apex above where they stood
+	HornTossSeconds = 1.4, -- up and back down (scripted arc, root anchored server-side)
+	HornTossCooldown = 12,
+	-- Aerie: ring trap. Two teal rings fly to the target, clamp, and a blue beam links eagle and target;
+	-- the target is held (root anchored server-side) for RingHoldSeconds, then released.
+	RingRange = 45, -- eagle to target, line of sight
+	RingTravelSeconds = 0.6,
+	RingBreakRange = 55, -- at the clamp the target must still be this close, or the rings miss
+	RingHoldSeconds = 2.5,
+	RingDamage = 12, -- at the clamp
+	RingCooldown = 14,
+	-- Aerie: ground slam. Dives at an enemy and hits everyone within SlamRadius (5 m), cracking building
+	-- pieces with the creator building cut (BuildingCut.cutInSphere, restored on every world reset).
+	SlamRadius = 18, -- 5 m (1 stud = 0.28 m)
+	SlamSearchRange = 30, -- horizontal studs from the eagle to the enemy it dives at
+	SlamDiveSeconds = 0.7,
+	SlamDamage = 30,
+	SlamMaxCuts = 2, -- building pieces cracked per slam
+	SlamDebrisPush = 30, -- studs/s shove on loose cut debris inside the radius
+	SlamShake = 0.6, -- camera shake (Public servers: only the owner's team, as the creator domain does)
+	SlamShakeSeconds = 0.5,
+	SlamCooldown = 16,
+	-- Aerie: volcano drop. Grabs a horn-tossed or ring-trapped enemy, carries it up and drops it into lava
+	-- when the arena has a lava zone (BaseParts with a LavaDps attribute, Ember Isle's Volcano folder),
+	-- otherwise from DropHeight. Non-counting.
+	GrabRange = 70, -- eagle to the held (tossed or ring-trapped) enemy it swoops on
+	GrabSeconds = 0.5, -- dive to the held target
+	CarrySpeed = 40, -- studs/s toward the drop point
+	CarryMinSeconds = 1.2,
+	CarryMaxSeconds = 4,
+	DropHeight = 36, -- no lava: carried straight up this far
+	LavaSearchRadius = 400, -- horizontal studs from the grab to the nearest lava part
+	LavaDropHeight = 14, -- released this far above the lava surface
+	DropDamage = 30, -- on landing (from the fall time), non-counting
+	LavaDropDamage = 45, -- on landing in lava (the lava's own burn comes on top), non-counting
+	FallMaxSeconds = 3,
+	TalonOffset = 3.2, -- the carried root hangs this far under the eagle
+	ReturnSeconds = 1, -- back to the flight path after a slam or a drop
+	VolcanoCooldown = 24,
+	NonCountingTagSeconds = 6, -- the victim's tag outlives the skill by this much (lava burn, the fall)
+	FloorProbe = 80, -- studs a ray looks down for the floor under a slam or a drop
+	RootLift = 3, -- root height above the floor when the floor can't be measured
+	RootLiftMin = 2, -- a measured root height is clamped to these (a lava landing puts the root this high)
+	RootLiftMax = 5,
+	Fx = {
+		RingColor = Color3.fromRGB(67, 235, 217), -- teal leg rings
+		BeamColor = Color3.fromRGB(80, 160, 255), -- blue beam
+		ShockColor = Color3.fromRGB(255, 214, 150),
+		LavaColor = Color3.fromRGB(255, 112, 32),
+		DustColor = Color3.fromRGB(170, 160, 150),
+		RingRadius = 2.2, -- clamped ring around the target's torso
+		BeamWidth = 0.35,
+		MaxEffects = 10, -- oldest effect ends first
+		MaxDistance = 400, -- effects farther than this from the camera are skipped
+		DustCount = 10, -- particles per slam / drop (phones get half)
+	},
+}
+
+-- [Cinematic] Roblox badges awarded (server side, BadgeService) when a companion is bought in the shop.
+-- 0 = no badge for that companion (nothing is awarded). Badge ids are created by the owner on the Creator
+-- Dashboard; none exist yet.
+Config.CompanionBadges = {
+	Cairn = 0,
+	Aerie = 0,
+	Buoy = 0,
+	Brineback = 0,
+} :: { [string]: number }
+-- ===== end [Cinematic] =====
 
 return Config

@@ -107,3 +107,1002 @@ assert(clean.Aerie == 90 and clean.Buoy == 30 and clean.Cairn == 0 and not clean
 assert(not next(cfg.cleanXP(nil)))
 assert(cfg.level(29) == 1 and cfg.level(30) == 2 and cfg.level(89) == 2 and cfg.level(90) == 3)
 print("Three lives, cooldown, isolation, XP migration and progression passed")
+
+----------------------------------------------------------------------------------------------------
+-- [Cinematic] Companion skills (the PortWildlifeSystem skills block, loaded on its own with stand-ins)
+-- and the non-counting kill gate (Gate + the StatsSystem / RewardSystem / AchievementSystem paths).
+local V3, CF = rb.Vector3, rb.CFrame
+local checks = 0
+local function check(cond, what)
+	if not cond then
+		error("wildlife-smoke FAIL: " .. what, 2)
+	end
+	checks += 1
+end
+local function near(a, b, eps)
+	return math.abs(a - b) <= (eps or 1e-6)
+end
+local function count(list, pred)
+	local n = 0
+	for _, item in list do
+		if pred(item) then
+			n += 1
+		end
+	end
+	return n
+end
+local function first(list, pred)
+	for _, item in list do
+		if pred(item) then
+			return item
+		end
+	end
+	return nil
+end
+local function normal(path)
+	return (fs.readFile(path):gsub("\r\n", "\n"))
+end
+
+local Config = load("Config")
+local SK = Config.CompanionSkills
+local CinematicConfig = load("CinematicConfig")
+local gateSource = fs.readFile("src/server/Creator/Gate.luau")
+local function freshGate()
+	local g = luau.load(gateSource, { debugName = "Gate", environment = {}, injectGlobals = true })()
+	g.setNonCountingSkills(CinematicConfig.NonCountingSkills)
+	return g
+end
+
+-- Config, CinematicConfig and Net agree
+for _, key in {
+	"DoubleBiteRadius", "DoubleBiteShare", "HornTossRange", "HornTossDamage", "HornTossHeight", "HornTossSeconds",
+	"HornTossCooldown", "RingRange", "RingTravelSeconds", "RingBreakRange", "RingHoldSeconds", "RingDamage",
+	"RingCooldown", "SlamRadius", "SlamSearchRange", "SlamDiveSeconds", "SlamDamage", "SlamMaxCuts", "SlamDebrisPush",
+	"SlamShake", "SlamShakeSeconds", "SlamCooldown", "GrabRange", "GrabSeconds", "CarrySpeed", "CarryMinSeconds",
+	"CarryMaxSeconds", "DropHeight", "LavaSearchRadius", "LavaDropHeight", "DropDamage", "LavaDropDamage",
+	"FallMaxSeconds", "TalonOffset", "ReturnSeconds", "VolcanoCooldown", "NonCountingTagSeconds", "FloorProbe",
+	"RootLift", "RootLiftMin", "RootLiftMax",
+} do
+	local v = SK[key]
+	check(type(v) == "number" and v == v and v > 0 and v < math.huge, "Config.CompanionSkills." .. key .. " is a positive number")
+end
+check(near(SK.SlamRadius / Config.Scale.StudsPerMeter, 5, 0.1), "the ground slam radius is 5 m")
+check(
+	SK.RingBreakRange >= SK.RingRange
+		and SK.CarryMinSeconds <= SK.CarryMaxSeconds
+		and SK.RootLiftMin <= SK.RootLift
+		and SK.RootLift <= SK.RootLiftMax,
+	"ranges and clamps are ordered"
+)
+local nonCounting = 0
+for id, on in CinematicConfig.NonCountingSkills do
+	check(on == true and type(Config.Hazards.KillerNames[id]) == "string", "non-counting skill " .. id .. " has a kill-feed name")
+	nonCounting += 1
+end
+check(
+	nonCounting == 2 and CinematicConfig.NonCountingSkills.VolcanoDrop and CinematicConfig.NonCountingSkills.HornToss,
+	"VolcanoDrop and HornToss are the non-counting skills"
+)
+local netSource = normal("src/shared/Net.luau")
+check(
+	netSource:find('| "CompanionSkillFx"', 1, true) ~= nil and netSource:find('\t"CompanionSkillFx",', 1, true) ~= nil,
+	"Net declares the CompanionSkillFx remote"
+)
+
+-- The skills block, alone
+local skillsBlock = assert(
+	source:match("(%-%- %[Cinematic%] Companion skills BEGIN.-)%-%- %[Cinematic%] Companion skills END"),
+	"skills block markers"
+)
+local function newRoot(pos)
+	local state = { _cf = CF.new(pos), Anchored = false, Parent = true }
+	return setmetatable(state, {
+		__index = function(self, k)
+			if k == "Position" then
+				return rawget(self, "_cf").Position
+			elseif k == "CFrame" then
+				return rawget(self, "_cf")
+			elseif k == "IsA" then
+				return function(_, class)
+					return class == "BasePart"
+				end
+			end
+			return nil
+		end,
+		__newindex = function(self, k, v)
+			if k == "CFrame" then
+				rawset(self, "_cf", v)
+			else
+				rawset(self, k, v)
+			end
+		end,
+	})
+end
+local function newModel(name, pos, team, world)
+	local m = {
+		Name = name,
+		Parent = true,
+		root = newRoot(pos),
+		humanoid = { Health = 100 },
+		attrs = { CrosswireTeam = team },
+		shield = false,
+	}
+	function m.FindFirstChild(self, n)
+		return if n == "HumanoidRootPart" then self.root else nil
+	end
+	function m.FindFirstChildOfClass(self, class)
+		if class == "Humanoid" then
+			return self.humanoid
+		elseif class == "ForceField" and self.shield then
+			return {}
+		end
+		return nil
+	end
+	function m.GetAttribute(self, k)
+		return self.attrs[k]
+	end
+	if world then
+		table.insert(world, m)
+	end
+	return m
+end
+local KNOWN_NIL = { ride = true, caught = true }
+local function skillHarness(ridden)
+	local h = { world = {}, log = {}, fx = {}, shakes = {}, cuts = {}, pushes = {}, players = {}, floorY = 0, arena = nil }
+	local gate = freshGate()
+	h.gate = gate
+	local env = {
+		SK = SK,
+		cfg = _G.port,
+		Gate = gate,
+		Damage = {
+			damage = function(p, m, amount, sourceId)
+				if m.immune then
+					return false
+				end
+				table.insert(h.log, { kind = "damage", by = p, model = m, amount = amount, source = sourceId })
+				m.humanoid.Health = math.max(0, m.humanoid.Health - math.floor(amount + 0.5))
+				return true
+			end,
+			hazardDamage = function(m, amount, sourceId)
+				table.insert(h.log, { kind = "hazard", model = m, amount = amount, source = sourceId, tagged = gate.nonCountingTag(m) })
+				m.humanoid.Health = math.max(0, m.humanoid.Health - math.floor(amount + 0.5))
+				return true
+			end,
+		},
+		BuildingCut = {
+			cutInSphere = function(p, centre, radius, maxCuts)
+				table.insert(h.cuts, { by = p, centre = centre, radius = radius, maxCuts = maxCuts })
+				return 1
+			end,
+			pushLoose = function(centre, radius, speed)
+				table.insert(h.pushes, { centre = centre, radius = radius, speed = speed })
+				return 0
+			end,
+		},
+		Players = {
+			GetPlayerFromCharacter = function(_, m)
+				return m.player
+			end,
+			GetPlayers = function()
+				return h.players
+			end,
+		},
+		Team = {
+			teamOf = function(p)
+				return p.team
+			end,
+		},
+		Arena = {
+			active = function()
+				return { id = "Breakwater", model = h.arena }
+			end,
+		},
+		workspace = {
+			Gravity = 196.2,
+			Raycast = function(_, origin)
+				return if h.floorY then { Position = V3.new(origin.X, h.floorY, origin.Z) } else nil
+			end,
+		},
+		RaycastParams = {
+			new = function()
+				return {}
+			end,
+		},
+		-- as the real nearby(): living enemies of p within radius, not anchored, not shielded
+		nearby = function(p, origin, radius, visit)
+			for _, m in h.world do
+				local r = m.root
+				if
+					m.Parent
+					and m.humanoid.Health > 0
+					and not r.Anchored
+					and not m.shield
+					and m.attrs.CrosswireTeam ~= p.team
+					and (r.Position - origin).Magnitude <= radius
+				then
+					visit(m, r)
+				end
+			end
+		end,
+		pets = { Aerie = {}, Cairn = {} },
+		fxAll = function(kind, ...)
+			table.insert(h.fx, { kind = kind, args = { ... } })
+		end,
+		fxTo = function(player, kind, ...)
+			table.insert(h.shakes, { player = player, kind = kind, args = { ... } })
+		end,
+		Vector3 = rb.Vector3,
+		CFrame = rb.CFrame,
+		math = math,
+		table = table,
+		type = type,
+		tostring = tostring,
+		pcall = pcall,
+		warn = print,
+	}
+	setmetatable(env, {
+		__index = function(_, k)
+			if KNOWN_NIL[k] then
+				return nil
+			end
+			error("the skills block reads a name it was not given: " .. tostring(k), 2)
+		end,
+	})
+	if ridden then
+		rawset(env, "ride", {}) -- globals resolve when the chunk loads, so this is set before
+	end
+	h.env = env
+	h.api = luau.load(
+		-- resetSkills is declared above the block in the system; here it becomes a local we can return
+		assert(skillsBlock:find("\nresetSkills = function()", 1, true), "the block sets resetSkills")
+			and skillsBlock:gsub("\nresetSkills = function%(%)", "\nlocal resetSkills\nresetSkills = function()")
+			.. "\nreturn { cairnLunge = cairnLunge, aerieStep = aerieStep, stepHolds = stepHolds, cancelAerie = cancelAerie,"
+			.. " holds = holds, ready = ready, lavaTarget = lavaTarget, resetSkills = resetSkills,"
+			.. " state = function() return eagleAct, ringShot, ringHold, aerieBusy end }",
+		{ debugName = "skills", environment = env, injectGlobals = false }
+	)()
+	return h
+end
+local function fxKinds(h, kind)
+	return count(h.fx, function(e)
+		return e.kind == kind
+	end)
+end
+local function ofKind(kind)
+	return function(e)
+		return e.kind == kind
+	end
+end
+local function ofSource(id)
+	return function(e)
+		return e.source == id
+	end
+end
+local FLY = _G.port.RestSeconds + 1 -- a skill-clock time early in a flight (not resting)
+
+-- 1. Cairn: double bite and horn toss
+do
+	local h = skillHarness()
+	local api = h.api
+	local owner = { Name = "Owner", team = "Teal" }
+	local wolfAt = V3.new(0, 3, 0)
+	local bitten = newModel("Bitten", V3.new(3, 3, 0), "Amber", h.world)
+	local second = newModel("Second", V3.new(0, 3, 6), "Amber", h.world)
+	local third = newModel("Third", V3.new(-9, 3, 0), "Amber", h.world)
+	local mate = newModel("Mate", V3.new(0, 3, -4), "Teal", h.world)
+	local far = newModel("Far", V3.new(0, 3, 14), "Amber", h.world)
+	api.cairnLunge(owner, wolfAt, bitten, 45, FLY)
+	local bites = {}
+	for _, e in h.log do
+		if e.kind == "damage" then
+			table.insert(bites, e)
+		end
+	end
+	check(
+		#bites == 1 and bites[1].model == second and near(bites[1].amount, 45 * SK.DoubleBiteShare) and bites[1].source == "Cairn" and bites[1].by == owner,
+		"one lunge bites a second enemy within DoubleBiteRadius (credited, counts)"
+	)
+	local toss = first(h.log, ofKind("hazard"))
+	check(toss and toss.model == third and toss.amount == SK.HornTossDamage and toss.source == "HornToss", "the third enemy is horn-tossed for small hazard damage (nobody credited)")
+	check(toss.tagged == "HornToss", "the toss victim is tagged non-counting before the hit lands")
+	check(bitten.humanoid.Health == 100 and mate.humanoid.Health == 100 and far.humanoid.Health == 100, "the first bite's target, teammates and enemies out of range are left alone")
+	check(api.holds[third] and api.holds[third].kind == "Toss" and third.root.Anchored, "the tossed body is held: root anchored server-side")
+	local tossFx = first(h.fx, ofKind("Toss"))
+	check(fxKinds(h, "Toss") == 1 and tossFx.args[1] == third and tossFx.args[2] == SK.HornTossHeight, "Toss fx (target, height, seconds)")
+	check(api.ready.toss == FLY + SK.HornTossCooldown, "horn toss cooldown")
+	api.stepHolds(FLY + SK.HornTossSeconds / 2)
+	check(near(third.root.Position.Y, 3 + SK.HornTossHeight, 1e-3), "the toss peaks HornTossHeight up")
+	api.stepHolds(FLY + SK.HornTossSeconds + 0.01)
+	check(api.holds[third] == nil and not third.root.Anchored and near(third.root.Position.Y, 3, 1e-3), "it lands where it stood, unanchored")
+	check(h.gate.nonCountingTag(third) == "HornToss", "the tag outlives the flight (NonCountingTagSeconds)")
+	h.log = {}
+	api.cairnLunge(owner, wolfAt, bitten, 45, FLY + SK.HornTossCooldown - 0.5)
+	check(count(h.log, ofKind("hazard")) == 0, "no horn toss during its cooldown")
+	check(count(h.log, ofKind("damage")) == 1, "the second bite has no cooldown of its own")
+	third.attrs.Downed = true
+	h.log = {}
+	api.cairnLunge(owner, wolfAt, bitten, 45, FLY + SK.HornTossCooldown)
+	check(count(h.log, ofKind("hazard")) == 0, "a downed enemy is never horn-tossed (its death belongs to whoever downed it)")
+	third.attrs.Downed = nil
+	third.humanoid.Health = 5
+	api.cairnLunge(owner, wolfAt, bitten, 45, FLY + SK.HornTossCooldown)
+	check(third.humanoid.Health == 0 and api.holds[third] == nil and not third.root.Anchored, "a toss that kills holds nothing")
+	check(h.gate.isNonCountingKill(third, nil, nil), "a horn-toss death never counts (the tag is live at the death)")
+end
+
+-- 2. Aerie: ring trap
+do
+	local h = skillHarness()
+	local api = h.api
+	api.ready.drop, api.ready.slam = math.huge, math.huge
+	local owner = { Name = "Owner", team = "Teal" }
+	local eagleModel = { Name = "Aerie" }
+	local sky = CF.new(0, 10, 0)
+	local target = newModel("Target", V3.new(35, 3, 0), "Amber", h.world)
+	newModel("Mate", V3.new(5, 3, 0), "Teal", h.world)
+	newModel("TooFar", V3.new(60, 3, 0), "Amber", h.world)
+	api.aerieStep(owner, eagleModel, sky, FLY, false)
+	local _, shot = api.state()
+	check(shot and shot.model == target, "the rings fly at the nearest enemy within RingRange")
+	local rings = first(h.fx, ofKind("Rings"))
+	check(
+		rings and rings.args[1] == eagleModel and rings.args[2] == target and rings.args[3] == SK.RingTravelSeconds and rings.args[4] == SK.RingHoldSeconds,
+		"Rings fx (eagle, target, travel, hold)"
+	)
+	check(api.ready.ring == FLY + SK.RingCooldown and not target.root.Anchored, "the cooldown starts; nobody is held while the rings fly")
+	api.aerieStep(owner, eagleModel, sky, FLY + SK.RingTravelSeconds, false)
+	local hit = first(h.log, ofSource("RingTrap"))
+	check(hit and hit.kind == "damage" and hit.by == owner and hit.amount == SK.RingDamage and hit.model == target, "the clamp deals RingDamage (credited, counts)")
+	check(target.root.Anchored and api.holds[target].kind == "Ring" and select(4, api.state()), "the target is held (movement locked server-side); the eagle is busy")
+	api.stepHolds(FLY + SK.RingTravelSeconds + 1)
+	check(target.root.Anchored, "still held inside RingHoldSeconds")
+	local done = FLY + SK.RingTravelSeconds + SK.RingHoldSeconds + 0.01
+	api.aerieStep(owner, eagleModel, sky, done, false)
+	api.stepHolds(done)
+	check(not target.root.Anchored and api.holds[target] == nil and near(target.root.Position.X, 35), "released after RingHoldSeconds where it stood")
+	h.fx = {}
+	api.aerieStep(owner, eagleModel, sky, done + 0.1, false)
+	check(fxKinds(h, "Rings") == 0, "no new ring trap during RingCooldown")
+	-- a miss: the target runs out of RingBreakRange before the clamp (the cooldown still counts)
+	api.ready.ring = 0
+	api.aerieStep(owner, eagleModel, sky, FLY + 30, false)
+	target.root.CFrame = CF.new(SK.RingBreakRange + 5, 3, 0)
+	h.log = {}
+	api.aerieStep(owner, eagleModel, sky, FLY + 30 + SK.RingTravelSeconds, false)
+	check(
+		#h.log == 0 and not target.root.Anchored and fxKinds(h, "Release") == 1 and api.ready.ring == FLY + 30 + SK.RingCooldown,
+		"out of range at the clamp: a miss (Release fx, no damage, cooldown kept)"
+	)
+	-- a target that turned teammate before the clamp is not trapped
+	target.root.CFrame = CF.new(35, 3, 0)
+	api.ready.ring = 0
+	api.aerieStep(owner, eagleModel, sky, FLY + 40, false)
+	target.attrs.CrosswireTeam = "Teal"
+	h.log = {}
+	api.aerieStep(owner, eagleModel, sky, FLY + 40 + SK.RingTravelSeconds, false)
+	check(#h.log == 0 and not target.root.Anchored, "the clamp re-checks the target is still an enemy")
+	target.attrs.CrosswireTeam = "Amber"
+	-- a shielded (ForceField) target is not trapped either
+	api.ready.ring = 0
+	api.aerieStep(owner, eagleModel, sky, FLY + 45, false)
+	target.shield = true
+	api.aerieStep(owner, eagleModel, sky, FLY + 45 + SK.RingTravelSeconds, false)
+	check(#h.log == 0 and not target.root.Anchored, "a ForceField at the clamp: a miss")
+	target.shield = false
+	-- the eagle flies off: the hold breaks early
+	api.ready.ring = 0
+	api.aerieStep(owner, eagleModel, sky, FLY + 50, false)
+	api.aerieStep(owner, eagleModel, sky, FLY + 50 + SK.RingTravelSeconds, false)
+	check(target.root.Anchored, "held again")
+	h.fx = {}
+	api.aerieStep(owner, eagleModel, CF.new(35 + SK.RingBreakRange + 5, 10, 0), FLY + 51, false)
+	api.stepHolds(FLY + 51)
+	check(not target.root.Anchored and api.holds[target] == nil and fxKinds(h, "Release") == 1, "the eagle beyond RingBreakRange lets the target go")
+	-- cancellation (owner lost)
+	api.ready.ring = 0
+	api.aerieStep(owner, eagleModel, sky, FLY + 60, false)
+	api.aerieStep(owner, eagleModel, sky, FLY + 60 + SK.RingTravelSeconds, false)
+	check(target.root.Anchored, "held once more")
+	api.cancelAerie()
+	check(not target.root.Anchored and api.holds[target] == nil and not select(4, api.state()), "cancelAerie lets the ring-trapped target go")
+end
+
+-- 3. Aerie: ground slam
+do
+	local function slamWorld(session)
+		local h = skillHarness()
+		h.gate.setSessionKind(session)
+		h.api.ready.drop, h.api.ready.ring = math.huge, math.huge
+		local owner = { Name = "Owner", team = "Teal" }
+		owner.Character = newModel("OwnerBody", V3.new(14, 3, 4), "Teal")
+		local target = newModel("Target", V3.new(10, 3, 0), "Amber", h.world)
+		local close = newModel("Close", V3.new(10, 3, 15), "Amber", h.world)
+		local outside = newModel("Outside", V3.new(10, 3, 22), "Amber", h.world)
+		local mate = newModel("Mate", V3.new(12, 3, 0), "Teal", h.world)
+		local enemyPlayer = { team = "Amber", Character = target }
+		local matePlayer = { team = "Teal", Character = mate }
+		local farPlayer = { team = "Teal", Character = outside }
+		target.player, mate.player = enemyPlayer, matePlayer
+		h.players = { owner, enemyPlayer, matePlayer, farPlayer }
+		return h, owner, target, close, outside, mate, enemyPlayer, matePlayer
+	end
+	local h, owner, target, close, outside, mate, enemyPlayer, matePlayer = slamWorld("Public")
+	local api = h.api
+	local eagleModel = { Name = "Aerie" }
+	local sky = CF.new(0, 20, 0)
+	api.aerieStep(owner, eagleModel, sky, FLY, false)
+	local act = api.state()
+	check(act and act.kind == "Dive" and act.to == V3.new(10, 0, 0), "the eagle dives at the floor under the nearest enemy")
+	check(api.ready.slam == FLY + SK.SlamCooldown, "slam cooldown")
+	local mid = api.aerieStep(owner, eagleModel, sky, FLY + SK.SlamDiveSeconds / 2, false)
+	check(mid.Position.Y < 20 and mid.Position.Y > SK.TalonOffset and #h.log == 0, "mid-dive: on the way down, nothing hit yet")
+	api.aerieStep(owner, eagleModel, sky, FLY + SK.SlamDiveSeconds, false)
+	local hits = {}
+	for _, e in h.log do
+		hits[e.model] = e
+	end
+	check(
+		hits[target] and hits[close] and hits[target].source == "AerieSlam" and hits[target].amount == SK.SlamDamage and hits[target].by == owner,
+		"every enemy within SlamRadius takes SlamDamage (credited, counts)"
+	)
+	check(not hits[outside] and not hits[mate], "enemies outside the radius and teammates are not hit")
+	check(
+		#h.cuts == 1 and h.cuts[1].by == owner and h.cuts[1].centre == V3.new(10, 0, 0) and h.cuts[1].radius == SK.SlamRadius and h.cuts[1].maxCuts == SK.SlamMaxCuts,
+		"BuildingCut.cutInSphere cracks building pieces in the 5 m radius"
+	)
+	check(#h.pushes == 1 and h.pushes[1].speed == SK.SlamDebrisPush, "loose debris is shoved")
+	local slamFx = first(h.fx, ofKind("Slam"))
+	check(slamFx and slamFx.args[1] == V3.new(10, 0, 0) and slamFx.args[2] == SK.SlamRadius, "Slam fx (centre, radius)")
+	local shaken = {}
+	for _, s in h.shakes do
+		check(s.kind == "Shake" and s.args[1] == SK.SlamShake and s.args[2] == SK.SlamShakeSeconds, "Shake fx values")
+		shaken[s.player] = true
+	end
+	check(shaken[owner] and shaken[matePlayer] and not shaken[enemyPlayer] and #h.shakes == 2, "Public: only the owner and their team inside the radius shake")
+	local back = api.aerieStep(owner, eagleModel, sky, FLY + SK.SlamDiveSeconds + SK.ReturnSeconds + 0.01, false)
+	check(back == sky and api.state() == nil, "the eagle is back on its flight path after ReturnSeconds")
+	h.log = {}
+	api.aerieStep(owner, eagleModel, sky, FLY + SK.SlamDiveSeconds + SK.ReturnSeconds + 1, false)
+	check(api.state() == nil and #h.log == 0, "no second slam during SlamCooldown")
+	local h2, owner2, _, _, _, _, enemy2 = slamWorld("Private")
+	h2.api.aerieStep(owner2, eagleModel, sky, FLY, false)
+	h2.api.aerieStep(owner2, eagleModel, sky, FLY + SK.SlamDiveSeconds, false)
+	check(first(h2.shakes, function(s)
+		return s.player == enemy2
+	end) ~= nil, "Private / Studio: everyone inside feels it")
+	local h3 = skillHarness()
+	h3.api.ready.drop, h3.api.ready.ring = math.huge, math.huge
+	newModel("Wide", V3.new(SK.SlamSearchRange + 1, 3, 0), "Amber", h3.world)
+	h3.api.aerieStep(owner, eagleModel, sky, FLY, false)
+	check(h3.api.state() == nil, "no slam at an enemy farther than SlamSearchRange (flat)")
+	h3.api.ready.slam = 0
+	newModel("Near", V3.new(5, 3, 0), "Amber", h3.world)
+	h3.api.aerieStep(owner, eagleModel, sky, _G.port.RestSeconds - 1, true)
+	check(h3.api.state() == nil, "no Aerie skill while it rests")
+	h3.api.aerieStep(owner, eagleModel, sky, _G.port.FlightSeconds + _G.port.RestSeconds - 0.5, false)
+	check(h3.api.state() == nil, "no slam the end of the flight would cut short")
+end
+
+-- 4. Aerie: volcano drop (after Cairn's horn toss)
+local function lavaPart(cf, size, dps)
+	return {
+		CFrame = cf,
+		Size = size,
+		Parent = true,
+		IsA = function(_, class)
+			return class == "BasePart"
+		end,
+		GetAttribute = function(_, k)
+			return if k == "LavaDps" then dps else nil
+		end,
+	}
+end
+local function tossAndGrab(h, at)
+	local cairnOwner = { team = "Teal" }
+	local victim = newModel("Victim", at, "Amber", h.world)
+	h.api.cairnLunge(cairnOwner, at - V3.new(8, 0, 0), newModel("Bait", at, "Amber"), 45, FLY)
+	assert(h.api.holds[victim] and h.api.holds[victim].kind == "Toss", "tossed")
+	h.api.stepHolds(FLY + 0.3)
+	return victim
+end
+local function runUntilFree(h, owner, eagleModel, sky, victim, t)
+	local carried, sawCarry = true, false
+	for _ = 1, 600 do
+		t += 1 / 15
+		local out = h.api.aerieStep(owner, eagleModel, sky, t, false)
+		local act = h.api.state()
+		if act and act.kind == "Carry" and h.api.holds[victim] then
+			sawCarry = true
+			local d = out.Position - victim.root.Position
+			carried = carried and near(d.Y, SK.TalonOffset, 1e-3) and near(d.X, 0, 1e-3) and near(d.Z, 0, 1e-3)
+		end
+		h.api.stepHolds(t)
+		if h.api.holds[victim] == nil then
+			break
+		end
+	end
+	return t, carried and sawCarry
+end
+do
+	local h = skillHarness()
+	local api = h.api
+	api.ready.slam, api.ready.ring = math.huge, math.huge
+	local pool = lavaPart(CF.new(60, -1, 0) * CF.Angles(0, 0, math.rad(90)), V3.new(2, 20, 20), 250) -- Ember Isle's flat cylinder
+	local flow = lavaPart(CF.new(30, 0, 0), V3.new(4, 0.4, 20), 60)
+	local plain = lavaPart(CF.new(20, 0, 0), V3.new(4, 4, 4), nil)
+	h.arena = {
+		GetDescendants = function()
+			return { pool, flow, plain }
+		end,
+	}
+	local top = api.lavaTarget(V3.new(0, 0, 0))
+	check(top and near(top.X, 60, 1e-4) and near(top.Y, 0, 1e-4) and near(top.Z, 0, 1e-4), "the drop aims at the top of the hottest lava part (LavaDps), not the nearest")
+	check(api.lavaTarget(V3.new(SK.LavaSearchRadius + 100, 0, 0)) == nil, "lava farther than LavaSearchRadius is ignored")
+	local owner = { Name = "AerieOwner", team = "Teal" }
+	local eagleModel = { Name = "Aerie" }
+	local sky = CF.new(0, 20, 0)
+	local victim = tossAndGrab(h, V3.new(10, 3, 0))
+	h.fx = {}
+	api.aerieStep(owner, eagleModel, sky, FLY + 0.3, false)
+	local act = api.state()
+	check(act and act.kind == "Grab" and api.holds[victim].kind == "Grab", "the eagle swoops on the horn-tossed enemy")
+	check(h.gate.nonCountingTag(victim) == "VolcanoDrop", "the grab tags the victim VolcanoDrop")
+	local carryFx = first(h.fx, ofKind("Carry"))
+	check(carryFx and carryFx.args[1] == eagleModel and carryFx.args[2] == victim, "Carry fx (eagle, target, seconds)")
+	check(api.ready.drop == FLY + 0.3 + SK.VolcanoCooldown, "volcano drop cooldown")
+	local t, carried = runUntilFree(h, owner, eagleModel, sky, victim, FLY + 0.3)
+	check(carried, "while carried the body hangs TalonOffset under the eagle")
+	check(api.holds[victim] == nil and not victim.root.Anchored, "the body is let go at the landing")
+	check(near(victim.root.Position.X, 60, 1e-3) and near(victim.root.Position.Y, 3, 1e-3), "it lands in the lava pool (root at its measured height above the surface)")
+	local landing = first(h.log, ofSource("VolcanoDrop"))
+	check(
+		landing and landing.kind == "hazard" and landing.amount == SK.LavaDropDamage and landing.tagged == "VolcanoDrop",
+		"LavaDropDamage on landing: hazard damage (nobody credited), tagged first"
+	)
+	local dropFx = first(h.fx, ofKind("Drop"))
+	check(dropFx and dropFx.args[2] == true and near(dropFx.args[1].Y, 0, 1e-3), "Drop fx: a lava splash at the surface")
+	check(h.gate.isNonCountingKill(victim, nil, nil), "the lava burn that follows (no attacker) does not count")
+	check(not h.gate.isNonCountingKill(victim, { UserId = 5 }, "ar47_vandal"), "a real kill with a gun on the same body still counts")
+	local back = api.aerieStep(owner, eagleModel, sky, t + SK.ReturnSeconds + 0.1, false)
+	check(back == sky and api.state() == nil, "the eagle returns to its flight path")
+end
+do -- no lava in the arena: carried DropHeight up and dropped back where it was tossed
+	local h = skillHarness()
+	local api = h.api
+	api.ready.slam, api.ready.ring = math.huge, math.huge
+	local owner = { Name = "AerieOwner", team = "Teal" }
+	local eagleModel = { Name = "Aerie" }
+	local sky = CF.new(0, 20, 0)
+	local victim = tossAndGrab(h, V3.new(10, 3, 0))
+	api.aerieStep(owner, eagleModel, sky, FLY + 0.3, false)
+	local highest = 0
+	local t = FLY + 0.3
+	for _ = 1, 600 do
+		t += 1 / 15
+		api.aerieStep(owner, eagleModel, sky, t, false)
+		api.stepHolds(t)
+		highest = math.max(highest, victim.root.Position.Y)
+		if api.holds[victim] == nil then
+			break
+		end
+	end
+	check(near(highest, 3 + SK.DropHeight - SK.TalonOffset, 0.5), "no lava: carried DropHeight up")
+	check(not victim.root.Anchored and near(victim.root.Position.Y, 3, 1e-3) and near(victim.root.Position.X, 10, 1e-3), "and dropped back where it stood")
+	local landing = first(h.log, ofSource("VolcanoDrop"))
+	check(landing and landing.amount == SK.DropDamage, "DropDamage on landing")
+	check(first(h.fx, ofKind("Drop")).args[2] == false, "Drop fx: dust, no lava")
+end
+do -- cancellation and target validation
+	local h = skillHarness()
+	local api = h.api
+	api.ready.slam, api.ready.ring = math.huge, math.huge
+	local owner = { Name = "AerieOwner", team = "Teal" }
+	local eagleModel = { Name = "Aerie" }
+	local sky = CF.new(0, 20, 0)
+	local victim = tossAndGrab(h, V3.new(10, 3, 0))
+	api.aerieStep(owner, eagleModel, sky, FLY + 0.3, false)
+	local t = FLY + 0.3
+	repeat
+		t += 1 / 15
+		api.aerieStep(owner, eagleModel, sky, t, false)
+		api.stepHolds(t)
+		local act = api.state()
+	until act == nil or act.kind == "Carry"
+	t += 0.2
+	api.aerieStep(owner, eagleModel, sky, t, false)
+	check(victim.root.Position.Y > 3 + 4, "mid-carry, in the air")
+	h.fx = {}
+	api.cancelAerie()
+	check(
+		api.holds[victim] == nil and not victim.root.Anchored and near(victim.root.Position.Y, 3, 1e-6) and near(victim.root.Position.X, 10, 1e-6),
+		"cancelled mid-carry: back where the hold began, unanchored"
+	)
+	check(h.gate.nonCountingTag(victim) == nil and fxKinds(h, "Release") == 1, "and the tag is cleared (alive), Release fx")
+	-- a victim that dies in the talons: the eagle flies back, the tag stays for that death
+	local h2 = skillHarness()
+	h2.api.ready.slam, h2.api.ready.ring = math.huge, math.huge
+	local v2 = tossAndGrab(h2, V3.new(10, 3, 0))
+	h2.api.aerieStep(owner, eagleModel, sky, FLY + 0.3, false)
+	v2.humanoid.Health = 0
+	h2.api.aerieStep(owner, eagleModel, sky, FLY + 0.4, false)
+	check(h2.api.holds[v2] == nil and not v2.root.Anchored and h2.api.state().kind == "Return", "a body that dies in the talons is dropped; the eagle returns")
+	check(h2.gate.nonCountingTag(v2) == "VolcanoDrop", "its tag stays for that death")
+	-- a respawn is a new body: the old hold lets go, the new body has no tag
+	local h6 = skillHarness()
+	h6.api.ready.slam, h6.api.ready.ring = math.huge, math.huge
+	local v6 = tossAndGrab(h6, V3.new(10, 3, 0))
+	v6.Parent = nil -- the character was removed
+	h6.api.stepHolds(FLY + 0.4)
+	check(h6.api.holds[v6] == nil and h6.gate.nonCountingTag(newModel("Respawned", V3.new(10, 3, 0), "Amber")) == nil, "a body that leaves ends its hold; a new body carries no tag")
+	-- a real down mid-carry (the kill clears the tag, StatsSystem): let go where it is, never tagged again,
+	-- no landing damage, so the death that follows counts
+	for _, phase in { "Carry", "Fall" } do
+		local h7 = skillHarness()
+		h7.api.ready.slam, h7.api.ready.ring = math.huge, math.huge
+		local v7 = tossAndGrab(h7, V3.new(10, 3, 0))
+		local t7 = FLY + 0.3
+		h7.api.aerieStep(owner, eagleModel, sky, t7, false)
+		for _ = 1, 600 do
+			t7 += 1 / 15
+			h7.api.aerieStep(owner, eagleModel, sky, t7, false)
+			h7.api.stepHolds(t7)
+			local entry = h7.api.holds[v7]
+			if entry and entry.kind == phase and t7 > entry.start then
+				break
+			end
+		end
+		check(h7.api.holds[v7] and h7.api.holds[v7].kind == phase, "reached the " .. phase .. " phase")
+		local y = v7.root.Position.Y
+		v7.attrs.Downed = true
+		h7.gate.clearNonCounting(v7) -- StatsSystem's real-kill branch
+		h7.log, h7.fx = {}, {}
+		for _ = 1, 120 do
+			t7 += 1 / 15
+			h7.api.aerieStep(owner, eagleModel, sky, t7, false)
+			h7.api.stepHolds(t7)
+		end
+		check(h7.api.holds[v7] == nil and not v7.root.Anchored and near(v7.root.Position.Y, y, 1e-6), phase .. ": a downed body is let go where it is")
+		check(first(h7.log, ofSource("VolcanoDrop")) == nil and fxKinds(h7, "Drop") == 0, phase .. ": no landing damage on a downed body")
+		check(h7.gate.nonCountingTag(v7) == nil and fxKinds(h7, "Release") == 1, phase .. ": not tagged again (its death counts), Release fx")
+	end
+	-- out of GrabRange
+	local h3 = skillHarness()
+	h3.api.ready.slam, h3.api.ready.ring = math.huge, math.huge
+	tossAndGrab(h3, V3.new(10, 3, 0))
+	h3.api.aerieStep(owner, eagleModel, CF.new(10 + SK.GrabRange + 10, 20, 0), FLY + 0.3, false)
+	check(h3.api.state() == nil, "a held enemy beyond GrabRange is not grabbed")
+	-- a held teammate of the Aerie's owner is never grabbed
+	h3.api.aerieStep({ Name = "Rival", team = "Amber" }, eagleModel, sky, FLY + 0.3, false)
+	check(h3.api.state() == nil, "the eagle never carries its owner's teammate")
+	-- not enough flight left
+	local cycle = _G.port.FlightSeconds + _G.port.RestSeconds
+	local h4 = skillHarness()
+	h4.api.ready.slam, h4.api.ready.ring = math.huge, math.huge
+	local late = cycle - 1
+	local v4 = newModel("Late", V3.new(10, 3, 0), "Amber", h4.world)
+	h4.api.cairnLunge({ team = "Teal" }, V3.new(2, 3, 0), newModel("Bait", V3.new(10, 3, 0), "Amber"), 45, late)
+	check(h4.api.holds[v4] ~= nil, "tossed late in the flight")
+	h4.api.aerieStep(owner, eagleModel, sky, late + 0.1, false)
+	check(h4.api.state() == nil, "no volcano drop that the end of the flight would cut short")
+	-- ridden
+	local h5 = skillHarness(true)
+	h5.api.ready.slam, h5.api.ready.ring = math.huge, math.huge
+	tossAndGrab(h5, V3.new(10, 3, 0))
+	h5.api.aerieStep(owner, eagleModel, sky, FLY + 0.3, false)
+	check(h5.api.state() == nil, "no Aerie skill while it is ridden")
+end
+do -- the ring trap leads into the volcano drop; resetSkills lets everyone go
+	local h = skillHarness()
+	local api = h.api
+	api.ready.slam, api.ready.drop = math.huge, math.huge
+	local owner = { Name = "AerieOwner", team = "Teal" }
+	local eagleModel = { Name = "Aerie" }
+	local sky = CF.new(0, 10, 0)
+	local target = newModel("Target", V3.new(35, 3, 0), "Amber", h.world)
+	api.aerieStep(owner, eagleModel, sky, FLY, false)
+	api.aerieStep(owner, eagleModel, sky, FLY + SK.RingTravelSeconds, false)
+	check(api.holds[target] and api.holds[target].kind == "Ring", "ring-trapped")
+	api.ready.drop = 0
+	h.fx = {}
+	api.aerieStep(owner, eagleModel, sky, FLY + SK.RingTravelSeconds + 0.2, false)
+	local act, _, ringHeld = api.state()
+	check(
+		act and act.kind == "Grab" and act.hold.model == target and ringHeld == nil and fxKinds(h, "Release") == 1 and fxKinds(h, "Carry") == 1,
+		"the eagle grabs the ring-trapped enemy: the rings let go, the talons take over"
+	)
+	local tossed = newModel("Tossed", V3.new(-20, 3, 0), "Amber", h.world)
+	api.cairnLunge({ team = "Teal" }, V3.new(-12, 3, 0), newModel("Bait", V3.new(-20, 3, 0), "Amber"), 45, FLY + 1)
+	check(tossed.root.Anchored and target.root.Anchored, "two bodies held")
+	local reset = api.resetSkills
+	check(type(reset) == "function", "the block sets resetSkills")
+	reset()
+	check(next(api.holds) == nil and not tossed.root.Anchored and not target.root.Anchored and api.state() == nil, "resetSkills (match over) lets every held body go")
+	check(api.ready.toss == 0 and api.ready.ring == 0 and api.ready.slam == 0 and api.ready.drop == 0, "and clears the cooldowns")
+	check(h.gate.nonCountingTag(target) == nil and h.gate.nonCountingTag(tossed) == nil, "and clears the tags of the living")
+end
+print("Double bite, horn toss, ring trap, ground slam, volcano drop: range, cooldown, cancellation and targets passed")
+
+-- 5. Gate: tags
+do
+	local g = freshGate()
+	local body = {}
+	g.markNonCounting(body, "RingTrap", 5, 100)
+	check(g.nonCountingTag(body, 100) == nil, "an unlisted skill never tags")
+	g.markNonCounting(body, "HornToss", 2, 100)
+	check(g.nonCountingTag(body, 101.9) == "HornToss" and g.nonCountingTag(body, 102) == nil, "a tag expires on time")
+	local long = {}
+	g.markNonCounting(long, "VolcanoDrop", 1e9, 0)
+	check(g.nonCountingTag(long, 29.9) == "VolcanoDrop" and g.nonCountingTag(long, 30.1) == nil, "a tag is clamped to a short beat")
+	local both = {}
+	g.markNonCounting(both, "HornToss", 10, 0)
+	g.markNonCounting(both, "VolcanoDrop", 2, 0)
+	check(g.nonCountingTag(both, 5) == "HornToss", "a tag is only ever extended")
+	g.markNonCounting(both, "VolcanoDrop", 20, 1)
+	check(g.nonCountingTag(both, 15) == "VolcanoDrop", "a longer mark takes over")
+	g.clearNonCounting(both)
+	check(g.nonCountingTag(both, 15) == nil, "clearNonCounting ends it")
+	check(g.isNonCountingKill({}, { UserId = 1 }, "VolcanoDrop") and g.isNonCountingKill({}, nil, "HornToss"), "a listed source never counts")
+	check(not g.isNonCountingKill({}, nil, nil) and not g.isNonCountingKill(nil, nil, nil) and not g.isNonCountingKill("x", nil, 5), "an untagged body or junk counts as usual")
+	g.markNonCounting("body", "HornToss", 5)
+	g.markNonCounting(5, "HornToss", 5)
+	local nan = {}
+	g.markNonCounting(nan, "HornToss", 0 / 0)
+	g.markNonCounting(nan, "HornToss", math.huge)
+	check(g.nonCountingTag(nan) == nil and g.nonCountingTag("body") == nil, "junk bodies and lengths tag nothing and never error")
+end
+
+-- 6. StatsSystem: the kill / death / assist path
+local statsSource = normal("src/server/Systems/StatsSystem.luau")
+local statsBlock = assert(statsSource:match("(local creatorDeaths:.-)local function onScored"), "StatsSystem kill / death block")
+local function statsHarness()
+	local gate = freshGate()
+	local h = { gate = gate, fired = {}, byWho = {} }
+	local env = {
+		Gate = gate,
+		TeamUtil = {
+			teamOf = function(p)
+				return p.team
+			end,
+		},
+		live = function()
+			return true
+		end,
+		recordOf = function(x)
+			return if x ~= nil then h.byWho[x] else nil
+		end,
+		publish = function() end,
+		records = {},
+		damageLog = setmetatable({}, { __mode = "k" }),
+		StatsSystem = {
+			KillCounted = {
+				Fire = function(_, ...)
+					table.insert(h.fired, { ... })
+				end,
+			},
+		},
+		ASSIST_WINDOW = 6,
+	}
+	h.records = env.records
+	h.api = luau.load(statsBlock .. "\nreturn { onDamaged = onDamaged, onEliminated = onEliminated, countDeath = countDeath }", {
+		debugName = "StatsSystem",
+		environment = env,
+		injectGlobals = true,
+	})()
+	function h.row(key, who)
+		local r = { key = key, kills = 0, deaths = 0, assists = 0, damage = 0, healed = 0, player = who }
+		h.records[key] = r
+		h.byWho[who] = r
+		return r
+	end
+	return h
+end
+local function sum(rows)
+	local k, d, a = 0, 0, 0
+	for _, r in rows do
+		k += r.kills
+		d += r.deaths
+		a += r.assists
+	end
+	return k, d, a
+end
+do
+	local h = statsHarness()
+	local owner, helper, victimP = { team = "Teal" }, { team = "Teal" }, { team = "Amber" }
+	local rOwner, rHelper, rVictim = h.row("p1", owner), h.row("p2", helper), h.row("p3", victimP)
+	local rows = { rOwner, rHelper, rVictim }
+	-- a normal bite kill counts: kill, death, assist, KillCounted
+	local body = rb.Instance.new("Model")
+	h.api.onDamaged(helper, body, victimP, 20)
+	h.api.onEliminated("Teal", "Owner", "Amber", owner, body, victimP, "Cairn")
+	h.api.countDeath(rVictim, body)
+	check(
+		rOwner.kills == 1 and rVictim.deaths == 1 and rHelper.assists == 1 and #h.fired == 1 and h.fired[1][3] == "Cairn",
+		"a normal bite kill counts (kill, death, assist, KillCounted)"
+	)
+	local function unchanged(what, run)
+		local k0, d0, a0 = sum(rows)
+		local f0 = #h.fired
+		run()
+		local k1, d1, a1 = sum(rows)
+		check(k1 == k0 and d1 == d0 and a1 == a0 and #h.fired == f0, what)
+	end
+	unchanged("VolcanoDrop into lava (Eliminated first): no kill, death, assist or KillCounted", function()
+		local b = rb.Instance.new("Model")
+		h.gate.markNonCounting(b, "VolcanoDrop", 6)
+		h.api.onDamaged(helper, b, victimP, 20)
+		h.api.onEliminated("Amber", "Lava", "Amber", nil, b, victimP, nil)
+		h.api.countDeath(rVictim, b)
+	end)
+	unchanged("VolcanoDrop (death signal first): nothing counts", function()
+		local b = rb.Instance.new("Model")
+		h.gate.markNonCounting(b, "VolcanoDrop", 6)
+		h.api.onDamaged(helper, b, victimP, 20)
+		h.api.countDeath(rVictim, b)
+		h.api.onEliminated("Amber", "Aerie", "Amber", nil, b, victimP, nil)
+	end)
+	unchanged("a fall after the horn toss (no Eliminated at all): no death", function()
+		local b = rb.Instance.new("Model")
+		h.gate.markNonCounting(b, "HornToss", 6)
+		h.api.countDeath(rVictim, b)
+	end)
+	unchanged("a credited VolcanoDrop / HornToss source never counts either", function()
+		local b = rb.Instance.new("Model")
+		h.api.onEliminated("Teal", "Owner", "Amber", owner, b, victimP, "VolcanoDrop")
+		h.api.countDeath(rVictim, b)
+		local c = rb.Instance.new("Model")
+		h.api.onEliminated("Teal", "Owner", "Amber", owner, c, victimP, "HornToss")
+		h.api.countDeath(rVictim, c)
+	end)
+	-- a real kill on a tagged body still counts, in either signal order
+	local b1 = rb.Instance.new("Model")
+	h.gate.markNonCounting(b1, "HornToss", 6)
+	h.api.countDeath(rVictim, b1)
+	h.api.onEliminated("Teal", "Owner", "Amber", owner, b1, victimP, "ar47_vandal")
+	check(rOwner.kills == 2 and rVictim.deaths == 2 and #h.fired == 2, "a gun kill on a horn-tossed body counts (death signal first)")
+	local b2 = rb.Instance.new("Model")
+	h.gate.markNonCounting(b2, "VolcanoDrop", 6)
+	h.api.onEliminated("Teal", "Owner", "Amber", owner, b2, victimP, "Cairn")
+	h.api.countDeath(rVictim, b2)
+	check(rOwner.kills == 3 and rVictim.deaths == 3 and #h.fired == 3, "a bite kill on a tagged body counts (Eliminated first)")
+	-- downed by the skill (not counted), back up, then really killed: that kill and death count
+	local b4 = rb.Instance.new("Model")
+	h.gate.markNonCounting(b4, "VolcanoDrop", 6)
+	h.api.onEliminated("Amber", "Aerie", "Amber", nil, b4, victimP, nil)
+	h.api.onEliminated("Teal", "Owner", "Amber", owner, b4, victimP, "ar47_vandal")
+	h.api.countDeath(rVictim, b4)
+	check(rOwner.kills == 4 and rVictim.deaths == 4 and #h.fired == 4, "back up from a skill down, then a real kill: it counts")
+	local b3 = rb.Instance.new("Model")
+	h.api.countDeath(rVictim, b3)
+	check(rVictim.deaths == 5, "a fresh body (respawn) carries no tag: its fall counts")
+end
+
+-- 7. Live pay and achievements refuse non-counting kills (a second guard behind KillCounted)
+do
+	local rewardSource = normal("src/server/Systems/RewardSystem.luau")
+	local payKillSource = assert(rewardSource:match("(local function payKill%(.-\nend\n)"), "RewardSystem.payKill")
+	local gate = freshGate()
+	local paid = 0
+	local PlayersStub = {}
+	local env = {
+		Gate = gate,
+		liveKey = "match",
+		paidVictims = {},
+		livePaid = {},
+		Players = PlayersStub,
+		DataService = {
+			get = function()
+				return { rewarded = {} }
+			end,
+			update = function(_, fn)
+				local data = { credits = 0 }
+				fn(data)
+				paid += data.credits
+				return true
+			end,
+		},
+		payouts = function()
+			return { Elimination = 50 }
+		end,
+		Net = {
+			event = function()
+				return { FireClient = function() end }
+			end,
+		},
+	}
+	local payKill = luau.load(payKillSource .. "\nreturn payKill", { debugName = "payKill", environment = env, injectGlobals = true })()
+	local player = { UserId = 7, Parent = PlayersStub }
+	payKill(player, {}, "VolcanoDrop")
+	payKill(player, {}, "HornToss")
+	local tagged = {}
+	gate.markNonCounting(tagged, "VolcanoDrop", 6)
+	payKill(player, tagged, "VolcanoDrop")
+	check(paid == 0, "no live credits for a non-counting kill")
+	payKill(player, {}, "Cairn")
+	check(paid == 50, "a bite kill pays")
+	local achievementSource = normal("src/server/Systems/AchievementSystem.luau")
+	local onKillSource = assert(achievementSource:match("(local function onKill%(.-\nend\n)"), "AchievementSystem.onKill")
+	local updates = 0
+	local onKill = luau.load(onKillSource .. "\nreturn onKill", {
+		debugName = "onKill",
+		environment = {
+			Gate = gate,
+			lives = {},
+			MULTI_WINDOW = 4,
+			CLOSE_CALL_HEALTH = 25,
+			Mastery = {
+				weaponForSource = function()
+					return nil
+				end,
+				isMelee = function()
+					return false
+				end,
+			},
+			DataService = {
+				update = function()
+					updates += 1
+				end,
+			},
+			state = function()
+				return { n = {} }
+			end,
+		},
+		injectGlobals = true,
+	})()
+	local achiever = {
+		UserId = 8,
+		GetAttribute = function()
+			return nil
+		end,
+	}
+	onKill(achiever, {}, "VolcanoDrop")
+	onKill(achiever, {}, "HornToss")
+	check(updates == 0, "no achievement progress for a non-counting kill")
+	onKill(achiever, {}, "Cairn")
+	check(updates == 1, "a bite kill counts toward achievements")
+end
+print("Non-counting gate: tags, stats, live pay and achievements passed")
+
+-- 8. Client: CompanionSkillFx argument check
+do
+	local fxSource = normal("src/client/Controllers/CompanionSkillFx.luau")
+	local from = assert(fxSource:find("-- Presentation constants", 1, true), "CompanionSkillFx constants")
+	local to = assert(fxSource:find("\n-- Helpers\n", 1, true), "CompanionSkillFx helpers header")
+	local place = rb.Instance.new("DataModel")
+	local ws = place:GetService("Workspace")
+	local env = table.clone(rb)
+	env.CompanionSkillFx = {}
+	env.Players = { LocalPlayer = {} }
+	env.workspace = ws
+	local parse = luau.load(fxSource:sub(from, to) .. "\nreturn CompanionSkillFx.parse", {
+		debugName = "CompanionSkillFx",
+		environment = env,
+		injectGlobals = true,
+	})()
+	local eagleM, targetM, gone = rb.Instance.new("Model"), rb.Instance.new("Model"), rb.Instance.new("Model")
+	eagleM.Parent, targetM.Parent = ws, ws
+	local ok = parse("Rings", eagleM, targetM, SK.RingTravelSeconds, SK.RingHoldSeconds)
+	check(ok and ok.eagle == eagleM and ok.target == targetM and ok.a == SK.RingTravelSeconds and ok.b == SK.RingHoldSeconds, "fx: Rings accepted")
+	check(
+		parse("Rings", eagleM, targetM, 0 / 0, 1) == nil
+			and parse("Rings", eagleM, eagleM, 1, 1) == nil
+			and parse("Rings", gone, targetM, 1, 1) == nil
+			and parse("Rings", "x", targetM, 1, 1) == nil,
+		"fx: bad Rings refused (NaN, same model, outside the workspace, not a model)"
+	)
+	local clamped = parse("Rings", eagleM, targetM, 1e9, -5)
+	check(clamped and clamped.a <= 3 and clamped.b == 0, "fx: Rings times clamped")
+	check(parse("Release", gone) ~= nil and parse("Release", 5) == nil, "fx: Release takes any model (even one that left)")
+	check(parse("Toss", targetM, SK.HornTossHeight, SK.HornTossSeconds) ~= nil and parse("Toss", targetM, math.huge, 1) == nil, "fx: Toss")
+	check(parse("Carry", eagleM, targetM, 2) ~= nil and parse("Carry", eagleM, targetM, "2") == nil, "fx: Carry")
+	local slamEv = parse("Slam", V3.new(1, 2, 3), 1e6)
+	check(
+		slamEv and slamEv.at == V3.new(1, 2, 3) and slamEv.a <= 60 and parse("Slam", V3.new(0 / 0, 0, 0), 18) == nil and parse("Slam", CF.new(), 18) == nil,
+		"fx: Slam (radius clamped, NaN and wrong types refused)"
+	)
+	check(parse("Drop", V3.new(), true).lava == true and parse("Drop", V3.new(), false).lava == false and parse("Drop", V3.new(), "yes") == nil, "fx: Drop")
+	local shakeEv = parse("Shake", 99, 99)
+	check(shakeEv and shakeEv.a <= 2 and shakeEv.b <= 3 and parse("Shake", -math.huge, 1) == nil, "fx: Shake clamped")
+	check(parse("Nope", 1) == nil and parse(5) == nil and parse(nil) == nil, "fx: unknown kinds refused")
+end
+print(string.format("Cinematic companion skills: %d checks passed", checks))

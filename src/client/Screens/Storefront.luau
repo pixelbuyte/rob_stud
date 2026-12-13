@@ -15,7 +15,18 @@ local Shop = require(script.Parent.ShopScreen)
 local Art = require(script.Parent.Parent.UI.StoreArt)
 local Rig = require(script.Parent.Parent.UI.CompanionRig)
 local ItemStats = require(script.Parent.Parent.UI.ItemStats)
+local Net = require(Shared.Net)
+local CinematicConfig = require(Shared.CinematicConfig)
 local Store = {}
+-- [Cinematic] The look picked for a companion with two looks (CompanionLook_<id>, server-saved), else look A.
+local function lookOf(id: string): string
+	local looks = CinematicConfig.Variants[id]
+	local value = player:GetAttribute("CompanionLook_" .. id)
+	if looks and typeof(value) == "string" and table.find(looks, value) then
+		return value
+	end
+	return if looks then looks[1] else "A"
+end
 local accents = {
 	Color3.fromRGB(255, 195, 102),
 	Color3.fromRGB(87, 221, 255),
@@ -246,6 +257,14 @@ local function build()
 	desc.TextYAlignment = Enum.TextYAlignment.Top
 	local price = label(panel, "Price", 17, 123, 224, 28, 19, white)
 	local action = button(panel, "Inspect", "", 16, 164, 230, 48)
+	-- [Cinematic] Look picker for an owned companion with two looks (a free skin; the server validates
+	-- ownership and saves it). Each tap switches to the next look.
+	local lookButton = button(panel, "Look", "", 140, 121, 106, 32)
+	lookButton.Visible = false
+	lookButton.ZIndex = 7
+	lookButton.TextScaled = true
+	Kit.new("UITextSizeConstraint", { MaxTextSize = 14 }, lookButton)
+	Kit.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, lookButton)
 	action.BackgroundColor3 = orange
 	action.TextColor3 = ink
 	action.TextSize = 15
@@ -274,6 +293,13 @@ local function build()
 		local owned = Common.owns(item.id)
 		price.Text = if owned then "OWNED" elseif Progression.isForSale(item.id) then Common.cr(item.price) else "REWARD"
 		action.Text = if owned then "VIEW IN ARMORY" else "REVIEW ITEM"
+		local petId = if item.collection == "Companions" then item.id:sub(5) else ""
+		local looks = CinematicConfig.Variants[petId]
+		lookButton.Visible = owned and looks ~= nil and #looks > 1
+		if lookButton.Visible then
+			local current = lookOf(petId)
+			lookButton.Text = (CinematicConfig.LookNames[current] or current) .. "   >"
+		end
 		for i, b in cards do
 			b.BackgroundColor3 = if i == index then (if page == 1 then accents[i] else orange) else slate
 			b.TextColor3 = if i == index then ink else white
@@ -340,7 +366,7 @@ local function build()
 			rig.Parent = vp
 			model = rig
 			task.defer(function()
-				local detailed = Art.model(id)
+				local detailed = Art.model(id, lookOf(id))
 				if not detailed then
 					return
 				end
@@ -507,6 +533,26 @@ local function build()
 	prev.Activated:Connect(function()
 		selectAt(index - 1)
 	end)
+	lookButton.Activated:Connect(function()
+		local item = items[index]
+		local petId = if item and item.collection == "Companions" then item.id:sub(5) else ""
+		local looks = CinematicConfig.Variants[petId]
+		if not looks or #looks < 2 or not Common.owns(item.id) then
+			return
+		end
+		local at = table.find(looks, lookOf(petId)) or 1
+		Net.event("CompanionLook"):FireServer(petId, looks[at % #looks + 1])
+	end)
+	for companion, looks in CinematicConfig.Variants do
+		if #looks > 1 then
+			player:GetAttributeChangedSignal("CompanionLook_" .. companion):Connect(function()
+				local item = items[index]
+				if m:isOpen() and page == 1 and item and item.id == "pet_" .. companion then
+					selectAt(index) -- rebuilds the 3D preview in the new look
+				end
+			end)
+		end
+	end
 	nextItem.Activated:Connect(function()
 		selectAt(index + 1)
 	end)

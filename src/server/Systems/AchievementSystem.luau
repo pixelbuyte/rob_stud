@@ -13,6 +13,8 @@
 --   contracts                  ContractSystem.recordPlayer calls bump() for each completed contract
 -- Profile field `achievements` = { unlocked = { [id] = true }, n = { [counter] = number }, lastMatch }.
 -- Mirrored to the player attribute "Achievements" (JSON list; hidden ones read "???" until earned).
+-- [Cinematic] Kills of non-counting companion skills (Gate.isNonCountingKill) never count toward any
+-- achievement (StatsSystem never fires KillCounted for them; onKill refuses them as a second guard).
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -160,9 +162,12 @@ function AchievementSystem.bump(player: Player, counter: string, amount: number)
 	end)
 end
 
-local function onKill(player: Player, _victim: Model, weaponId: string?)
+local function onKill(player: Player, victim: Model, weaponId: string?)
 	if Gate.rewardsBlocked(player) then
 		return -- [Creator] test session or a public creator: no achievement progress
+	end
+	if Gate.isNonCountingKill(victim, player, weaponId) then
+		return -- [Cinematic] a non-counting companion skill never counts toward achievements
 	end
 	local t = os.clock()
 	local life = lives[player]

@@ -23,6 +23,9 @@
 --   Every Credits purchase is added to profile.purchases (newest DataService.MaxPurchases kept).
 --   DailyClaim()                 claims today's daily supplies (Progression.dailyStatus /
 --     Progression.dailyReward): Credits, and on day 7 the Signal Tag charm too.
+--   CompanionLook(id, look)      [Cinematic] picks the look ("A" | "B", CinematicConfig.Variants) of an
+--     owned companion, like a free skin: saved in equipped["look:<id>"] ("A" clears it), mirrored as the
+--     CompanionLook_<id> attribute. Answers ShopEquipped / ShopEquipError.
 --   SettingsSave(settings)       a map of known setting names (Progression.Settings) to values.
 --     Unknown keys and mistyped values are ignored, numbers are clamped and snapped.
 --
@@ -34,7 +37,12 @@
 --
 -- A Volatile profile (failed load, see DataService) refuses purchases and daily claims so nobody
 -- spends or earns Credits that would vanish when they leave.
+--
+-- [Cinematic] A cart that bought a companion (pet_<id>) also sends CinematicCue("unlock", id, look) to
+-- the buyer (the client plays the unlock cinematic, once it is back in the HQ) and awards the Roblox
+-- badge Config.CompanionBadges[id] when that id is not 0 (BadgeService, pcall; a failure only warns).
 
+local BadgeService = game:GetService("BadgeService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -43,6 +51,8 @@ local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 local State = require(Shared.State)
 local Skins = require(Shared.Skins)
+local Config = require(Shared.Config)
+local CinematicConfig = require(Shared.CinematicConfig)
 local DataService = require(script.Parent.DataService)
 local LoadoutSystem = require(script.Parent.LoadoutSystem)
 
@@ -199,6 +209,25 @@ local function onBuy(player: Player, itemIds: any)
 	end)
 	if bought then
 		notice(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "))
+		-- [Cinematic] companion unlocks: the reveal cinematic (client) and the optional Roblox badge.
+		for _, id in cart :: { string } do
+			local companion = string.match(id, "^pet_(%a+)$")
+			if companion and CinematicConfig.Variants[companion] then
+				local look = player:GetAttribute("CompanionLook_" .. companion)
+				Net.event("CinematicCue"):FireClient(player, "unlock", companion, if typeof(look) == "string" then look else nil)
+				local badgeId = Config.CompanionBadges[companion]
+				if typeof(badgeId) == "number" and badgeId > 0 then
+					task.spawn(function()
+						local ok, err = pcall(function()
+							BadgeService:AwardBadge(player.UserId, badgeId)
+						end)
+						if not ok then
+							warn("[ShopSystem] badge " .. tostring(badgeId) .. " for " .. companion .. " not awarded: " .. tostring(err))
+						end
+					end)
+				end
+			end
+		end
 	else
 		notice(player, "ShopError", "The purchase didn't go through. Nothing was charged.")
 	end
@@ -282,6 +311,41 @@ local function onEquip(player: Player, itemId: any)
 			end
 		end)
 		notice(player, "ShopEquipped", if removed then item.role .. ": standard finish" else item.displayName .. " on the " .. string.gsub(item.role, " skin$", ""))
+	end
+end
+
+-- CompanionLook ([Cinematic]) -------------------------------------------------------------------------
+
+local function onLook(player: Player, companionId: any, look: any)
+	if not allow(player, "CompanionLook") then
+		return
+	end
+	if not isId(companionId) or typeof(look) ~= "string" or #look > 8 then
+		return
+	end
+	local id = companionId :: string
+	local looks = CinematicConfig.Variants[id]
+	if looks == nil or not table.find(looks, look) then
+		notice(player, "ShopEquipError", "That look doesn't exist.")
+		return
+	end
+	local profile = DataService.get(player)
+	if profile == nil then
+		notice(player, "ShopEquipError", "Your profile is still loading.")
+		return
+	end
+	local item = Progression.shopItem("pet_" .. id)
+	if item == nil or not Progression.owns(profile.owned, item.id) then
+		notice(player, "ShopEquipError", "Unlock " .. (if item then item.displayName else id) .. " first.")
+		return
+	end
+	local saved = DataService.update(player, function(data)
+		data.equipped["look:" .. id] = if look == looks[1] then nil else look
+	end)
+	if saved then
+		notice(player, "ShopEquipped", item.displayName .. ": " .. (CinematicConfig.LookNames[look] or look))
+	else
+		notice(player, "ShopEquipError", "Your profile is still loading.")
 	end
 end
 
@@ -409,6 +473,7 @@ function ShopSystem.init()
 	Net.event("ShopBuy").OnServerEvent:Connect(onBuy)
 	Net.event("ShopEquip").OnServerEvent:Connect(onEquip)
 	Net.event("ShopWishlist").OnServerEvent:Connect(onWishlist)
+	Net.event("CompanionLook").OnServerEvent:Connect(onLook) -- [Cinematic]
 	Net.event("DailyClaim").OnServerEvent:Connect(onDaily)
 	Net.event("SettingsSave").OnServerEvent:Connect(onSettings)
 	Players.PlayerRemoving:Connect(function(player: Player)

@@ -46,6 +46,9 @@ table.insert(ORDER, "GogglesController")
 table.insert(ORDER, "HandCombatController")
 table.insert(ORDER, "CreatorFx")
 table.insert(ORDER, "ShopExtras")
+-- [Cinematic] companion skill visuals (CompanionSkillFx remote) and the unlock cinematics / HQ vignettes.
+table.insert(ORDER, "CompanionSkillFx")
+table.insert(ORDER, "CinematicController")
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

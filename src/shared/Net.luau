@@ -50,6 +50,26 @@
 --   CreatorToggle(toggleId: string, on: boolean)   client -> server (rate-limited)
 --   CreatorAction(actionId: string, a: any?, b: any?, c: any?)   client -> server (rate-limited, per-action schema)
 --   CreatorFx(kind: string, ...)   server -> clients: creator visuals (contract section 2.6)
+-- [Cinematic] Companion skills (PortWildlifeSystem -> client CompanionSkillFx; visuals only, the server owns
+-- every result). CompanionSkillFx(kind: string, a: any?, b: any?, c: any?, d: any?):
+--   "Rings"(eagle: Model, target: Model, travel: number, hold: number)   ring trap: rings fly, clamp, blue beam
+--   "Release"(target: Model)                                          a ring trap or carry on it ended early
+--                                                                     (or the rings missed): visuals fade
+--   "Toss"(target: Model, height: number, seconds: number)            Cairn's horn toss
+--   "Carry"(eagle: Model, target: Model, seconds: number)             talons grip the target (dive + carry)
+--   "Slam"(centre: Vector3, radius: number)                           shock ring and dust
+--   "Drop"(at: Vector3, lava: boolean)                                lava splash or dust on landing
+--   "Shake"(intensity: number, seconds: number)                       sent only to the players who feel it
+--   Clients check every argument (kind, Instance class, finite and clamped numbers). Nothing listens on
+--   the server side: a client firing it is ignored.
+-- [Cinematic] Companion unlock cinematics and looks:
+--   CompanionLook(companionId: string, look: string)   client -> server: picks the look ("A" | "B") of an
+--     owned companion (CinematicConfig.Variants), like a free skin. Rate-limited; answers FlowNotice
+--     ShopEquipped / ShopEquipError; saved in profile.equipped["look:<id>"], mirrored as CompanionLook_<id>.
+--   CinematicCue(kind: string, id: string?, look: string?)   server -> client: "unlock" after a companion
+--     purchase (ShopSystem; waits for the HQ); "replay" from /cwunlock (plays at once); "partner" /
+--     "rivals" / "stop" from /cwvignette (Studio only).
+--     Purely visual: the client plays client-only scenes; nothing is sent back.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -107,6 +127,10 @@ export type EventName =
 	| "CreatorToggle"
 	| "CreatorAction"
 	| "CreatorFx"
+	-- [Cinematic] companion skill visuals (PortWildlifeSystem / CompanionSkillFx)
+	| "CompanionSkillFx"
+	| "CompanionLook"
+	| "CinematicCue"
 export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl" | "BikeControl" | "DragonControl" -- [RoofGnawer] DragonControl
 
 local EVENTS: { EventName } = {
@@ -162,6 +186,10 @@ local EVENTS: { EventName } = {
 	"CreatorToggle",
 	"CreatorAction",
 	"CreatorFx",
+	-- [Cinematic]
+	"CompanionSkillFx",
+	"CompanionLook",
+	"CinematicCue",
 }
 local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "DroneControl", "BikeControl", "DragonControl" } -- [RoofGnawer] DragonControl
 

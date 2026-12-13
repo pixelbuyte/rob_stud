@@ -6,6 +6,17 @@ local ui = script.Parent.Parent.UI
 local Art = require(ui.StoreArt)
 local Rig = require(ui.CompanionRig)
 local cfg = require(game:GetService("ReplicatedStorage").CrosswireShared.PortWildlife)
+local CinematicConfig = require(game:GetService("ReplicatedStorage").CrosswireShared.CinematicConfig)
+-- [Cinematic] The look a player picked for a companion (CompanionLook_<id>), else look A. StoreArt falls
+-- back to look A when that look's art is not baked.
+local function lookOf(p: Player, id: string): string
+	local looks = CinematicConfig.Variants[id]
+	local value = p:GetAttribute("CompanionLook_" .. id)
+	if looks and typeof(value) == "string" and table.find(looks, value) then
+		return value
+	end
+	return if looks then looks[1] else "A"
+end
 local localPlayer = Players.LocalPlayer
 local Controller = { untilTime = 0, trial = nil :: string? }
 function Controller.preview(id: string): boolean
@@ -18,6 +29,7 @@ function Controller.preview(id: string): boolean
 end
 type Entry = {
 	id: string,
+	look: string,
 	model: Model?,
 	source: BasePart,
 	hidden: { [BasePart]: number },
@@ -45,15 +57,16 @@ local function remove(key: Instance)
 	end
 end
 local function acquire(key: Instance, id: string, source: BasePart): Entry
+	local look = if key:IsA("Player") then lookOf(key, id) else "A"
 	local existing = active[key]
-	if existing and existing.id == id and existing.source == source then
+	if existing and existing.id == id and existing.look == look and existing.source == source then
 		return existing
 	end
 	remove(key)
-	local e: Entry = { id = id, source = source, hidden = {}, nextRay = 0 }
+	local e: Entry = { id = id, look = look, source = source, hidden = {}, nextRay = 0 }
 	active[key] = e
 	task.defer(function()
-		local model = Art.model(id)
+		local model = Art.model(id, look)
 		if not model and key:IsA("Player") then
 			model = require(game.ReplicatedStorage.CrosswireShared.PortFauna).create(id, nil)
 		end

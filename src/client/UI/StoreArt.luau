@@ -98,15 +98,80 @@ function Art.portrait(id: string): EditableImage?
 	return image
 end
 local Rig = require(script.Parent.CompanionRig)
+-- Look A is the entry named after the companion; look B is "<id>_B" (written by tools/blackline/companion_bake.py).
+-- A value that starts with "@" names another entry with the same art, so a look can share bytes. The geometry
+-- and the clips alias separately: a look with the same mesh but its own rig (Aerie_B: extra ring and toe bones)
+-- shares only the geometry.
+local function resolve(encoded: { [string]: string }, key: string): string?
+	for _ = 1, 4 do
+		local value = encoded[key]
+		if value == nil then
+			return nil
+		elseif string.sub(value, 1, 1) ~= "@" then
+			return key
+		end
+		key = string.sub(value, 2)
+	end
+	return nil
+end
+-- The template for a companion and look ("A" when look is nil), the StoreGeometry key holding its mesh, and the
+-- look that is actually served: a missing look falls back to look A. Looks that share both mesh and clips share
+-- one template; a look with its own clips gets its own template (it is bound to its own rig).
+local function pick(id: string, look: string?): (string?, string?, string)
+	local geometry: { [string]: string } = require(script.Parent.StoreGeometry)
+	local clips: { [string]: string } = require(script.Parent.CompanionClips)
+	local function find(key: string): (string?, string?)
+		local mesh = resolve(geometry, key)
+		if not mesh then
+			return nil, nil
+		end
+		local rig = resolve(clips, key)
+		return (if rig == nil or rig == mesh then mesh else key), mesh
+	end
+	if look and look ~= "A" then
+		local template, mesh = find(id .. "_" .. look)
+		if template then
+			return template, mesh, look
+		end
+	end
+	local template, mesh = find(id)
+	return template, mesh, "A"
+end
+-- The template key that holds the art for a companion and look (nil when there is no baked art).
+function Art.entry(id: string, look: string?): string?
+	return (pick(id, look))
+end
+-- Looks with baked art for a companion, always starting with "A".
+function Art.looks(id: string): { string }
+	local encoded: { [string]: string } = require(script.Parent.StoreGeometry)
+	local list = {}
+	if encoded[id] then
+		table.insert(list, "A")
+	end
+	for key in encoded do
+		local look = string.match(key, "^" .. id .. "_(%w+)$")
+		if look and look ~= "A" then
+			table.insert(list, look)
+		end
+	end
+	table.sort(list)
+	return list
+end
 -- Little-endian vertex count, signed XYZ / 2000, then triangles and RGB.
 local templates: { [string]: MeshPart } = {}
-function Art.model(id: string): Model?
+function Art.model(companion: string, look: string?): Model?
 	local ok, result = pcall(function()
+		local key, meshKey, served = pick(companion, look)
+		if not key or not meshKey then
+			error("no baked art")
+		end
+		local id: string = key
+		local meshId: string = meshKey
 		if not templates[id] then
 			local encoder = game:GetService("EncodingService")
 			local encoded: { [string]: string } = require(script.Parent.StoreGeometry)
 			local data = encoder:DecompressBuffer(
-				encoder:Base64Decode(buffer.fromstring(encoded[id])),
+				encoder:Base64Decode(buffer.fromstring(encoded[meshId])),
 				Enum.CompressionAlgorithm.Zstd
 			)
 			local assets = game:GetService("AssetService")
@@ -157,13 +222,15 @@ function Art.model(id: string): Model?
 		end
 		local mdl = Instance.new("Model")
 		mdl.Name = id .. "Studio"
+		mdl:SetAttribute("Companion", companion)
+		mdl:SetAttribute("Look", served)
 		local part = templates[id]:Clone()
 		part.Parent = mdl
 		mdl.PrimaryPart = part
 		return mdl
 	end)
 	if not ok then
-		warn("3D preview unavailable", id, result)
+		warn("3D preview unavailable", companion, look, result)
 		return nil
 	end
 	return result

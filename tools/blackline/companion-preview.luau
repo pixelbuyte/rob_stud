@@ -25,11 +25,18 @@ local function build(code)
 end
 local place = rb.Instance.new("DataModel")
 local world = place:GetService("Workspace")
-local scripts = place:GetService("ServerScriptService")
+-- The systems sit where the game keeps them (ServerScriptService.CrosswireServer.Systems) so
+-- PortWildlifeSystem's script.Parent.Parent.Creator requires resolve.
+local server = make(place:GetService("ServerScriptService"), "Folder", "CrosswireServer")
+local scripts = make(server, "Folder", "Systems")
+local creator = make(server, "Folder", "Creator")
 local shared = make(place:GetService("ReplicatedStorage"), "Folder", "CrosswireShared")
-for _, name in { "PortMotion", "PortWildlife", "PortFauna" } do
+for _, name in { "PortMotion", "PortWildlife", "PortFauna", "Config", "Net", "CinematicConfig" } do
 	module(shared, name, source("shared/" .. name))
 end
+module(creator, "Gate", source("server/Creator/Gate"))
+-- No creator context in the sandbox: the slam damages targets but cuts no building.
+module(creator, "BuildingCut", [[return {cutInSphere=function() return 0 end,pushLoose=function() return 0 end}]])
 local mapCode = source("server/Map/BreakwaterArena")
 module(scripts, "Port", mapCode)
 local port = build(mapCode).build(
@@ -77,6 +84,13 @@ module(
 	[[
 return {
 	addWorldHandler=function() end,
+	hazardDamage=function(target,amount,sourceId,origin)
+		local h=target and target:FindFirstChildOfClass("Humanoid")
+		if not h or target.Parent~=workspace.Targets then return false end
+		h.DisplayName=tostring(sourceId).."  /  "..amount
+		h.Health=math.max(1,h.Health-amount)
+		return true
+	end,
 	damage=function(player,target,amount,skill)
 		if target.Parent~=workspace.Targets then return false end
 		target.Humanoid.DisplayName=skill.."  /  "..amount
@@ -162,7 +176,8 @@ system.start()
 local bytes = rb.serializePlace(place)
 local check = rb.deserializePlace(bytes)
 assert(check:GetService("Workspace").Breakwater)
-assert(check:GetService("ServerScriptService").PortWildlifeSystem.Source == source("server/Systems/PortWildlifeSystem"))
+assert(check:GetService("ServerScriptService").CrosswireServer.Systems.PortWildlifeSystem.Source == source("server/Systems/PortWildlifeSystem"))
+assert(check:GetService("ServerScriptService").CrosswireServer.Creator.Gate)
 local output = assert(args[1], "Supply a new .rbxl output path")
 assert(not fs.isFile(output), "Choose a new file to preserve previous previews")
 fs.writeFile(output, bytes)

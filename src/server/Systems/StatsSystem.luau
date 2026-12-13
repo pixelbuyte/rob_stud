@@ -29,6 +29,15 @@
 --
 -- Assists (EQUIPMENT_SPEC.md section 6): damage dealt within Config.SessionFlow.AssistWindowSeconds
 -- (6 s) before a kill by someone else.
+--
+-- [Cinematic] Non-counting companion skills (CinematicConfig.NonCountingSkills: VolcanoDrop, HornToss)
+-- go through the same path as creator kills: Gate.isNonCountingKill(victim, attacker, weaponId) is true
+-- for a listed weaponId, or for an uncredited death (lava, the drop, a fall) of a body the skill tagged
+-- (Gate.markNonCounting, a few seconds, per body so a respawn never carries it). Such a death gives no
+-- kill, no death, no assist and no KillCounted (so no live pay, mastery or achievement either). A real
+-- kill with a normal weapon on a tagged body still counts, death included, in either signal order.
+-- A revive (ReviveSystem.Revived) is a fresh life for the same body: a creator or non-counting down it
+-- got up from no longer hides its next death.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,7 +53,9 @@ local MapSystem = require(script.Parent.MapSystem)
 local Signal = require(Shared.Util.Signal)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
+local ReviveSystem = require(script.Parent.ReviveSystem) -- [Cinematic] a revive is a fresh life
 local Gate = require(script.Parent.Parent.Creator.Gate) -- [Creator] creator kills never count
+local CinematicConfig = require(Shared.CinematicConfig) -- [Cinematic] non-counting companion skills
 
 export type Row = {
 	name: string,
@@ -227,8 +238,12 @@ end
 
 -- [Creator] Bodies killed by creator powers: their death is not counted (weak keys, no leak), and a death
 -- already counted before the Eliminated signal arrived is taken back.
+-- [Cinematic] Non-counting companion skill deaths use the same two tables.
 local creatorDeaths: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local countedDeaths: { [Model]: Record } = setmetatable({}, { __mode = "k" }) :: any
+-- [Cinematic] Deaths skipped because the body still carried a non-counting tag when it died (the death
+-- signal came first). A real kill arriving afterwards counts them after all.
+local skippedDeaths: { [Model]: Record } = setmetatable({}, { __mode = "k" }) :: any
 
 local function onDamaged(attacker: any, victimCharacter: any, victimPlayer: any, amount: any)
 	if Gate.isCreatorKill(attacker) then
@@ -265,13 +280,18 @@ local function onEliminated(_shooterTeam: any, _shooterName: any, victimTeam: an
 	if not live() then
 		return
 	end
-	if Gate.isCreatorKill(attacker) or Gate.isBetrayedTeamKill(attacker, victimTeam) then
+	if
+		Gate.isCreatorKill(attacker)
+		or Gate.isBetrayedTeamKill(attacker, victimTeam)
+		or Gate.isNonCountingKill(victimCharacter, attacker, weaponId)
+	then
 		-- [Creator] No kill, no death, no KillCounted, no assists for a creator kill or for a Betrayed
-		-- bot killing its own teammate.
+		-- bot killing its own teammate. [Cinematic] The same for a non-counting companion skill.
 		if typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
 			local victimModel: Model = victimCharacter
 			damageLog[victimModel] = nil
 			creatorDeaths[victimModel] = true
+			skippedDeaths[victimModel] = nil
 			local counted = countedDeaths[victimModel]
 			if counted then
 				countedDeaths[victimModel] = nil
@@ -280,6 +300,20 @@ local function onEliminated(_shooterTeam: any, _shooterName: any, victimTeam: an
 			end
 		end
 		return
+	end
+	-- [Cinematic] A real kill on a body a skill tagged: the tag no longer speaks for this death, and a
+	-- death skipped for it (death signal first) counts after all.
+	if typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
+		local victimModel: Model = victimCharacter
+		Gate.clearNonCounting(victimModel)
+		creatorDeaths[victimModel] = nil -- an earlier skill / creator down it got up from no longer counts
+		local skipped = skippedDeaths[victimModel]
+		if skipped then
+			skippedDeaths[victimModel] = nil
+			skipped.deaths += 1
+			publish(skipped)
+			countedDeaths[victimModel] = skipped
+		end
 	end
 	local killer = recordOf(attacker)
 	local victimRecord = recordOf(if victimPlayer ~= nil then victimPlayer else victimCharacter)
@@ -321,7 +355,19 @@ end
 
 local function countDeath(record: Record?, body: Model?)
 	if body and creatorDeaths[body] then
-		return -- [Creator] killed by a creator power
+		-- [Creator] killed by a creator power. [Cinematic] Kept, so a real kill that still arrives for
+		-- this body (it got up and was really killed) counts the death after all.
+		if record and live() then
+			skippedDeaths[body] = record
+		end
+		return
+	end
+	if body and Gate.isNonCountingKill(body, nil, nil) then
+		-- [Cinematic] died while a non-counting skill's tag was live (the lava, the drop, a fall)
+		if record and live() then
+			skippedDeaths[body] = record
+		end
+		return
 	end
 	if record and live() then
 		record.deaths += 1
@@ -397,6 +443,7 @@ end
 function StatsSystem.begin(players: { Player })
 	records = {}
 	damageLog = setmetatable({}, { __mode = "k" }) :: any
+	skippedDeaths = setmetatable({}, { __mode = "k" }) :: any
 	for _, player in Players:GetPlayers() do
 		clearAttributes(player)
 	end
@@ -510,6 +557,7 @@ function StatsSystem.snapshot(): Snapshot
 end
 
 function StatsSystem.init()
+	Gate.setNonCountingSkills(CinematicConfig.NonCountingSkills) -- [Cinematic]
 	WeaponSystem.Damaged:Connect(onDamaged)
 	WeaponSystem.Eliminated:Connect(onEliminated)
 	CoreSystem.Scored:Connect(onScored)
@@ -521,6 +569,15 @@ function StatsSystem.init()
 	end)
 	MapSystem.bots.ChildAdded:Connect(watchBot)
 	RunService.Heartbeat:Connect(onHeartbeat)
+	-- [Cinematic] Back up from a creator or non-counting down: the next death of this body counts again.
+	ReviveSystem.Revived:Connect(function(player: any)
+		local character = if typeof(player) == "Instance" and player:IsA("Player") then player.Character else nil
+		if character then
+			creatorDeaths[character] = nil
+			skippedDeaths[character] = nil
+			Gate.clearNonCounting(character)
+		end
+	end)
 end
 
 return StatsSystem

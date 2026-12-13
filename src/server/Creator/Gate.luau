@@ -26,6 +26,25 @@
 --   Gate.resetMatch()                               clears the test flag and per-match creators; keeps
 --                                                   the sticky sets
 --   Gate.snapshot(): { matchTest, blocked, creators }   debug / smoke test
+--
+-- [Cinematic] Non-counting companion skills (CinematicConfig.NonCountingSkills: VolcanoDrop, HornToss).
+-- A death they cause gives no kill, death, assist, KillCounted, reward or achievement; StatsSystem,
+-- RewardSystem and AchievementSystem read this exactly like isCreatorKill.
+--   Gate.setNonCountingSkills(set)                  { [skillId] = true } (StatsSystem / PortWildlifeSystem
+--                                                   init, from CinematicConfig); a copy is kept
+--   Gate.isNonCountingSkill(sourceId): boolean
+--   Gate.markNonCounting(victim, skill, seconds, now?)   PortWildlifeSystem, when a listed skill hits:
+--                                                   tags the victim's BODY for `seconds` (clamped to
+--                                                   NON_COUNTING_MAX_SECONDS, only ever extended). The tag
+--                                                   lives on the body (weak keys), so a respawn, which is
+--                                                   a new body, never carries it. Unlisted skills are ignored.
+--   Gate.clearNonCounting(victim)                   a skill was cancelled, or a real kill took the body
+--   Gate.nonCountingTag(victim, now?): string?      the live tag's skill id, else nil
+--   Gate.isNonCountingKill(victim, attacker, sourceId, now?): boolean
+--                                                   the source is a listed skill, or the victim carries a
+--                                                   live tag and nobody gets the credit (attacker nil: the
+--                                                   lava, the fall, the hazard drop). A real attacker with
+--                                                   a normal weapon still counts inside the tag window.
 -- Players may be real Player instances or plain tables with a numeric UserId (Lune smoke tests);
 -- models may be real Models or tables with a GetAttribute method.
 
@@ -38,6 +57,12 @@ local matchTest = false
 local blockedUsers: { [number]: boolean } = {}
 local matchCreators: { [number]: boolean } = {}
 local sessionCreators: { [number]: boolean } = {}
+
+-- [Cinematic] Non-counting skills and the tags they leave on victim bodies (weak keys: bodies go away).
+type NonCountingTag = { skill: string, untilAt: number }
+local NON_COUNTING_MAX_SECONDS = 30 -- sanity clamp: no tag outlives a short cinematic beat
+local nonCountingSkills: { [string]: boolean } = {}
+local nonCountingTags: { [any]: NonCountingTag } = setmetatable({}, { __mode = "k" }) :: any
 
 local function validUserId(value: any): number?
 	if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
@@ -167,6 +192,85 @@ end
 function Gate.resetMatch()
 	matchTest = false
 	table.clear(matchCreators)
+end
+
+----------------------------------------------------------------------------------------------------
+-- [Cinematic] Non-counting companion skills
+
+local function finiteTime(value: any): number?
+	if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
+		return value
+	end
+	return nil
+end
+
+-- A body we may key a tag on: an Instance or a stand-in table (never a string or number, which a
+-- weak table would keep forever).
+local function bodyKey(value: any): boolean
+	local kind = typeof(value)
+	return kind == "Instance" or kind == "table"
+end
+
+function Gate.setNonCountingSkills(set: { [string]: boolean })
+	local copy: { [string]: boolean } = {}
+	if type(set) == "table" then
+		for id, on in set do
+			if type(id) == "string" and on == true then
+				copy[id] = true
+			end
+		end
+	end
+	nonCountingSkills = copy
+end
+
+function Gate.isNonCountingSkill(sourceId: any): boolean
+	return type(sourceId) == "string" and nonCountingSkills[sourceId] == true
+end
+
+function Gate.markNonCounting(victim: any, skill: string, seconds: number, now: number?)
+	if not bodyKey(victim) or not Gate.isNonCountingSkill(skill) then
+		return
+	end
+	local length = finiteTime(seconds)
+	local at = finiteTime(now) or os.clock()
+	if length == nil or length <= 0 then
+		return
+	end
+	local untilAt = at + math.min(length, NON_COUNTING_MAX_SECONDS)
+	local existing = nonCountingTags[victim]
+	if existing and existing.untilAt > at and existing.untilAt >= untilAt then
+		return -- only ever extended
+	end
+	nonCountingTags[victim] = { skill = skill, untilAt = untilAt }
+end
+
+function Gate.clearNonCounting(victim: any)
+	if bodyKey(victim) then
+		nonCountingTags[victim] = nil
+	end
+end
+
+function Gate.nonCountingTag(victim: any, now: number?): string?
+	if not bodyKey(victim) then
+		return nil
+	end
+	local tag = nonCountingTags[victim]
+	if tag == nil then
+		return nil
+	end
+	local at = finiteTime(now) or os.clock()
+	if at >= tag.untilAt then
+		nonCountingTags[victim] = nil -- expired
+		return nil
+	end
+	return tag.skill
+end
+
+function Gate.isNonCountingKill(victim: any, attacker: any, sourceId: any, now: number?): boolean
+	if Gate.isNonCountingSkill(sourceId) then
+		return true
+	end
+	return attacker == nil and Gate.nonCountingTag(victim, now) ~= nil
 end
 
 function Gate.snapshot(): { matchTest: boolean, blocked: number, creators: number }

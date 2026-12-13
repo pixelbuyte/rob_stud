@@ -50,6 +50,12 @@
 --   /cwdragon ride <s|default>   shorter ride (also shortens the ride in progress) for expiry tests
 --   /cwdragon targets [bots]     enemy + friendly targets under the nose (dummies, or moves live bots)
 --   /cwdragon flame | end | clear   Flame Burst with a hit/immunity report / dismount / remove
+-- [Cinematic] Companion unlock cinematics and HQ vignettes (client-only scenes, nothing counts):
+--   /cwunlock <cairn|aerie|buoy|brineback> [A|B]   replays that companion's unlock cinematic on your client
+--                          (plays at once wherever you are; a real purchase waits for the HQ)
+--   /cwvignette partner [A|B] [A|B]   Aerie perched on Cairn's antlers in front of you (Cairn look, Aerie look)
+--   /cwvignette rivals <cairn|aerie|buoy|brineback>   look A against look B in front of you
+--   /cwvignette stop       removes the dev vignette
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -86,6 +92,8 @@ local Registry = require(Shared.Weapons.Registry)
 local Powers = require(Shared.Weapons.Powers)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local Progression = require(Shared.Progression)
+local Net = require(Shared.Net)
+local CinematicConfig = require(Shared.CinematicConfig)
 
 local DevCommands = {}
 
@@ -691,6 +699,66 @@ local handlers: { [string]: Handler } = {
 local BellvineSystem = require(script.Parent.BellvineSystem)
 handlers.bellvine = function(player, args)
 	return BellvineSystem.dev(player, args)
+end
+
+-- [Cinematic] /cwunlock <id> [A|B] and /cwvignette partner|rivals <id>|stop: CinematicCue to that player.
+local function companionArg(text: string?): string?
+	local wanted = string.lower(string.gsub(text or "", "^pet_", "") :: string)
+	for id in CinematicConfig.Variants do
+		if string.lower(id) == wanted then
+			return id
+		end
+	end
+	return nil
+end
+local function lookArg(id: string, text: string?): string
+	local looks = CinematicConfig.Variants[id] or { "A" }
+	local wanted = string.upper(text or "")
+	return if table.find(looks, wanted) then wanted else looks[1]
+end
+local function companionList(): string
+	local ids = {}
+	for id in CinematicConfig.Variants do
+		table.insert(ids, string.lower(id))
+	end
+	table.sort(ids)
+	return table.concat(ids, "|")
+end
+handlers.unlock = function(player, args)
+	local target = player or Players:GetPlayers()[1]
+	if target == nil then
+		return "No player"
+	end
+	local id = companionArg(args[2])
+	if id == nil then
+		return "Usage: /cwunlock <" .. companionList() .. "> [A|B]"
+	end
+	local look = lookArg(id, args[3])
+	Net.event("CinematicCue"):FireClient(target, "replay", id, look)
+	return "Unlock cinematic " .. id .. " look " .. look .. " -> " .. target.Name
+end
+handlers.vignette = function(player, args)
+	local target = player or Players:GetPlayers()[1]
+	if target == nil then
+		return "No player"
+	end
+	local kind = string.lower(args[2] or "")
+	if kind == "partner" then
+		local cairn, aerie = lookArg("Cairn", args[3]), lookArg("Aerie", args[4])
+		Net.event("CinematicCue"):FireClient(target, "partner", cairn, aerie)
+		return "Partner vignette (Cairn " .. cairn .. ", Aerie " .. aerie .. ") -> " .. target.Name
+	elseif kind == "rivals" then
+		local id = companionArg(args[3])
+		if id == nil then
+			return "Usage: /cwvignette rivals <" .. companionList() .. ">"
+		end
+		Net.event("CinematicCue"):FireClient(target, "rivals", id)
+		return "Rivals vignette " .. id .. " -> " .. target.Name
+	elseif kind == "stop" then
+		Net.event("CinematicCue"):FireClient(target, "stop")
+		return "Dev vignette removed"
+	end
+	return "Usage: /cwvignette partner [A|B] [A|B] | rivals <" .. companionList() .. "> | stop"
 end
 
 -- [RoofGnawer] /cwdragon [state | spawn [here] | live on|off | hp <n> | defeat [tie] <team> | claim |

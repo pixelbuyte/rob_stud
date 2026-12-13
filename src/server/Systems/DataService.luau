@@ -25,7 +25,9 @@
 --
 -- Attributes mirrored on the Player (clients read these, never the DataStore):
 --   Credits, XP, Level, Equipped_<Primary|Secondary|Melee|Gadget1|Gadget2>, Tracer,
---   Charm, Owned (comma list, sorted, free items included), Setting_<name>, ProfileLoaded (true
+--   Charm, CompanionLook_<id> ("A" | "B", [Cinematic] the look picked for an owned companion with two
+--   looks; stored as equipped["look:<id>"], "A" is the default and is not stored),
+--   Owned (comma list, sorted, free items included), Setting_<name>, ProfileLoaded (true
 --   once loaded), ProfileVolatile (true when nothing will save), and the daily supplies streak
 --   (Progression.dailyStatus): DailyDay (1..7, the day the next claim pays), DailyReadyAt (server
 --   time the next claim opens; 0 = ready now), DailyResetAt (server time the streak restarts at
@@ -64,6 +66,7 @@ local Wildlife = require(Shared.PortWildlife)
 local Mastery = require(Shared.Mastery)
 local Achievements = require(Shared.Achievements)
 local Skins = require(Shared.Skins)
+local CinematicConfig = require(Shared.CinematicConfig) -- [Cinematic] companion looks
 local Config = require(Shared.Config)
 local Signal = require(Shared.Util.Signal)
 
@@ -320,6 +323,19 @@ local function reconcile(raw: any): Profile
 			local skin = Skins.get(id)
 			if weaponId and skin and skin.weapon == weaponId and Progression.owns(profile.owned, skin.id) then
 				profile.equipped[key] = skin.id
+			end
+		end
+	end
+	-- [Cinematic] Companion looks: equipped["look:<id>"] = a non-default look of CinematicConfig.Variants[id]
+	-- for an owned companion (pet_<id>).
+	if typeof(raw.equipped) == "table" then
+		for key, look in raw.equipped do
+			local companion = if typeof(key) == "string" then string.match(key, "^look:(%a+)$") else nil
+			local looks = if companion then CinematicConfig.Variants[companion] else nil
+			if companion and looks and typeof(look) == "string" and look ~= looks[1] and table.find(looks, look)
+				and Progression.owns(profile.owned, "pet_" .. companion)
+			then
+				profile.equipped[key] = look
 			end
 		end
 	end
@@ -623,6 +639,12 @@ local function mirror(player: Player, profile: Profile)
 		end
 	end
 	player:SetAttribute("Skins", HttpService:JSONEncode(skins))
+	-- [Cinematic] the look picked for each companion with more than one look ("A" when none is stored).
+	for companion, looks in CinematicConfig.Variants do
+		if #looks > 1 then
+			player:SetAttribute("CompanionLook_" .. companion, profile.equipped["look:" .. companion] or looks[1])
+		end
+	end
 	local wish: { string } = {}
 	for id in profile.wishlist do
 		table.insert(wish, id)

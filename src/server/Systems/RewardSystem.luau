@@ -39,6 +39,8 @@
 --   { winner = "Teal" | "Amber" | "Draw", players = { { player, team?, kills?, deaths?, assists?,
 --     captures?, objectiveSeconds?, healed?, completed? } } }
 -- A nil stat falls back to the player's M_* attribute, and a nil team to the player's current Team.
+-- [Cinematic] Kills by non-counting companion skills (Gate.isNonCountingKill) never pay: StatsSystem
+-- does not count them (so the match lines never see them) and payKill refuses them as a second guard.
 -- `completed = false` drops the completion line (default true). With `results` nil the winner comes
 -- from State "Winner" and the players are everyone whose FlowState is InMatch or Results.
 
@@ -216,9 +218,12 @@ function RewardSystem.setSession(sessionKey: string?)
 	liveKey = sessionKey
 end
 
-local function payKill(player: Player, victim: Model)
+local function payKill(player: Player, victim: Model, weaponId: string?)
 	if Gate.rewardsBlocked(player) then
 		return -- [Creator] test session or a public creator: no live kill pay
+	end
+	if Gate.isNonCountingKill(victim, player, weaponId) then
+		return -- [Cinematic] a non-counting companion skill (StatsSystem never counts it either)
 	end
 	local key = liveKey
 	if key == nil or paidVictims[victim] then
@@ -435,9 +440,9 @@ function RewardSystem.award(sessionKey: string | number, results: Results?): { [
 end
 
 function RewardSystem.init()
-	StatsSystem.KillCounted:Connect(function(player: any, victim: any)
+	StatsSystem.KillCounted:Connect(function(player: any, victim: any, weaponId: any)
 		if typeof(player) == "Instance" and player:IsA("Player") and typeof(victim) == "Instance" and victim:IsA("Model") then
-			payKill(player, victim)
+			payKill(player, victim, if typeof(weaponId) == "string" then weaponId else nil)
 		end
 	end)
 end
