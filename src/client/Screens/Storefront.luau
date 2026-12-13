@@ -12,25 +12,36 @@ local Kit = require(script.Parent.Parent.UI.Kit)
 local Common = require(script.Parent.Armory.Common)
 local Preview = require(script.Parent.Armory.Preview)
 local Shop = require(script.Parent.ShopScreen)
+local Art = require(script.Parent.Parent.UI.StoreArt)
 local Store = {}
-local orange, white, muted = Color3.fromRGB(255, 132, 45), Color3.fromRGB(243, 246, 248), Color3.fromRGB(169, 184, 197)
-local ink, slate = Color3.fromRGB(14, 19, 26), Color3.fromRGB(32, 41, 52)
+local accents = {
+	Color3.fromRGB(255, 195, 102),
+	Color3.fromRGB(87, 221, 255),
+	Color3.fromRGB(72, 237, 193),
+	Color3.fromRGB(196, 157, 255),
+}
+local roles = { "SKY SCOUT", "RECON", "AREA CONTROL", "PURSUIT" }
+local skills = {
+	"Ride    /    Sky Sight    /    Slam",
+	"Scan    /    Climb    /    Rope",
+	"Venom    /    Stomp    /    Death Cloud",
+	"Charge    /    Horns    /    Violet Gaze",
+}
+local orange, white, muted = Color3.fromRGB(255, 165, 74), Color3.fromRGB(243, 246, 248), Color3.fromRGB(169, 184, 197)
+local ink, slate = Color3.fromRGB(11, 19, 31), Color3.fromRGB(28, 41, 57)
 local show: (() -> ())? = nil
 local function build()
-	local m = Kit.modal("Storefront", { title = "BLACKLINE    /    SHOP", size = Vector2.new(784, 432) })
+	local m =
+		Kit.modal("Storefront", { dismissOnDim = false, title = "BLACKLINE  /  SHOP", size = Vector2.new(784, 432) })
 	local body = m.body
 	local function box(parent: Instance, name: string, x: number, y: number, w: number, h: number, color: Color3): Frame
-		return Kit.new(
-			"Frame",
-			{
-				Name = name,
-				Position = UDim2.fromOffset(x, y),
-				Size = UDim2.fromOffset(w, h),
-				BackgroundColor3 = color,
-				BorderSizePixel = 0,
-			},
-			parent
-		)
+		return Kit.new("Frame", {
+			Name = name,
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(w, h),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+		}, parent)
 	end
 	local function label(
 		parent: Instance,
@@ -42,23 +53,19 @@ local function build()
 		size: number,
 		color: Color3
 	): TextLabel
-		return Kit.new(
-			"TextLabel",
-			{
-				Name = name,
-				Position = UDim2.fromOffset(x, y),
-				Size = UDim2.fromOffset(w, h),
-				Text = "",
-				Font = Enum.Font.GothamBold,
-				TextSize = size,
-				TextColor3 = color,
-				BackgroundTransparency = 1,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 6,
-			},
-			parent
-		)
+		return Kit.new("TextLabel", {
+			Name = name,
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(w, h),
+			Text = "",
+			Font = Enum.Font.GothamBold,
+			TextSize = size,
+			TextColor3 = color,
+			BackgroundTransparency = 1,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 6,
+		}, parent)
 	end
 	local function button(
 		parent: Instance,
@@ -69,22 +76,18 @@ local function build()
 		w: number,
 		h: number
 	): TextButton
-		return Kit.new(
-			"TextButton",
-			{
-				Name = name,
-				Position = UDim2.fromOffset(x, y),
-				Size = UDim2.fromOffset(w, h),
-				Text = title,
-				TextSize = 13,
-				Font = Enum.Font.GothamBold,
-				TextColor3 = white,
-				BackgroundColor3 = slate,
-				BorderSizePixel = 0,
-				ZIndex = 4,
-			},
-			parent
-		)
+		return Kit.new("TextButton", {
+			Name = name,
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(w, h),
+			Text = title,
+			TextSize = 13,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = white,
+			BackgroundColor3 = slate,
+			BorderSizePixel = 0,
+			ZIndex = 4,
+		}, parent)
 	end
 	local tabs = { "Companions", "Gadgets", "Melee", "Cosmetics" }
 	local tabButtons: { TextButton } = {}
@@ -93,7 +96,8 @@ local function build()
 	local cards: { TextButton } = {}
 	local stage = box(body, "Showroom", 0, 50, 488, 226, ink)
 	stage.ClipsDescendants = true
-	Kit.new("UIGradient", { Rotation = 36, Color = ColorSequence.new(Color3.fromRGB(57, 76, 90), ink) }, stage)
+	local gradient =
+		Kit.new("UIGradient", { Rotation = 64, Color = ColorSequence.new(Color3.fromRGB(57, 76, 90), ink) }, stage)
 	stage.BackgroundColor3 = Color3.new(1, 1, 1)
 	for i = 0, 14 do
 		box(stage, "Grid", i * 35, 0, 1, 226, white).BackgroundTransparency = 0.96
@@ -102,30 +106,78 @@ local function build()
 		box(stage, "Grid", 0, i * 35, 488, 1, white).BackgroundTransparency = 0.96
 	end
 	local view = Preview.new(stage, UDim2.fromScale(1, 1), UDim2.new(), { hideModeToggle = true })
-	local vp: ViewportFrame = Kit.new(
-		"ViewportFrame",
-		{
-			Name = "CompanionStage",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Ambient = Color3.fromRGB(185, 194, 211),
-			LightColor = Color3.fromRGB(255, 232, 201),
-			LightDirection = Vector3.new(-0.65, -1, -0.55),
-			ZIndex = 3,
-		},
-		stage
-	)
+	local vp: ViewportFrame = Kit.new("ViewportFrame", {
+		Name = "CompanionStage",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Ambient = Color3.fromRGB(142, 155, 173),
+		LightColor = Color3.fromRGB(227, 210, 194),
+		LightDirection = Vector3.new(-0.65, -1, -0.55),
+		ZIndex = 3,
+	}, stage)
+	local hero: ImageLabel = Kit.new("ImageLabel", {
+		Name = "Hero",
+		Size = UDim2.fromOffset(312, 226),
+		Position = UDim2.fromOffset(88, 0),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 4,
+		Visible = false,
+	}, stage)
+	local mode = button(stage, "Mode", "3D VIEW", 384, 187, 92, 32)
+	mode.ZIndex = 8
 	local camera: Camera = Kit.new("Camera", { FieldOfView = 31 }, vp)
 	vp.CurrentCamera = camera
 	local model: Model? = nil
+	local yaw = 0
+	local drag: InputObject? = nil
+	local lastX = 0
+	local rotate = button(vp, "Rotate", "", 0, 0, 488, 226)
+	rotate.BackgroundTransparency = 1
+	rotate.AutoButtonColor = false
+	rotate.Selectable = false
+	rotate.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			drag = input
+			lastX = input.Position.X
+		end
+	end)
+	Input.InputEnded:Connect(function(input)
+		if input == drag then
+			drag = nil
+		end
+	end)
+	Input.InputChanged:Connect(function(input)
+		if
+			drag
+			and (input == drag or input.UserInputType == Enum.UserInputType.MouseMovement)
+			and model
+			and model.PrimaryPart
+			and model.PrimaryPart:IsA("MeshPart")
+		then
+			yaw += (input.Position.X - lastX) * 0.012
+			lastX = input.Position.X
+			model:PivotTo(CFrame.Angles(0, yaw, 0))
+		end
+	end)
 	local code = label(stage, "Series", 14, 9, 300, 18, 11, orange)
-	local prev = button(stage, "Previous", "<", 6, 92, 40, 44)
-	local nextItem = button(stage, "Next", ">", 442, 92, 40, 44)
+	local prev = button(stage, "Previous", "", 6, 92, 40, 44)
+	local nextItem = button(stage, "Next", "", 442, 92, 40, 44)
 	prev.ZIndex = 9
 	nextItem.ZIndex = 9
+	Art.icon(prev, "Left", 8, 10, white)
+	Art.icon(nextItem, "Right", 8, 10, white)
+	mode.Activated:Connect(function()
+		hero.Visible = not hero.Visible
+		vp.Visible = not hero.Visible
+		mode.Text = if hero.Visible then "3D VIEW" else "ARTWORK"
+	end)
 	local count = label(stage, "Index", 15, 195, 100, 21, 13, white)
 	local panel = box(body, "Details", 496, 50, 260, 226, ink)
-	box(panel, "Stripe", 0, 0, 4, 226, orange)
+	local stripe = box(panel, "Stripe", 0, 0, 4, 226, orange)
 	local tag = label(panel, "Rarity", 17, 10, 224, 18, 12, orange)
 	local title = label(panel, "ItemName", 16, 30, 232, 34, 25, white)
 	title.TextScaled = true
@@ -139,22 +191,21 @@ local function build()
 	action.BackgroundColor3 = orange
 	action.TextColor3 = ink
 	action.TextSize = 15
+	Art.icon(action, "Arrow", 195, 12, ink)
+	local track = box(panel, "Progress", 17, 103, 225, 4, slate)
+	local fill = box(track, "Fill", 0, 0, 0, 4, orange)
 	local wallet = label(body, "Wallet", 556, 0, 198, 42, 16, orange)
 	wallet.TextXAlignment = Enum.TextXAlignment.Right
-	local strip: ScrollingFrame = Kit.new(
-		"ScrollingFrame",
-		{
-			Name = "Catalog",
-			Position = UDim2.fromOffset(0, 283),
-			Size = UDim2.fromOffset(756, 85),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ScrollingDirection = Enum.ScrollingDirection.X,
-			ScrollBarThickness = 4,
-			ScrollBarImageColor3 = orange,
-		},
-		body
-	)
+	local strip: ScrollingFrame = Kit.new("ScrollingFrame", {
+		Name = "Catalog",
+		Position = UDim2.fromOffset(0, 283),
+		Size = UDim2.fromOffset(756, 85),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = orange,
+	}, body)
 	local function refresh()
 		wallet.Text = Common.cr(Common.credits())
 		local item = items[index]
@@ -163,13 +214,14 @@ local function build()
 		end
 		local owned = Common.owns(item.id)
 		price.Text = if owned then "OWNED" elseif Progression.isForSale(item.id) then Common.cr(item.price) else "REWARD"
-		action.Text = if owned then "VIEW IN ARMORY   >" else "REVIEW ITEM   >"
+		action.Text = if owned then "VIEW IN ARMORY" else "REVIEW ITEM"
 		for i, b in cards do
-			b.BackgroundColor3 = if i == index then orange else slate
+			b.BackgroundColor3 = if i == index then (if page == 1 then accents[i] else orange) else slate
 			b.TextColor3 = if i == index then ink else white
 		end
 	end
 	local function clear()
+		drag = nil
 		if model then
 			model:Destroy()
 			model = nil
@@ -184,6 +236,15 @@ local function build()
 		index = (i - 1) % #items + 1
 		local item = items[index]
 		local pet = item.collection == "Companions"
+		hero.Visible = false
+		mode.Visible = false
+		track.Visible = pet
+		local accent = if pet then accents[index] else orange
+		gradient.Color = ColorSequence.new(accent:Lerp(ink, 0.57), ink)
+		stripe.BackgroundColor3 = accent
+		action.BackgroundColor3 = accent
+		code.TextColor3 = accent
+		tag.TextColor3 = accent
 		vp.Visible = pet
 		view.root.Visible = not pet
 		view:setActive(not pet)
@@ -194,12 +255,49 @@ local function build()
 		desc.Text = item.description
 		if pet then
 			local id = item.id:sub(5)
+			local img = Art.portrait(id)
+			if img then
+				hero.ImageContent = Content.fromObject(img)
+				hero.Visible = true
+				mode.Visible = true
+				mode.Text = "3D VIEW"
+				vp.Visible = false
+			end
 			local rig = Fauna.create(id, nil)
+			yaw = 0
+			drag = nil
 			rig.Parent = vp
 			model = rig
+			task.defer(function()
+				local detailed = Art.model(id)
+				if not detailed then
+					return
+				end
+				if model ~= rig then
+					detailed:Destroy()
+					return
+				end
+				rig:Destroy()
+				model = detailed
+				detailed:PivotTo(CFrame.identity)
+				detailed.Parent = vp
+				local cf, dimensions = detailed:GetBoundingBox()
+				local radius = math.max(dimensions.Y, dimensions.X / 1.55, dimensions.Z * 0.75) * 2.46
+				camera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0.52, 0.18, -1).Unit * radius, cf.Position)
+			end)
 			local xp = player:GetAttribute("PetXP_" .. id) or 0
-			tag.Text = string.format("LV %d    /    %d XP    /    %d LIVES", Rules.level(xp), xp, Rules.Lives)
-			desc.Text = item.description .. "\nBreakwater companion preview."
+			code.Text = "BREAKWATER   /   " .. roles[index]
+			desc.Text = skills[index]
+			local cap = if xp < Rules.Level2 then Rules.Level2 else Rules.Level3
+			local start = if xp < Rules.Level2 then 0 else Rules.Level2
+			fill.Size = UDim2.fromScale(math.clamp((xp - start) / (cap - start), 0, 1), 1)
+			fill.BackgroundColor3 = accent
+			tag.Text = string.format(
+				"LV %d    /    %s    /    %d LIVES",
+				Rules.level(xp),
+				if xp >= Rules.Level3 then "MAX" else string.format("%d/%d XP", xp, cap),
+				Rules.Lives
+			)
 			local center, size = rig:GetBoundingBox()
 			local focus = center.Position
 			local distance = math.max(size.Y, size.X / 1.55, size.Z) * 2.35
@@ -235,33 +333,39 @@ local function build()
 			b.TextTruncate = Enum.TextTruncate.AtEnd
 			Kit.new("UIPadding", { PaddingRight = UDim.new(0, 9), PaddingLeft = UDim.new(0, 69) }, b)
 			if n == 1 then
-				local thumb: ViewportFrame = Kit.new(
-					"ViewportFrame",
-					{
-						Name = "Portrait",
-						Size = UDim2.fromOffset(66, 66),
-						Position = UDim2.fromOffset(-67, 5),
+				local thumb: ViewportFrame = Kit.new("ViewportFrame", {
+					Name = "Portrait",
+					Size = UDim2.fromOffset(66, 66),
+					Position = UDim2.fromOffset(-67, 5),
+					BackgroundTransparency = 1,
+					Ambient = Color3.fromRGB(207, 216, 230),
+					ZIndex = 5,
+				}, b)
+				local artwork = Art.portrait(item.id:sub(5))
+				if artwork then
+					thumb.Visible = false
+					Kit.new("ImageLabel", {
+						Name = "Art",
+						ImageContent = Content.fromObject(artwork),
 						BackgroundTransparency = 1,
-						Ambient = Color3.fromRGB(207, 216, 230),
-						ZIndex = 5,
-					},
-					b
-				)
-				local pet = Fauna.create(item.id:sub(5), nil)
-				pet.Parent = thumb
-				local cf, size = pet:GetBoundingBox()
-				local pos = cf.Position
-				thumb.CurrentCamera = Kit.new(
-					"Camera",
-					{
+						Position = UDim2.fromOffset(-81, 0),
+						Size = UDim2.fromOffset(100, 76),
+						ScaleType = Enum.ScaleType.Fit,
+						ZIndex = 6,
+					}, b)
+				else
+					local pet = Fauna.create(item.id:sub(5), nil)
+					pet.Parent = thumb
+					local cf, size = pet:GetBoundingBox()
+					local pos = cf.Position
+					thumb.CurrentCamera = Kit.new("Camera", {
 						FieldOfView = 36,
 						CFrame = CFrame.lookAt(
 							pos + Vector3.new(0.65, 0.28, -1).Unit * math.max(size.X * 0.87, size.Y, size.Z) * 1.96,
 							pos
 						),
-					},
-					thumb
-				)
+					}, thumb)
+				end
 			else
 				Common.itemIcon(b, item, 58, UDim2.new(0, -36, 0.5, 0), Vector2.new(0.5, 0.5))
 			end
@@ -359,10 +463,16 @@ local function build()
 		end
 		connection = Run.RenderStepped:Connect(function()
 			local rig = model
-			if not rig or player:GetAttribute("Setting_reduceMotion") == true then
+			if not rig or hero.Visible or player:GetAttribute("Setting_reduceMotion") == true then
 				return
 			end
 			local t = os.clock()
+			if rig.PrimaryPart and rig.PrimaryPart:IsA("MeshPart") then
+				if not drag then
+					rig:PivotTo(CFrame.Angles(0, yaw + math.sin(t * 0.65) * 0.18, 0))
+				end
+				return
+			end
 			Motion.animate(rig, CFrame.Angles(0, math.sin(t * 0.64) * 0.48, 0), math.sin(t * 2) * 0.12)
 		end)
 	end

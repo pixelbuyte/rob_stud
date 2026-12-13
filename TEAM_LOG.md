@@ -16,3 +16,5 @@
 - 2026-12-13 HQ shop | Added 3D storefront with categories and item review. Local Studio client Storefront_1 and input checks passed four tabs, four prices, Armory review, B return and Escape dismissal. Next two-client checkout and phone layout.
 - 2026-12-13 Movement viewer | Embedded four movement exports and checked 15 clip options. Next skinned Studio import and visual playback QA.
 - 2026-12-13 UI preview | Separate local RBXL reloaded in Lune, ten scripts compiled. Terrain property warning, UI testing only. Next verify preview in Studio.
+- 2026-12-13 Creature art | Revised eyes, rope, muzzle and crystals in separate Blender copies. Checked four CPU renders and packed textures, and 15 named GLB clips in BLACKLINE-Refined.html. Next skill animation and rig QA.
+- 2026-12-13 Storefront | Added Blender portraits, 3D inspection, XP tracks and Lucide controls. Studio Showroom.jpg, four model checks, drag rotation, Buoy review and B return passed. 272 modules compiled and HQ and wildlife suites passed. Next phone and two-client tests.
