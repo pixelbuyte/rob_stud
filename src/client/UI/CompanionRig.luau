@@ -24,6 +24,8 @@ Rig.actions = {
 	Buoy = { { "WALK", "buoy_walk_loop" }, { "SCAN", "HeadScan" }, { "IDLE", "Idle" } },
 	Cairn = { { "RUN", "cairn_run_loop" }, { "LUNGE", "cairn_lunge" }, { "BITE", "LungeBite" }, { "IDLE", "Idle" } },
 	Brineback = { { "HOP", "brineback_hop" }, { "STOMP", "brineback_stomp" }, { "SLAM", "ShellSlam" }, { "IDLE", "Idle" } },
+	Frostfang = { { "RUN", "Run" }, { "BITE", "Bite" }, { "HOWL", "Howl" }, { "ABILITY", "Ability" }, { "IDLE", "Idle" } },
+	Anubis = { { "RUN", "Run" }, { "BITE", "Bite" }, { "HOWL", "Howl" }, { "ABILITY", "Ability" }, { "IDLE", "Idle" } },
 } :: { [string]: { { string } } }
 local function resolve(id: string): string
 	for _ = 1, 4 do

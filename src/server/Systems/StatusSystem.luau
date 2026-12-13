@@ -9,12 +9,16 @@
 --            CreatorConfig.Freeze.MaxSeconds. The root is anchored (network ownership is handed back
 --            on release), WalkSpeed and JumpPower are 0, WeaponSystem refuses a frozen shooter and
 --            BotSystem skips a frozen bot's brain. Re-freezing keeps the later end.
+--   Hasted   [Cinematic] attributes HasteFactor (walk speed multiplier, 1..1.5) and HastedUntil (server
+--            time); the client walk speed code multiplies it in (StatusController.speedFactor()).
+--            Frostfang's Moon Howl. Overlap: the stronger factor and the later end.
 -- Overlapping slows keep the stronger factor and the later end.
 -- Statuses clear on expiry, death, respawn (a new character starts clean), leaving the match
 -- (FlowState other than InMatch), leaving the server, and when live play ends.
 --
 --   StatusSystem.apply(character, "Slowed", seconds, factor) -> boolean
 --   StatusSystem.apply(character, "Frozen", seconds) -> boolean
+--   StatusSystem.apply(character, "Hasted", seconds, factor) -> boolean   [Cinematic]
 --   StatusSystem.clear(character, status?)        status nil clears every status
 --   StatusSystem.clearAll()
 --   StatusSystem.slowFactor(character) -> number  1 when not slowed
@@ -29,12 +33,13 @@ local State = require(Shared.State)
 local Validate = require(Shared.Util.Validate)
 local TeamSystem = require(script.Parent.TeamSystem)
 
-export type Status = "Slowed" | "Frozen"
+export type Status = "Slowed" | "Frozen" | "Hasted"
 
 local StatusSystem = {}
 
 local MAX_SECONDS = 10
 local MIN_FACTOR = 0.1
+local MAX_HASTE = 1.5 -- [Cinematic] Hasted factor cap
 local FROZEN_MAX = CreatorConfig.Freeze.MaxSeconds -- [Creator] its own cap (15 s), not MAX_SECONDS
 
 -- [Creator] What a freeze changed, so the release puts it back exactly.
@@ -49,6 +54,7 @@ type FrozenRecord = {
 type Tracked = {
 	token: number, -- Slowed expiry timer
 	frozenToken: number, -- [Creator] Frozen expiry timer
+	hasteToken: number, -- [Cinematic] Hasted expiry timer
 	frozen: FrozenRecord?,
 	died: RBXScriptConnection?,
 	removed: RBXScriptConnection?,
@@ -78,6 +84,15 @@ local function clearSlow(character: Model)
 	end
 	if character:GetAttribute("SlowedUntil") ~= nil then
 		character:SetAttribute("SlowedUntil", nil)
+	end
+end
+
+local function clearHaste(character: Model)
+	if character:GetAttribute("HasteFactor") ~= nil then
+		character:SetAttribute("HasteFactor", nil)
+	end
+	if character:GetAttribute("HastedUntil") ~= nil then
+		character:SetAttribute("HastedUntil", nil)
 	end
 end
 
@@ -125,6 +140,12 @@ function StatusSystem.clear(character: Model, status: Status?)
 			entry.token += 1
 		end
 	end
+	if status == nil or status == "Hasted" then
+		clearHaste(character)
+		if entry then
+			entry.hasteToken += 1
+		end
+	end
 	if status == nil or status == "Frozen" then
 		-- [Creator]
 		local record = if entry then entry.frozen else nil
@@ -135,7 +156,7 @@ function StatusSystem.clear(character: Model, status: Status?)
 		releaseFrozen(character, record)
 	end
 	-- Stop watching once nothing is active (a Slowed clear never ends a running freeze).
-	if entry and entry.frozen == nil and character:GetAttribute("SlowedUntil") == nil then
+	if entry and entry.frozen == nil and character:GetAttribute("SlowedUntil") == nil and character:GetAttribute("HastedUntil") == nil then
 		untrack(character)
 	end
 end
@@ -145,7 +166,7 @@ local function track(character: Model): Tracked
 	if entry then
 		return entry
 	end
-	local created: Tracked = { token = 0, frozenToken = 0, frozen = nil, died = nil, removed = nil }
+	local created: Tracked = { token = 0, frozenToken = 0, hasteToken = 0, frozen = nil, died = nil, removed = nil }
 	tracked[character] = created
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -232,12 +253,44 @@ local function applyFrozen(character: Model, humanoid: Humanoid, seconds: number
 	return true
 end
 
+-- [Cinematic] Hasted: a walk speed bonus (HasteFactor, 1..MAX_HASTE) until HastedUntil.
+local function applyHaste(character: Model, seconds: number, factor: number?): boolean
+	if factor == nil or not Validate.finiteNumber(factor) or factor <= 1 then
+		return false
+	end
+	local wanted = math.min(factor, MAX_HASTE)
+	local t = now()
+	local endsAt = t + math.min(seconds, MAX_SECONDS)
+	local current = character:GetAttribute("HasteFactor")
+	local previousEnd = character:GetAttribute("HastedUntil")
+	if typeof(current) == "number" and typeof(previousEnd) == "number" and previousEnd > t then
+		wanted = math.max(wanted, math.min(current, MAX_HASTE))
+		endsAt = math.max(endsAt, previousEnd)
+	end
+	character:SetAttribute("HasteFactor", wanted)
+	character:SetAttribute("HastedUntil", endsAt)
+	local entry = track(character)
+	entry.hasteToken += 1
+	local token = entry.hasteToken
+	task.delay(endsAt - t + 0.05, function()
+		local live = tracked[character]
+		if live == nil or live.hasteToken ~= token then
+			return
+		end
+		local untilAt = character:GetAttribute("HastedUntil")
+		if typeof(untilAt) ~= "number" or untilAt <= now() then
+			StatusSystem.clear(character, "Hasted")
+		end
+	end)
+	return true
+end
+
 -- Applies a status for `seconds`. Returns false for a bad request or a dead / missing character.
 function StatusSystem.apply(character: Model, status: Status, seconds: number, factor: number?): boolean
 	if typeof(character) ~= "Instance" or not character:IsA("Model") or character.Parent == nil then
 		return false
 	end
-	if (status ~= "Slowed" and status ~= "Frozen") or not Validate.finiteNumber(seconds) or seconds <= 0 then
+	if (status ~= "Slowed" and status ~= "Frozen" and status ~= "Hasted") or not Validate.finiteNumber(seconds) or seconds <= 0 then
 		return false
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -250,6 +303,9 @@ function StatusSystem.apply(character: Model, status: Status, seconds: number, f
 			return false
 		end
 		return applyFrozen(character, humanoid, seconds)
+	end
+	if status == "Hasted" then
+		return applyHaste(character, seconds, factor)
 	end
 	local wanted = if factor ~= nil and Validate.finiteNumber(factor) then math.clamp(factor, MIN_FACTOR, 1) else 0.8
 	local duration = math.min(seconds, MAX_SECONDS)

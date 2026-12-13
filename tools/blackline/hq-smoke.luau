@@ -45,7 +45,7 @@ assert(fov==90)
 print("Settings checks passed")
 Shared.PortFauna=run("shared/PortFauna")
 local charms=run("client/UI/LandmarkCharm",env)
-for _,name in {"Aerie","Buoy","Cairn","Brineback"} do
+for _,name in {"Aerie","Buoy","Cairn","Brineback","Frostfang","Anubis"} do
 	local id="pet_"..name
 	assert(p.isForSale(id) and p.shopItem(id).slot=="Charm" and not p.owns({},id))
 	assert(Shared.PortFauna.create(name,nil).PrimaryPart)
@@ -504,8 +504,8 @@ local function serverShopTests()
 	assert(profiles[alice].equipped.banner == "")
 	buy:Fire(bob, { "banner_district09" })
 	assert(profiles[bob].credits == 1000 and notices[bob] == "ShopError")
-	profiles[bob].credits = 26000
-	for _, id in { "pet_Cairn", "pet_Aerie", "pet_Brineback", "pet_Buoy" } do
+	profiles[bob].credits = 43000
+	for _, id in { "pet_Cairn", "pet_Aerie", "pet_Brineback", "pet_Buoy", "pet_Frostfang", "pet_Anubis" } do
 		shopClock += 2 -- allow a new rate window between purchase scenarios
 		local amount = profiles[bob].credits - p.shopItem(id).price
 		buy:Fire(bob, {id})
@@ -516,10 +516,12 @@ local function serverShopTests()
 		assert(profiles[bob].equipped.charm == id)
 	end
 	assert(profiles[bob].credits == 0)
-	print("Four companion purchases, duplicate rejection, exact prices and equip passed")
+	print("Six companion purchases, duplicate rejection, exact prices and equip passed")
+	assert(p.shopItem("pet_Frostfang").price == p.shopItem("pet_Cairn").price and p.shopItem("pet_Anubis").price == p.shopItem("pet_Cairn").price)
+	assert(p.shopItem("pet_Frostfang").rarity == "Epic" and p.shopItem("pet_Anubis").rarity == "Epic")
 	-- [Cinematic] each companion purchase sends one unlock cue to the buyer; no badge while the ids are 0.
-	assert(#cues == 4)
-	for i, id in { "Cairn", "Aerie", "Brineback", "Buoy" } do
+	assert(#cues == 6)
+	for i, id in { "Cairn", "Aerie", "Brineback", "Buoy", "Frostfang", "Anubis" } do
 		assert(cues[i].who == bob and cues[i].kind == "unlock" and cues[i].id == id)
 	end
 	assert(#badges == 0)

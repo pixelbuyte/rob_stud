@@ -13,6 +13,8 @@
 --     slam next to a wall ("impact": crack, 5 m shock ring, shake), a look at the camera, stats card.
 --   Buoy, Brineback (~12 s): drop in from the sky, their signature clip (Buoy HeadScan, Brineback
 --     brineback_stomp with a shock ring), stats card.
+--   Frostfang, Anubis (~14 s): drop in, Howl (ring at howl_start), a short Run, Bite (ring at contact),
+--     Ability (big ring and shake at release), stats card.
 -- Client only and purely cosmetic: everything lives on the client-only stage (CinematicStage, far above
 -- every map). Nothing here fires a remote or touches server state, so the stand-ins' cinematic "defeats"
 -- never count toward kills, deaths, assists, stats or rewards.
@@ -20,7 +22,7 @@
 -- API
 --   UnlockCinematic.play(id, look?)   yields until the cinematic finished or was skipped. One plays at a
 --       time; later calls wait their turn (at most TUNING.MaxQueue waiting; an id + look already playing
---       or waiting is dropped). id: "Cairn" | "Aerie" | "Buoy" | "Brineback" (any case, "pet_" allowed);
+--       or waiting is dropped). id: "Cairn" | "Aerie" | "Buoy" | "Brineback" | "Frostfang" | "Anubis" (any case, "pet_" allowed);
 --       look: one of CinematicConfig.Variants[id], else the first look.
 --   UnlockCinematic.isPlaying()       true while a cinematic is on screen or waiting its turn.
 --   UnlockCinematic.cancelAll()       skips the one on screen and drops the queue (e.g. a match starts).
@@ -56,8 +58,8 @@ local CANCELLED = "UnlockCinematic.cancelled" -- error value that unwinds a skip
 
 ----------------------------------------------------------------------------------------------------
 -- Tuning. Seconds, studs (stage-local offsets: +X right, +Y up, -Z forward), degrees where named.
--- Camera framing is set for CreatureActor's cinematic heights (Cairn 6.5, Aerie 4.2, Buoy 4.4,
--- Brineback 4.0 studs) and stand-ins about 5.5 studs tall.
+-- Camera framing is set for CreatureActor's cinematic heights (Cairn 6.5, Aerie 4.5, Buoy 4.4,
+-- Brineback 4.0, Frostfang and Anubis 5.5 studs) and stand-ins about 5.5 studs tall.
 
 local TUNING = CinematicConfig.Director -- tuning lives in src/shared/CinematicConfig.luau
 
@@ -1152,11 +1154,96 @@ local function dropScript(ctx: Ctx)
 	outro(ctx, home, heroHeight)
 end
 
+-- [Cinematic] Frostfang / Anubis: drop in, Howl (ring at howl_start), a short Run toward the camera side,
+-- Bite (hit ring at contact), Ability (big accent ring and shake at release), stats card.
+local function wolfScript(ctx: Ctx)
+	local T = TUNING.Wolf
+	local id = ctx.id
+	local fwd = D(ctx, FORWARD)
+	local home = L(ctx, Vector3.zero)
+	local start = os.clock()
+	local idle = IDLE[id] or "Idle"
+
+	intro(ctx, T)
+	local hero = spawnActor(ctx, id, ctx.look, nil)
+	waitFrom(ctx, start, T.IntroSeconds)
+
+	local beat = os.clock()
+	revealCall(ctx, "hide", T.HideSeconds)
+	fx(ctx, "sky", "day")
+	local landCF = CFrame.lookAt(home, home + fwd)
+	place(hero, landCF + UP * T.SkyHeight)
+	hero:play(idle, { loop = true })
+	hero:moveTo(landCF, T.DropSeconds, Enum.EasingStyle.Linear)
+	local heroHeight = heightOf(hero)
+	local landCam = L(ctx, T.LandCam)
+	shot(
+		ctx,
+		aim(landCam, home + UP * T.SkyHeight),
+		aim(landCam, home + UP * heroHeight * T.LandLookShare),
+		T.DropSeconds,
+		nil,
+		Enum.EasingStyle.Quad
+	)
+	after(ctx, T.DropSeconds, function()
+		impact(ctx, home, T.LandRing, ctx.accent, T.LandShake, T.LandShakeSeconds)
+		sound("Land")
+	end)
+	waitFrom(ctx, beat, T.DropSeconds + T.Settle)
+
+	-- Howl: push in on the head; the ring goes out on the first howl frame.
+	beat = os.clock()
+	local howlLen = math.min(hero:play("Howl"), T.ActionMax)
+	local head = socketPos(hero, "Head")
+	shot(ctx, aim(L(ctx, T.HowlCamFrom), head), aim(L(ctx, T.HowlCamTo), head), howlLen, T.HowlFov, Enum.EasingStyle.Sine)
+	after(ctx, math.min(markOf(hero, id, "Howl", "howl_start", howlLen * 0.3), howlLen), function()
+		fx(ctx, "shockRing", home, T.HowlRing, ctx.accent)
+		sound("Roar")
+	end)
+	waitFrom(ctx, beat, howlLen)
+
+	-- Run a few strides forward, the camera tracking from the side.
+	beat = os.clock()
+	local runLen = lengthOf(hero, id, "Run") * T.RunLoops
+	local runTo = CFrame.lookAt(home + fwd * T.RunDistance, home + fwd * (T.RunDistance + 1))
+	hero:play("Run", { loop = true })
+	hero:moveTo(runTo, runLen, Enum.EasingStyle.Linear)
+	shot(ctx, aim(L(ctx, T.RunCam), home), aim(L(ctx, T.RunCam), runTo.Position), runLen, nil, Enum.EasingStyle.Linear)
+	waitFrom(ctx, beat, runLen)
+
+	-- Bite: a hit ring in front of the jaws on the contact frame.
+	beat = os.clock()
+	local biteLen = math.min(hero:play("Bite"), T.ActionMax)
+	local mouth = socketPos(hero, "Mouth")
+	shot(ctx, aim(L(ctx, T.BiteCamFrom), mouth), aim(L(ctx, T.BiteCamTo), mouth), biteLen, nil, Enum.EasingStyle.Sine)
+	after(ctx, math.min(markOf(hero, id, "Bite", "contact", biteLen * 0.5), biteLen), function()
+		impact(ctx, runTo.Position + fwd * 2, T.BiteRing, ctx.accent, T.BiteShake, T.BiteShakeSeconds)
+		sound("Bite")
+	end)
+	waitFrom(ctx, beat, biteLen)
+
+	-- Ability: the signature skill (Frostfang's frost pounce, Anubis's judgment beam) on the release frame.
+	beat = os.clock()
+	local abilityLen = math.min(hero:play("Ability"), T.ActionMax)
+	shot(ctx, aim(L(ctx, T.AbilityCamFrom), runTo.Position), aim(L(ctx, T.AbilityCamTo), runTo.Position), abilityLen, T.AbilityFov, Enum.EasingStyle.Sine)
+	after(ctx, math.min(markOf(hero, id, "Ability", "release", abilityLen * 0.5), abilityLen), function()
+		impact(ctx, runTo.Position, T.AbilityRing, ctx.accent, T.AbilityShake, T.AbilityShakeSeconds)
+		sound("Slam")
+	end)
+	after(ctx, abilityLen, function()
+		hero:play(idle, { loop = true })
+	end)
+	waitFrom(ctx, beat, abilityLen)
+	outro(ctx, runTo.Position, heroHeight)
+end
+
 local SCRIPTS: { [string]: (Ctx) -> () } = {
 	Cairn = cairnScript,
 	Aerie = aerieScript,
 	Buoy = dropScript,
 	Brineback = dropScript,
+	Frostfang = wolfScript,
+	Anubis = wolfScript,
 }
 
 ----------------------------------------------------------------------------------------------------

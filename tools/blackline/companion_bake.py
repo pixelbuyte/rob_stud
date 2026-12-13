@@ -25,7 +25,7 @@ Commands
       if the bind does not match, nothing is written.
   build   --entry NAME [--base SRC.blend] [--actions A,B] [--write]
       Builds a whole entry (mesh + weights + every action of the base blend) from the rest pose. Used for the look-B
-      entries Cairn_B and Aerie_B. If the result is byte-identical to another entry, the entry is written as an alias
+      entries Cairn_B and Aerie_B and the wolves Frostfang and Anubis. If the result is byte-identical to another entry, the entry is written as an alias
       ("@Target") so the phone does not download the same art twice.
   sockets [--entry NAME ...] [--write]
       Writes "<entry>#sockets" into CompanionClips: attach points (Mouth, AntlerTipL/R, TalonsL/R, RingL/R, Back,
@@ -138,6 +138,16 @@ ENTRIES = {
     "Aerie_B": dict(base=aerie_b_base(), colors="principled", glow=TUNING["glow_teal"],
                     glow_objects=("Ring_L", "Ring_R"), bind="rest", codex=False,
                     actions=("aerie_flight_loop", "aerie_glide_loop", "idle", "screech")),
+    # The two wolves (new_wolves/<art id>: Cairn bones minus Jaw, five clips at 30 fps). Colours come from the
+    # albedo texture. "decimate" = collapse ratio applied in memory (a Decimate modifier on the opened blend,
+    # never saved): Frostfang 9.2k -> ~6k triangles, Anubis 5.6k -> ~4.8k, so both fit TUNING["max_vertices"] and the
+    # generated modules stay under the 400 KB check; the source blends are untouched.
+    "Frostfang": dict(base=os.path.join(CREATURES, "new_wolves", "blue_wolf", "blue_wolf.blend"), colors="principled",
+                      glow=TUNING["glow_teal"], bind="rest", codex=False, decimate=0.65,
+                      actions=("Idle", "Run", "Bite", "Howl", "Ability")),
+    "Anubis": dict(base=os.path.join(CREATURES, "new_wolves", "tech_wolf", "tech_wolf.blend"), colors="principled",
+                   glow=TUNING["glow_teal"], bind="rest", codex=False, decimate=0.85,
+                   actions=("Idle", "Run", "Bite", "Howl", "Ability")),
 }
 AXES = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 I16 = 32767
@@ -387,6 +397,15 @@ def collect(sc, arm, recipe, skip=("Perch",)):
     """Mesh bytes, float vertices and vertex weights, in Codex's order (mesh.py + rig.py)."""
     import numpy as np
 
+    ratio = recipe.get("decimate")
+    if ratio:
+        # In memory only (the blend is never saved): collapse after the armature, which sits at rest here.
+        for ob in sc.objects:
+            if ob.type == "MESH" and ob.name not in skip and not any(md.type == "DECIMATE" for md in ob.modifiers):
+                md = ob.modifiers.new("BakeDecimate", "DECIMATE")
+                md.decimate_type = "COLLAPSE"
+                md.ratio = ratio
+        bpy.context.view_layer.update()
     bones = list(arm.pose.bones)
     names = [bone.name for bone in bones]
     dg = bpy.context.evaluated_depsgraph_get()

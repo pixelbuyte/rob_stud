@@ -38,6 +38,8 @@ type Entry = {
 	stamp: number?,
 	floor: number?,
 	nextRay: number,
+	skill: string?,
+	skillLength: number?,
 }
 local active: { [Instance]: Entry } = {}
 local wild: { [Model]: boolean } = {}
@@ -94,7 +96,8 @@ local function acquire(key: Instance, id: string, source: BasePart): Entry
 	end)
 	return e
 end
-local function draw(e: Entry, cf: CFrame, clip: number, t: number, dt: number, reduced: boolean)
+-- clip: an index into Rig.actions[id], or a baked clip name played once (a skill clip, see animateWild).
+local function draw(e: Entry, cf: CFrame, clip: number | string, t: number, dt: number, reduced: boolean)
 	local model = e.model
 	if not model then
 		return
@@ -106,7 +109,11 @@ local function draw(e: Entry, cf: CFrame, clip: number, t: number, dt: number, r
 		model:PivotTo(cf)
 	end
 	e.last = cf.Position
-	Rig.pose(model, Rig.actions[e.id][clip][2], if reduced then 0 else t)
+	if typeof(clip) == "string" then
+		Rig.pose(model, clip, t, true)
+	else
+		Rig.pose(model, Rig.actions[e.id][clip][2], if reduced then 0 else t)
+	end
 end
 local function bonded(p: Player): boolean
 	for m in wild do
@@ -149,10 +156,12 @@ local function follow(p: Player, cam: Camera, t: number, dt: number, reduced: bo
 	local e = acquire(p, id, root)
 	local moving = hum.MoveDirection.Magnitude > 0.05 or root.AssemblyLinearVelocity.Magnitude > 2
 	local clip = if moving then 1 else #Rig.actions[id]
-	local cf = root.CFrame * CFrame.new(cfg.ShoulderOffset, 0, cfg.TrailOffset)
+	-- The follow offset grows with the companion, so a 6.5-stud Cairn never stands inside its owner.
+	local size = cfg.FollowerHeight[id] or 2
+	local cf = root.CFrame * CFrame.new(math.max(cfg.ShoulderOffset, size * 0.7), 0, math.max(cfg.TrailOffset, size * 0.6))
 	if id == "Aerie" then
 		clip = if moving then 2 else 1
-		cf += Vector3.yAxis * (cfg.HoverHeight + (if reduced then 0 else math.sin(t * 3) * 0.14))
+		cf += Vector3.yAxis * (cfg.HoverHeight + size * 0.6 + (if reduced then 0 else math.sin(t * 3) * 0.14))
 	else
 		if t >= e.nextRay then
 			e.nextRay = t + cfg.FloorInterval
@@ -173,7 +182,7 @@ local function follow(p: Player, cam: Camera, t: number, dt: number, reduced: bo
 		if e.model then
 			e.model.Parent = workspace
 		end
-		cf += Vector3.yAxis * (e.floor + cfg.FollowerHeight[id] / 2 - cf.Position.Y)
+		cf += Vector3.yAxis * (e.floor + size / 2 - cf.Position.Y)
 	end
 	draw(e, cf, clip, t, dt, reduced)
 end
@@ -189,13 +198,22 @@ local function animateWild(m: Model, cam: Camera, t: number, dt: number, reduced
 	if stamp and stamp ~= e.stamp then
 		e.action = t
 		e.stamp = stamp
+		-- [Cinematic] A skill names its baked clip (SkillClip: Aerie_RingLaunch, Bite, Howl, Ability); it plays
+		-- once, timed so its marked frames meet the server's hit (the server fires on the same markers).
+		local named = m:GetAttribute("SkillClip")
+		local length = if typeof(named) == "string" and e.model then Rig.length(e.model, named) else nil
+		e.skill = if length then named else nil
+		e.skillLength = length or 0
 	end
-	local clip = 1
-	if m:GetAttribute("Resting") then
+	local clip: number | string = 1
+	local wolf = id == "Frostfang" or id == "Anubis"
+	if e.skill and e.action and t - e.action < (e.skillLength or 0) then
+		clip = e.skill :: string
+	elseif m:GetAttribute("Resting") then
 		clip = #Rig.actions[id]
-	elseif id == "Buoy" and m:GetAttribute("Tamer") and e.last and (e.last - root.Position).Magnitude < 0.01 then
-		clip = 2
-	elseif e.action and t - e.action < cfg.ActionTime then
+	elseif (id == "Buoy" or wolf) and m:GetAttribute("Tamer") and e.last and (e.last - root.Position).Magnitude < 0.01 then
+		clip = if wolf then #Rig.actions[id] else 2
+	elseif e.action and t - e.action < cfg.ActionTime and not wolf then
 		clip = if id == "Cairn" then 3 else 2
 	end
 	draw(e, root.CFrame, clip, if e.action then t - e.action else t, dt, reduced)

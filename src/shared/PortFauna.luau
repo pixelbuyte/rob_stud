@@ -37,7 +37,9 @@ function Fauna.create(id:string, library:Instance?): Model
 	end
 	local dark,light,orange,cyan="343947","F4E5BE","D5792B","4BFFDC"
 	local eagle,bot,frog=id=="Aerie",id=="Buoy",id=="Brineback"
-	local coat=if eagle then "78432A" elseif bot then orange elseif frog then "63755C" else "595965"
+	-- [Cinematic] The wolves: Frostfang periwinkle with a navy mane and yellow eyes, Anubis ivory and gold with cyan lights.
+	local frost,anubis=id=="Frostfang",id=="Anubis"
+	local coat=if eagle then "78432A" elseif bot then orange elseif frog then "63755C" elseif frost then "8E9BF0" elseif anubis then "EDE6D2" else "595965"
 	local size=if eagle then V(1.3,1.2,2.7) elseif frog then V(4.2,2.4,4) else V(2,1.7,3)
 	m.PrimaryPart=block("Body",size,C(),coat)
 	if eagle then
@@ -54,7 +56,15 @@ function Fauna.create(id:string, library:Instance?): Model
 		end
 	else
 		local y=if frog then .45 elseif bot then .55 else 1.25
-		block("Head",if frog then V(3.6,1.5,1.5) else V(1.6,1.35,1.55),C(0,y,-1.6),if bot then orange elseif frog then coat else light)
+		block("Head",if frog then V(3.6,1.5,1.5) else V(1.6,1.35,1.55),C(0,y,-1.6),if bot then orange elseif frog or frost or anubis then coat else light)
+		if frost or anubis then
+			block("Mane",V(2.1,1.5,1.4),C(0,1.05,-.85),if frost then "1E2A66" else "D4A437")
+			block("Snout",V(.9,.7,.9),C(0,y-.2,-2.6),coat)
+			block("Tail",V(.45,.45,1.9),C(0,.55,2.2)*R(.45,0,0),if frost then "1E2A66" else "D4A437")
+			if anubis then
+				block("Core",V(.7,.7,.2),C(0,.3,-1.52),"3FF2FF",true)
+			end
+		end
 		if bot then
 			block("Visor",V(1.4,1,.3),C(0,y,-2.4),dark)
 			block("Scanner",V(.8,.65,.2),C(0,y,-2.6),cyan,true)
@@ -67,10 +77,12 @@ function Fauna.create(id:string, library:Instance?): Model
 				leg.PivotOffset=C(0,h/2,0)
 			end
 			if not bot then
-				block("Eye",V(.27,.25,.2),C(k*(if frog then 1.35 else .5),y+.25,-2.39),if frog then cyan else "BC7CFF",true)
+				block("Eye",V(.27,.25,.2),C(k*(if frog then 1.35 else .5),y+.25,-2.39),if frog then cyan elseif frost then "FFD83A" elseif anubis then "3FF2FF" else "BC7CFF",true)
 			end
 			if frog then
 				block("Crystal",V(.78,1.55,.72),C(k*.82,1.45,.45)*R(.3,0,-k*.35),cyan,true)
+			elseif frost or anubis then
+				block("Ear",V(.35,.9,.3),C(k*.55,y+1.05,-1.45)*R(0,0,-k*.2),if anubis then "D4A437" else "1E2A66")
 			elseif not bot then
 				block("Antler",V(.26,2.3,.26),C(k*.95,2.58,-1.38)*R(.28,0,-k*.38),light)
 				block("Tine",V(.2,1,.2),C(k*1.55,2.94,-1.34)*R(0,0,-k*.95),light)

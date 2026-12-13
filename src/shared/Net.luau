@@ -60,6 +60,15 @@
 --   "Slam"(centre: Vector3, radius: number)                           shock ring and dust
 --   "Drop"(at: Vector3, lava: boolean)                                lava splash or dust on landing
 --   "Shake"(intensity: number, seconds: number)                       sent only to the players who feel it
+--   "Sky"(eagle: Model, target: Model, clamp: number, telegraph: number)   sky lightning: rings fly, clamp,
+--                                                                     a blue glow column for `telegraph`
+--   "Bolt"(at: Vector3, height: number)                               the lightning strike from `height` up
+--   "Howl"(wolf: Model, radius: number)                               Frostfang's moon howl ring
+--   "Scan"(wolf: Model, radius: number)                               Anubis's cyan sonar ring
+--   "Pin"(target: Model, seconds: number)                             Shadow Pounce pin (shadow ring)
+--   "Frost"(target: Model, seconds: number)                           Frost Fang: icy shell while slowed
+--   "Emp"(target: Model, seconds: number)                             EMP Bite: cyan sparks while offline
+--   "Beam"(from: Vector3, to: Vector3)                                Anubis's gold and cyan judgment beam
 --   Clients check every argument (kind, Instance class, finite and clamped numbers). Nothing listens on
 --   the server side: a client firing it is ignored.
 -- [Cinematic] Companion unlock cinematics and looks:

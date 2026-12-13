@@ -96,8 +96,8 @@ local shot = CreatorConfig.HandCombat.Shot
 check(shot.PerSecond == 12 and shot.SpeedStudsPerSecond == 600 and shot.Damage == 22, "HandShot 12/s, 600 studs/s, 22 damage")
 local domain = CreatorConfig.Domain
 check(domain.Radius == 40 and domain.DurationSeconds == 6 and domain.TickSeconds == 0.25, "Domain 40 studs, 6 s, 0.25 s ticks")
-check(CreatorConfig.Creatures.Max == 4, "Creatures.Max == 4")
-check(sameList(CreatorConfig.Creatures.Ids, { "aerie", "buoy", "brineback", "cairn" }), "Creatures.Ids")
+check(CreatorConfig.Creatures.Max == 6, "Creatures.Max == 6")
+check(sameList(CreatorConfig.Creatures.Ids, { "aerie", "buoy", "brineback", "cairn", "frostfang", "anubis" }), "Creatures.Ids")
 check(CreatorConfig.Equip.OutOfCombatSeconds == 3 and CreatorConfig.Equip.SwapCooldownSeconds == 2, "Equip 3 s out of combat, 2 s swap cooldown")
 check(CreatorConfig.GroupRankMin == 254, "GroupRankMin == 254")
 check(type(CreatorConfig.AllowPublicServers) == "boolean", "AllowPublicServers is a boolean")
@@ -739,7 +739,7 @@ for _, id in Shared.Weapons.Gadgets.ids() do
 	valuesClean(st, id)
 	check(line(st, "COOLDOWN") ~= nil, "gadget COOLDOWN line " .. id)
 end
-check(sameList(Shared.PortWildlife.Names, { "Aerie", "Buoy", "Brineback", "Cairn" }), "the four companions")
+check(sameList(Shared.PortWildlife.Names, { "Aerie", "Buoy", "Brineback", "Cairn", "Frostfang", "Anubis" }), "the six companions")
 for _, name in Shared.PortWildlife.Names do
 	local st = ItemStats.forId("pet_" .. name)
 	valuesClean(st, name)

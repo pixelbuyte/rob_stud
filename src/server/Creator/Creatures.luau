@@ -5,7 +5,7 @@
 --
 -- PortWildlifeSystem has no spawn API (it only exports init / start and runs its own Breakwater
 -- companions), so this uses the showcase path:
---   SpawnCreature(id)  id in CreatorConfig.Creatures.Ids ("aerie" | "buoy" | "brineback" | "cairn").
+--   SpawnCreature(id)  id in CreatorConfig.Creatures.Ids ("aerie" | "buoy" | "brineback" | "cairn" | "frostfang" | "anubis").
 --     At most Creatures.Max creatures exist server-wide ("Creature limit reached" past it). The model
 --     is PortFauna.create(Names[id], ServerStorage.PortFauna) (the imported kit when present, else the
 --     block placeholder), eyes restored (EyeRestore.apply, idempotent), every part anchored with

@@ -51,11 +51,12 @@
 --   /cwdragon targets [bots]     enemy + friendly targets under the nose (dummies, or moves live bots)
 --   /cwdragon flame | end | clear   Flame Burst with a hit/immunity report / dismount / remove
 -- [Cinematic] Companion unlock cinematics and HQ vignettes (client-only scenes, nothing counts):
---   /cwunlock <cairn|aerie|buoy|brineback> [A|B]   replays that companion's unlock cinematic on your client
+--   /cwunlock <cairn|aerie|buoy|brineback|frostfang|anubis> [A|B]   replays that companion's unlock cinematic on your client
 --                          (plays at once wherever you are; a real purchase waits for the HQ)
 --   /cwvignette partner [A|B] [A|B]   Aerie perched on Cairn's antlers in front of you (Cairn look, Aerie look)
---   /cwvignette rivals <cairn|aerie|buoy|brineback>   look A against look B in front of you
+--   /cwvignette rivals <cairn|aerie|buoy|brineback|frostfang|anubis>   look A against look B in front of you
 --   /cwvignette stop       removes the dev vignette
+--   /cwpetskills           every Breakwater companion skill off cooldown (Aerie sky lightning, wolf skills)
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -723,6 +724,10 @@ local function companionList(): string
 	end
 	table.sort(ids)
 	return table.concat(ids, "|")
+end
+-- [Cinematic] /cwpetskills: every Breakwater companion skill (Aerie sky lightning, the wolves) off cooldown.
+handlers.petskills = function()
+	return require(script.Parent.PortWildlifeSystem).devReady()
 end
 handlers.unlock = function(player, args)
 	local target = player or Players:GetPlayers()[1]

@@ -2,7 +2,7 @@
 -- Local feedback for server statuses (StatusSystem). Today: Slowed (Glacial Slam).
 --   A subtle frost vignette (four soft cyan edge gradients) while the local character's
 --   SlowFactor applies (SlowedUntil, server time, still in the future). It never blocks input.
---   StatusController.speedFactor() -> number   the local walk speed multiplier (1 when not slowed);
+--   StatusController.speedFactor() -> number   the local walk speed multiplier (slow x [Cinematic] haste, 1 when neither);
 --     the walk speed code (WeaponController) multiplies by it.
 
 local Players = game:GetService("Players")
@@ -21,7 +21,8 @@ local gui: ScreenGui? = nil
 local edges: { Frame } = {}
 local shown = 0 -- 0 hidden .. 1 fully shown
 
-function StatusController.speedFactor(): number
+-- The slow alone (1 when not slowed).
+local function slowFactor(): number
 	local character = player.Character
 	if character == nil then
 		return 1
@@ -34,8 +35,26 @@ function StatusController.speedFactor(): number
 	return 1
 end
 
+-- [Cinematic] Hasted (Frostfang's Moon Howl): HasteFactor (1..1.5) while HastedUntil is in the future.
+local function hasteFactor(): number
+	local character = player.Character
+	if character == nil then
+		return 1
+	end
+	local factor = character:GetAttribute("HasteFactor")
+	local untilAt = character:GetAttribute("HastedUntil")
+	if typeof(factor) == "number" and factor == factor and typeof(untilAt) == "number" and untilAt > workspace:GetServerTimeNow() then
+		return math.clamp(factor, 1, 1.5)
+	end
+	return 1
+end
+
+function StatusController.speedFactor(): number
+	return slowFactor() * hasteFactor()
+end
+
 function StatusController.isSlowed(): boolean
-	return StatusController.speedFactor() < 1
+	return slowFactor() < 1
 end
 
 -- One edge: a frame whose gradient goes from frost at the edge to clear toward the centre.

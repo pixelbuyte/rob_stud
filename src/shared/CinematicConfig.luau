@@ -73,6 +73,22 @@ CinematicConfig.Clips = {
 		Idle = { frames = 76, loop = true, markers = {} },
 		brineback_stomp = { frames = 41, loop = false, markers = {} },
 	},
+	-- [Cinematic] The wolves (new_wolves art, five clips at 30 fps, baked in CompanionClips). Their skills fire on
+	-- these markers: Bite@contact, Howl@howl_start, Ability@release (Config.CompanionSkills *Seconds).
+	Frostfang = {
+		Idle = { frames = 61, loop = true, markers = {} },
+		Run = { frames = 19, loop = true, markers = {} },
+		Bite = { frames = 37, loop = false, markers = { contact = 18 } },
+		Howl = { frames = 61, loop = false, markers = { howl_start = 17, howl_end = 48 } },
+		Ability = { frames = 46, loop = false, markers = { windup_start = 4, release = 24 } },
+	},
+	Anubis = {
+		Idle = { frames = 61, loop = true, markers = {} },
+		Run = { frames = 19, loop = true, markers = {} },
+		Bite = { frames = 37, loop = false, markers = { contact = 18 } },
+		Howl = { frames = 61, loop = false, markers = { howl_start = 17, howl_end = 48 } },
+		Ability = { frames = 46, loop = false, markers = { windup_start = 4, release = 24 } },
+	},
 } :: { [string]: { [string]: ClipInfo } }
 
 -- Two looks per companion where both exist. The shop never calls them male or female.
@@ -85,6 +101,8 @@ CinematicConfig.Variants = {
 	Aerie = { "A", "B" },
 	Buoy = { "A" },
 	Brineback = { "A" },
+	Frostfang = { "A" },
+	Anubis = { "A" },
 } :: { [string]: { string } }
 
 -- How the shop names a look (never "male" / "female").
@@ -99,6 +117,8 @@ CinematicConfig.RevealTier = {
 	Aerie = "SUPER RARE",
 	Buoy = "SUPER RARE",
 	Brineback = "SUPER RARE",
+	Frostfang = "SUPER RARE",
+	Anubis = "SUPER RARE",
 } :: { [string]: string }
 
 -- The unlock cinematic plays on a client-only stage far from every map, so nothing in it touches the match.
@@ -112,6 +132,7 @@ CinematicConfig.Stage = {
 CinematicConfig.NonCountingSkills = {
 	VolcanoDrop = true,
 	HornToss = true,
+	SkyLightning = true, -- [Cinematic] Aerie ring trap + sky bolt: a kill, but never a counted one
 }
 
 -- When the unlock cinematic plays (client CinematicController). It plays right after the purchase when the
@@ -140,7 +161,7 @@ CinematicConfig.HQVignette = {
 -- CreatureActor: heights, clip blending, procedural fallback motion, sockets.
 CinematicConfig.Actor = {
 	-- Standing height in the cinematic, in studs (the stand-ins are about 5.5 studs tall).
-	Height = { Cairn = 6.5, Aerie = 4.2, Buoy = 4.4, Brineback = 4.0 } :: { [string]: number },
+	Height = { Cairn = 6.5, Aerie = 4.5, Buoy = 4.4, Brineback = 4.0, Frostfang = 5.5, Anubis = 5.5 } :: { [string]: number },
 	DefaultHeight = 4.5,
 	FallbackSeconds = 1.5, -- length of a clip with no configured length
 	MinClipSeconds = 0.1,
@@ -152,7 +173,7 @@ CinematicConfig.Actor = {
 	-- Baked clips a procedural fallback can lay underneath, first baked one wins.
 	Bases = {
 		ground = { "Idle", "idle" },
-		run = { "Cairn_SprintLoop", "cairn_run_loop", "buoy_walk_loop", "brineback_hop" },
+		run = { "Cairn_SprintLoop", "cairn_run_loop", "buoy_walk_loop", "brineback_hop", "Run" },
 		fly = { "Aerie_CarryLoop", "aerie_flight_loop", "aerie_glide_loop" },
 	} :: { [string]: { string } },
 	-- Procedural motion. Distances are fractions of the actor height, angles are radians (pitch > 0 = nose up).
@@ -551,6 +572,8 @@ CinematicConfig.Reveal = {
 		Buoy = Color3.fromRGB(87, 221, 255),
 		Brineback = Color3.fromRGB(72, 237, 193),
 		Cairn = Color3.fromRGB(196, 157, 255),
+		Frostfang = Color3.fromRGB(150, 166, 255),
+		Anubis = Color3.fromRGB(255, 205, 96),
 	} :: { [string]: Color3 },
 	-- Bar scales: a stat's bar is value / cap (the value itself is the real PortWildlife number).
 	Caps = {
@@ -591,6 +614,18 @@ CinematicConfig.Reveal = {
 			{ label = "DEATH CLOUD", key = "DeathDamage", unit = " DMG", cap = "Damage" },
 			{ label = "VENOM", key = "PoisonDamage", unit = " DMG", cap = "Damage" },
 			{ label = "STOMP RADIUS", key = "StompRadius", cap = "Radius" },
+		},
+		Frostfang = {
+			{ label = "HEALTH", key = "Health", unit = " HP", cap = "Health" },
+			{ label = "SHADOW POUNCE", key = "WolfPounce", unit = " DMG", cap = "Damage" },
+			{ label = "FROST FANG", key = "WolfBite", unit = " DMG", cap = "Damage" },
+			{ label = "MOON HOWL", key = "WolfCall", cap = "Range" },
+		},
+		Anubis = {
+			{ label = "HEALTH", key = "Health", unit = " HP", cap = "Health" },
+			{ label = "JUDGMENT BEAM", key = "WolfPounce", unit = " DMG", cap = "Damage" },
+			{ label = "EMP BITE", key = "WolfBite", unit = " DMG", cap = "Damage" },
+			{ label = "PULSE SCAN", key = "WolfCall", cap = "Range" },
 		},
 	} :: { [string]: { RowSpec } },
 	Sounds = { Badge = "Score", Banner = "Swing", Stats = "Switch" }, -- Config.Sounds keys (shipped rbxasset ids)
@@ -761,11 +796,13 @@ CinematicConfig.Director = {
 		Spin = 60,
 		Linger = 1.6,
 	},
-	IdleClip = { Cairn = "Idle", Aerie = "idle", Buoy = "Idle", Brineback = "Idle" } :: { [string]: string },
+	IdleClip = { Cairn = "Idle", Aerie = "idle", Buoy = "Idle", Brineback = "Idle", Frostfang = "Idle", Anubis = "Idle" } :: { [string]: string },
 	-- Skills the cinematic shows off, listed on the stats card before the shop kit (the card keeps 4).
 	ShowcaseSkills = {
 		Cairn = { "Double Bite", "Horn Toss" },
-		Aerie = { "Ring Trap", "Ground Slam", "Volcano Drop" },
+		Aerie = { "Sky Lightning", "Ring Trap", "Ground Slam", "Volcano Drop" },
+		Frostfang = { "Moon Howl", "Shadow Pounce", "Frost Fang" },
+		Anubis = { "Pulse Scan", "EMP Bite", "Judgment Beam" },
 	} :: { [string]: { string } },
 	Orbit = {
 		StartAngle = -50, -- degrees around the hero, 0 = straight in front
@@ -984,13 +1021,51 @@ CinematicConfig.Director = {
 		StompShake = 0.6,
 		StompShakeSeconds = 0.35,
 	},
+	-- [Cinematic] Frostfang and Anubis (~16 s): drop in, howl (a ring at "howl_start"), a short run at the
+	-- camera, a bite ("contact": hit ring) and the signature ability ("release": a big accent ring and shake).
+	Wolf = {
+		IntroSeconds = 2.6,
+		BannerAt = 1.1,
+		HideSeconds = 0.3,
+		IntroCamFrom = V(10, 1.5, -20),
+		IntroCamTo = V(8, 2, -17),
+		IntroLookFrom = V(0, 30, 0),
+		IntroLookTo = V(0, 36, 0),
+		SkyHeight = 30,
+		DropSeconds = 0.9,
+		Settle = 0.4,
+		LandCam = V(9, 2.5, -13),
+		LandLookShare = 0.5,
+		LandRing = 10,
+		LandShake = 0.6,
+		LandShakeSeconds = 0.4,
+		HowlCamFrom = V(6, 3, -11),
+		HowlCamTo = V(4, 3.5, -8),
+		HowlFov = 48,
+		HowlRing = 16,
+		RunDistance = 9, -- studs toward the camera side (stage -Z)
+		RunLoops = 2, -- Run cycles while it moves
+		RunCam = V(-7, 3, -20),
+		BiteCamFrom = V(-5, 2.5, -16),
+		BiteCamTo = V(-4, 2.2, -14),
+		BiteRing = 5,
+		BiteShake = 0.3,
+		BiteShakeSeconds = 0.2,
+		AbilityCamFrom = V(8, 4, -20),
+		AbilityCamTo = V(10, 5, -24),
+		AbilityFov = 58,
+		AbilityRing = 20,
+		AbilityShake = 0.7,
+		AbilityShakeSeconds = 0.45,
+		ActionMax = 3, -- a clip is cut off after this many seconds
+	},
 }
 
 -- CompanionVignettes: the HQ partner / rival scenes.
 CinematicConfig.Vignettes = {
 	Tick = 0.25, -- how often a waiting vignette checks it is still alive
 	SpawnPark = V(0, -200, 0), -- actors are built out of sight, then placed
-	IdleClip = { Cairn = "Idle", Aerie = "idle", Buoy = "Idle", Brineback = "Idle" } :: { [string]: string },
+	IdleClip = { Cairn = "Idle", Aerie = "idle", Buoy = "Idle", Brineback = "Idle", Frostfang = "Idle", Anubis = "Idle" } :: { [string]: string },
 	Partner = {
 		CairnLook = "A",
 		AerieLook = "A",
@@ -1020,7 +1095,7 @@ CinematicConfig.Vignettes = {
 		ActionEvery = 6,
 		ActionJitter = 1.5,
 		ActionMax = 3,
-		Actions = { Buoy = "HeadScan", Brineback = "brineback_stomp" } :: { [string]: string },
+		Actions = { Buoy = "HeadScan", Brineback = "brineback_stomp", Frostfang = "Howl", Anubis = "Howl" } :: { [string]: string },
 	},
 }
 

@@ -16,6 +16,7 @@ local CinematicConfig = require(Shared.CinematicConfig)
 local Gate = require(script.Parent.Parent.Creator.Gate) -- non-counting companion skills
 local BuildingCut = require(script.Parent.Parent.Creator.BuildingCut) -- the slam cracks buildings
 local SK = require(Shared.Config).CompanionSkills
+local Status = require(script.Parent.StatusSystem) -- [Cinematic] Frost Fang slow, Moon Howl haste
 local System = {}
 local pets: { [string]: Model } = {}
 local owners: { [string]: Player } = {}
@@ -296,7 +297,8 @@ local function mark(m: Model, owner: Player)
 	h.Parent = gui
 	game:GetService("Debris"):AddItem(h, cfg.ScanDuration)
 end
-local function nearby(p: Player, origin: Vector3, radius: number, visit: (Model, BasePart) -> ())
+-- Living enemies of p within radius, in line of sight from origin ([Cinematic] throughWalls: any line).
+local function nearby(p: Player, origin: Vector3, radius: number, visit: (Model, BasePart) -> (), throughWalls: boolean?)
 	local team = Team.teamOf(p)
 	if not team then
 		return
@@ -330,7 +332,7 @@ local function nearby(p: Player, origin: Vector3, radius: number, visit: (Model,
 		if d.Magnitude > radius then
 			return
 		end
-		local hit = workspace:Raycast(origin, d, query)
+		local hit = if throughWalls then nil else workspace:Raycast(origin, d, query)
 		if not hit or hit.Instance:IsDescendantOf(m) then
 			visit(m, r)
 		end
@@ -382,7 +384,27 @@ end
 --                 at the clamp the target must still be a valid enemy within RingBreakRange: RingDamage
 --                 ("RingTrap", counts), then the root is anchored for RingHoldSeconds (let go early when
 --                 the eagle is farther than RingBreakRange). RingCooldown, also on a miss.
--- Non-counting: before any HornToss / VolcanoDrop damage the body gets Gate.markNonCounting for the
+--   SKY LIGHTNING (checked after the volcano drop, before the slam) up to SkyMaxTargets nearest enemies
+--                 within SkyRange in line of sight: the eagle plays Aerie_RingLaunch (SkillClip), its leg
+--                 rings leave at "detach" and clamp at "clamp" (SkyClampSeconds); each target that is still
+--                 a valid enemy within SkyBreakRange is tagged non-counting and held (root anchored) under
+--                 a blue glow column for SkyTelegraphSeconds, then a bolt from SkyBoltHeight strikes it:
+--                 SkyDamage through Damage.hazardDamage ("SkyLightning": nobody is credited, team
+--                 deathmatch never scores it). SkyCooldown, also on a miss.
+-- Wolves (wolfStep, from update() while a Frostfang or Anubis heels for its owner): one skill at a time,
+--   the first one off cooldown with a target wins; the hit lands on the clip marker (SkillClip + ActionAt
+--   tell the clients which baked clip to play). Every hit counts (Damage.damage, source = the skill).
+--   Frostfang  MOON HOWL (Howl@howl_start) reveals enemies within MoonHowlRadius (line of sight) to the
+--              owner's team (SpottedUntil / SpottedTeam) and hastes teammates near the owner (Status
+--              "Hasted"); SHADOW POUNCE (Ability@release) leaps on an enemy within PounceRange, bites and
+--              pins it (root anchored, PouncePinSeconds); FROST FANG (Bite@contact) bites and slows
+--              (Status "Slowed", FrostFangSlow).
+--   Anubis     PULSE SCAN (Howl@howl_start) reveals every enemy within PulseScanRadius through walls;
+--              EMP BITE (Bite@contact) bites and sets EmpStart / EmpUntil (gadgets, melee powers and
+--              companion skills offline: jammed()); JUDGMENT BEAM (Ability@release) hits every enemy in
+--              a JudgmentLength x JudgmentWidth line from the chest.
+-- An EMP'd owner (jammed) starts no new Aerie or wolf skill.
+-- Non-counting: before any HornToss / VolcanoDrop / SkyLightning damage the body gets Gate.markNonCounting for the
 -- rest of the skill plus NonCountingTagSeconds, so the lava or the fall that follows never counts either.
 -- A cancelled skill (owner lost, eagle down, match over) puts the victim back where the hold began,
 -- unanchors it and clears the tag while it lives. A hold ends when its body dies, leaves, gets a
@@ -392,10 +414,12 @@ local SKILL_TOSS = "HornToss"
 local SKILL_RING = "RingTrap"
 local SKILL_SLAM = "AerieSlam"
 local SKILL_DROP = "VolcanoDrop"
+local SKILL_SKY = "SkyLightning"
 local UP = Vector3.yAxis
 local EPSILON = 1e-3 -- division guard for zero-length phases
 type Hold = {
-	kind: string, -- "Toss" | "Ring" | "Grab" | "Carry" | "Fall"
+	kind: string, -- "Toss" | "Ring" | "Grab" | "Carry" | "Fall" | "Sky" | "Pin"
+	by: string?, -- Pin: the wolf that holds it
 	model: Model,
 	root: BasePart,
 	humanoid: Humanoid,
@@ -421,12 +445,14 @@ type EagleAct = {
 	fall: number, -- Grab / Carry: seconds of the fall that follows
 }
 type RingShot = { model: Model, root: BasePart, owner: Player, clampAt: number }
+type SkyShot = { owner: Player, clampAt: number, targets: { { model: Model, root: BasePart } } }
 local holds: { [Model]: Hold } = {}
 local eagleAct: EagleAct? = nil
 local ringShot: RingShot? = nil
 local ringHold: Hold? = nil
+local skyShot: SkyShot? = nil
 local eagleAt: Vector3? = nil -- the eagle's position last step (ring break range)
-local ready = { toss = 0, ring = 0, slam = 0, drop = 0 } -- skill clock when each is off cooldown
+local ready = { toss = 0, ring = 0, slam = 0, drop = 0, sky = 0 } -- skill clock when each is off cooldown
 local aerieBusy = false -- read by eagle(): no lift while an Aerie skill runs
 local lavaRoot: Instance? = nil
 local lavaList: { BasePart } = {}
@@ -524,6 +550,7 @@ local function newHold(kind: string, owner: Player, m: Model, r: BasePart, h: Hu
 	local floor = floorUnder(r.Position, m)
 	local entry: Hold = {
 		kind = kind,
+		by = nil,
 		model = m,
 		root = r,
 		humanoid = h,
@@ -572,6 +599,20 @@ local function stepHolds(t: number)
 				land(entry)
 			else
 				entry.root.CFrame = CFrame.new(entry.from.Position:Lerp(entry.to, u * u)) * entry.home.Rotation
+			end
+		elseif entry.kind == "Sky" then
+			if u >= 1 then
+				-- the bolt: the tag is renewed first, so the kill it makes never counts
+				local at = entry.root.Position
+				letGo(entry, nil)
+				Gate.markNonCounting(entry.model, SKILL_SKY, SK.NonCountingTagSeconds)
+				Damage.hazardDamage(entry.model, SK.SkyDamage, SKILL_SKY, at)
+				fxAll("Bolt", at, SK.SkyBoltHeight)
+			end
+		elseif entry.kind == "Pin" then
+			if u >= 1 then
+				letGo(entry, nil)
+				fxAll("Release", entry.model)
 			end
 		end
 	end
@@ -670,6 +711,76 @@ local function clampRing(p: Player, shot: RingShot, at: Vector3, t: number)
 		return
 	end
 	ringHold = newHold("Ring", p, m, r, h, t, SK.RingHoldSeconds)
+end
+-- Sky lightning: the rings leave for up to SkyMaxTargets enemies (nearest first); false when none.
+local function startSky(p: Player, eagleModel: Model, at: Vector3, t: number): boolean
+	local picks: { { model: Model, root: BasePart, d: number } } = {}
+	nearby(p, at, SK.SkyRange, function(m, b)
+		if not holds[m] and m:GetAttribute("Downed") ~= true then
+			table.insert(picks, { model = m, root = b, d = (b.Position - at).Magnitude })
+		end
+	end)
+	if #picks == 0 then
+		return false
+	end
+	table.sort(picks, function(x, y)
+		return x.d < y.d
+	end)
+	local targets: { { model: Model, root: BasePart } } = {}
+	for i = 1, math.min(#picks, SK.SkyMaxTargets) do
+		table.insert(targets, { model = picks[i].model, root = picks[i].root })
+	end
+	ready.sky = t + SK.SkyCooldown
+	skyShot = { owner = p, clampAt = t + SK.SkyClampSeconds, targets = targets }
+	eagleModel:SetAttribute("SkillClip", "Aerie_RingLaunch")
+	eagleModel:SetAttribute("ActionAt", t)
+	for _, target in targets do
+		fxAll("Sky", eagleModel, target.model, SK.SkyClampSeconds, SK.SkyTelegraphSeconds)
+	end
+	return true
+end
+-- At "clamp": every target still valid is tagged non-counting and held under the telegraph column.
+local function clampSky(p: Player, shot: SkyShot, at: Vector3, t: number)
+	skyShot = nil
+	for _, target in shot.targets do
+		local m = target.model
+		local r, h = bodyOf(m)
+		if
+			not r
+			or not h
+			or r ~= target.root
+			or r.Anchored
+			or shot.owner ~= p
+			or holds[m]
+			or m:FindFirstChildOfClass("ForceField")
+			or m:GetAttribute("Downed") == true
+			or (r.Position - at).Magnitude > SK.SkyBreakRange
+			or not isEnemy(p, m)
+		then
+			fxAll("Release", m) -- these rings miss
+		else
+			Gate.markNonCounting(m, SKILL_SKY, SK.SkyTelegraphSeconds + SK.NonCountingTagSeconds)
+			newHold("Sky", p, m, r, h, t, SK.SkyTelegraphSeconds)
+		end
+	end
+end
+local function skyHeld(): boolean
+	for _, entry in holds do
+		if entry.kind == "Sky" then
+			return true
+		end
+	end
+	return false
+end
+-- Server time for the replicated EMP and reveal attributes.
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+-- True while p's character is EMP'd (Anubis's EMP Bite or the EMP gadget): no new companion skill.
+local function jammed(p: Player): boolean
+	local c = p.Character
+	local untilAt = if c then c:GetAttribute("EmpUntil") else nil
+	return type(untilAt) == "number" and untilAt > serverNow()
 end
 local function startSlam(p: Player, cf: CFrame, t: number): boolean
 	local at = cf.Position
@@ -885,17 +996,27 @@ local function aerieStep(p: Player, eagleModel: Model, cf: CFrame, t: number, re
 	if shot and t >= shot.clampAt then
 		clampRing(p, shot, eagleAt or cf.Position, t)
 	end
+	local sky = skyShot
+	if sky and t >= sky.clampAt then
+		clampSky(p, sky, eagleAt or cf.Position, t)
+	end
 	local out = cf
 	local act = eagleAct
 	if act then
 		out = stepEagle(p, cf, act, t)
-	elseif not ride and not caught and not rest then
+	elseif not ride and not caught and not rest and not jammed(p) then
 		local cycle = cfg.FlightSeconds + cfg.RestSeconds
 		local left = cycle - t % cycle
-		if t >= ready.drop and ringShot == nil and startGrab(p, eagleModel, cf, t, left - SK.ReturnSeconds) then
+		if t >= ready.drop and ringShot == nil and skyShot == nil and not skyHeld() and startGrab(p, eagleModel, cf, t, left - SK.ReturnSeconds) then
 			out = cf
-		elseif ringShot == nil and ringHold == nil then
-			if t >= ready.slam and left > SK.SlamDiveSeconds + SK.ReturnSeconds and startSlam(p, cf, t) then
+		elseif ringShot == nil and ringHold == nil and skyShot == nil and not skyHeld() then
+			if
+				t >= ready.sky
+				and left > SK.SkyClampSeconds + SK.SkyTelegraphSeconds
+				and startSky(p, eagleModel, cf.Position, t)
+			then
+				out = cf
+			elseif t >= ready.slam and left > SK.SlamDiveSeconds + SK.ReturnSeconds and startSlam(p, cf, t) then
 				out = cf
 			elseif t >= ready.ring and left > SK.RingTravelSeconds + SK.RingHoldSeconds then
 				startRing(p, eagleModel, cf.Position, t)
@@ -903,7 +1024,7 @@ local function aerieStep(p: Player, eagleModel: Model, cf: CFrame, t: number, re
 		end
 	end
 	eagleAt = out.Position
-	aerieBusy = eagleAct ~= nil or ringShot ~= nil or ringHold ~= nil
+	aerieBusy = eagleAct ~= nil or ringShot ~= nil or ringHold ~= nil or skyShot ~= nil or skyHeld()
 	return out
 end
 -- The Aerie lost its owner, its life or its flight: rings and talons let go.
@@ -917,6 +1038,20 @@ local function cancelAerie()
 	if held then
 		cancelHold(held)
 	end
+	local sky = skyShot
+	skyShot = nil
+	if sky then
+		for _, target in sky.targets do
+			fxAll("Release", target.model)
+		end
+	end
+	if next(holds) ~= nil then -- (called every step while the Aerie has no owner: no clone when idle)
+		for _, entry in table.clone(holds) do
+			if entry.kind == "Sky" and holds[entry.model] == entry then
+				cancelHold(entry) -- no bolt: back where it stood, the tag cleared
+			end
+		end
+	end
 	local act = eagleAct
 	eagleAct = nil
 	local entry = if act then act.hold else nil
@@ -925,13 +1060,324 @@ local function cancelAerie()
 	end
 	aerieBusy = false
 end
+-- Wolves --------------------------------------------------------------------------------------------
+type WolfAct = {
+	skill: string,
+	wolf: string, -- the wolf id (a pin remembers it)
+	start: number,
+	hitAt: number,
+	ends: number,
+	hit: boolean,
+	target: Model?,
+	root: BasePart?,
+	from: Vector3,
+	dir: Vector3, -- flat facing
+}
+type Wolf = { owner: Player?, at: Vector3?, act: WolfAct?, ready: { [string]: number } }
+local wolves: { [string]: Wolf } = {}
+-- Per wolf, in the order they are tried.
+local WOLF_SKILLS: { [string]: { string } } = {
+	Frostfang = { "MoonHowl", "ShadowPounce", "FrostFang" },
+	Anubis = { "PulseScan", "EMPBite", "JudgmentBeam" },
+}
+local SKILL_CLIPS: { [string]: string } = {
+	MoonHowl = "Howl",
+	PulseScan = "Howl",
+	FrostFang = "Bite",
+	EMPBite = "Bite",
+	ShadowPounce = "Ability",
+	JudgmentBeam = "Ability",
+}
+local function wolfCooldown(skill: string): number
+	return if skill == "MoonHowl"
+		then SK.MoonHowlCooldown
+		elseif skill == "ShadowPounce" then SK.PounceCooldown
+		elseif skill == "FrostFang" then SK.FrostFangCooldown
+		elseif skill == "PulseScan" then SK.PulseScanCooldown
+		elseif skill == "EMPBite" then SK.EmpBiteCooldown
+		else SK.JudgmentCooldown
+end
+-- How far the skill reaches for its target (howls: their radius).
+local function wolfRange(skill: string): number
+	return if skill == "MoonHowl"
+		then SK.MoonHowlRadius
+		elseif skill == "ShadowPounce" then SK.PounceRange
+		elseif skill == "FrostFang" then SK.FrostFangRange
+		elseif skill == "PulseScan" then SK.PulseScanRadius
+		elseif skill == "EMPBite" then SK.EmpBiteRange
+		else SK.JudgmentLength
+end
+local function wolfHitSeconds(skill: string): number
+	local clip = SKILL_CLIPS[skill]
+	return if clip == "Howl" then SK.WolfHowlSeconds elseif clip == "Bite" then SK.WolfBiteSeconds else SK.WolfAbilitySeconds
+end
+local function flatUnit(v: Vector3, fallback: Vector3): Vector3
+	local flat = Vector3.new(v.X, 0, v.Z)
+	return if flat.Magnitude > EPSILON then flat.Unit else fallback
+end
+-- The owner's team sees m (outlined through walls) until untilAt; a longer mark is kept.
+local function reveal(m: Model, team: string, untilAt: number)
+	local current = m:GetAttribute("SpottedUntil")
+	if m:GetAttribute("SpottedTeam") == team and type(current) == "number" and current >= untilAt then
+		return
+	end
+	m:SetAttribute("SpottedUntil", untilAt)
+	m:SetAttribute("SpottedTeam", team)
+end
+-- The first blocking hit on the line from `from` to `to` that is not part of m (the target), the owner's
+-- character or a companion; nil when the line is clear.
+local function blockedAt(p: Player, from: Vector3, to: Vector3, m: Model?): RaycastResult?
+	local ignore: { Instance } = {}
+	if p.Character then
+		table.insert(ignore, p.Character)
+	end
+	for _, pet in pets do
+		table.insert(ignore, pet)
+	end
+	if m then
+		table.insert(ignore, m)
+	end
+	local query = RaycastParams.new()
+	query.FilterDescendantsInstances = ignore
+	return workspace:Raycast(from, to - from, query)
+end
+-- A bite / pounce target at the hit: still the same living, unshielded enemy near the leap, and in line
+-- of sight from the wolf's chest at `at` (server validated on the hit frame, not only when it started).
+-- (`at` nil: no sight check; the Judgment Beam only re-aims with it and nearby() checks each victim.)
+local function stillThere(p: Player, act: WolfAct, range: number, at: Vector3?): (Model?, BasePart?, Humanoid?)
+	local m = act.target
+	if not m then
+		return nil, nil, nil
+	end
+	local r, h = bodyOf(m)
+	if
+		not r
+		or not h
+		or r ~= act.root
+		or r.Anchored
+		or m:FindFirstChildOfClass("ForceField")
+		or m:GetAttribute("Downed") == true
+		or (r.Position - act.from).Magnitude > range + SK.WolfBiteReach + 4
+		or not isEnemy(p, m)
+		or (at ~= nil and blockedAt(p, at + UP * SK.WolfChestHeight, r.Position, m) ~= nil)
+	then
+		return nil, nil, nil
+	end
+	return m, r, h
+end
+-- The skill's effect on its marked frame. `at` = the wolf's position, `bond` = the bond damage scale.
+local function wolfHit(p: Player, wolfModel: Model, act: WolfAct, at: Vector3, bond: number, t: number)
+	local skill = act.skill
+	local team = Team.teamOf(p)
+	if skill == "MoonHowl" or skill == "PulseScan" then
+		if not team then
+			return
+		end
+		local howl = skill == "MoonHowl"
+		local radius = if howl then SK.MoonHowlRadius else SK.PulseScanRadius
+		local untilAt = serverNow() + (if howl then SK.MoonHowlRevealSeconds else SK.PulseScanSeconds)
+		nearby(p, at, radius, function(m)
+			reveal(m, team, untilAt)
+		end, not howl)
+		fxAll(if howl then "Howl" else "Scan", wolfModel, radius)
+		if howl then
+			local c = p.Character
+			local mine = if c then c:FindFirstChild("HumanoidRootPart") else nil
+			if mine and mine:IsA("BasePart") then
+				for _, o in Players:GetPlayers() do
+					local oc = o.Character
+					local orr = if oc then oc:FindFirstChild("HumanoidRootPart") else nil
+					if
+						oc
+						and orr
+						and orr:IsA("BasePart")
+						and Team.teamOf(o) == team
+						and (orr.Position - mine.Position).Magnitude <= SK.MoonHowlAllyRadius
+					then
+						Status.apply(oc, "Hasted", SK.MoonHowlHasteSeconds, SK.MoonHowlHaste)
+					end
+				end
+			end
+		end
+	elseif skill == "JudgmentBeam" then
+		local origin = at + UP * SK.WolfChestHeight
+		local dir = act.dir
+		local m, r = stillThere(p, act, SK.JudgmentLength)
+		if m and r and (r.Position - origin).Magnitude > EPSILON then
+			dir = (r.Position - origin).Unit -- re-aimed at the release frame
+		end
+		local half = SK.JudgmentWidth / 2 + SK.JudgmentBodyRadius
+		nearby(p, origin, SK.JudgmentLength + half, function(victim, b)
+			local rel = b.Position - origin
+			local along = rel:Dot(dir)
+			if along >= 0 and along <= SK.JudgmentLength + half and (rel - dir * along).Magnitude <= half then
+				Damage.damage(p, victim, SK.JudgmentDamage * bond, skill, origin)
+			end
+		end)
+		fxAll("Beam", origin, origin + dir * SK.JudgmentLength)
+	else
+		local m, r, h = stillThere(p, act, wolfRange(skill), at)
+		if not m or not r or not h then
+			-- a miss (gone, shielded, out of reach or behind a wall). No "Release": the wolf put no visual
+			-- on its target, and a Release would end another companion's hold visuals on that body.
+			return
+		end
+		local amount = if skill == "ShadowPounce"
+			then SK.PounceDamage
+			elseif skill == "FrostFang" then SK.FrostFangDamage
+			else SK.EmpBiteDamage
+		if not Damage.damage(p, m, amount * bond, skill, at) or h.Health <= 0 or m:GetAttribute("Downed") == true then
+			return
+		end
+		if skill == "ShadowPounce" then
+			if not r.Anchored and not holds[m] then
+				local entry = newHold("Pin", p, m, r, h, t, SK.PouncePinSeconds)
+				entry.by = act.wolf
+				fxAll("Pin", m, SK.PouncePinSeconds)
+			end
+		elseif skill == "FrostFang" then
+			Status.apply(m, "Slowed", SK.FrostFangSlowSeconds, SK.FrostFangSlow)
+			fxAll("Frost", m, SK.FrostFangSlowSeconds)
+		else
+			local now = serverNow()
+			local previous = m:GetAttribute("EmpUntil")
+			m:SetAttribute("EmpStart", now)
+			m:SetAttribute("EmpUntil", math.max(now + SK.EmpBiteSeconds, if type(previous) == "number" then previous else 0))
+			fxAll("Emp", m, SK.EmpBiteSeconds)
+		end
+	end
+end
+-- Starts the first ready skill that has a target; false when none.
+local function wolfStart(p: Player, id: string, wolfModel: Model, w: Wolf, at: Vector3, facing: Vector3, t: number): boolean
+	for _, skill in WOLF_SKILLS[id] or {} do
+		if t < (w.ready[skill] or 0) then
+			continue
+		end
+		local range = wolfRange(skill)
+		local pick: Model? = nil
+		local pickRoot: BasePart? = nil
+		local best = range
+		nearby(p, at, range, function(m, b)
+			local d = (b.Position - at).Magnitude
+			if not holds[m] and m:GetAttribute("Downed") ~= true and d <= best then
+				pick, pickRoot, best = m, b, d
+			end
+		end, skill == "PulseScan")
+		local m, r = pick, pickRoot
+		if not m or not r then
+			continue
+		end
+		local hit = wolfHitSeconds(skill)
+		w.ready[skill] = t + wolfCooldown(skill)
+		w.act = {
+			skill = skill,
+			wolf = id,
+			start = t,
+			hitAt = t + hit,
+			ends = t + hit + SK.WolfRecoverSeconds,
+			hit = false,
+			target = m,
+			root = r,
+			from = at,
+			dir = flatUnit(r.Position - at, facing),
+		}
+		wolfModel:SetAttribute("SkillClip", SKILL_CLIPS[skill])
+		wolfModel:SetAttribute("ActionAt", t)
+		return true
+	end
+	return false
+end
+-- A tamed wolf for this step (owner `p` alive in the match, `ownerRoot` its root): heels at the owner's
+-- side, or runs its skill. `cf` = where it stands now (the patrol pose before it was tamed). Returns the
+-- wolf's CFrame.
+local function wolfStep(p: Player, id: string, wolfModel: Model, ownerRoot: BasePart, cf: CFrame, t: number, dt: number, bond: number): CFrame
+	local w = wolves[id]
+	if w == nil or w.owner ~= p then
+		w = { owner = p, at = nil, act = nil, ready = {} }
+		wolves[id] = w
+	end
+	local wolf = w :: Wolf
+	local at = wolf.at or cf.Position
+	if (at - ownerRoot.Position).Magnitude > SK.WolfLeash then
+		wolf.act = nil
+		at = (ownerRoot.CFrame * CFrame.new(SK.WolfHeelSide, 0, SK.WolfHeelBack)).Position
+	end
+	local facing = flatUnit(cf.LookVector, flatUnit(ownerRoot.CFrame.LookVector, Vector3.new(0, 0, -1)))
+	if wolf.act == nil and not jammed(p) then
+		wolfStart(p, id, wolfModel, wolf, at, facing, t)
+	end
+	local act = wolf.act
+	if act then
+		local pos = at
+		if SKILL_CLIPS[act.skill] ~= "Howl" and act.skill ~= "JudgmentBeam" and not act.hit then
+			-- the leap: home on the target, landing WolfBiteReach short of it on the marked frame
+			local r = act.root
+			local goal = if r and r.Parent then r.Position - act.dir * SK.WolfBiteReach else at
+			local u = math.clamp((t - act.start) / math.max(act.hitAt - act.start, EPSILON), 0, 1)
+			goal = Vector3.new(goal.X, act.from.Y, goal.Z)
+			-- no leaping through geometry: stop WolfBiteReach short of the first wall on the way
+			local chest = UP * SK.WolfChestHeight
+			local wall = blockedAt(p, act.from + chest, goal + chest, act.target)
+			if wall then
+				local reach = math.max(Vector3.new(wall.Position.X - act.from.X, 0, wall.Position.Z - act.from.Z).Magnitude - SK.WolfBiteReach, 0)
+				goal = act.from + flatUnit(goal - act.from, act.dir) * reach
+			end
+			pos = act.from:Lerp(goal, u)
+		end
+		if not act.hit and t >= act.hitAt then
+			act.hit = true
+			wolfHit(p, wolfModel, act, pos, bond, t)
+		end
+		if t >= act.ends then
+			wolf.act = nil
+		end
+		wolf.at = pos
+		return CFrame.lookAt(pos, pos + act.dir)
+	end
+	-- heel: beside the owner, on the floor
+	local goal = (ownerRoot.CFrame * CFrame.new(SK.WolfHeelSide, 0, SK.WolfHeelBack)).Position
+	local floor = floorUnder(goal + UP * SK.RootLift, wolfModel)
+	local lift = cf.Position.Y - (floorUnder(cf.Position, wolfModel) or (cf.Position - UP * SK.RootLift)).Y
+	goal = Vector3.new(goal.X, if floor then floor.Y + math.clamp(lift, SK.RootLiftMin, SK.RootLiftMax) else at.Y, goal.Z)
+	local d = goal - at
+	local step = math.min(d.Magnitude, SK.WolfSpeed * dt)
+	local pos = if d.Magnitude > EPSILON then at + d.Unit * step else goal
+	wolf.at = pos
+	local look = if step > EPSILON then flatUnit(d, facing) else flatUnit(ownerRoot.CFrame.LookVector, facing)
+	return CFrame.lookAt(pos, pos + look)
+end
+-- The wolf lost its owner, or its owner is down / seated for now (`interrupted`: it waits where it
+-- stood): its pin lets go, its skill stops. The cooldowns stay with the wolf record (w.owner is kept), so
+-- dying, sitting or re-taming never recharges a skill; wolfStep starts a fresh record only for a new
+-- owner, and resetSkills wipes them all.
+local function cancelWolf(id: string, interrupted: boolean?)
+	local w = wolves[id]
+	if w then
+		w.act = nil
+		if not interrupted then
+			w.at = nil
+		end
+	end
+	if next(holds) == nil then
+		return -- (called every step for an untamed wolf: no clone when nothing is held)
+	end
+	for _, entry in table.clone(holds) do
+		if entry.kind == "Pin" and entry.by == id and holds[entry.model] == entry then
+			cancelHold(entry)
+		end
+	end
+end
 resetSkills = function()
 	cancelAerie()
+	for id in table.clone(wolves) do
+		cancelWolf(id)
+	end
+	table.clear(wolves)
 	for _, entry in table.clone(holds) do
 		cancelHold(entry)
 	end
 	table.clear(holds)
-	ready.toss, ready.ring, ready.slam, ready.drop = 0, 0, 0, 0
+	ready.toss, ready.ring, ready.slam, ready.drop, ready.sky = 0, 0, 0, 0, 0
 	eagleAt = nil
 	lavaRoot = nil
 	lavaList = {}
@@ -1105,6 +1551,9 @@ local function hitPet(part: Instance, amount: number, attacker: Player?): boolea
 				manual = false
 				command = false
 			end
+			if id == "Frostfang" or id == "Anubis" then
+				cancelWolf(id) -- [Cinematic] its pin lets go
+			end
 			m.Parent = nil
 			task.delay(cfg.Respawn, function()
 				if pets[id] == m then
@@ -1123,13 +1572,16 @@ local function hitPet(part: Instance, amount: number, attacker: Player?): boolea
 	end
 	return false
 end
-local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
+-- `jam`: the owner is EMP'd, so no gaze, no charge and no bite; Cairn still moves as usual (no snap).
+local function charge(p: Player, cf: CFrame, t: number, dt: number, jam: boolean): CFrame
 	local pos = wolf or cf.Position
-	gaze(p, CFrame.new(pos) * cf.Rotation, t)
+	if not jam then
+		gaze(p, CFrame.new(pos) * cf.Rotation, t)
+	end
 	local best = cfg.ChargeRadius
 	local target: Model? = nil
 	local goal = cf.Position
-	if t >= nextCharge then
+	if t >= nextCharge and not jam then
 		nearby(p, pos, cfg.ChargeRadius, function(bot, b)
 			local delta = b.Position - pos
 			if delta.Magnitude < best and math.abs(delta.Y) < 3 then
@@ -1203,6 +1655,9 @@ local function update()
 				release()
 				drop()
 			end
+			if id == "Frostfang" or id == "Anubis" then
+				cancelWolf(id) -- [Cinematic]
+			end
 			if id == "Buoy" then
 				retract()
 			end
@@ -1244,15 +1699,29 @@ local function update()
 		end
 		if id == "Aerie" and ride then
 			ride.CFrame = cf * CFrame.new(0, 2.6, 0)
+		elseif (id == "Frostfang" or id == "Anubis") then
+			-- [Cinematic] a tamed wolf heels and fights for its owner; untamed it walks its patrol
+			local w = wolves[id]
+			if p and r then
+				cf = wolfStep(p, id, m, r, cf, t, dt, scale(p, id))
+			elseif p and w and w.owner == p then
+				-- the owner is down or seated: the wolf waits where it stood, its cooldowns kept
+				cancelWolf(id, true)
+				if w.at then
+					cf = CFrame.new(w.at) * cf.Rotation
+				end
+			else
+				cancelWolf(id)
+			end
 		elseif id == "Cairn" and p and r then
 			if (r.Position - cf.Position).Magnitude < cfg.Radius then
-				cf = charge(p, cf, t, dt)
+				cf = charge(p, cf, t, dt, jammed(p)) -- [Cinematic] an EMP'd owner: it follows, but no gaze or bite
 			else
 				wolf = nil
 			end
 		elseif id == "Buoy" and p then
 			cf = buoy(p, cf, t)
-		elseif id == "Brineback" and p and r and t >= poisonAt then
+		elseif id == "Brineback" and p and r and t >= poisonAt and not jammed(p) then
 			stomp(p, cf, t)
 			poisonAt = t + cfg.PoisonInterval
 			nearby(p, cf.Position, cfg.PoisonRadius, function(m)
@@ -1263,6 +1732,21 @@ local function update()
 		Motion.animate(m, cf, angle)
 	end
 	stepHolds(t) -- [Cinematic] toss arcs, ring holds, falls
+end
+-- [Cinematic] Studio test hook (DevCommands /cwpetskills): every companion skill is off cooldown now.
+function System.devReady(): string
+	for key in ready do
+		ready[key] = 0
+	end
+	for _, w in wolves do
+		table.clear(w.ready)
+	end
+	local tamed = {}
+	for id, p in owners do
+		table.insert(tamed, id .. " (" .. p.Name .. ")")
+	end
+	table.sort(tamed)
+	return "Companion skills ready" .. (if #tamed > 0 then ": " .. table.concat(tamed, ", ") else " (no companion tamed; Breakwater only)")
 end
 function System.init()
 	Gate.setNonCountingSkills(CinematicConfig.NonCountingSkills) -- [Cinematic] (StatsSystem sets it too)

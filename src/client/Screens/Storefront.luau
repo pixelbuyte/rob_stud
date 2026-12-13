@@ -32,13 +32,17 @@ local accents = {
 	Color3.fromRGB(87, 221, 255),
 	Color3.fromRGB(72, 237, 193),
 	Color3.fromRGB(196, 157, 255),
+	Color3.fromRGB(150, 166, 255),
+	Color3.fromRGB(255, 205, 96),
 }
-local roles = { "SKY SCOUT", "RECON", "AREA CONTROL", "PURSUIT" }
+local roles = { "SKY SCOUT", "RECON", "AREA CONTROL", "PURSUIT", "HUNTER", "SENTINEL" }
 local skills = {
 	"Ride    /    Sky Sight    /    Slam",
 	"Scan    /    Climb    /    Rope",
 	"Venom    /    Stomp    /    Death Cloud",
 	"Charge    /    Horns    /    Violet Gaze",
+	"Moon Howl    /    Shadow Pounce    /    Frost Fang",
+	"Pulse Scan    /    EMP Bite    /    Judgment Beam",
 }
 local orange, white, muted = Color3.fromRGB(255, 165, 74), Color3.fromRGB(243, 246, 248), Color3.fromRGB(169, 184, 197)
 local ink, slate = Color3.fromRGB(11, 19, 31), Color3.fromRGB(28, 41, 57)

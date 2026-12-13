@@ -2457,7 +2457,7 @@ local function build()
 	Net.event("FlowNotice").OnClientEvent:Connect(onNotice)
 	for _, name in {
 		"Credits", "Owned", "Tracer", "Charm", "Banner", "Skins", "Wishlist", "FlowState", "ProfileLoaded",
-		"PetXP_Aerie", "PetXP_Buoy", "PetXP_Brineback", "PetXP_Cairn",
+		"PetXP_Aerie", "PetXP_Buoy", "PetXP_Brineback", "PetXP_Cairn", "PetXP_Frostfang", "PetXP_Anubis",
 		"Equipped_Primary", "Equipped_Secondary", "Equipped_Melee", "Equipped_Gadget1", "Equipped_Gadget2",
 		"Loadout_Primary", "Loadout_Secondary", "Loadout_Melee", "Queued_Gadget1", "Queued_Gadget2",
 	} do

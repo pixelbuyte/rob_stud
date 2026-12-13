@@ -395,7 +395,7 @@ end
 -- Public
 
 --- RarityReveal.infoFor(id, look?): the reveal info for a companion, from the shop's own sources.
---- id: "Cairn" | "Aerie" | "Buoy" | "Brineback" (any case, "pet_" prefix allowed). look: "A" | "B"
+--- id: any PortWildlife.Names entry, e.g. "Cairn" | "Frostfang" (any case, "pet_" prefix allowed). look: "A" | "B"
 --- (a look the companion does not have falls back to its first look). Unknown ids still return a
 --- usable info (the id as the name, no stats, no skills). Never errors.
 function RarityReveal.infoFor(id: string, look: string?): Info

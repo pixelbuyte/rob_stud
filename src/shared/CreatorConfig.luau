@@ -258,9 +258,9 @@ CreatorConfig.Assets = { -- Creator Store ids; 0 = procedural / silent
 -- Equip / creatures / eyes / tests ------------------------------------------------------------
 CreatorConfig.Equip = { OutOfCombatSeconds = 3, SwapCooldownSeconds = 2, AttributeThrottleSeconds = 0.25 }
 CreatorConfig.Creatures = {
-	Ids = { "aerie", "buoy", "brineback", "cairn" },
-	Names = { aerie = "Aerie", buoy = "Buoy", brineback = "Brineback", cairn = "Cairn" },
-	Max = 4,
+	Ids = { "aerie", "buoy", "brineback", "cairn", "frostfang", "anubis" },
+	Names = { aerie = "Aerie", buoy = "Buoy", brineback = "Brineback", cairn = "Cairn", frostfang = "Frostfang", anubis = "Anubis" },
+	Max = 6,
 	SpawnDistanceStuds = 14,
 	WanderRadiusStuds = 10,
 	WalkSpeed = 7,
@@ -273,6 +273,8 @@ CreatorConfig.Eyes = {
 		Buoy = Color3.fromRGB(75, 255, 220),
 		Brineback = Color3.fromRGB(75, 255, 220),
 		Cairn = Color3.fromRGB(188, 124, 255),
+		Frostfang = Color3.fromRGB(255, 216, 58),
+		Anubis = Color3.fromRGB(63, 242, 255),
 		Default = Color3.fromRGB(63, 208, 224),
 	},
 	LightName = "EyeRestoreLight",

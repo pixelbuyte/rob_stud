@@ -380,6 +380,8 @@ local entries: { [string]: Entry } = {
 	pet_Buoy = { kind = "Charm", slot = "Charm", name = "Buoy", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 5000, collection = "Companions", color = Color3.fromRGB(81, 212, 202), description = "Radar / Wall Climb / Rope." },
 	pet_Brineback = { kind = "Charm", slot = "Charm", name = "Brineback", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 6500, collection = "Companions", color = Color3.fromRGB(81, 212, 202), description = "Venom / Crystal Stomp / Death Cloud." },
 	pet_Cairn = { kind = "Charm", slot = "Charm", name = "Cairn", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 8500, collection = "Companions", color = Color3.fromRGB(81, 212, 202), description = "Charge / Horn Strike / Violet Gaze." },
+	pet_Frostfang = { kind = "Charm", slot = "Charm", name = "Frostfang", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 8500, collection = "Companions", color = Color3.fromRGB(150, 166, 255), description = "Moon Howl / Shadow Pounce / Frost Fang." },
+	pet_Anubis = { kind = "Charm", slot = "Charm", name = "Anubis", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 8500, collection = "Companions", color = Color3.fromRGB(255, 205, 96), description = "Pulse Scan / EMP Bite / Judgment Beam." },
 	charm_glass_bloom = { kind = "Charm", slot = "Charm", name = "Glass Bloom", role = "Charm", rarity = "Epic", icon = "charm_glass_bloom", price = 750, collection = "Landmarks", color = Color3.fromRGB(221, 132, 255), description = "A violet flower from the Monastery greenhouse. Wear it in HQ." },
 	tracer_default = { kind = "Tracer", slot = "Tracer", name = "Standard Tracer", role = "Tracer", rarity = "Standard", icon = "bullet", price = 0, description = "The issue tracer. Warm white rounds.", color = Color3.fromRGB(255, 236, 200) },
 	tracer_cyan = { kind = "Tracer", slot = "Tracer", name = "Cyan Tracer", role = "Tracer", rarity = "Common", icon = "bullet", price = 300, description = "Cold cyan rounds that read clearly against warm maps.", color = Color3.fromRGB(63, 208, 224) },
@@ -477,7 +479,7 @@ Progression.ShopOrder = {
 	"p9_sidekick_desert_line", "p9_sidekick_arctic_ghost", "p9_sidekick_crimson_authority", "p9_sidekick_obsidian",
 	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag", "charm_starter_crest",
 	"charm_obsidian_tag", "charm_desert_compass", "charm_arctic_fang", "charm_crimson_skull",
-	"pet_Aerie", "pet_Buoy", "pet_Brineback", "pet_Cairn",
+	"pet_Aerie", "pet_Buoy", "pet_Brineback", "pet_Cairn", "pet_Frostfang", "pet_Anubis",
 	"charm_ember_core", "charm_frost_star", "charm_glass_bloom",
 	"banner_district09", "banner_ember", "banner_frost", "banner_bloom",
 } :: { string }

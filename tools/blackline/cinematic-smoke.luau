@@ -392,7 +392,7 @@ mocks.Sfx = { play = function(name)
 	note("sfx " .. tostring(name))
 end }
 
-local HEIGHT = { Cairn = 6.5, Aerie = 4.2, Buoy = 4.4, Brineback = 4.0 }
+local HEIGHT = { Cairn = 6.5, Aerie = 4.5, Buoy = 4.4, Brineback = 4.0, Frostfang = 5.5, Anubis = 5.5 }
 local live = { actors = 0, standIns = 0, reveals = 0, stages = 0 }
 local function markerFrame(id: string, clip: string, marker: string): number?
 	local info = CLIPS[id] and CLIPS[id][clip]
@@ -661,9 +661,11 @@ local EXPECT = {
 	Aerie = { "Aerie_SkyDescend", "screech", "Aerie_RingLaunch", "stage.beam", "stage.prop wall", "Aerie_GroundSlam", "stage.crack", "stage.shockRing", "Aerie_LookAt", "reveal.stats", "stage.close" },
 	Buoy = { "HeadScan", "reveal.stats", "stage.close" },
 	Brineback = { "brineback_stomp", "stage.shockRing", "reveal.stats", "stage.close" },
+	Frostfang = { "Howl", "Run", "Bite", "Ability", "stage.shockRing", "reveal.stats", "stage.close" },
+	Anubis = { "Howl", "Run", "Bite", "Ability", "stage.shockRing", "reveal.stats", "stage.close" },
 }
 local lengths: { string } = {}
-for _, id in { "Cairn", "Aerie", "Buoy", "Brineback" } do
+for _, id in { "Cairn", "Aerie", "Buoy", "Brineback", "Frostfang", "Anubis" } do
 	for _, look in config.Variants[id] do
 		local took = runOne(id, look)
 		table.insert(lengths, string.format("%s %s %.1f s", id, look, took))

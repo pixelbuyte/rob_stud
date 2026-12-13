@@ -60,7 +60,7 @@ type State = {
 }
 
 local VARIANTS = (CinematicConfig.Variants :: any) :: { [string]: { string } }
-local KNOWN = { "Cairn", "Aerie", "Buoy", "Brineback" }
+local KNOWN = { "Cairn", "Aerie", "Buoy", "Brineback", "Frostfang", "Anubis" }
 
 local actorModule: ActorModule? = nil
 local function loadActor(): ActorModule?

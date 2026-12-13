@@ -602,6 +602,7 @@ Config.Hazards = {
 		roof_gnawer = "Roof Gnawer", -- [RoofGnawer] Monastery dragon's pounce (Config.RoofGnawer.DamageSourceId)
 		HornToss = "Cairn", -- [Cinematic] non-counting companion skills (Config.CompanionSkills)
 		VolcanoDrop = "Aerie",
+		SkyLightning = "Aerie",
 	} :: { [string]: string },
 	DefaultKillerName = "Hazard",
 	DevBoomDistance = 10, -- /cwboom: studs in front of the player (radius 14, so about 20 damage at the root)
@@ -926,6 +927,73 @@ Config.CompanionSkills = {
 	RootLift = 3, -- root height above the floor when the floor can't be measured
 	RootLiftMin = 2, -- a measured root height is clamped to these (a lava landing puts the root this high)
 	RootLiftMax = 5,
+	-- Aerie: sky lightning. Both leg rings fly out (Aerie_RingLaunch: they leave at "detach", clamp at "clamp") and
+	-- clamp up to SkyMaxTargets enemies within SkyRange in line of sight; each clamped body is held (root
+	-- anchored) under a blue glow column for SkyTelegraphSeconds, then a lightning bolt from SkyBoltHeight
+	-- kills it (SkyDamage through hazardDamage: "SkyLightning", non-counting). SkyCooldown, also on a miss.
+	SkyRange = 50,
+	SkyMaxTargets = 2,
+	SkyDetachSeconds = 21 / 30, -- Aerie_RingLaunch "detach" (frame 21 at 30 fps)
+	SkyClampSeconds = 35 / 30, -- Aerie_RingLaunch "clamp"
+	SkyTelegraphSeconds = 0.8,
+	SkyBreakRange = 60, -- at the clamp each target must still be this close to the eagle
+	SkyDamage = 1000, -- always lethal
+	SkyBoltHeight = 120,
+	SkyCooldown = 60,
+	-- [Cinematic] The wolves (Frostfang, Anubis). A tamed wolf heels at its owner and uses one skill at a
+	-- time, first ready wins (in the order below); the hit lands on the clip marker (WolfHowlSeconds = Howl
+	-- "howl_start", WolfBiteSeconds = Bite "contact", WolfAbilitySeconds = Ability "release"). All damage
+	-- counts (WeaponSystem.damage: credit and friendly-fire rules as a shot).
+	WolfHowlSeconds = 17 / 30,
+	WolfBiteSeconds = 18 / 30,
+	WolfAbilitySeconds = 24 / 30,
+	WolfHeelSide = 4, -- the wolf heels this far to its owner's right, WolfHeelBack behind
+	WolfHeelBack = 3,
+	WolfSpeed = 30, -- studs/s while heeling or leaping
+	WolfLeash = 60, -- farther than this from its owner the wolf snaps back to heel
+	WolfBiteReach = 4, -- a bite lands this far in front of the jaws
+	WolfChestHeight = 1.5, -- the judgment beam leaves this far above the wolf's root
+	WolfRecoverSeconds = 0.6, -- after the hit frame before the next skill or heeling
+	-- Frostfang MOON HOWL: enemies within MoonHowlRadius are revealed to the owner's team for
+	-- MoonHowlRevealSeconds; teammates within MoonHowlAllyRadius of the owner (and the owner) get
+	-- MoonHowlHaste speed for MoonHowlHasteSeconds (StatusSystem "Hasted").
+	MoonHowlRadius = 40,
+	MoonHowlRevealSeconds = 4,
+	MoonHowlAllyRadius = 25,
+	MoonHowlHaste = 1.15,
+	MoonHowlHasteSeconds = 3,
+	MoonHowlCooldown = 22,
+	-- Frostfang SHADOW POUNCE: leaps onto one enemy within PounceRange (line of sight), pins it (root anchored)
+	-- for PouncePinSeconds and bites (PounceDamage).
+	PounceRange = 25,
+	PouncePinSeconds = 1.5,
+	PounceDamage = 30,
+	PounceCooldown = 12,
+	-- Frostfang FROST FANG: a freezing bite on an enemy within FrostFangRange: FrostFangDamage and a
+	-- FrostFangSlow speed factor (0.4 = 60% slower) for FrostFangSlowSeconds.
+	FrostFangRange = 14,
+	FrostFangDamage = 24,
+	FrostFangSlow = 0.4,
+	FrostFangSlowSeconds = 3,
+	FrostFangCooldown = 9,
+	-- Anubis PULSE SCAN: a cyan sonar ring reveals every enemy within PulseScanRadius, through walls, to the
+	-- owner's team for PulseScanSeconds.
+	PulseScanRadius = 60,
+	PulseScanSeconds = 3,
+	PulseScanCooldown = 20,
+	-- Anubis EMP BITE: a bite on an enemy within EmpBiteRange: EmpBiteDamage, and its gadgets, melee powers
+	-- and companion skills are offline for EmpBiteSeconds (the gadget EMP attributes).
+	EmpBiteRange = 14,
+	EmpBiteDamage = 20,
+	EmpBiteSeconds = 5,
+	EmpBiteCooldown = 15,
+	-- Anubis JUDGMENT BEAM: a gold and cyan beam from the chest along JudgmentLength studs, JudgmentWidth wide;
+	-- JudgmentDamage to every enemy in it (line of sight from the chest).
+	JudgmentLength = 40,
+	JudgmentWidth = 3,
+	JudgmentBodyRadius = 1, -- a body this close to the beam's edge is in it
+	JudgmentDamage = 40,
+	JudgmentCooldown = 28,
 	Fx = {
 		RingColor = Color3.fromRGB(67, 235, 217), -- teal leg rings
 		BeamColor = Color3.fromRGB(80, 160, 255), -- blue beam
@@ -937,6 +1005,15 @@ Config.CompanionSkills = {
 		MaxEffects = 10, -- oldest effect ends first
 		MaxDistance = 400, -- effects farther than this from the camera are skipped
 		DustCount = 10, -- particles per slam / drop (phones get half)
+		BoltColor = Color3.fromRGB(120, 205, 255), -- sky lightning
+		GlowColor = Color3.fromRGB(60, 140, 255), -- the telegraph column
+		BoltSegments = 8, -- jagged bolt pieces (phones get half)
+		BoltJitter = 4, -- studs a bolt joint strays sideways
+		FrostColor = Color3.fromRGB(170, 225, 255),
+		HowlColor = Color3.fromRGB(150, 166, 255),
+		ScanColor = Color3.fromRGB(63, 242, 255),
+		GoldColor = Color3.fromRGB(255, 205, 96),
+		EmpColor = Color3.fromRGB(110, 200, 255),
 	},
 }
 
@@ -948,6 +1025,8 @@ Config.CompanionBadges = {
 	Aerie = 0,
 	Buoy = 0,
 	Brineback = 0,
+	Frostfang = 0,
+	Anubis = 0,
 } :: { [string]: number }
 -- ===== end [Cinematic] =====
 

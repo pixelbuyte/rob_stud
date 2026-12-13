@@ -10,7 +10,7 @@ end
 _G.port = load("PortWildlife")
 local motion = load("PortMotion")
 local models = load("PortFauna")
-for _, id in { "Buoy", "Aerie", "Brineback", "Cairn" } do
+for _, id in { "Buoy", "Aerie", "Brineback", "Cairn", "Frostfang", "Anubis" } do
 	local m = models.create(id, nil)
 	assert(m.PrimaryPart)
 	local hi, lo = -100, 100
@@ -180,8 +180,11 @@ for id, on in CinematicConfig.NonCountingSkills do
 	nonCounting += 1
 end
 check(
-	nonCounting == 2 and CinematicConfig.NonCountingSkills.VolcanoDrop and CinematicConfig.NonCountingSkills.HornToss,
-	"VolcanoDrop and HornToss are the non-counting skills"
+	nonCounting == 3
+		and CinematicConfig.NonCountingSkills.VolcanoDrop
+		and CinematicConfig.NonCountingSkills.HornToss
+		and CinematicConfig.NonCountingSkills.SkyLightning,
+	"VolcanoDrop, HornToss and SkyLightning are the non-counting skills"
 )
 local netSource = normal("src/shared/Net.luau")
 check(
@@ -241,6 +244,9 @@ local function newModel(name, pos, team, world)
 	function m.GetAttribute(self, k)
 		return self.attrs[k]
 	end
+	function m.SetAttribute(self, k, v)
+		self.attrs[k] = v
+	end
 	if world then
 		table.insert(world, m)
 	end
@@ -248,7 +254,7 @@ local function newModel(name, pos, team, world)
 end
 local KNOWN_NIL = { ride = true, caught = true }
 local function skillHarness(ridden)
-	local h = { world = {}, log = {}, fx = {}, shakes = {}, cuts = {}, pushes = {}, players = {}, floorY = 0, arena = nil }
+	local h = { world = {}, log = {}, fx = {}, shakes = {}, cuts = {}, pushes = {}, players = {}, floorY = 0, arena = nil, statuses = {}, now = 1000, near = {} }
 	local gate = freshGate()
 	h.gate = gate
 	local env = {
@@ -300,7 +306,15 @@ local function skillHarness(ridden)
 		},
 		workspace = {
 			Gravity = 196.2,
-			Raycast = function(_, origin)
+			GetServerTimeNow = function()
+				return h.now
+			end,
+			-- vertical rays (floor probes): the floor at floorY; level rays (sight lines): h.wall, when set,
+			-- blocks every one of them halfway
+			Raycast = function(_, origin, dir)
+				if dir and math.abs(dir.Y) < V3.new(dir.X, 0, dir.Z).Magnitude then
+					return if h.wall then { Instance = h.wall, Position = origin + dir * 0.5 } else nil
+				end
 				return if h.floorY then { Position = V3.new(origin.X, h.floorY, origin.Z) } else nil
 			end,
 		},
@@ -310,7 +324,8 @@ local function skillHarness(ridden)
 			end,
 		},
 		-- as the real nearby(): living enemies of p within radius, not anchored, not shielded
-		nearby = function(p, origin, radius, visit)
+		nearby = function(p, origin, radius, visit, throughWalls)
+			table.insert(h.near, { radius = radius, walls = throughWalls == true })
 			for _, m in h.world do
 				local r = m.root
 				if
@@ -326,6 +341,12 @@ local function skillHarness(ridden)
 			end
 		end,
 		pets = { Aerie = {}, Cairn = {} },
+		Status = {
+			apply = function(m, status, seconds, factor)
+				table.insert(h.statuses, { model = m, status = status, seconds = seconds, factor = factor })
+				return true
+			end,
+		},
 		fxAll = function(kind, ...)
 			table.insert(h.fx, { kind = kind, args = { ... } })
 		end,
@@ -339,6 +360,7 @@ local function skillHarness(ridden)
 		type = type,
 		tostring = tostring,
 		pcall = pcall,
+		next = next,
 		warn = print,
 	}
 	setmetatable(env, {
@@ -359,9 +381,11 @@ local function skillHarness(ridden)
 			and skillsBlock:gsub("\nresetSkills = function%(%)", "\nlocal resetSkills\nresetSkills = function()")
 			.. "\nreturn { cairnLunge = cairnLunge, aerieStep = aerieStep, stepHolds = stepHolds, cancelAerie = cancelAerie,"
 			.. " holds = holds, ready = ready, lavaTarget = lavaTarget, resetSkills = resetSkills,"
-			.. " state = function() return eagleAct, ringShot, ringHold, aerieBusy end }",
+			.. " wolfStep = wolfStep, cancelWolf = cancelWolf, jammed = jammed, wolves = wolves,"
+			.. " state = function() return eagleAct, ringShot, ringHold, aerieBusy, skyShot end }",
 		{ debugName = "skills", environment = env, injectGlobals = false }
 	)()
+	h.api.ready.sky = math.huge -- sky lightning has its own section (it would win over the slam and the rings)
 	return h
 end
 local function fxKinds(h, kind)
@@ -1105,4 +1129,315 @@ do
 	check(shakeEv and shakeEv.a <= 2 and shakeEv.b <= 3 and parse("Shake", -math.huge, 1) == nil, "fx: Shake clamped")
 	check(parse("Nope", 1) == nil and parse(5) == nil and parse(nil) == nil, "fx: unknown kinds refused")
 end
+----------------------------------------------------------------------------------------------------
+-- 9. [Cinematic] Sky lightning (Aerie) and the wolves (Frostfang, Anubis)
+do
+	local CLIPS = CinematicConfig.Clips
+	for _, key in {
+		"SkyRange", "SkyMaxTargets", "SkyDetachSeconds", "SkyClampSeconds", "SkyTelegraphSeconds", "SkyBreakRange",
+		"SkyDamage", "SkyBoltHeight", "SkyCooldown", "WolfHowlSeconds", "WolfBiteSeconds", "WolfAbilitySeconds",
+		"WolfHeelSide", "WolfHeelBack", "WolfSpeed", "WolfLeash", "WolfBiteReach", "WolfChestHeight", "WolfRecoverSeconds",
+		"MoonHowlRadius", "MoonHowlRevealSeconds", "MoonHowlAllyRadius", "MoonHowlHaste", "MoonHowlHasteSeconds",
+		"MoonHowlCooldown", "PounceRange", "PouncePinSeconds", "PounceDamage", "PounceCooldown", "FrostFangRange",
+		"FrostFangDamage", "FrostFangSlow", "FrostFangSlowSeconds", "FrostFangCooldown", "PulseScanRadius",
+		"PulseScanSeconds", "PulseScanCooldown", "EmpBiteRange", "EmpBiteDamage", "EmpBiteSeconds", "EmpBiteCooldown",
+		"JudgmentLength", "JudgmentWidth", "JudgmentBodyRadius", "JudgmentDamage", "JudgmentCooldown",
+	} do
+		local v = SK[key]
+		check(type(v) == "number" and v == v and v > 0 and v < math.huge, "Config.CompanionSkills." .. key .. " is a positive number")
+	end
+	local fps = CinematicConfig.Fps
+	local launch = CLIPS.Aerie.Aerie_RingLaunch
+	check(near(SK.SkyDetachSeconds, launch.markers.detach / fps) and near(SK.SkyClampSeconds, launch.markers.clamp / fps), "sky lightning times = Aerie_RingLaunch detach / clamp markers")
+	check(SK.SkyMaxTargets == 2 and SK.SkyCooldown >= 60 and SK.SkyBreakRange >= SK.SkyRange and near(SK.SkyTelegraphSeconds, 0.8), "sky lightning: 2 targets, long cooldown, ~0.8 s telegraph")
+	check(SK.SkyDamage >= 1000, "the bolt always kills")
+	for _, wolf in { "Frostfang", "Anubis" } do
+		local clips = CLIPS[wolf]
+		check(clips and near(SK.WolfHowlSeconds, clips.Howl.markers.howl_start / fps) and near(SK.WolfBiteSeconds, clips.Bite.markers.contact / fps) and near(SK.WolfAbilitySeconds, clips.Ability.markers.release / fps), wolf .. ": skill hits on the Howl / Bite / Ability markers")
+		check(_G.port.FollowerHeight[wolf] == 5.5 and _G.port.WildHeight[wolf] == 6.2 and _G.port.Health[wolf] and _G.port.Patrol[wolf], wolf .. ": sizes, health and patrol")
+	end
+	check(_G.port.WolfPounce.Frostfang == SK.PounceDamage and _G.port.WolfPounce.Anubis == SK.JudgmentDamage, "reveal mirror WolfPounce")
+	check(_G.port.WolfBite.Frostfang == SK.FrostFangDamage and _G.port.WolfBite.Anubis == SK.EmpBiteDamage, "reveal mirror WolfBite")
+	check(_G.port.WolfCall.Frostfang == SK.MoonHowlRadius and _G.port.WolfCall.Anubis == SK.PulseScanRadius, "reveal mirror WolfCall")
+	for _, cd in { SK.MoonHowlCooldown, SK.PounceCooldown, SK.FrostFangCooldown, SK.PulseScanCooldown, SK.EmpBiteCooldown, SK.JudgmentCooldown } do
+		check(cd >= 8 and cd <= 30, "wolf cooldowns are 8-30 s")
+	end
+	check(near(1 - SK.FrostFangSlow, 0.6) and near(SK.MoonHowlHaste, 1.15) and SK.JudgmentWidth == 3 and SK.JudgmentLength == 40, "wolf skill numbers as briefed")
+	local sizes = { Aerie = { 4.5, 5.5 }, Buoy = { 4, 4.5 }, Brineback = { 4, 4.8 }, Cairn = { 6.5, 7.5 } }
+	for id, hw in sizes do
+		check(_G.port.FollowerHeight[id] == hw[1] and _G.port.WildHeight[id] == hw[2], id .. ": real follower / wild heights")
+	end
+	check(CinematicConfig.Actor.Height.Aerie == _G.port.FollowerHeight.Aerie, "the cinematic Aerie is its follower height")
+
+	local function eagleOf()
+		local m = { Name = "Aerie", attrs = {} }
+		function m.SetAttribute(self, k, v)
+			self.attrs[k] = v
+		end
+		return m
+	end
+
+	-- Sky lightning: launch, clamp, telegraph, bolt
+	local h = skillHarness()
+	local api = h.api
+	api.ready.drop, api.ready.slam, api.ready.ring, api.ready.sky = math.huge, math.huge, math.huge, 0
+	local owner = { Name = "Owner", team = "Teal" }
+	local eagle = eagleOf()
+	local skyCF = CF.new(0, 10, 0)
+	local a = newModel("A", V3.new(10, 3, 0), "Amber", h.world)
+	local b = newModel("B", V3.new(20, 3, 0), "Amber", h.world)
+	local c = newModel("C", V3.new(30, 3, 0), "Amber", h.world)
+	local mate = newModel("Mate", V3.new(5, 3, 0), "Teal", h.world)
+	local far = newModel("Far", V3.new(SK.SkyRange + 10, 3, 0), "Amber", h.world)
+	api.aerieStep(owner, eagle, skyCF, FLY, false)
+	local shot = select(5, api.state())
+	check(shot and #shot.targets == 2 and shot.targets[1].model == a and shot.targets[2].model == b, "sky lightning picks the 2 nearest enemies in range")
+	check(fxKinds(h, "Sky") == 2 and eagle.attrs.SkillClip == "Aerie_RingLaunch" and eagle.attrs.ActionAt == FLY, "Sky fx per target; the eagle plays Aerie_RingLaunch")
+	local skyFx = first(h.fx, ofKind("Sky"))
+	check(skyFx.args[1] == eagle and skyFx.args[3] == SK.SkyClampSeconds and skyFx.args[4] == SK.SkyTelegraphSeconds, "Sky fx (eagle, target, clamp, telegraph)")
+	check(api.ready.sky == FLY + SK.SkyCooldown and #h.log == 0 and not a.root.Anchored, "cooldown starts; nothing happens before the clamp")
+	api.aerieStep(owner, eagle, skyCF, FLY + SK.SkyClampSeconds - 0.01, false)
+	check(not a.root.Anchored and select(4, api.state()), "the rings still fly; the eagle is busy")
+	api.aerieStep(owner, eagle, skyCF, FLY + SK.SkyClampSeconds, false)
+	check(a.root.Anchored and b.root.Anchored and api.holds[a].kind == "Sky" and api.holds[b].kind == "Sky", "clamped: both held under the telegraph")
+	check(h.gate.nonCountingTag(a) == "SkyLightning" and h.gate.nonCountingTag(b) == "SkyLightning", "both tagged non-counting at the clamp")
+	check(not c.root.Anchored and not mate.root.Anchored and not far.root.Anchored, "a third enemy, teammates and enemies out of range are left alone")
+	api.stepHolds(FLY + SK.SkyClampSeconds + SK.SkyTelegraphSeconds / 2)
+	check(#h.log == 0 and a.root.Anchored, "the telegraph: no strike yet")
+	api.stepHolds(FLY + SK.SkyClampSeconds + SK.SkyTelegraphSeconds + 0.01)
+	local strikes = {}
+	for _, e in h.log do
+		strikes[e.model] = e
+	end
+	check(strikes[a] and strikes[a].kind == "hazard" and strikes[a].source == "SkyLightning" and strikes[a].amount == SK.SkyDamage and strikes[a].tagged == "SkyLightning", "the bolt: SkyDamage through hazardDamage, tagged first")
+	check(strikes[b] and a.humanoid.Health == 0 and b.humanoid.Health == 0 and not a.root.Anchored and api.holds[a] == nil, "both struck dead and let go")
+	check(fxKinds(h, "Bolt") == 2 and first(h.fx, ofKind("Bolt")).args[2] == SK.SkyBoltHeight, "a Bolt fx per strike")
+	check(h.gate.isNonCountingKill(a, nil, nil) and h.gate.isNonCountingKill(b, nil, nil), "a sky lightning kill never counts")
+	h.fx = {}
+	api.aerieStep(owner, eagle, skyCF, FLY + 5, false)
+	check(fxKinds(h, "Sky") == 0, "no sky lightning during SkyCooldown")
+	check(not select(4, api.state()), "the eagle is free again")
+
+	-- a miss (out of range at the clamp) and a teammate at the clamp
+	local h2 = skillHarness()
+	h2.api.ready.drop, h2.api.ready.slam, h2.api.ready.ring, h2.api.ready.sky = math.huge, math.huge, math.huge, 0
+	local runner = newModel("Runner", V3.new(10, 3, 0), "Amber", h2.world)
+	local turncoat = newModel("Turncoat", V3.new(12, 3, 0), "Amber", h2.world)
+	h2.api.aerieStep(owner, eagle, skyCF, FLY, false)
+	runner.root.CFrame = CF.new(SK.SkyBreakRange + 5, 3, 0)
+	turncoat.attrs.CrosswireTeam = "Teal"
+	h2.api.aerieStep(owner, eagle, skyCF, FLY + SK.SkyClampSeconds, false)
+	check(not runner.root.Anchored and not turncoat.root.Anchored and fxKinds(h2, "Release") == 2 and #h2.log == 0, "out of range or no longer an enemy at the clamp: a miss")
+	check(h2.api.ready.sky == FLY + SK.SkyCooldown and h2.gate.nonCountingTag(runner) == nil, "a miss keeps the cooldown and tags nobody")
+
+	-- cancelled during the telegraph: no bolt, back where it stood, tag cleared
+	local h3 = skillHarness()
+	h3.api.ready.drop, h3.api.ready.slam, h3.api.ready.ring, h3.api.ready.sky = math.huge, math.huge, math.huge, 0
+	local held = newModel("Held", V3.new(10, 3, 0), "Amber", h3.world)
+	h3.api.aerieStep(owner, eagle, skyCF, FLY, false)
+	h3.api.aerieStep(owner, eagle, skyCF, FLY + SK.SkyClampSeconds, false)
+	check(held.root.Anchored, "held for the bolt")
+	h3.api.cancelAerie()
+	h3.api.stepHolds(FLY + SK.SkyClampSeconds + SK.SkyTelegraphSeconds + 1)
+	check(not held.root.Anchored and #h3.log == 0 and h3.gate.nonCountingTag(held) == nil and held.humanoid.Health == 100, "cancelAerie during the telegraph: no strike, no tag")
+	-- an EMP'd owner starts nothing
+	local h4 = skillHarness()
+	h4.api.ready.drop, h4.api.ready.slam, h4.api.ready.ring, h4.api.ready.sky = math.huge, math.huge, math.huge, 0
+	newModel("Target", V3.new(10, 3, 0), "Amber", h4.world)
+	local jammedOwner = { Name = "Jammed", team = "Teal", Character = newModel("JammedBody", V3.new(0, 3, 0), "Teal") }
+	jammedOwner.Character.attrs.EmpUntil = h4.now + 3
+	check(h4.api.jammed(jammedOwner) and not h4.api.jammed(owner), "jammed() reads EmpUntil against server time")
+	h4.api.aerieStep(jammedOwner, eagle, skyCF, FLY, false)
+	check(select(5, h4.api.state()) == nil and fxKinds(h4, "Sky") == 0, "an EMP'd owner's Aerie starts no skill")
+
+	-- Frostfang: Moon Howl, Shadow Pounce, Frost Fang
+	local function wolfOf(name)
+		local m = { Name = name, attrs = {} }
+		function m.SetAttribute(self, k, v)
+			self.attrs[k] = v
+		end
+		return m
+	end
+	local function run(hh, own, id, wm, ownerRoot, cf, from, to)
+		local out = cf
+		local t = from
+		while t < to do
+			t += 1 / 30
+			out = hh.api.wolfStep(own, id, wm, ownerRoot, out, t, 1 / 30, 1)
+			hh.api.stepHolds(t)
+		end
+		return out, t
+	end
+	local hf = skillHarness()
+	local ownerBody = newModel("OwnerBody", V3.new(0, 3, 0), "Teal")
+	local wolfOwner = { Name = "WolfOwner", team = "Teal", Character = ownerBody }
+	local mateBody = newModel("MateBody", V3.new(0, 3, 10), "Teal")
+	local farMate = newModel("FarMate", V3.new(0, 3, 60), "Teal")
+	local enemyBody = newModel("EnemyBody", V3.new(20, 3, 0), "Amber", hf.world)
+	local mateP, farP, enemyP = { team = "Teal", Character = mateBody }, { team = "Teal", Character = farMate }, { team = "Amber", Character = enemyBody }
+	hf.players = { wolfOwner, mateP, farP, enemyP }
+	local frost = wolfOf("Frostfang")
+	local t0 = FLY
+	local cf = hf.api.wolfStep(wolfOwner, "Frostfang", frost, ownerBody.root, CF.new(4, 3, 3), t0, 1 / 30, 1)
+	local w = hf.api.wolves.Frostfang
+	check(w.act and w.act.skill == "MoonHowl" and frost.attrs.SkillClip == "Howl" and frost.attrs.ActionAt == t0, "Frostfang opens with Moon Howl (Howl clip)")
+	cf = run(hf, wolfOwner, "Frostfang", frost, ownerBody.root, cf, t0, t0 + SK.WolfHowlSeconds + 0.01)
+	check(enemyBody.attrs.SpottedUntil == hf.now + SK.MoonHowlRevealSeconds and enemyBody.attrs.SpottedTeam == "Teal", "Moon Howl reveals the enemy to the owner's team")
+	local hasted = {}
+	for _, s in hf.statuses do
+		if s.status == "Hasted" then
+			hasted[s.model] = s
+		end
+	end
+	check(hasted[ownerBody] and hasted[mateBody] and not hasted[farMate] and not hasted[enemyBody], "teammates near the owner (and the owner) are hasted; far ones and enemies are not")
+	check(hasted[mateBody].factor == SK.MoonHowlHaste and hasted[mateBody].seconds == SK.MoonHowlHasteSeconds, "haste factor and seconds")
+	check(fxKinds(hf, "Howl") == 1 and #hf.log == 0, "Howl fx, no damage")
+	local t1 = t0 + SK.WolfHowlSeconds + SK.WolfRecoverSeconds + 0.05
+	cf = run(hf, wolfOwner, "Frostfang", frost, ownerBody.root, cf, t0 + SK.WolfHowlSeconds + 0.01, t1)
+	check(w.act and w.act.skill == "ShadowPounce" and frost.attrs.SkillClip == "Ability", "then Shadow Pounce (Ability clip)")
+	local pounceAt = w.act.hitAt
+	cf = run(hf, wolfOwner, "Frostfang", frost, ownerBody.root, cf, t1, pounceAt + 0.02)
+	local pounce = first(hf.log, ofSource("ShadowPounce"))
+	check(pounce and pounce.kind == "damage" and pounce.by == wolfOwner and pounce.amount == SK.PounceDamage and pounce.model == enemyBody, "the pounce bites on the release frame (credited, counts)")
+	check((cf.Position - enemyBody.root.Position).Magnitude <= SK.WolfBiteReach + 0.5, "the wolf leapt onto the target")
+	check(enemyBody.root.Anchored and hf.api.holds[enemyBody].kind == "Pin" and fxKinds(hf, "Pin") == 1, "the target is pinned (root anchored)")
+	cf = run(hf, wolfOwner, "Frostfang", frost, ownerBody.root, cf, pounceAt + 0.02, pounceAt + SK.PouncePinSeconds + 0.05)
+	check(not enemyBody.root.Anchored and hf.api.holds[enemyBody] == nil, "the pin ends after PouncePinSeconds")
+	enemyBody.root.CFrame = CF.new(8, 3, 0) -- the wolf has gone back to heel; the enemy walks into bite range
+	local t2 = pounceAt + SK.PouncePinSeconds + 0.1
+	cf = run(hf, wolfOwner, "Frostfang", frost, ownerBody.root, cf, t2 - 0.05, t2)
+	check(w.act and w.act.skill == "FrostFang" and frost.attrs.SkillClip == "Bite", "then Frost Fang (Bite clip)")
+	cf = run(hf, wolfOwner, "Frostfang", frost, ownerBody.root, cf, t2, w.act.hitAt + 0.02)
+	local fang = first(hf.log, ofSource("FrostFang"))
+	local slow = first(hf.statuses, function(s)
+		return s.status == "Slowed"
+	end)
+	check(fang and fang.amount == SK.FrostFangDamage and slow and slow.model == enemyBody and slow.factor == SK.FrostFangSlow and slow.seconds == SK.FrostFangSlowSeconds, "Frost Fang: damage and a 60% slow")
+	check(fxKinds(hf, "Frost") == 1, "Frost fx")
+	-- cancel mid-pin
+	hf.api.wolves.Frostfang.ready.ShadowPounce = 0
+	hf.api.wolves.Frostfang.ready.MoonHowl = math.huge
+	hf.api.wolves.Frostfang.act = nil
+	enemyBody.humanoid.Health = 100
+	cf = run(hf, wolfOwner, "Frostfang", frost, ownerBody.root, cf, 200, 200 + SK.WolfAbilitySeconds + 0.05)
+	check(enemyBody.root.Anchored, "pinned again")
+	hf.api.cancelWolf("Frostfang")
+	check(not enemyBody.root.Anchored and hf.api.holds[enemyBody] == nil, "cancelWolf lets its pin go")
+	-- no enemies: it heels at the owner's side
+	local hh = skillHarness()
+	local lone = { Name = "Lone", team = "Teal", Character = newModel("LoneBody", V3.new(0, 3, 0), "Teal") }
+	local heelCF = run(hh, lone, "Frostfang", wolfOf("Frostfang"), lone.Character.root, CF.new(20, 3, 20), FLY, FLY + 3)
+	local heelGoal = V3.new(SK.WolfHeelSide, 3, SK.WolfHeelBack)
+	check((heelCF.Position - heelGoal).Magnitude < 0.1 and #hh.log == 0, "with nobody to fight the wolf heels beside its owner")
+
+	-- Anubis: Pulse Scan (through walls), Judgment Beam (a line), EMP Bite
+	local ha = skillHarness()
+	local aOwnerBody = newModel("AOwner", V3.new(-4, 3, 3), "Teal")
+	local aOwner = { Name = "AOwner", team = "Teal", Character = aOwnerBody }
+	local inLine = newModel("InLine", V3.new(0, 4.5, -20), "Amber", ha.world)
+	local alsoInLine = newModel("AlsoInLine", V3.new(1, 4.5, -30), "Amber", ha.world)
+	local offLine = newModel("OffLine", V3.new(6, 4.5, -25), "Amber", ha.world)
+	local behind = newModel("Behind", V3.new(0, 4.5, 35), "Amber", ha.world)
+	local aMate = newModel("AMate", V3.new(0, 4.5, -25), "Teal", ha.world)
+	local anubis = wolfOf("Anubis")
+	local acf = ha.api.wolfStep(aOwner, "Anubis", anubis, aOwnerBody.root, CF.new(0, 3, 0), FLY, 1 / 30, 1)
+	local aw = ha.api.wolves.Anubis
+	check(aw.act and aw.act.skill == "PulseScan" and anubis.attrs.SkillClip == "Howl", "Anubis opens with Pulse Scan (Howl clip)")
+	check(ha.near[#ha.near].walls == true and ha.near[#ha.near].radius == SK.PulseScanRadius, "Pulse Scan looks through walls")
+	acf = run(ha, aOwner, "Anubis", anubis, aOwnerBody.root, acf, FLY, FLY + SK.WolfHowlSeconds + 0.01)
+	check(inLine.attrs.SpottedUntil == ha.now + SK.PulseScanSeconds and behind.attrs.SpottedTeam == "Teal" and aMate.attrs.SpottedUntil == nil, "every enemy in the radius is revealed to the owner's team")
+	check(fxKinds(ha, "Scan") == 1, "Scan fx")
+	local ta = FLY + SK.WolfHowlSeconds + SK.WolfRecoverSeconds + 0.05
+	acf = run(ha, aOwner, "Anubis", anubis, aOwnerBody.root, acf, FLY + SK.WolfHowlSeconds + 0.01, ta)
+	check(aw.act and aw.act.skill == "JudgmentBeam" and anubis.attrs.SkillClip == "Ability", "no enemy in bite range: Judgment Beam (Ability clip)")
+	acf = run(ha, aOwner, "Anubis", anubis, aOwnerBody.root, acf, ta, aw.act.hitAt + 0.02)
+	local beamHits = {}
+	for _, e in ha.log do
+		if e.source == "JudgmentBeam" then
+			beamHits[e.model] = e
+		end
+	end
+	check(beamHits[inLine] and beamHits[alsoInLine] and beamHits[inLine].amount == SK.JudgmentDamage and beamHits[inLine].by == aOwner, "the beam hits every enemy in its line (credited, counts)")
+	check(not beamHits[offLine] and not beamHits[behind] and not beamHits[aMate], "enemies off the line or behind and teammates are not hit")
+	local beamFx = first(ha.fx, ofKind("Beam"))
+	check(beamFx and near((beamFx.args[2] - beamFx.args[1]).Magnitude, SK.JudgmentLength, 1e-3), "Beam fx along JudgmentLength")
+	inLine.root.CFrame = CF.new(0, 4.5, -8)
+	local tb = aw.act.ends + 0.05
+	acf = run(ha, aOwner, "Anubis", anubis, aOwnerBody.root, acf, aw.act.hitAt + 0.02, tb)
+	check(aw.act and aw.act.skill == "EMPBite" and anubis.attrs.SkillClip == "Bite", "an enemy in bite range: EMP Bite (Bite clip)")
+	acf = run(ha, aOwner, "Anubis", anubis, aOwnerBody.root, acf, tb, aw.act.hitAt + 0.02)
+	local emp = first(ha.log, ofSource("EMPBite"))
+	check(emp and emp.model == inLine and emp.amount == SK.EmpBiteDamage, "EMP Bite damage (counts)")
+	check(inLine.attrs.EmpStart == ha.now and inLine.attrs.EmpUntil == ha.now + SK.EmpBiteSeconds and fxKinds(ha, "Emp") == 1, "EMP Bite sets EmpStart / EmpUntil (gadgets and skills offline)")
+	-- a shielded bite target: a miss
+	local hm = skillHarness()
+	local mOwner = { Name = "M", team = "Teal", Character = newModel("MBody", V3.new(0, 3, 4), "Teal") }
+	local shy = newModel("Shy", V3.new(0, 3, -8), "Amber", hm.world)
+	local mw = wolfOf("Anubis")
+	hm.api.wolves.Anubis = { owner = mOwner, at = nil, act = nil, ready = { PulseScan = math.huge, JudgmentBeam = math.huge } }
+	local mcf = hm.api.wolfStep(mOwner, "Anubis", mw, mOwner.Character.root, CF.new(0, 3, 0), FLY, 1 / 30, 1)
+	check(hm.api.wolves.Anubis.act and hm.api.wolves.Anubis.act.skill == "EMPBite", "bite started")
+	shy.shield = true
+	run(hm, mOwner, "Anubis", mw, mOwner.Character.root, mcf, FLY, FLY + SK.WolfBiteSeconds + 0.05)
+	check(#hm.log == 0 and fxKinds(hm, "Release") == 0 and shy.attrs.EmpUntil == nil, "a ForceField at the contact frame: a miss (no Release: other holds' visuals stay)")
+	-- a target that ducks behind a wall during the windup: the hit frame re-checks the line, a miss
+	local hw = skillHarness()
+	local wOwner = { Name = "W", team = "Teal", Character = newModel("WBody", V3.new(0, 3, 4), "Teal") }
+	local ducker = newModel("Ducker", V3.new(0, 3, -8), "Amber", hw.world)
+	local ww = wolfOf("Anubis")
+	hw.api.wolves.Anubis = { owner = wOwner, at = nil, act = nil, ready = { PulseScan = math.huge, JudgmentBeam = math.huge } }
+	local wcf = hw.api.wolfStep(wOwner, "Anubis", ww, wOwner.Character.root, CF.new(0, 3, 0), FLY, 1 / 30, 1)
+	check(hw.api.wolves.Anubis.act and hw.api.wolves.Anubis.act.skill == "EMPBite", "bite started in the open")
+	hw.wall = { IsDescendantOf = function() return false end }
+	wcf = run(hw, wOwner, "Anubis", ww, wOwner.Character.root, wcf, FLY, FLY + SK.WolfBiteSeconds + 0.05)
+	check(#hw.log == 0 and ducker.attrs.EmpUntil == nil and fxKinds(hw, "Emp") == 0, "a wall between wolf and target on the hit frame: no bite through it")
+	check((wcf.Position - V3.new(0, 3, 0)).Magnitude < (ducker.root.Position - V3.new(0, 3, 0)).Magnitude - SK.WolfBiteReach + 0.01, "the leap stops short of the wall")
+	-- the owner goes down or sits: the wolf keeps its cooldowns and its place
+	local pounceReady = 777
+	hw.api.wolves.Anubis.ready.EMPBite = pounceReady
+	hw.api.cancelWolf("Anubis", true)
+	check(hw.api.wolves.Anubis.owner == wOwner and hw.api.wolves.Anubis.ready.EMPBite == pounceReady and hw.api.wolves.Anubis.at ~= nil, "an interrupted wolf keeps owner, cooldowns and place")
+	hw.api.cancelWolf("Anubis")
+	hw.api.wolfStep(wOwner, "Anubis", ww, wOwner.Character.root, CF.new(0, 3, 0), FLY + 5, 1 / 30, 1)
+	check(hw.api.wolves.Anubis.ready.EMPBite == pounceReady, "re-taming by the same owner does not recharge a skill")
+	local other = { Name = "O", team = "Teal", Character = newModel("OBody", V3.new(0, 3, 4), "Teal") }
+	hw.api.cancelWolf("Anubis")
+	hw.api.wolfStep(other, "Anubis", ww, other.Character.root, CF.new(0, 3, 0), FLY + 6, 1 / 30, 1)
+	check(hw.api.wolves.Anubis.owner == other and hw.api.wolves.Anubis.ready.EMPBite ~= pounceReady, "a new owner gets a fresh wolf")
+	-- an EMP'd owner's wolf starts nothing
+	local hj = skillHarness()
+	local jOwner = { Name = "J", team = "Teal", Character = newModel("JBody", V3.new(0, 3, 4), "Teal") }
+	jOwner.Character.attrs.EmpUntil = hj.now + 2
+	newModel("Foe", V3.new(0, 3, -8), "Amber", hj.world)
+	hj.api.wolfStep(jOwner, "Frostfang", wolfOf("Frostfang"), jOwner.Character.root, CF.new(0, 3, 0), FLY, 1 / 30, 1)
+	check(hj.api.wolves.Frostfang.act == nil, "an EMP'd owner's wolf starts no skill")
+end
+
+-- 10. Client: the new CompanionSkillFx kinds
+do
+	local fxSource = normal("src/client/Controllers/CompanionSkillFx.luau")
+	local from = assert(fxSource:find("-- Presentation constants", 1, true))
+	local to = assert(fxSource:find("\n-- Helpers\n", 1, true))
+	local place = rb.Instance.new("DataModel")
+	local ws = place:GetService("Workspace")
+	local env = table.clone(rb)
+	env.CompanionSkillFx = {}
+	env.Players = { LocalPlayer = {} }
+	env.workspace = ws
+	env.SK = SK
+	local parse = luau.load(fxSource:sub(from, to) .. "\nreturn CompanionSkillFx.parse", { debugName = "CompanionSkillFx", environment = env, injectGlobals = true })()
+	local eagleM, targetM = rb.Instance.new("Model"), rb.Instance.new("Model")
+	eagleM.Parent, targetM.Parent = ws, ws
+	local skyEv = parse("Sky", eagleM, targetM, SK.SkyClampSeconds, SK.SkyTelegraphSeconds)
+	check(skyEv and skyEv.a == SK.SkyClampSeconds and skyEv.b == SK.SkyTelegraphSeconds and parse("Sky", eagleM, eagleM, 1, 1) == nil and parse("Sky", eagleM, targetM, 0 / 0, 1) == nil, "fx: Sky")
+	local boltEv = parse("Bolt", V3.new(1, 2, 3), SK.SkyBoltHeight)
+	check(boltEv and boltEv.a == SK.SkyBoltHeight and parse("Bolt", V3.new(1, 2, 3), 1e9).a <= 200 and parse("Bolt", V3.new(0 / 0, 0, 0), 120) == nil, "fx: Bolt (height clamped)")
+	check(parse("Howl", targetM, 40) and parse("Scan", targetM, 60).a == 60 and parse("Howl", "x", 40) == nil and parse("Scan", targetM, math.huge) == nil, "fx: Howl / Scan")
+	for _, kind in { "Pin", "Frost", "Emp" } do
+		check(parse(kind, targetM, 3) ~= nil and parse(kind, targetM, "3") == nil and parse(kind, 5, 3) == nil, "fx: " .. kind)
+	end
+	local beamEv = parse("Beam", V3.new(0, 1, 0), V3.new(0, 1, -40))
+	check(beamEv and beamEv.at == V3.new(0, 1, 0) and beamEv.to == V3.new(0, 1, -40) and parse("Beam", V3.new(), V3.new(0, 0, 500)) == nil and parse("Beam", V3.new(), 5) == nil, "fx: Beam (length capped)")
+end
+
 print(string.format("Cinematic companion skills: %d checks passed", checks))

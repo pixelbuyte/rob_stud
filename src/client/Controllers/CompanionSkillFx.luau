@@ -11,12 +11,21 @@
 -- Kinds (unknown kinds and bad arguments are ignored; every number is finite-checked and clamped):
 --   Rings(eagle, target, travel, hold)   two teal rings fly from the eagle's legs to the target, grow and
 --       clamp around its chest; a blue beam links eagle and target while the target is held
---   Release(target)                      the ring or talon visuals on that target fade now
+--   Release(target)                      the hold visuals (rings, talons, sky column, pin) on that target
+--       fade now; Frost / Emp auras keep their own seconds
 --   Toss(target, height, seconds)        a dust ring at the feet and a short streak while it flies
 --   Carry(eagle, target, seconds)        two warm talon beams from the eagle's legs to the target
 --   Slam(centre, radius)                 an expanding shock ring, a flash disc and a dust burst
 --   Drop(at, lava)                       lava: an orange splash (droplets, ring, embers); else a dust puff
 --   Shake(intensity, seconds)            camera shake ("CompanionShake" cinematic source)
+--   Sky(eagle, target, clamp, telegraph)  sky lightning: the leg rings leave at SkyDetachSeconds, clamp at
+--       `clamp`, then a blue glow column stands on the target for `telegraph`
+--   Bolt(at, height)                     a jagged neon-blue bolt from `height` up, a flash and a crack
+--   Howl(wolf, radius) / Scan(wolf, radius)   an expanding ring (periwinkle howl, two cyan sonar rings)
+--   Pin(target, seconds)                 a shadow ring at the pinned target's feet
+--   Frost(target, seconds)               an icy ring and frost puff on the slowed target
+--   Emp(target, seconds)                 a flickering cyan ring and sparks on the EMP'd target
+--   Beam(from, to)                       Anubis's gold beam with a cyan core
 -- Budget (phone first): at most Fx.MaxEffects at once (the oldest ends first), nothing past
 -- Fx.MaxDistance from the camera, Fx.DustCount particles per burst (half on touch devices), one frame
 -- loop that only runs while an effect is alive. Reduce Motion (Setting_reduceMotion or the Roblox
@@ -35,6 +44,7 @@ local Net = require(Shared.Net)
 local Client = script.Parent.Parent
 local Kit = require(Client.UI.Kit)
 local CameraController = require(script.Parent.CameraController)
+local Sfx = require(Client.Util.Sfx)
 
 local CompanionSkillFx = {}
 
@@ -82,14 +92,31 @@ local DUST_LIFE = 1.1
 local DUST_SPEED = 12
 local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
+-- [Cinematic] sky lightning and the wolves
+local MAX_BOLT = 200
+local MAX_BEAM = 100
+local COLUMN_HEIGHT = 30
+local COLUMN_WIDTH = 1.6
+local BOLT_SECONDS = 0.35
+local BOLT_WIDTH = 1.1
+local FLASH_SIZE = 9
+local WAVE_SECONDS = 0.8
+local WAVE_WIDTH = 0.9
+local AURA_RADIUS = 2
+local BEAM_SECONDS = 0.5
+local BEAM_OUTER = 1.8
+local BEAM_INNER = 0.6
+local SHADOW_COLOR = Color3.fromRGB(40, 50, 120)
 
 export type Event = {
 	kind: string,
 	eagle: Model?,
 	target: Model?,
 	at: Vector3?,
-	a: number, -- Rings travel; Toss height; Carry seconds; Slam radius; Shake intensity
-	b: number, -- Rings hold; Toss seconds; Shake seconds
+	a: number, -- Rings travel; Toss height; Carry seconds; Slam radius; Shake intensity; Sky clamp; Bolt height;
+	-- Howl / Scan radius; Pin / Frost / Emp seconds
+	b: number, -- Rings hold; Toss seconds; Shake seconds; Sky telegraph
+	to: Vector3?, -- Beam end
 	lava: boolean,
 }
 
@@ -160,6 +187,29 @@ function CompanionSkillFx.parse(kind: any, a: any, b: any, c: any, d: any): Even
 	elseif kind == "Shake" then
 		if finite(a) and finite(b) then
 			return { kind = kind, eagle = nil, target = nil, at = nil, a = math.clamp(a, 0, MAX_SHAKE), b = math.clamp(b, 0, MAX_SHAKE_SECONDS), lava = false }
+		end
+	elseif kind == "Sky" then
+		local eagle, target = liveModel(a), liveModel(b)
+		if eagle and target and eagle ~= target and finite(c) and finite(d) then
+			return { kind = kind, eagle = eagle, target = target, at = nil, a = math.clamp(c, MIN_SECONDS, MAX_TRAVEL), b = math.clamp(d, 0, MAX_HOLD), lava = false }
+		end
+	elseif kind == "Bolt" then
+		if finiteVector(a) and finite(b) then
+			return { kind = kind, eagle = nil, target = nil, at = a, a = math.clamp(b, 10, MAX_BOLT), b = 0, lava = false }
+		end
+	elseif kind == "Howl" or kind == "Scan" then
+		local wolf = liveModel(a)
+		if wolf and finite(b) then
+			return { kind = kind, eagle = nil, target = wolf, at = nil, a = math.clamp(b, 1, MAX_RADIUS), b = 0, lava = false }
+		end
+	elseif kind == "Pin" or kind == "Frost" or kind == "Emp" then
+		local target = liveModel(a)
+		if target and finite(b) then
+			return { kind = kind, eagle = nil, target = target, at = nil, a = math.clamp(b, MIN_SECONDS, MAX_SECONDS), b = 0, lava = false }
+		end
+	elseif kind == "Beam" then
+		if finiteVector(a) and finiteVector(b) and (b - a).Magnitude <= MAX_BEAM then
+			return { kind = kind, eagle = nil, target = nil, at = a, to = b, a = 0, b = 0, lava = false }
 		end
 	end
 	return nil
@@ -382,11 +432,13 @@ local function newEffect(kind: string, key: Model?, seconds: number, step: (e: E
 	return { kind = kind, key = key, born = now, ends = now + seconds, instances = {}, step = step }
 end
 
--- Release: every ring / talon effect on this target starts fading now.
+-- Release: every hold effect (rings, talons, sky column, pin) on this target starts fading now. The
+-- Frost and Emp auras are statuses, not holds: they run for their own seconds whatever hold ends.
 local function release(target: Model)
 	local now = os.clock()
 	for _, e in effects do
-		if e.key == target and (e.kind == "Rings" or e.kind == "Carry") and e.ends > now then
+		local held = e.kind == "Rings" or e.kind == "Carry" or e.kind == "Sky" or e.kind == "Pin"
+		if e.key == target and held and e.ends > now then
 			e.ends = now
 		end
 	end
@@ -614,6 +666,198 @@ local function shake(ev: Event)
 	task.delay(shakeUntil - t + FADE_SECONDS, stopShakeIfDone)
 end
 
+----------------------------------------------------------------------------------------------------
+-- [Cinematic] Sky lightning and the wolves
+
+-- Sky: the leg rings wait for "detach", fly to the target and clamp at `clamp`; then a pulsing blue
+-- column stands on it until the bolt (telegraph). 2 rings + 1 column beam.
+local function sky(ev: Event)
+	local eagle, target = ev.eagle :: Model, ev.target :: Model
+	local targetRoot = rootOf(target)
+	if targetRoot == nil or not near(targetRoot.Position) then
+		return
+	end
+	local clamp, telegraph = ev.a, ev.b
+	local detach = math.clamp(SK.SkyDetachSeconds, 0, clamp - MIN_SECONDS)
+	local travel = clamp - detach
+	local e = newEffect("Sky", target, clamp + telegraph, function() return true end)
+	local anchor = newAnchor(e, nil)
+	local pair = { newRing(anchor, FX.RingColor, RING_WIDTH), newRing(anchor, FX.RingColor, RING_WIDTH) }
+	local c0, c1 = newAttachment(anchor), newAttachment(anchor)
+	local column = newBeam(anchor, c0, c1, FX.GlowColor, COLUMN_WIDTH)
+	column.Enabled = false
+	e.step = function(self: Effect, now: number, fade: number): boolean
+		local root = rootOf(target)
+		if root == nil or not eagle:IsDescendantOf(workspace) or not target:IsDescendantOf(workspace) then
+			return false
+		end
+		local s = now - self.born
+		local u = math.clamp((s - detach) / travel, 0, 1)
+		local k = easeOut(u)
+		for i, ring in pair do
+			local side = if i == 1 then -1 else 1
+			local start = legPoint(eagle, side)
+			local goal = root.Position + Vector3.yAxis * RING_HEIGHTS[i]
+			local centre = start:Lerp(goal, k)
+			local radius = if u >= 1
+				then FX.RingRadius * (1 + RING_PULSE * math.sin(now * 12 + i))
+				else RING_START_RADIUS + (FX.RingRadius - RING_START_RADIUS) * k
+			setRing(ring, centre, Vector3.yAxis, radius, s * RING_SPIN * side, fade, RING_WIDTH)
+		end
+		column.Enabled = u >= 1
+		if u >= 1 then
+			local glow = 0.35 + 0.25 * math.sin(now * 20)
+			c0.CFrame = CFrame.new(root.Position - Vector3.yAxis * FOOT_DROP)
+			c1.CFrame = CFrame.new(root.Position + Vector3.yAxis * COLUMN_HEIGHT)
+			column.Transparency = NumberSequence.new(math.clamp(math.max(glow, fade), 0, 1))
+			local w = COLUMN_WIDTH * (1 + 0.3 * math.sin(now * 14))
+			column.Width0, column.Width1 = w, w * 0.4
+		end
+		return true
+	end
+	add(e)
+end
+
+-- Bolt: BoltSegments jagged beams (half on phones) from the sky to `at`, a white-blue flash ball with a
+-- light, a ring on the ground and a crack sound. Gone after BOLT_SECONDS.
+local function bolt(ev: Event)
+	local at = ev.at :: Vector3
+	if not near(at) then
+		return
+	end
+	local height = ev.a
+	local e = newEffect("Bolt", nil, BOLT_SECONDS, function() return true end)
+	local anchor = newAnchor(e, nil)
+	local count = math.max(2, scaled(FX.BoltSegments))
+	local points: { Attachment } = {}
+	for i = 0, count do
+		local u = i / count
+		local jitter = if i == 0 or i == count
+			then Vector3.zero
+			else Vector3.new((math.random() - 0.5) * 2 * FX.BoltJitter, 0, (math.random() - 0.5) * 2 * FX.BoltJitter)
+		local a = newAttachment(anchor)
+		a.CFrame = CFrame.new(at + Vector3.yAxis * (height * (1 - u)) + jitter)
+		table.insert(points, a)
+	end
+	local beams: { Beam } = {}
+	for i = 1, count do
+		local beam = newBeam(anchor, points[i], points[i + 1], FX.BoltColor, BOLT_WIDTH)
+		beam.Segments = 1
+		beam.Brightness = 6
+		table.insert(beams, beam)
+	end
+	local flash = newAnchor(e, at)
+	flash.Shape = Enum.PartType.Ball
+	flash.Material = Enum.Material.Neon
+	flash.Color = WHITE:Lerp(FX.BoltColor, 0.4)
+	flash.Transparency = 0.1
+	flash.CastShadow = false
+	local light = Instance.new("PointLight")
+	light.Color = FX.BoltColor
+	light.Range = 40
+	light.Brightness = 6
+	light.Parent = flash
+	local ring = newRing(anchor, FX.BoltColor, SHOCK_WIDTH)
+	burst(e, at, SMOKE_TEXTURE, FX.GlowColor, FX.DustCount, DUST_SPEED, 3)
+	pcall(Sfx.play, "Eliminate", at, 1.6)
+	e.step = function(self: Effect, now: number, fade: number): boolean
+		local u = math.clamp((now - self.born) / BOLT_SECONDS, 0, 1)
+		local flicker = if math.floor(now * 30) % 2 == 0 then 0 else 0.35
+		for _, beam in beams do
+			beam.Transparency = NumberSequence.new(math.clamp(math.max(u * 0.8 + flicker * (1 - u), fade), 0, 1))
+		end
+		flash.Size = Vector3.one * (2 + FLASH_SIZE * easeOut(u))
+		flash.Transparency = math.clamp(0.1 + u * 0.9, 0, 1)
+		light.Brightness = 6 * (1 - u)
+		setRing(ring, at + Vector3.yAxis * 0.3, Vector3.yAxis, 1 + 7 * easeOut(u), 0, math.max(u, fade), SHOCK_WIDTH)
+		return u < 1 or fade < 1
+	end
+	add(e)
+end
+
+-- Howl / Scan: rings grow from the wolf to the radius (Scan: two, the second a beat later).
+local function wave(ev: Event)
+	local wolf = ev.target :: Model
+	local centre = wolf:GetPivot().Position
+	if not near(centre) then
+		return
+	end
+	local scan = ev.kind == "Scan"
+	local color = if scan then FX.ScanColor else FX.HowlColor
+	local radius = ev.a
+	local e = newEffect(ev.kind, nil, WAVE_SECONDS * (if scan then 1.4 else 1), function() return true end)
+	local anchor = newAnchor(e, nil)
+	local waves = { newRing(anchor, color, WAVE_WIDTH) }
+	if scan then
+		table.insert(waves, newRing(anchor, color, WAVE_WIDTH * 0.6))
+	end
+	e.step = function(self: Effect, now: number, fade: number): boolean
+		local alive = false
+		for i, ring in waves do
+			local u = math.clamp((now - self.born - (i - 1) * WAVE_SECONDS * 0.4) / WAVE_SECONDS, 0, 1)
+			setRing(ring, centre, Vector3.yAxis, 1 + (radius - 1) * easeOut(u), 0, math.max(u, fade), WAVE_WIDTH * (1 - u * 0.5))
+			alive = alive or u < 1
+		end
+		return alive or fade < 1
+	end
+	add(e)
+end
+
+-- Pin / Frost / Emp: a ring that follows the target while the status lasts (Frost adds a frost puff,
+-- Emp flickers). One ring each.
+local function aura(ev: Event)
+	local target = ev.target :: Model
+	local root = rootOf(target)
+	if root == nil or not near(root.Position) then
+		return
+	end
+	local color = if ev.kind == "Pin" then SHADOW_COLOR elseif ev.kind == "Frost" then FX.FrostColor else FX.EmpColor
+	local e = newEffect(ev.kind, target, ev.a, function() return true end)
+	local anchor = newAnchor(e, nil)
+	local ring = newRing(anchor, color, RING_WIDTH * 1.5)
+	if ev.kind == "Frost" then
+		burst(e, root.Position, SMOKE_TEXTURE, FX.FrostColor, FX.DustCount, DUST_SPEED * 0.5, 1)
+	elseif ev.kind == "Emp" then
+		burst(e, root.Position, FIRE_TEXTURE, FX.EmpColor, FX.DustCount, DUST_SPEED, 0)
+	end
+	e.step = function(self: Effect, now: number, fade: number): boolean
+		local r = rootOf(target)
+		if r == nil or not target:IsDescendantOf(workspace) then
+			return false
+		end
+		local height = if ev.kind == "Pin" then -FOOT_DROP + 0.3 else 0.5
+		local flicker = if ev.kind == "Emp" and math.floor(now * 12) % 3 == 0 then 0.6 else 0
+		local pulse = AURA_RADIUS * (1 + RING_PULSE * 2 * math.sin(now * 6))
+		setRing(ring, r.Position + Vector3.yAxis * height, Vector3.yAxis, pulse, (now - self.born) * RING_SPIN, math.max(flicker, fade), RING_WIDTH * 1.5)
+		return true
+	end
+	add(e)
+end
+
+-- Beam: a wide gold beam with a cyan core along from -> to, fading over BEAM_SECONDS.
+local function beam(ev: Event)
+	local from, to = ev.at :: Vector3, ev.to :: Vector3
+	if not near(from) then
+		return
+	end
+	local e = newEffect("Beam", nil, BEAM_SECONDS, function() return true end)
+	local anchor = newAnchor(e, nil)
+	local a0, a1 = newAttachment(anchor), newAttachment(anchor)
+	a0.CFrame, a1.CFrame = CFrame.new(from), CFrame.new(to)
+	local outer = newBeam(anchor, a0, a1, FX.GoldColor, BEAM_OUTER)
+	local inner = newBeam(anchor, a0, a1, FX.ScanColor, BEAM_INNER)
+	inner.Brightness = 5
+	burst(e, to, FIRE_TEXTURE, FX.GoldColor, FX.DustCount, DUST_SPEED, 0)
+	e.step = function(self: Effect, now: number, fade: number): boolean
+		local u = math.clamp((now - self.born) / BEAM_SECONDS, 0, 1)
+		local t = NumberSequence.new(math.clamp(math.max(u * u, fade), 0, 1))
+		outer.Transparency, inner.Transparency = t, t
+		outer.Width0, outer.Width1 = BEAM_OUTER * (1 - u * 0.5), BEAM_OUTER * (1 - u * 0.5)
+		return u < 1 or fade < 1
+	end
+	add(e)
+end
+
 local HANDLERS: { [string]: (Event) -> () } = {
 	Rings = rings,
 	Toss = toss,
@@ -621,6 +865,14 @@ local HANDLERS: { [string]: (Event) -> () } = {
 	Slam = slam,
 	Drop = drop,
 	Shake = shake,
+	Sky = sky,
+	Bolt = bolt,
+	Howl = wave,
+	Scan = wave,
+	Pin = aura,
+	Frost = aura,
+	Emp = aura,
+	Beam = beam,
 }
 
 local function onEvent(kind: any, a: any, b: any, c: any, d: any)

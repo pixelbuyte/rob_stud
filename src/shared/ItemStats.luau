@@ -40,12 +40,16 @@ local COMPANION_ROLE: { [string]: string } = {
 	Buoy = "RECON",
 	Brineback = "AREA CONTROL",
 	Cairn = "PURSUIT",
+	Frostfang = "HUNTER",
+	Anubis = "SENTINEL",
 }
 local COMPANION_KIT: { [string]: string } = {
 	Aerie = "Ride / Sky Sight / Slam",
 	Buoy = "Radar / Wall Climb / Rope",
 	Brineback = "Venom / Crystal Stomp / Death Cloud",
 	Cairn = "Charge / Horn Strike / Violet Gaze",
+	Frostfang = "Moon Howl / Shadow Pounce / Frost Fang",
+	Anubis = "Pulse Scan / EMP Bite / Judgment Beam",
 }
 
 -- Short key names for the CONTROLS section of creator items.
@@ -352,6 +356,7 @@ local function abilityLines(name: string): { Line }
 			line("SLAM", string.format("%s dmg, lifts %s studs over %s, catch r %s", num(w.SlamDamage), num(w.LiftHeight), seconds(w.LiftTime), num(w.CatchRadius))),
 			line("SKY SIGHT", string.format("marks within %s studs every %s", num(w.Vision), seconds(w.ScanPeriod))),
 			line("FLIGHT", string.format("%s in the air, %s rest", seconds(w.FlightSeconds), seconds(w.RestSeconds))),
+			line("SKY LIGHTNING", string.format("rings clamp %d within %s, bolt after %s, every %s", Config.CompanionSkills.SkyMaxTargets, num(Config.CompanionSkills.SkyRange), seconds(Config.CompanionSkills.SkyTelegraphSeconds), seconds(Config.CompanionSkills.SkyCooldown))),
 		}
 	elseif name == "Buoy" then
 		return {
@@ -372,11 +377,25 @@ local function abilityLines(name: string): { Line }
 			line("HORN STRIKE", string.format("+%s dmg from level 2", num(w.HornDamage))),
 			line("VIOLET GAZE", string.format("%s dmg, %s studs, every %s", num(w.GazeDamage), num(w.GazeRange), seconds(w.GazeCooldown))),
 		}
+	elseif name == "Frostfang" then
+		local sk = Config.CompanionSkills
+		return {
+			line("MOON HOWL", string.format("reveals r %s for %s, allies +%d%% speed %s, every %s", num(sk.MoonHowlRadius), seconds(sk.MoonHowlRevealSeconds), math.round((sk.MoonHowlHaste - 1) * 100), seconds(sk.MoonHowlHasteSeconds), seconds(sk.MoonHowlCooldown))),
+			line("SHADOW POUNCE", string.format("%s dmg, pins %s, %s studs, every %s", num(sk.PounceDamage), seconds(sk.PouncePinSeconds), num(sk.PounceRange), seconds(sk.PounceCooldown))),
+			line("FROST FANG", string.format("%s dmg, %d%% slow %s, every %s", num(sk.FrostFangDamage), math.round((1 - sk.FrostFangSlow) * 100), seconds(sk.FrostFangSlowSeconds), seconds(sk.FrostFangCooldown))),
+		}
+	elseif name == "Anubis" then
+		local sk = Config.CompanionSkills
+		return {
+			line("PULSE SCAN", string.format("reveals r %s through walls for %s, every %s", num(sk.PulseScanRadius), seconds(sk.PulseScanSeconds), seconds(sk.PulseScanCooldown))),
+			line("EMP BITE", string.format("%s dmg, gadgets and skills off %s, every %s", num(sk.EmpBiteDamage), seconds(sk.EmpBiteSeconds), seconds(sk.EmpBiteCooldown))),
+			line("JUDGMENT BEAM", string.format("%s dmg, %s x %s studs, every %s", num(sk.JudgmentDamage), num(sk.JudgmentLength), num(sk.JudgmentWidth), seconds(sk.JudgmentCooldown))),
+		}
 	end
 	return {}
 end
 
---- ItemStats.companion(name): "Aerie" | "Buoy" | "Brineback" | "Cairn" (any case), else nil.
+--- ItemStats.companion(name): any PortWildlife.Names entry (any case), else nil.
 function ItemStats.companion(name: string): Stats?
 	local known = companionName(name)
 	if known == nil then

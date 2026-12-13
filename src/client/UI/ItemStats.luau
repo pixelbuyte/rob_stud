@@ -50,6 +50,7 @@ function Stats.rows(item: any): { Row }
 					.. " / venom "
 					.. math.floor(cfg.PoisonDamage * bonus)
 				)
+				elseif cfg.WolfBite[pet] then ("Bite " .. math.floor(cfg.WolfBite[pet] * bonus) .. " / special " .. math.floor(cfg.WolfPounce[pet] * bonus))
 				else ("Scan every " .. fmt(cfg.ScanPeriod / bonus) .. "s")
 			add(
 				"BOND "
@@ -84,6 +85,12 @@ function Stats.rows(item: any): { Row }
 			add("STOMP COOLDOWN", cfg.StompCooldown, " s")
 			add("DEATH CLOUD", cfg.DeathDamage, " HP")
 			add("CLOUD RADIUS", cfg.DeathRadius, " studs")
+		elseif pet == "Frostfang" or pet == "Anubis" then
+			-- [Cinematic] the wolves (numbers: PortWildlife reveal mirrors of Config.CompanionSkills)
+			local frost = pet == "Frostfang"
+			add(if frost then "SHADOW POUNCE" else "JUDGMENT BEAM", math.floor(cfg.WolfPounce[pet] * multiplier), " HP")
+			add(if frost then "FROST FANG" else "EMP BITE", math.floor(cfg.WolfBite[pet] * multiplier), " HP")
+			add(if frost then "MOON HOWL" else "PULSE SCAN", cfg.WolfCall[pet], " studs")
 		else
 			add("BITE", cfg.Bite, " HP")
 			add("HORNS", if lv >= 2 then "+" .. cfg.HornDamage .. " HP" else "LV 2   /   +" .. cfg.HornDamage .. " HP")
