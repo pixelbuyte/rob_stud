@@ -13,3 +13,6 @@
 - 2026-12-13 Breakwater abilities | Isolated Studio fixture in tools/studio/check-companions.mjs passed flight, ladder cleanup, wolf manual mode, stomp, venom and fourth-life rejection. Next two real clients with final rigs.
 - 2026-12-13 Results | Studio client isolated banner test passed no change, static 5, duplicate suppression, animated 10 and cleanup. Next check layout and full match progression on desktop and phone.
 - 2026-12-13 Preview and handoff | Practice place reloaded with matching server source. Offline viewer selectors checked against embedded clips. Next collect remaining animation exports and visually verify WebGL playback.
+- 2026-12-13 HQ shop | Added 3D storefront with categories and item review. Local Studio client Storefront_1 and input checks passed four tabs, four prices, Armory review, B return and Escape dismissal. Next two-client checkout and phone layout.
+- 2026-12-13 Movement viewer | Embedded four movement exports and checked 15 clip options. Next skinned Studio import and visual playback QA.
+- 2026-12-13 UI preview | Separate local RBXL reloaded in Lune, ten scripts compiled. Terrain property warning, UI testing only. Next verify preview in Studio.

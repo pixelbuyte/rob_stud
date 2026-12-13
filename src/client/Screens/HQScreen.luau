@@ -140,7 +140,7 @@ end
 --- Opens the shop on a tab ("Shop" | "Daily") through ShopScreen.open(tab).
 function HQScreen.openShop(tab: string)
 	if tab == "Shop" then
-		local featured = lazyModule(script.Parent, "FeaturedScreen")
+		local featured = lazyModule(script.Parent, "Storefront")
 		if featured and typeof(featured.open) == "function" then
 			featured.open()
 			return
