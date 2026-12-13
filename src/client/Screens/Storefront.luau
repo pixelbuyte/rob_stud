@@ -28,7 +28,7 @@ local accents = {
 }
 local roles = { "SKY SCOUT", "RECON", "AREA CONTROL", "PURSUIT" }
 local skills = {
-	"Ride    /    Sky Sight    /    Slam",
+	"Ride    /    Eagle eye    /    Manual dive",
 	"Scan    /    Climb    /    Rope",
 	"Venom    /    Stomp    /    Death Cloud",
 	"Charge    /    Horns    /    Violet Gaze",

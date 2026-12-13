@@ -45,3 +45,5 @@
 - 2026-12-13 | Restored Breakwater wildlife and adjusted follower size. Four MeshParts measured in Studio and wildlife-smoke passed. Next test player prompts.
 - 2026-12-13 | Restored Armory banners. Four visible Preview.show images in Studio. Next check mobile layout.
 - 2026-12-13 | Optional scout flight on Breakwater. Studio simulated bond, Y swap, ascent 2 to 25.94, steering and automatic return. AerieFlight.jpg. Next test actual F prompt, touch and multiplayer.
+- 2026-12-13 | Aerie eagle eye and manual dive. Studio 4x, 100 to 64 HP test, release and FOV restored, wildlife-smoke passed. Next mobile and live match.
+- 2026-12-13 | Verified 74 named placements on clean Talon restart, listed in talon-placements.csv. Next art review and interaction wiring.

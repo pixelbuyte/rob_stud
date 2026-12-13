@@ -31,6 +31,7 @@ table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "BellvineSys
 table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "RoofGnawerSystem")
 
 table.insert(ORDER, "PortWildlifeSystem")
+table.insert(ORDER, "IslandArtSystem")
 local loaded: { [string]: any } = {}
 for _, name in ORDER do
 	local module = Systems:FindFirstChild(name)

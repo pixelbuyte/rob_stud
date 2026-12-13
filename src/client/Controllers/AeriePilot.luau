@@ -1,5 +1,5 @@
 --!strict
--- Optional chase view for the scout bond. The server flies the bird.
+-- Optional first-person view for the scout bond. The server flies the bird.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -10,6 +10,7 @@ local camera = require(script.Parent.CameraController)
 local player = Players.LocalPlayer
 local Pilot = {}
 function Pilot.start()
+	local strike = require(shared.Net).event("AerieDive")
 	local remote = require(shared.Net).unreliable("AerieControl")
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "AerieView", false, 32
@@ -27,8 +28,8 @@ function Pilot.start()
 		b.Parent = gui
 		return b
 	end
-	local toggle = button("AERIE",.5,.23,246)
-	local hint = button("W / S   MOVE     A / D   TURN     SPACE / CTRL   ALTITUDE",.5,.81,450)
+	local toggle = button("AERIE",.5,.30,246)
+	local hint = button("W S  MOVE    A D  TURN    SPACE / CTRL  HEIGHT    MOUSE  LOOK",.5,.89,520)
 	hint.AutoButtonColor = false
 	local held:{[InputObject]:Enum.KeyCode} = {}
 	local pads = {}
@@ -51,18 +52,55 @@ function Pilot.start()
 	end
 	local bird:Model? = nil
 	local flying = false
-	local view:CFrame? = nil
+	local zoom = button("ZOOM",.37,.72,106)
+	local dive = button("DIVE",.63,.72,106)
+	local sight=Instance.new("TextLabel")
+	sight.BackgroundTransparency=1
+	sight.Size=UDim2.fromOffset(32,32)
+	sight.AnchorPoint=Vector2.new(.5,.5)
+	sight.Position=UDim2.fromScale(.5,.5)
+	sight.Text,sight.TextSize,sight.TextColor3="+",26,Color3.fromRGB(107,249,255)
+	sight.TextStrokeTransparency=.35
+	sight.Parent=gui
+	gui.IgnoreGuiInset=true
+	local index,pitch,yaw=1,tune.Pitch,0
+	local oldFov=tune.Fov
+	local oldMouse=UIS.MouseBehavior
+	local function mag(step:number)
+		if flying then index=(index-1+step)%#tune.Zoom+1 end
+	end
+	local function command()
+		local cam=workspace.CurrentCamera
+		if flying and cam and bird and not bird:GetAttribute("DiveUsed") then
+			strike:FireServer(cam.CFrame.LookVector)
+		end
+	end
+	local function look(x:number,y:number)
+		local gain=tune.Sensitivity/tune.Zoom[index]
+		pitch=math.clamp(pitch-y*gain,-80,65)
+		yaw=math.clamp(yaw-x*gain,-20,20)
+	end
+	zoom.Activated:Connect(function() mag(1) end)
+	dive.Activated:Connect(command)
+	UIS.InputChanged:Connect(function(i,processed)
+		if not flying or processed then return end
+		if i.UserInputType==Enum.UserInputType.MouseWheel then mag(math.sign(i.Position.Z))
+		elseif i.UserInputType==Enum.UserInputType.Touch and not held[i] then look(i.Delta.X,i.Delta.Y) end
+	end)
 	local before = Enum.CameraType.Custom
 	local clock = 0
 	local function stop()
 		if not flying then return end
-		flying,view=false,nil
+		flying=false
+		UIS.MouseBehavior=oldMouse
+		local art=workspace:FindFirstChild("WildAerie")
+		if art and art:IsA("Model") and art.PrimaryPart then art.PrimaryPart.LocalTransparencyModifier=0 end
 		table.clear(held)
 		if input.mode()=="Aerie" then
 			input.setMode("Foot")
 			camera.setSuspended(false)
 			local cam=workspace.CurrentCamera
-			if cam then cam.CameraType=before end
+			if cam then cam.CameraType=before cam.FieldOfView=oldFov end
 		end
 	end
 	local function switch()
@@ -70,12 +108,18 @@ function Pilot.start()
 		local cam = workspace.CurrentCamera
 		if not bird or input.mode()~="Foot" or not cam then return end
 		before=cam.CameraType
+		oldFov,oldMouse=cam.FieldOfView,UIS.MouseBehavior
+		index,pitch,yaw=1,tune.Pitch,0
 		flying=true
 		input.setMode("Aerie")
 		camera.setSuspended(true)
 	end
 	toggle.Activated:Connect(switch)
 	UIS.InputBegan:Connect(function(i,processed)
+		if flying and not processed and not UIS:GetFocusedTextBox() then
+			if i.KeyCode==Enum.KeyCode.Z or i.UserInputType==Enum.UserInputType.MouseButton2 then mag(1)
+			elseif i.KeyCode==Enum.KeyCode.F or i.UserInputType==Enum.UserInputType.MouseButton1 then command() end
+		end
 		if i.KeyCode==Enum.KeyCode.Y and not processed and not UIS:GetFocusedTextBox() then switch() end
 	end)
 	UIS.WindowFocusReleased:Connect(stop)
@@ -96,6 +140,9 @@ function Pilot.start()
 		gui.Enabled=true
 		toggle.Text=string.format("%s%s   /   %02ds",if UIS.TouchEnabled then "" else "[Y]   ",
 			if flying then "RETURN TO PLAYER" else "PILOT AERIE",math.ceil(left))
+		zoom.Visible,dive.Visible,sight.Visible=flying,flying,flying
+		zoom.Text=(if UIS.TouchEnabled then "" else "[Z]  ")..tune.Zoom[index].."x"
+		dive.Text=if m:GetAttribute("DiveUsed") then "USED" elseif UIS.TouchEnabled then "DIVE" else "[F]  DIVE"
 		hint.Visible=flying and not UIS.TouchEnabled
 		for _,b in pads do b.Visible=flying and UIS.TouchEnabled end
 		if not flying then return end
@@ -110,20 +157,18 @@ function Pilot.start()
 			local axes=Vector3.new(down(k.D)-down(k.A),down(k.Space)-down(k.LeftControl),down(k.W)-down(k.S))
 			remote:FireServer(if axes.Magnitude>1 then axes.Unit else axes)
 		end
-		local cf=m:GetPivot()
-		local target=cf.Position+cf.LookVector*3
-		local offset=-cf.LookVector*tune.CameraBack+Vector3.yAxis*tune.CameraRise
-		local q=RaycastParams.new()
-		q.FilterType=Enum.RaycastFilterType.Exclude
-		q.FilterDescendantsInstances={m}
-		q.RespectCanCollide=true
-		local hit=workspace:Raycast(cf.Position,offset,q)
-		local eye=cf.Position+(if hit then offset.Unit*math.max(.1,hit.Distance-.3) else offset)
-		local goal=CFrame.lookAt(eye,target)
-		local smooth=if view then view:Lerp(goal,1-math.exp(-dt*tune.CameraSmooth)) else goal
-		view=smooth
+		local art=workspace:FindFirstChild("WildAerie")
+		if art and art:IsA("Model") and art.PrimaryPart then art.PrimaryPart.LocalTransparencyModifier=1 end
+		if UIS.MouseEnabled and not UIS.TouchEnabled then
+			UIS.MouseBehavior=Enum.MouseBehavior.LockCenter
+			local delta=UIS:GetMouseDelta()
+			look(delta.X,delta.Y)
+		end
+		pitch=math.clamp(pitch+(down(Enum.KeyCode.Up)-down(Enum.KeyCode.Down))*dt*tune.LookRate/tune.Zoom[index],-80,65)
+		local eye=m:GetPivot()*CFrame.Angles(0,math.rad(yaw),0)*CFrame.Angles(math.rad(pitch),0,0)
 		cam.CameraType=Enum.CameraType.Scriptable
-		cam.CFrame,cam.Focus=smooth,CFrame.new(target)
+		cam.FieldOfView=math.deg(2*math.atan(math.tan(math.rad(tune.Fov*.5))/tune.Zoom[index]))
+		cam.CFrame,cam.Focus=eye,eye*CFrame.new(0,0,-24)
 	end)
 end
 return Pilot

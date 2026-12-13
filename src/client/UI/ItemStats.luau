@@ -50,6 +50,7 @@ function Stats.rows(item: any): { Row }
 					.. " / venom "
 					.. math.floor(cfg.PoisonDamage * bonus)
 				)
+				elseif pet == "Aerie" then "Eagle eye / manual dive"
 				else ("Scan every " .. fmt(cfg.ScanPeriod / bonus) .. "s")
 			add(
 				"BOND "
@@ -62,14 +63,15 @@ function Stats.rows(item: any): { Row }
 		add("HEALTH", cfg.Health[pet], " HP")
 		add("LIVES PER MATCH", cfg.Lives)
 		add("RESPAWN", cfg.Respawn, " s")
-		if pet == "Aerie" or pet == "Buoy" then
+		if pet == "Buoy" then
 			add("SCAN INTERVAL", cfg.ScanPeriod / multiplier, " s")
 			add("MARK TIME", cfg.ScanDuration, " s")
 		end
 		if pet == "Aerie" then
 			add("FLIGHT", cfg.FlightSeconds, " s")
 			add("PERCH TIME", cfg.RestSeconds, " s")
-			add("SKY SIGHT", cfg.Vision, " studs")
+			add("ZOOM", cfg.Pilot.Zoom[#cfg.Pilot.Zoom], "x")
+			add("DIVE RANGE", cfg.Vision, " studs")
 			add("LIFT HEIGHT", cfg.LiftHeight, " studs")
 			add("SLAM", cfg.SlamDamage, " HP")
 		elseif pet == "Buoy" then

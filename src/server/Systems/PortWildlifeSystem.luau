@@ -16,7 +16,9 @@ local owners: { [string]: Player } = {}
 local ride: BasePart? = nil
 local caught: { body: BasePart, model: Model, origin: CFrame, time: number }? = nil
 local used = false
-local visionAt, poisonAt = 0, 0
+local poisonAt = 0
+local dive: {model: Model, body: BasePart, untilTime: number}? = nil
+local lastAttack = -math.huge
 local climbStart: { time: number, pos: Vector3 }? = nil
 local rope: TrussPart? = nil
 type Record = { hp: number, lives: number, ready: number, seconds: number }
@@ -97,6 +99,7 @@ local function retract()
 	climbStart = nil
 end
 local function drop()
+	dive = nil
 	local c = caught
 	caught = nil
 	if c and c.body.Parent then
@@ -161,7 +164,7 @@ end
 
 local function release()
 	local m = pets.Aerie
-	if m then m:SetAttribute("ScoutUntil",nil) end
+	if m then m:SetAttribute("ScoutUntil",nil) m:SetAttribute("DiveUsed",nil) end
 	guided, steering, lastPacket = nil, Vector3.zero, -math.huge
 	local r = ride
 	ride = nil
@@ -184,7 +187,7 @@ local function clear(keepLives: boolean?)
 	drop()
 	retract()
 	used = false
-	visionAt, poisonAt = 0, 0
+	poisonAt = 0
 	release()
 	for _, m in pets do
 		m:Destroy()
@@ -255,7 +258,7 @@ local function spawnAll()
 		if id == "Aerie" then
 			local attack = prompt:Clone()
 			attack.Name = "SkySlam"
-			attack.ActionText = "Scout and slam"
+			attack.ActionText = "Eagle eye / manual dive"
 			attack.KeyboardKeyCode = Enum.KeyCode.F
 			attack.GamepadKeyCode = Enum.KeyCode.ButtonY
 			attack.UIOffset = Vector2.new(0, 80)
@@ -381,43 +384,77 @@ local function nearby(p: Player, origin: Vector3, radius: number, visit: (Model,
 		end
 	end
 end
-local function eagle(p: Player, cf: CFrame, t: number): CFrame
-	if t >= visionAt then
-		visionAt = t + cfg.ScanPeriod / scale(p, "Aerie")
-		nearby(p, cf.Position, cfg.Vision, function(m)
-			mark(m, p)
-		end)
-	end
-	if ride then
-		return cf
-	end
-	if
-		not caught
-		and not used
-		and (t % (cfg.FlightSeconds + cfg.RestSeconds)) < cfg.FlightSeconds + cfg.RestSeconds - cfg.LiftTime
-	then
-		nearby(p, cf.Position, cfg.CatchRadius, function(m, b)
-			if
-				caught or workspace:Raycast(b.Position + Vector3.new(0, 3, 0), Vector3.new(0, cfg.LiftHeight + 3, 0))
-			then
-				return
-			end
-			caught = { body = b, model = m, origin = b.CFrame, time = t }
-			b.Anchored = true
-			used = true
-		end)
+local function enemy(p: Player, model: Model, body: BasePart): boolean
+	local team = Team.teamOf(p)
+	local other = Players:GetPlayerFromCharacter(model)
+	local rival = if other then Team.teamOf(other) elseif model.Parent == Map.bots and model:GetAttribute("CrosswireBot") then model:GetAttribute("CrosswireTeam") else nil
+	local h = model:FindFirstChildOfClass("Humanoid")
+	return team ~= nil and rival ~= nil and team ~= rival and (not other or root(other) == body)
+		and model:IsDescendantOf(workspace) and body.Parent == model and h ~= nil and h.Health > 0
+		and not h.Sit and not model:FindFirstChildOfClass("ForceField")
+end
+
+local function attack(p: Player, direction: any)
+	if p ~= owners.Aerie or ride or used or dive or caught or not guided or not live() then return end
+	local now = os.clock()
+	if now - lastAttack < pilot.Retry or now - lastPacket > pilot.Timeout then return end
+	lastAttack = now
+	if typeof(direction) ~= "Vector3" or not (math.abs(direction.Magnitude - 1) < .001) or not root(p) then return end
+	local m = pets.Aerie
+	local pose = m:GetPivot()
+	local flat = Vector3.new(direction.X,0,direction.Z)
+	if flat.Magnitude < .05 or flat.Unit:Dot(pose.LookVector) < pilot.AimDot then return end
+	local duration = (m:GetAttribute("ScoutUntil") or 0) - workspace:GetServerTimeNow()
+	local query = RaycastParams.new()
+	query.FilterDescendantsInstances = {m}
+	local hit = workspace:Raycast(pose.Position,direction * cfg.Vision,query)
+	local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	local body = model and model:FindFirstChild("HumanoidRootPart")
+	if not model or not body or not body:IsA("BasePart") or body.Anchored or not enemy(p,model,body) then return end
+	if duration <= cfg.LiftTime + pilot.DiveTime then return end
+	dive = {model=model,body=body,untilTime=now+pilot.DiveTime}
+	m:SetAttribute("ActionAt",now-began)
+end
+
+local function eagle(p: Player, cf: CFrame, t: number, dt: number): CFrame
+	if ride then return cf end
+	local d = dive
+	if d then
+		local body = d.body
+		local gap = body.Position - cf.Position
+		local query = RaycastParams.new()
+		query.FilterDescendantsInstances = {pets.Aerie}
+		local obstacle = workspace:Raycast(cf.Position,gap,query)
+		if os.clock()>d.untilTime or not enemy(p,d.model,body) or body.Anchored
+			or (obstacle and not obstacle.Instance:IsDescendantOf(d.model)) then
+			dive=nil
+			return cf
+		end
+		if gap.Magnitude > pilot.Contact + .01 then
+			local pos = cf.Position + gap.Unit * math.min(gap.Magnitude-pilot.Contact,dt*pilot.DiveSpeed)
+			guided = CFrame.new(pos) * cf.Rotation
+			return guided :: CFrame
+		end
+		dive=nil
+		query.FilterDescendantsInstances = {pets.Aerie,d.model}
+		if workspace:Raycast(body.Position,Vector3.yAxis*(cfg.LiftHeight+3),query) then return cf end
+		caught={body=body,model=d.model,origin=body.CFrame,time=t}
+		body.Anchored=true
+		used=true
+		pets.Aerie:SetAttribute("DiveUsed",true)
 	end
 	local c = caught
 	if c then
-		local u = math.clamp((t - c.time) / cfg.LiftTime, 0, 1)
-		if not c.body.Parent or c.model:FindFirstChildOfClass("ForceField") then
+		local u = math.clamp((t-c.time)/cfg.LiftTime,0,1)
+		if not enemy(p,c.model,c.body) then
 			drop()
-		elseif u >= 1 then
+		elseif u>=1 then
 			drop()
-			Damage.damage(p, c.model, cfg.SlamDamage, "Aerie", cf.Position)
+			Damage.damage(p,c.model,cfg.SlamDamage,"Aerie",cf.Position)
 		else
-			c.body.CFrame = c.origin + Vector3.new(0, math.sin(u * math.pi) * cfg.LiftHeight, 0)
-			return c.body.CFrame * CFrame.new(0, 3, 0)
+			c.body.CFrame=c.origin+Vector3.yAxis*(math.sin(u*math.pi)*cfg.LiftHeight)
+			guided=CFrame.new(c.body.Position+Vector3.yAxis*3)*cf.Rotation
+			return guided :: CFrame
 		end
 	end
 	return cf
@@ -676,13 +713,13 @@ local function update()
 			skill.Enabled = prompt.Enabled
 			if p and r then
 				if not ride then
-					cf = fly(m, cf, dt)
+					cf = if (dive or caught) and guided then guided else fly(m, cf, dt)
 					if guided then
 						rest = false
 						angle = math.sin(t * cfg.FlapRate) * cfg.FlapAngle
 					end
 				end
-				cf = eagle(p, cf, t)
+				cf = eagle(p, cf, t, dt)
 			else
 				drop()
 			end
@@ -710,6 +747,7 @@ local function update()
 end
 function System.init()
 	Damage.addWorldHandler(hitPet)
+	require(Shared.Net).event("AerieDive").OnServerEvent:Connect(attack)
 	require(Shared.Net).unreliable("AerieControl").OnServerEvent:Connect(steer)
 end
 function System.start()

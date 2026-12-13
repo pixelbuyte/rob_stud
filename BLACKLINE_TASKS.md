@@ -35,3 +35,8 @@ Rebuild from repo root with Lune 0.11.2 using a fresh destination path.
 ## Flight build | BLACKLINE-Flight.rbxl supersedes Islands
 - [x] Optional Aerie chase camera and steering on Breakwater. F at perch for scout, Y to toggle, W/S forward or backward, A/D turn, Space/Left Ctrl climb or descend. E still rides. Studio simulated bond and verified Y both ways, climb, turn, forward motion and timeout. See BLACKLINE-Partners/AerieFlight.jpg.
 - [ ] Verify normal prompt through a queued match, mobile touch controls, remote spectator view and multiplayer latency. Flight currently returns to patrol after input timeout.
+
+## Talon build | BLACKLINE-Talon.rbxl supersedes Flight
+- [x] Breakwater Aerie first-person view, no automatic scan or grab. F at perch, Y to pilot, Z to zoom 1/2/4x, mouse to aim and F or left click to dive. Studio verified 4x, camera return and one 36 HP hit on a temporary opponent under simulated match conditions.
+- [x] Verified 74 named instances on server startup. See tools/blackline/talon-placements.csv for 64 import entries and 10 existing library assets, including five already in HQ. New placements are visual only.
+- [ ] Review model orientation, visual clipping, mobile flight controls and multiplayer diving. Test real match entry, asset loading and HQ interactions.

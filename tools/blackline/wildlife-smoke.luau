@@ -61,28 +61,35 @@ e.mark = function() end
 e.nearby = function(_, _, _, visit)
 	visit(model, body)
 end
-local eagle, drop =
-	luau.load(header .. "\n" .. ability .. "\nreturn eagle,drop", { environment = e, injectGlobals = true })()
-local cf = rb.CFrame.new()
-local player = {
-	GetAttribute = function()
-		return 0
-	end,
-}
-eagle(player, cf, 0)
+e.enemy=function() return true end
+e.RaycastParams={new=function() return {} end}
+e.pets={Aerie={SetAttribute=function() end}}
+e.pilot=_G.port.Pilot
+local function make()
+	return luau.load(header .. "\n" .. ability .. [[
+	return eagle,drop,function(m,b) dive={body=b,model=m,untilTime=os.clock()+2} end
+	]], { environment = e, injectGlobals = true })()
+end
+local eagle, drop, command=make()
+local cf=rb.CFrame.new()
+local player={GetAttribute=function() return 0 end}
+eagle(player,cf,0,.05)
+assert(not body.Anchored and hits==0,"idle eagle attacked")
+command(model,body)
+eagle(player,cf,0,.05)
 assert(body.Anchored)
-eagle(player, cf, 0.55)
-assert(body.CFrame.Y > 11)
-eagle(player, cf, 1.2)
-assert(not body.Anchored and body.CFrame.Y == 3 and hits == 1)
-eagle(player, cf, 2)
-assert(not body.Anchored and hits == 1)
-local test, cleanup =
-	luau.load(header .. "\n" .. ability .. "\nreturn eagle,drop", { environment = e, injectGlobals = true })()
-test(player, cf, 0)
+eagle(player,cf,.55,.05)
+assert(body.CFrame.Y>11)
+eagle(player,cf,1.2,.05)
+assert(not body.Anchored and body.CFrame.Y==3 and hits==1)
+eagle(player,cf,2,.05)
+assert(hits==1)
+local test,cleanup,request=make()
+request(model,body)
+test(player,cf,0,.05)
 cleanup()
-assert(not body.Anchored and hits == 1)
-print("Climb, landing, lift, single slam and cancellation passed")
+assert(not body.Anchored and hits==1)
+print("Manual dive, no passive attack, lift, single slam and cancellation passed")
 
 local cfg = _G.port
 local state =
