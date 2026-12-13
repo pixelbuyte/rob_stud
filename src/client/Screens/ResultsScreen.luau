@@ -46,6 +46,7 @@ local player = Players.LocalPlayer
 local COLORS = Kit.Colors
 local FONTS = Kit.Fonts
 
+local Celebration = require(script.Parent.Parent.UI.LevelCelebration)
 local ResultsScreen = {}
 
 -- Base layout (pixels before Kit scaling; the canvas is scaled to fill the screen width share).
@@ -663,6 +664,19 @@ local function animateBar(r: Refs, you: You)
 	animSeq += 1
 	local seq = animSeq
 	r.levelNote.Text = ""
+	if player:GetAttribute("Setting_reduceMotion") == true then
+		local _, after = progress(you)
+		local steps = stepsFor(you)
+		if steps and #steps > 0 then
+			showStep(r, steps[#steps], steps[#steps].to)
+		else
+			showLevel(r, you.levelAfter, false)
+			r.barFill.Size = UDim2.fromScale(after, 1)
+			r.xpText.Text = ""
+		end
+		if you.levelAfter > you.levelBefore then r.levelNote.Text = "LEVEL UP" end
+		return
+	end
 	local found = stepsFor(you)
 	if found == nil or #found == 0 then
 		animateFractions(r, you, seq)
@@ -874,6 +888,9 @@ local function render(r: Refs, payload: Payload?, replayBar: boolean)
 	r.xp.Text = "+" .. commas(payload.you.xp) .. " XP"
 	if replayBar then
 		animateBar(r, payload.you)
+		local you = payload.you
+		local reward = you.rewards[#you.rewards]
+		Celebration.show(r.window, payload.sessionKey, you.levelBefore, you.levelAfter, you.xp, if reward then reward.name else nil, player:GetAttribute("Setting_reduceMotion") == true)
 	end
 end
 
@@ -1504,8 +1521,12 @@ function ResultsScreen.show()
 		render(r, nil, false)
 		request()
 	end
-	r.window.Position = UDim2.fromOffset(0, 16)
-	TweenService:Create(r.window, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new() }):Play()
+	if player:GetAttribute("Setting_reduceMotion") == true then
+		r.window.Position = UDim2.new()
+	else
+		r.window.Position = UDim2.fromOffset(0, 16)
+		TweenService:Create(r.window, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new() }):Play()
+	end
 	if not mouseBound then
 		RunService:BindToRenderStep(MOUSE_STEP, Enum.RenderPriority.Last.Value, freeMouse)
 		mouseBound = true
@@ -1517,6 +1538,7 @@ function ResultsScreen.hide()
 		return
 	end
 	shown = false
+	Celebration.hide()
 	animSeq += 1
 	local r = refs
 	if r then

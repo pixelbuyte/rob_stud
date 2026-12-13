@@ -1,20 +1,42 @@
-# BLACKLINE team handoff
+# BLACKLINE | Breakwater team handoff
 
-Branch `codex/hq-cosmetics`. Check the latest remote commit and TEAM_LOG.md before claiming a step. One Studio driver at a time. A local Studio session, Blender extensions, and local files do not transfer with a chat. Never sync the entire older branch over a newer place. No publishing or Robux.
+Updated December 13, 2026. Continue on `codex/hq-cosmetics` in `pixelbuyte/rob_stud`. The last confirmed GitHub commit before this checkpoint was `47612e03fc519c9fcd4741ecdddf410c8e030990`. Check local and remote history before syncing. This project uses Rojo. Keep the newer local Studio scripts when reconciling with the branch.
 
-## Next up — 4, waiting for owner references
+## Resume here
 
-1. [x] HQ checkpoint shared. Verification log in tools/blackline/hq-verification.log.
-2. [x] Shop and personal goals implemented. Local Studio client opened both screens. See TEAM_LOG.md for test scope.
-3. [x] Breakwater prototype generated and serialization checked. Source in src/server/Map/BreakwaterArena.luau. Preview only, no traversal approval.
-4. [ ] Collect owner references, agree on style and select the map before more building. Concept images are in the original chat.
-5. [ ] Compare existing terrain and swimming code in a local copy. Verify water, round transitions and restoration. Preserve newer place scripts. Four dragon modules and two related files recovered locally only. Defer dragon changes.
-6. [ ] Audit reusable Creator Store buildings and vehicles, prototype traversal, breakable scenery and drivable cars.
-7. [ ] Review outdoor creature roaming and single-match taming after references arrive.
-8. [ ] Design victory and level milestone screens. Verify actual progression across consecutive matches.
-9. [ ] Import and wire six HQ models in the local copy. Check interactions.
-10. [ ] Run two-client checks for gestures, cart, duplicate purchase blocking and banner persistence. Record remaining errors and performance findings.
+1. Read AGENTS.md and TEAM_LOG.md. TEAM_PLAN.md was missing from the integration checkout. Only the integration lead should operate Git and Studio. Keep work local to a test place. No publishing, Robux, purchases, new products or changes to `docs/blackline/progress/stats.json`.
+2. Recover this checkpoint from the working checkout or the incremental Git bundle. A new account cannot rely on chat history to recover local files. Work from a clean checkout of the confirmed branch base or a descendant. Use the following from a clean branch in an existing clone with that base. Adjust the bundle path if needed.
 
-## Checkpoint format
+```powershell
+git status --short --branch
+git bundle verify "$env:USERPROFILE/Downloads/BLACKLINE-companions.bundle"
+git fetch "$env:USERPROFILE/Downloads/BLACKLINE-companions.bundle" refs/heads/codex/hq-cosmetics
+git log --oneline HEAD..FETCH_HEAD
+git merge --ff-only FETCH_HEAD
+```
 
-At each handoff record owner, last verified step, test evidence, unshared files, blocker and next action. Push completed work in small checkpoints while there is capacity. The next teammate uses their own account, fetches the branch and confirms the checkpoint before editing. Leave work in progress unchecked.
+If histories diverged, keep both histories and reconcile on a separate codex branch. Never force push. Check `git status` and push the reviewed checkpoint to `codex/hq-cosmetics` with the team's authenticated Git client.
+3. Collect the latest Blender exports from Claude's **Stud connec** session. Claude was asked for missing movement clips in sibling GLBs without regenerating completed models. Keep the original exports. All four base GLBs contain rigs, and Buoy has a separate walk export. Check the movement files and rig metadata again before importing.
+4. Test the actual rigs in a disposable local copy. The live game has not been updated. The standalone practice place uses procedural stand-ins and practice targets. The HTML viewer embeds GLBs and still renders. Use the Render button to view the artist’s image. Neither replaces testing the integrated place.
+
+## What changed
+
+| Companion | Credits | Suggested Robux only | Skills |
+|---|---:|---:|---|
+| Aerie | 6,000 | 149 | Ride, vision, lift and slam |
+| Buoy | 5,000 | 119 | Scan, rooftop climb, temporary rope ladder |
+| Brineback | 6,500 | 169 | Poison aura, forward crystal stomp, close death burst |
+| Cairn | 8,500 | 249 | Charge and bite, horn bonus at level 2, automatic or manual violet gaze |
+
+The shop purchases an HQ cosmetic in the Charm slot. Wild companions can be tamed independently in Breakwater. There is one wild instance of each species and one active bond per player. Three lives apply per player per species per match. The third defeat locks that species for that player until round reset. Aerie has one flight per bond and Buoy returns to patrol after its ladder expires. Approach Aerie to hold E for the ride or F for the slam. With Cairn bonded, E toggles automatic/manual gaze and F requests a shot at a nearby eligible target. Manual mode controls the trigger, not free steering.
+
+Active bonding grants 10 XP per 10 seconds up to 90. Level 2 starts at 30, level 3 at 90. The server stores petXP, validates imported XP, and mirrors it in player attributes. Shop B and Escape go back, C opens the cart. Roblox can also open its own menu on Escape. Results have a short banner for level-ups, gold at multiples of five, and reduced-motion support. Robux prices are design proposals only. Starter Pack 3744670184 and Season Premium Pass 3744670194 remain reserved for their original purposes.
+
+## Verification and remaining work
+
+5. Lune compiled 265 Luau files. Run `lune run tools/blackline/hq-smoke.luau` and `lune run tools/blackline/wildlife-smoke.luau`. Both passed including buying and equipping all four with 26,000 test credits, duplicate rejection, level boundaries, cooldowns, flight and cancellation.
+6. The isolated Studio playtest passed landing, rope cleanup, 90 XP, manual gaze, damage events and fourth-life rejection. Rerun `node tools/studio/check-companions.mjs` during a single local Play session. The fixture uses a WorldModel, simulated actors and stubbed persistence and damage. Client UI checks verified milestone 5, milestone 10, duplicate suppression and cleanup in an unattached frame. Still needed are a visual check on desktop and phone, two real clients, save/rejoin and cross-round tests. Confirm no lingering anchors, prompts, cooldowns or duplicate debits.
+7. The safe local practice generator is `lune run tools/blackline/companion-preview.luau new-preview.rbxl`. It creates a new file and refuses to overwrite. Controls and target damage are simulations. It does not grant currency or save progress. The 3D viewer generator accepts a creature export folder, an extracted @google/model-viewer 4.1.0 package and an HTML output path. It includes only rigged GLBs with named clips.
+8. Final rig integration remains. Match PrimaryPart, pivot and facing, remove Aerie's perch for flight, connect skinned clips and verify scale, colors and joints. The current template lookup uses ServerStorage/PortFauna. The current fallback animations use named parts. Do not assume imported bones automatically follow them.
+9. Match the supplied stylized roster. For maps use Ember Isle's layout, terrain and asset separation as a reference. The linked Ashwater plan tests one coast road, shipyard, pier, island and bridge route before decorative details. Breakwater is a separate prototype. Check terrain restoration on map swap, existing swimming, drivable cars and breakable scenery before wider testing. Rigged models, concept art and Studio-only data are not in the Git bundle.
+10. Keep dragon changes on hold. Four missing modules and related controller/config were recovered to local files. Compare with the current place before merging. The six HQ assets still need Studio import, interaction wiring and verification. Check two-client gestures, banners and repeat purchases. Saved loadouts, pass polish and broader system work remain separate. Outfits, ranked, parties and crafting are deferred.

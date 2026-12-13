@@ -60,6 +60,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.CrosswireShared
 local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
+local Wildlife = require(Shared.PortWildlife)
 local Mastery = require(Shared.Mastery)
 local Achievements = require(Shared.Achievements)
 local Skins = require(Shared.Skins)
@@ -92,6 +93,7 @@ export type Profile = {
 	stats: Stats,
 	receipts: { [string]: number }, -- Robux PurchaseId -> ProductId (PurchaseSystem: grant once)
 	contracts: any, -- ContractSystem state: { day, week, progress, claimed, lastMatch }
+	petXP: { [string]: number },
 	mastery: { [string]: number }, -- MasterySystem: weapon id -> total mastery XP
 	achievements: any, -- AchievementSystem: { unlocked = { [id] = true }, n = { [counter] = number }, lastMatch }
 	wishlist: { [string]: boolean }, -- ShopSystem: Armory items the player starred (max MAX_WISHLIST)
@@ -227,6 +229,7 @@ local function defaultProfile(): Profile
 		stats = defaultStats(),
 		receipts = {},
 		contracts = nil,
+		petXP = {},
 		mastery = {},
 		achievements = nil,
 		wishlist = {},
@@ -459,6 +462,7 @@ local function reconcile(raw: any): Profile
 		profile.contracts = clean
 	end
 
+	profile.petXP = Wildlife.cleanXP(raw.petXP)
 	-- Weapon mastery: only known weapon ids, whole non-negative XP (capped well past level 20).
 	if typeof(raw.mastery) == "table" then
 		for id, xp in raw.mastery do
@@ -559,6 +563,7 @@ local function snapshot(profile: Profile): { [string]: any }
 		stats = table.clone(profile.stats),
 		receipts = table.clone(profile.receipts),
 		contracts = profile.contracts,
+		petXP = table.clone(profile.petXP),
 		mastery = table.clone(profile.mastery),
 		achievements = profile.achievements,
 		wishlist = table.clone(profile.wishlist),
@@ -598,6 +603,9 @@ local function ownedList(profile: Profile): string
 end
 
 local function mirror(player: Player, profile: Profile)
+	for _,name in Wildlife.Names do
+		player:SetAttribute("PetXP_"..name,profile.petXP[name] or 0)
+	end
 	player:SetAttribute("Credits", profile.credits)
 	player:SetAttribute("XP", profile.xp)
 	player:SetAttribute("Level", profile.level)

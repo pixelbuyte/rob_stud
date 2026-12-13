@@ -1846,6 +1846,13 @@ local function refreshDetail()
 	refs.rarity.Text = string.upper(item.rarity)
 	refs.rarity.TextColor3 = Common.RarityColors[item.rarity] or COLORS.Muted
 	refs.desc.Text = item.description
+	if item.collection == "Companions" then
+		local rules = require(game:GetService("ReplicatedStorage").CrosswireShared.PortWildlife)
+		local xp = player:GetAttribute("PetXP_" .. item.id:sub(5)) or 0
+		local level = rules.level(xp)
+		local progress = if level == 3 then "MAX" else string.format("%d/%d XP", xp, if level == 1 then rules.Level2 else rules.Level3)
+		refs.desc.Text = string.format("LV %d  /  %s  /  %d lives. HQ cosmetic. Tame in Breakwater. %s",level,progress,rules.Lives,item.description)
+	end
 
 	local power = item.power
 	local powerLabel: TextLabel = refs.power
@@ -2443,6 +2450,7 @@ local function build()
 	Net.event("FlowNotice").OnClientEvent:Connect(onNotice)
 	for _, name in {
 		"Credits", "Owned", "Tracer", "Charm", "Banner", "Skins", "Wishlist", "FlowState", "ProfileLoaded",
+		"PetXP_Aerie", "PetXP_Buoy", "PetXP_Brineback", "PetXP_Cairn",
 		"Equipped_Primary", "Equipped_Secondary", "Equipped_Melee", "Equipped_Gadget1", "Equipped_Gadget2",
 		"Loadout_Primary", "Loadout_Secondary", "Loadout_Melee", "Queued_Gadget1", "Queued_Gadget2",
 	} do

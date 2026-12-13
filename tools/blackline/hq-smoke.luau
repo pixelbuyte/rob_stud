@@ -452,7 +452,11 @@ local function serverShopTests()
 		get = function(actor) return profiles[actor] end,
 		update = function(actor, callback) callback(profiles[actor]) return true end,
 	}
+	local shopClock = 0
+	local fakeOS = table.clone(os)
+	fakeOS.clock = function() return shopClock end
 	local shop = run("server/Systems/ShopSystem", {
+		os = fakeOS,
 		game = game, require = env.require, workspace = { GetServerTimeNow = function() return 10 end },
 		script = { Parent = { DataService = data, LoadoutSystem = {} } },
 	})
@@ -471,6 +475,19 @@ local function serverShopTests()
 	assert(profiles[alice].equipped.banner == "")
 	buy:Fire(bob, { "banner_district09" })
 	assert(profiles[bob].credits == 1000 and notices[bob] == "ShopError")
+	profiles[bob].credits = 26000
+	for _, id in { "pet_Cairn", "pet_Aerie", "pet_Brineback", "pet_Buoy" } do
+		shopClock += 2 -- allow a new rate window between purchase scenarios
+		local amount = profiles[bob].credits - p.shopItem(id).price
+		buy:Fire(bob, {id})
+		assert(profiles[bob].owned[id] and profiles[bob].credits == amount)
+		buy:Fire(bob, {id})
+		assert(profiles[bob].credits == amount and notices[bob] == "ShopError")
+		equip:Fire(bob,id)
+		assert(profiles[bob].equipped.charm == id)
+	end
+	assert(profiles[bob].credits == 0)
+	print("Four companion purchases, duplicate rejection, exact prices and equip passed")
 	print("ShopSystem mock profiles passed: duplicate, mixed cart rollback, banner ownership and equip/remove")
 end
 serverShopTests()
