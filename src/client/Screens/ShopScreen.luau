@@ -77,6 +77,7 @@ local Progression = require(Shared.Progression)
 local SignalModule = require(Shared.Util.Signal)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Common = require(script.Parent.Armory.Common)
+local ItemStats = require(script.Parent.Parent.UI.ItemStats)
 local Preview = require(script.Parent.Armory.Preview)
 local DailyPanel = require(script.Parent.Armory.DailyPanel)
 
@@ -1239,6 +1240,9 @@ local function buildPreview(body: Frame)
 		Text = "", Visible = false, ZIndex = 8,
 	}, view.root)
 	corner(refs.cartReceipt, 5)
+ refs.statsButton=ItemStats.button(view.root,UDim2.fromOffset(10,10),function()
+  return if selectedId then Progression.shopItem(selectedId) else nil
+ end)
 	preview = view
 end
 
@@ -1803,6 +1807,7 @@ local function layoutCard(cloak: boolean)
 end
 
 local function refreshDetail()
+ if refs.statsButton then refs.statsButton.Visible=selectedId~=nil and currentTab~="Daily" end
 	local id = selectedId
 	local item = if id then Progression.shopItem(id) else nil
 	local detail: Frame = refs.detail
@@ -2340,7 +2345,7 @@ local function startWatching()
 		end
 	end
 	watchCharacter(player.Character)
-	-- Key B (the header cart button's key badge) opens and closes the cart. The press that opened
+	-- C toggles the cart. B backs out of the topmost panel.
 	-- the Armory (HudController binds B to open it) is ignored.
 	local openedAt = os.clock()
 	table.insert(watchers, UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -2353,8 +2358,9 @@ local function startWatching()
 		end
 		if processed and key ~= Enum.KeyCode.Escape then return end
 		if key == Enum.KeyCode.B or key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Escape then
+			if ItemStats.close() then return end
 			if cartOpen then setCartOpen(false) else closeWith("user") end
-		elseif key == Enum.KeyCode.C then
+		elseif key == Enum.KeyCode.C and not ItemStats.isOpen() then
 			setCartOpen(not cartOpen)
 		end
 	end))
@@ -2375,6 +2381,7 @@ local function startWatching()
 end
 
 local function onModalClosed()
+ ItemStats.close()
 	refs.cartReceipt.Visible = false
 	refs.search:ReleaseFocus()
 	refs.cloakPanel:setVisible(false)

@@ -13,6 +13,8 @@ local Common = require(script.Parent.Armory.Common)
 local Preview = require(script.Parent.Armory.Preview)
 local Shop = require(script.Parent.ShopScreen)
 local Art = require(script.Parent.Parent.UI.StoreArt)
+local Rig = require(script.Parent.Parent.UI.CompanionRig)
+local ItemStats = require(script.Parent.Parent.UI.ItemStats)
 local Store = {}
 local accents = {
 	Color3.fromRGB(255, 195, 102),
@@ -129,6 +131,28 @@ local function build()
 	local camera: Camera = Kit.new("Camera", { FieldOfView = 31 }, vp)
 	vp.CurrentCamera = camera
 	local model: Model? = nil
+	local clips: { { string } } = {}
+	local current, started = 1, 0
+	local cycle = button(stage, "Clip", "", 104, 187, 143, 32)
+	cycle.ZIndex = 8
+	cycle.Visible = false
+	local function updateClip()
+		cycle.Visible = vp.Visible
+			and model ~= nil
+			and model.PrimaryPart ~= nil
+			and model.PrimaryPart:IsA("MeshPart")
+			and #clips > 0
+		if cycle.Visible then
+			cycle.Text = string.format("%s   %d/%d   >", clips[current][1], current, #clips)
+		end
+		started = os.clock()
+	end
+	cycle.Activated:Connect(function()
+		if #clips > 0 then
+			current = current % #clips + 1
+			updateClip()
+		end
+	end)
 	local yaw = 0
 	local drag: InputObject? = nil
 	local lastX = 0
@@ -173,7 +197,24 @@ local function build()
 	mode.Activated:Connect(function()
 		hero.Visible = not hero.Visible
 		vp.Visible = not hero.Visible
+		updateClip()
 		mode.Text = if hero.Visible then "3D VIEW" else "ARTWORK"
+	end)
+	local trial = button(stage, "Try", "TRY IN HQ", 252, 187, 123, 32)
+	trial.ZIndex = 8
+	trial.Activated:Connect(function()
+		local item = items[index]
+		if
+			item
+			and page == 1
+			and require(script.Parent.Parent.Controllers.CompanionController).preview(item.id:sub(5))
+		then
+			m:close()
+			Kit.toast("HQ PREVIEW   /   " .. string.upper(item.displayName) .. "   /   " .. Rules.TrialSeconds .. "s")
+		end
+	end)
+	ItemStats.button(stage, UDim2.fromOffset(400, 9), function()
+		return items[index]
 	end)
 	local count = label(stage, "Index", 15, 195, 100, 21, 13, white)
 	local panel = box(body, "Details", 496, 50, 260, 226, ink)
@@ -238,6 +279,10 @@ local function build()
 		local pet = item.collection == "Companions"
 		hero.Visible = false
 		mode.Visible = false
+		trial.Visible = pet and player:GetAttribute("FlowState") == "HQ" and not Common.owns(item.id)
+		cycle.Visible = false
+		current = 1
+		clips = {}
 		track.Visible = pet
 		local accent = if pet then accents[index] else orange
 		gradient.Color = ColorSequence.new(accent:Lerp(ink, 0.57), ink)
@@ -255,6 +300,7 @@ local function build()
 		desc.Text = item.description
 		if pet then
 			local id = item.id:sub(5)
+			clips = Rig.actions[id] or {}
 			local img = Art.portrait(id)
 			if img then
 				hero.ImageContent = Content.fromObject(img)
@@ -279,10 +325,11 @@ local function build()
 				end
 				rig:Destroy()
 				model = detailed
+				updateClip()
 				detailed:PivotTo(CFrame.identity)
 				detailed.Parent = vp
 				local cf, dimensions = detailed:GetBoundingBox()
-				local radius = math.max(dimensions.Y, dimensions.X / 1.55, dimensions.Z * 0.75) * 2.46
+				local radius = math.max(dimensions.Y, dimensions.X / 1.55, dimensions.Z * 0.9) * 2.65
 				camera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0.52, 0.18, -1).Unit * radius, cf.Position)
 			end)
 			local xp = player:GetAttribute("PetXP_" .. id) or 0
@@ -431,6 +478,12 @@ local function build()
 			return
 		end
 		local key = input.KeyCode
+		if ItemStats.isOpen() then
+			if key == Enum.KeyCode.B or key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Escape then
+				ItemStats.close()
+			end
+			return
+		end
 		if key == Enum.KeyCode.Escape or (not processed and (key == Enum.KeyCode.B or key == Enum.KeyCode.ButtonB)) then
 			m:close()
 		elseif not processed and key == Enum.KeyCode.Left then
@@ -448,6 +501,7 @@ local function build()
 	end
 	local connection: RBXScriptConnection? = nil
 	m.Closed:Connect(function()
+		ItemStats.close()
 		if connection then
 			connection:Disconnect()
 			connection = nil
@@ -468,6 +522,9 @@ local function build()
 			end
 			local t = os.clock()
 			if rig.PrimaryPart and rig.PrimaryPart:IsA("MeshPart") then
+				if clips[current] then
+					Rig.pose(rig, clips[current][2], t - started)
+				end
 				if not drag then
 					rig:PivotTo(CFrame.Angles(0, yaw + math.sin(t * 0.65) * 0.18, 0))
 				end
