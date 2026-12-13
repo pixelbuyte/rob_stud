@@ -411,3 +411,50 @@ local function rewardTests()
 	print("Level reward, missing, owned, unowned and wrong-slot banners passed")
 end
 rewardTests()
+
+-- ShopSystem itself, with isolated profiles and in-memory remotes.
+local function serverShopTests()
+	local alice, bob = {}, {}
+	local profiles = {}
+	for _, actor in { alice, bob } do
+		profiles[actor] = { credits = 1000, owned = {}, wishlist = {}, equipped = {}, purchases = {} }
+	end
+	local remote, notices = {}, {}
+	Shared.Net = { event = function(name)
+		if not remote[name] then
+			remote[name] = {
+				OnServerEvent = signal(),
+				FireClient = function(_, who, kind) notices[who] = kind end,
+			}
+		end
+		return remote[name]
+	end }
+	Shared.State = {}
+	game.Players = { PlayerRemoving = signal() }
+	local data = {
+		MaxPurchases = 10, isVolatile = function() return false end,
+		get = function(actor) return profiles[actor] end,
+		update = function(actor, callback) callback(profiles[actor]) return true end,
+	}
+	local shop = run("server/Systems/ShopSystem", {
+		game = game, require = env.require, workspace = { GetServerTimeNow = function() return 10 end },
+		script = { Parent = { DataService = data, LoadoutSystem = {} } },
+	})
+	shop.init()
+	local buy, equip = remote.ShopBuy.OnServerEvent, remote.ShopEquip.OnServerEvent
+	buy:Fire(alice, { "banner_ember", "banner_ember" })
+	assert(notices[alice] == "ShopBought" and profiles[alice].credits == 700)
+	buy:Fire(alice, { "charm_ember_core", "banner_ember" })
+	assert(notices[alice] == "ShopError" and profiles[alice].credits == 700)
+	assert(not profiles[alice].owned.charm_ember_core and #profiles[alice].purchases == 1)
+	equip:Fire(bob, "banner_ember")
+	assert(notices[bob] == "ShopEquipError" and not profiles[bob].equipped.banner)
+	equip:Fire(alice, "banner_ember")
+	assert(profiles[alice].equipped.banner == "banner_ember")
+	equip:Fire(alice, "banner_ember")
+	assert(profiles[alice].equipped.banner == "")
+	buy:Fire(bob, { "banner_district09" })
+	assert(profiles[bob].credits == 1000 and notices[bob] == "ShopError")
+	print("ShopSystem mock profiles passed: duplicate, mixed cart rollback, banner ownership and equip/remove")
+end
+serverShopTests()

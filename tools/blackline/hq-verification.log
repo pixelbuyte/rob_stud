@@ -1,0 +1,31 @@
+BLACKLINE   /   HQ cosmetics   /   2026-12-13   /   local only
+259 Luau files compiled
+Settings checks passed
+Frostline charm_frost_star 19 750
+EmberIsle charm_ember_core 13 450
+Monastery charm_glass_bloom 17 750
+Maps verified 8
+Pose samples 714 and joint chain passed
+Catalog pages, eligibility, deduplication, prices, caching, ownership and retry passed
+HQ gestures, movement cancellation, restoration, reduced motion, match and results passed
+Guide navigation, wraparound and all shop links passed
+Upgrade confirmation, close/reset, timeout and request checks passed
+Featured sets, partial ownership, duplicates, capacity and pending checkout passed
+Level reward, missing, owned, unowned and wrong-slot banners passed
+ShopSystem mock profiles passed: duplicate, mixed cart rollback, banner ownership and equip/remove
+mission_board 3 meshes, GLB length and rig ID verified, Blender source present
+trophy_gallery 2 meshes, GLB length and rig ID verified, Blender source present
+craft_station 4 meshes, GLB length and rig ID verified, Blender source present
+ember_showcase 6 meshes, GLB length and rig ID verified, Blender source present
+training_gate 2 meshes, GLB length and rig ID verified, Blender source present
+inspection_bay 3 meshes, GLB length and rig ID verified, Blender source present
+git log --all --oneline -- '*Dragon*' returned 0 commits
+  origin/HEAD -> origin/main
+  origin/blackline-main
+  origin/codex/hq-cosmetics
+  origin/emberisle-collider-hover
+  origin/main
+  origin/rob-cgpt_2
+  origin/rob-clud_1
+9ac4283 Monastery arena with Bellvine trap/rescue and Roof Gnawer dragon encounters
+Studio not connected. No Studio tests, imports or purchases performed.
