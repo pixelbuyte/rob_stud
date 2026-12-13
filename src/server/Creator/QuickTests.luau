@@ -137,7 +137,7 @@ end
 function QuickTests.onToggle(_player: Player, _toggleId: string, _on: boolean) end
 
 -- Public servers: no free heals, respawns or cooldown refills in a match with other humans.
-local PUBLIC_REFUSED: { [string]: boolean } = { QuickReset = true, QuickHeal = true, Recharge = true }
+local PUBLIC_REFUSED: { [string]: boolean } = { QuickReset = true, QuickHeal = true, Recharge = true, ClearEffects = true }
 
 function QuickTests.onAction(player: Player, actionId: string, _a: any, _b: any, _c: any): (boolean, string?)
 	if PUBLIC_REFUSED[actionId] and ctx.sessionKind() == "Public" then
