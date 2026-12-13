@@ -6,15 +6,28 @@ function Badge.level(level: number): (number, string)
 	local index = math.clamp(1 + math.floor(level / 10), 1, #tiers)
 	return index, tiers[index]
 end
-local atlas: EditableImage? = nil
-local attempted = false
-function Badge.draw(parent: GuiObject, key: number | string, x: number, y: number, size: number): ImageLabel?
-	if not attempted then
-		attempted = true
+local cache: { [string]: EditableImage } = {}
+local attempted: { [string]: boolean } = {}
+function Badge.draw(
+	parent: GuiObject,
+	key: number | string,
+	x: number,
+	y: number,
+	size: number,
+	skills: boolean?
+): ImageLabel?
+	local id = if skills then "Skills" else "Ranks"
+	local atlas = cache[id]
+	if not attempted[id] then
+		attempted[id] = true
 		local ok, result = pcall(function()
 			local codec = game:GetService("EncodingService")
 			local data = codec:DecompressBuffer(
-				codec:Base64Decode(buffer.fromstring(require(script.Parent.RankTexture))),
+				codec:Base64Decode(
+					buffer.fromstring(
+						if skills then require(script.Parent.SkillTexture) else require(script.Parent.RankTexture)
+					)
+				),
 				Enum.CompressionAlgorithm.Zstd
 			)
 			local dims = Vector2.new(192, 192)
@@ -26,6 +39,7 @@ function Badge.draw(parent: GuiObject, key: number | string, x: number, y: numbe
 		end)
 		if ok then
 			atlas = result
+			cache[id] = result
 		end
 	end
 	if not atlas then

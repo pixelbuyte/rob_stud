@@ -22,14 +22,11 @@ function Stats.rows(item: any): { Row }
 	local rows: { Row } = {}
 	local function add(label: string, v: any, suffix: string?, ratio: number?)
 		if v ~= nil and v ~= "" then
-			table.insert(
-				rows,
-				{
-					label = label,
-					value = (if typeof(v) == "number" then fmt(v) else tostring(v)) .. (suffix or ""),
-					ratio = ratio,
-				}
-			)
+			table.insert(rows, {
+				label = label,
+				value = (if typeof(v) == "number" then fmt(v) else tostring(v)) .. (suffix or ""),
+				ratio = ratio,
+			})
 		end
 	end
 	local id = item.id
@@ -179,16 +176,13 @@ function Stats.show(item: any)
 		return
 	end
 	if not modal then
-		modal = Kit.modal(
-			"ItemStats",
-			{
-				title = "ITEM STATS",
-				size = Vector2.new(482, 386),
-				exclusive = false,
-				displayOrder = 85,
-				dismissOnDim = false,
-			}
-		)
+		modal = Kit.modal("ItemStats", {
+			title = "ITEM STATS",
+			size = Vector2.new(482, 386),
+			exclusive = false,
+			displayOrder = 85,
+			dismissOnDim = false,
+		})
 		list = Kit.new("ScrollingFrame", {
 			Name = "StatRows",
 			Size = UDim2.fromScale(1, 1),
@@ -223,7 +217,14 @@ function Stats.show(item: any)
 			ZIndex = 4,
 		}, parent)
 	end
-	label(list, string.upper(item.displayName), 9, 0, 428, 30, 20, amber)
+	local badges = require(script.Parent.RankBadge)
+	local pets: { [string]: number } = { Aerie = 1, Buoy = 2, Brineback = 3, Cairn = 4 }
+	local skills: { [string]: number } =
+		{ ["SKY SIGHT"] = 5, ["SCAN RADIUS"] = 6, ["ROPE LIFETIME"] = 7, STOMP = 8, ["VIOLET GAZE"] = 9 }
+	local portrait = if item.collection == "Companions" then pets[item.id:sub(5)] else nil
+	local icon = if portrait then badges.draw(list, portrait, 6, 0, 30, true) else nil
+	local left = if icon then 44 else 9
+	label(list, string.upper(item.displayName), left, 0, 437 - left, 30, 20, amber)
 	local y = 34
 	for i, row in Stats.rows(item) do
 		local h = if row.ratio then 37 else 31
@@ -235,7 +236,13 @@ function Stats.show(item: any)
 			BackgroundTransparency = if i % 2 == 0 then 0.2 else 0,
 			BorderSizePixel = 0,
 		}, list)
-		label(line, row.label, 10, 0, 184, 30, 12, white)
+		local cell = if portrait then skills[row.label] else nil
+		local badge = if row.label == "RARITY" and item.rarity
+			then badges.draw(line, item.rarity, 6, 2, 26)
+			elseif cell then badges.draw(line, cell, 6, 2, 26, true)
+			else nil
+		local start = if badge then 38 else 10
+		label(line, row.label, start, 0, 194 - start, 30, 12, white)
 		local v = label(line, row.value, 195, 0, 238, 30, 14, ice, true)
 		v.TextScaled = true
 		Kit.new("UITextSizeConstraint", { MaxTextSize = 14 }, v)
