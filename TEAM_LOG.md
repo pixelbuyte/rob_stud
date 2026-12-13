@@ -18,3 +18,4 @@
 - 2026-12-13 UI preview | Separate local RBXL reloaded in Lune, ten scripts compiled. Terrain property warning, UI testing only. Next verify preview in Studio.
 - 2026-12-13 Creature art | Revised eyes, rope, muzzle and crystals in separate Blender copies. Checked four CPU renders and packed textures, and 15 named GLB clips in BLACKLINE-Refined.html. Next skill animation and rig QA.
 - 2026-12-13 Storefront | Added Blender portraits, 3D inspection, XP tracks and Lucide controls. Studio Showroom.jpg, four model checks, drag rotation, Buoy review and B return passed. 272 modules compiled and HQ and wildlife suites passed. Next phone and two-client tests.
+- 2026-12-13 Original eyes | Rebuilt all four from original movement rigs without eye or brow overlays. OriginalEyes.jpg, four Studio portrait and model loads, 15 GLB clips and 273 compiled scripts verified. Next preserve original eyes in match rig import.
