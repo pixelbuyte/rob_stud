@@ -41,6 +41,7 @@ table.insert(ORDER, "BellvineController")
 -- [RoofGnawer] Monastery rooftop dragon: wingbeats, landing circle, flame, claim prompt, rider HUD and controls.
 table.insert(ORDER, "RoofGnawerController")
 
+require(script.UI.TrophyCabinet).start()
 local loaded: { [string]: any } = {}
 for _, name in ORDER do
 	local module = Controllers:WaitForChild(name)

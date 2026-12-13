@@ -18,6 +18,7 @@ local ItemStats = require(script.Parent.Parent.UI.ItemStats)
 local Styles = require(Shared.CompanionStyles)
 local Net = require(Shared.Net)
 local Reveal = require(script.Parent.Parent.UI.CompanionReveal)
+local Cups = require(script.Parent.Parent.UI.TrophyCabinet)
 local Store = {}
 local accents = {
 	Color3.fromRGB(255, 195, 102),
@@ -95,16 +96,12 @@ local function build()
 		}, parent)
 		if name ~= "Rotate" then
 			Kit.new("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
-			local rim = Kit.new(
-				"UIStroke",
-				{
-					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					Thickness = 1,
-					Color = Color3.fromRGB(137, 197, 255),
-					Transparency = 0.77,
-				},
-				b
-			)
+			local rim = Kit.new("UIStroke", {
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Thickness = 1,
+				Color = Color3.fromRGB(137, 197, 255),
+				Transparency = 0.77,
+			}, b)
 			Kit.new("UIGradient", { Color = ColorSequence.new(white, Color3.fromRGB(192, 213, 242)), Rotation = 85 }, b)
 			b.MouseEnter:Connect(function()
 				rim.Transparency = 0.12
@@ -559,9 +556,15 @@ local function build()
 	end
 	local featured = script.Parent:FindFirstChild("FeaturedScreen")
 	local links = if featured then { "ARMORY", "DAILY", "MY ITEMS", "SETS" } else { "ARMORY", "DAILY", "MY ITEMS" }
+	table.insert(links, "CUPS")
+	local width = math.floor(450 / #links)
 	for i, name in links do
-		local b = button(nav, name, name, (i - 1) * 112, 0, 108, 41)
+		local b = button(nav, name, name, (i - 1) * width, 0, width - 4, 41)
 		b.Activated:Connect(function()
+			if name == "CUPS" then
+				Cups.open()
+				return
+			end
 			leave(function()
 				if i == 3 then
 					require(script.Parent.Armory.MyItemsPanel).open()
@@ -599,7 +602,7 @@ local function build()
 		selectAt(index + 1)
 	end)
 	Input.InputBegan:Connect(function(input, processed)
-		if not m:isOpen() or Input:GetFocusedTextBox() then
+		if Cups.handled(input) or not m:isOpen() or Input:GetFocusedTextBox() then
 			return
 		end
 		local key = input.KeyCode
@@ -626,6 +629,7 @@ local function build()
 	end
 	local connection: RBXScriptConnection? = nil
 	m.Closed:Connect(function()
+		Cups.close()
 		ItemStats.close()
 		if connection then
 			connection:Disconnect()
