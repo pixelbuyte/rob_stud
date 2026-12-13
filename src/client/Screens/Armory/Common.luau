@@ -316,7 +316,7 @@ function Common.itemIcon(parent: Instance, item: ShopItem, size: number, positio
 		view.show(item.id)
 		return view.root
 	end
-	if item.kind == "Charm" and item.collection == "Landmarks" then
+	if item.kind == "Charm" and (item.collection == "Landmarks" or item.collection == "Companions") then
 		local model = require(script.Parent.Parent.Parent.UI.LandmarkCharm).build(item.id)
 		if model then
 			local frame: ViewportFrame = Kit.new("ViewportFrame", {

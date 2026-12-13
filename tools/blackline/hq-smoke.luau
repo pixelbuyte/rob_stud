@@ -27,7 +27,13 @@ assert(not p.cleanSetting("fov",0/0))
 local _,fov=p.cleanSetting("fov",100)
 assert(fov==90)
 print("Settings checks passed")
+Shared.PortFauna=run("shared/PortFauna")
 local charms=run("client/UI/LandmarkCharm",env)
+for _,name in {"Aerie","Buoy","Cairn","Brineback"} do
+	local id="pet_"..name
+	assert(p.isForSale(id) and p.shopItem(id).slot=="Charm" and not p.owns({},id))
+	assert(Shared.PortFauna.create(name,nil).PrimaryPart)
+end
 local seen={}
 for _,v in p.itemsForTab("Cosmetics") do assert(not seen[v.id]) seen[v.id]=true end
 for _,id in config.Arenas.Rotation do
@@ -341,7 +347,17 @@ local function featuredTests()
 	local screens = { Parent = { UI = ui }, ShopScreen = shop, Armory = {
 		Common = common, MyItemsPanel = { open = function(tab) collection = tab end },
 	} }
+	game.UserInputService={InputBegan=event(),GetFocusedTextBox=function() return nil end}
 	local featured = run("client/Screens/FeaturedScreen", { game = game, require = env.require, script = { Parent = screens } })
+	for _,key in {rb.Enum.KeyCode.B,rb.Enum.KeyCode.Escape,rb.Enum.KeyCode.ButtonB} do
+		featured.open()
+		game.UserInputService.InputBegan:Fire({KeyCode=key},false)
+		assert(not opened)
+	end
+	featured.open()
+	buttons[10].click()
+	assert(not opened)
+	print("Featured back keys and companion shop link passed")
 	for i, set in config.FeaturedSets do
 		table.clear(cart)
 		featured.open()

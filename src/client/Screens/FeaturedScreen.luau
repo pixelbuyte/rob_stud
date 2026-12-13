@@ -17,6 +17,12 @@ local openView: (() -> ())? = nil
 
 local function build(): () -> ()
 	local m = Kit.modal("Featured", { title = "SHOP   /   LANDMARKS", size = Vector2.new(684, 392) })
+	game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+		if not m:isOpen() or game:GetService("UserInputService"):GetFocusedTextBox() then return end
+		if input.KeyCode == Enum.KeyCode.Escape or (not processed and (input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.ButtonB)) then
+			m:close()
+		end
+	end)
 	local body = m.body
 	local function label(parent: Instance, x: number, y: number, w: number, h: number, size: number)
 		return Kit.text(parent, "", UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), nil, {
@@ -131,12 +137,14 @@ local function build(): () -> ()
 			end
 		end,
 	})
-	for i, name in { "FULL ARMORY", "MY ITEMS", "DAILY SUPPLIES" } do
+	for i, name in { "FULL ARMORY", "MY ITEMS", "DAILY SUPPLIES", "COMPANIONS" } do
 		Kit.button(body, name, {
-			position = UDim2.fromOffset((i - 1) * 221, 281), size = UDim2.fromOffset(214, 44), textSize = 14,
+			position = UDim2.fromOffset((i - 1) * 165, 281), size = UDim2.fromOffset(159, 44), textSize = 14,
 			onActivated = function()
 				m:close()
-				if i == 2 then
+				if i == 4 then
+					Shop.open("Cosmetics", {item = "pet_Aerie"})
+				elseif i == 2 then
 					require(script.Parent.Armory.MyItemsPanel).open()
 				else
 					Shop.open(if i == 1 then "Armory" else "Daily")

@@ -30,6 +30,7 @@ table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "BellvineSys
 -- [RoofGnawer] Monastery rooftop dragon: after the arena / match / weapon / vehicle systems, before DevCommands.
 table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "RoofGnawerSystem")
 
+table.insert(ORDER, "PortWildlifeSystem")
 local loaded: { [string]: any } = {}
 for _, name in ORDER do
 	local module = Systems:FindFirstChild(name)

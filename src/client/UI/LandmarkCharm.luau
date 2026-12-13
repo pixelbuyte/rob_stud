@@ -8,6 +8,11 @@ local gold = Color3.fromRGB(242, 191, 111)
 
 function Charm.build(id: string): Model?
 	local item = Progression.shopItem(id)
+	if item and item.collection == "Companions" then
+		local pet = require(game:GetService("ReplicatedStorage").CrosswireShared.PortFauna).create(id:sub(5), nil)
+		pet:ScaleTo(if id == "pet_Aerie" then .14 else .23)
+		return pet
+	end
 	if not item or item.kind ~= "Charm" or item.collection ~= "Landmarks" or not item.color then
 		return nil
 	end

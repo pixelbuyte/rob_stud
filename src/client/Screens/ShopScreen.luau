@@ -10,8 +10,8 @@
 -- (Kit.scale fill: 90% of a desktop screen's width, 98% of a phone's, always fitted; phones get a
 -- shorter 720 x 396 panel with taller touch controls, picked on the first build; landscape only):
 --   * header: a round "<" back button (closes), "SHOP /", and on the right the wallet (CR coin +
---     balance) and a square cart button (item count badge, a "B" key badge on keyboards) that opens
---     and closes the cart panel; key B does the same while the Armory is open. No TAB button: the scoreboard is a hold-to-peek layer drawn under
+--     balance) and a square cart button (item count badge, a "C" key badge on keyboards) that opens
+--     and closes the cart panel; key C does the same while the Armory is open. No TAB button: the scoreboard is a hold-to-peek layer drawn under
 --     this modal, so a button for it here would show nothing;
 --   * a slim, quiet tab row: PRIMARY / SECONDARY / MELEE / GADGETS / COSMETICS / DAILY (a dot when
 --     the daily claim is ready), with SEASON and MY ITEMS at its right end;
@@ -892,11 +892,11 @@ local function buildHeader(m: Modal)
 	})
 	refs.back = back -- wired in build(): closeWith("user")
 
-	-- Cart button: count badge, "B" key badge on keyboards; opens / closes the cart panel.
+	-- Cart button: count badge, "C" key badge on keyboards; opens / closes the cart panel.
 	local cartButton = flatButton(panel, "CartButton", UDim2.fromOffset(42, 42), UDim2.new(1, -14, 0, HEADER_Y), Vector2.new(1, 0.5), INK, 3)
 	refs.cartButtonStroke = stroke(cartButton, COLORS.Orange, 1.5, 0)
 	Kit.icon(cartButton, "cart", UDim2.fromOffset(22, 22), UDim2.new(0.5, 0, 0.5, -3), Vector2.new(0.5, 0.5), { name = "Icon", zIndex = 4 })
-	local key = Kit.text(cartButton, "B", UDim2.fromOffset(12, 10), UDim2.new(0.5, 0, 1, -2), Vector2.new(0.5, 1), {
+	local key = Kit.text(cartButton, "C", UDim2.fromOffset(12, 10), UDim2.new(0.5, 0, 1, -2), Vector2.new(0.5, 1), {
 		name = "Key",
 		font = FONTS.Heavy,
 		textSize = 10,
@@ -2337,13 +2337,19 @@ local function startWatching()
 	-- the Armory (HudController binds B to open it) is ignored.
 	local openedAt = os.clock()
 	table.insert(watchers, UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if processed or input.KeyCode ~= Enum.KeyCode.B or input.UserInputType ~= Enum.UserInputType.Keyboard then
+		local key = input.KeyCode
+		if os.clock() - openedAt < 0.2 then return end
+		local focus = UserInputService:GetFocusedTextBox()
+		if focus then
+			if key == Enum.KeyCode.Escape and focus == refs.search then focus:ReleaseFocus() end
 			return
 		end
-		if UserInputService:GetFocusedTextBox() ~= nil or os.clock() - openedAt < 0.2 then
-			return
+		if processed and key ~= Enum.KeyCode.Escape then return end
+		if key == Enum.KeyCode.B or key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Escape then
+			if cartOpen then setCartOpen(false) else closeWith("user") end
+		elseif key == Enum.KeyCode.C then
+			setCartOpen(not cartOpen)
 		end
-		setCartOpen(not cartOpen)
 	end))
 	table.insert(watchers, player.CharacterAdded:Connect(function()
 		closeWith("external") -- a respawn means the old life ended
@@ -2446,7 +2452,7 @@ local function build()
 	end
 	UserInputService.LastInputTypeChanged:Connect(function()
 		if built and isOpen() then
-			task.defer(refresh) -- the "B" key badge follows keyboard vs touch
+			task.defer(refresh) -- the "C" key badge follows keyboard vs touch
 		end
 	end)
 	built = true

@@ -49,7 +49,12 @@ local function updateBadge(actor: Player)
 		badges[actor] = badge
 	end
 	if badge.model then
-		LandmarkCharm.position(badge.model, torso)
+		if id:sub(1,4) == "pet_" then
+			local y = if id == "pet_Aerie" then 1.2 + math.sin(os.clock()*3)*.25 else -1.25
+			badge.model:PivotTo(torso.CFrame * CFrame.new(2,y,1))
+		else
+			LandmarkCharm.position(badge.model, torso)
+		end
 	end
 end
 

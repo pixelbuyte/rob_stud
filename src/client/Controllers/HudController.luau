@@ -1148,7 +1148,7 @@ function HudController.start()
 		if processed or input.KeyCode ~= Enum.KeyCode.B or input.UserInputType ~= Enum.UserInputType.Keyboard then
 			return
 		end
-		if UserInputService:GetFocusedTextBox() ~= nil or not deployed() then
+		if UserInputService:GetFocusedTextBox() ~= nil or not deployed() or require(script.Parent.Parent.Screens.ShopScreen).isOpen() then
 			return
 		end
 		openArmory()

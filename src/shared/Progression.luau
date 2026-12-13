@@ -376,6 +376,10 @@ local entries: { [string]: Entry } = {
 		earn = { card = "LEVEL REWARD", caption = "LEVEL 2", state = "LVL 2", button = "REACH LEVEL 2" } },
 	charm_ember_core = { kind = "Charm", slot = "Charm", name = "Ember Core", role = "Charm", rarity = "Rare", icon = "charm_ember_core", price = 450, collection = "Landmarks", color = Color3.fromRGB(255, 102, 35), description = "A molten crystal from the rim of Ember Isle. Wear it in HQ." },
 	charm_frost_star = { kind = "Charm", slot = "Charm", name = "Frost Star", role = "Charm", rarity = "Epic", icon = "charm_frost_star", price = 750, collection = "Landmarks", color = Color3.fromRGB(92, 218, 255), description = "A six-point ice star from Frostline. Wear it in HQ." },
+	pet_Aerie = { kind = "Charm", slot = "Charm", name = "Aerie", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 900, collection = "Companions", color = Color3.fromRGB(81, 212, 202), description = "Eagle. Ride or call a sky slam. Equip as your HQ companion. Wild companions can also be tamed on Breakwater." },
+	pet_Buoy = { kind = "Charm", slot = "Charm", name = "Buoy", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 650, collection = "Companions", color = Color3.fromRGB(81, 212, 202), description = "Robot. Scans and drops a climbing rope. Equip as your HQ companion. Wild companions can also be tamed on Breakwater." },
+	pet_Brineback = { kind = "Charm", slot = "Charm", name = "Brineback", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 650, collection = "Companions", color = Color3.fromRGB(81, 212, 202), description = "Frog. Nearby foes take poison damage. Equip as your HQ companion. Wild companions can also be tamed on Breakwater." },
+	pet_Cairn = { kind = "Charm", slot = "Charm", name = "Cairn", role = "Companion", rarity = "Epic", icon = "charm_signal_tag", price = 900, collection = "Companions", color = Color3.fromRGB(81, 212, 202), description = "Wolf. Scouts, charges and bites. Equip as your HQ companion. Wild companions can also be tamed on Breakwater." },
 	charm_glass_bloom = { kind = "Charm", slot = "Charm", name = "Glass Bloom", role = "Charm", rarity = "Epic", icon = "charm_glass_bloom", price = 750, collection = "Landmarks", color = Color3.fromRGB(221, 132, 255), description = "A violet flower from the Monastery greenhouse. Wear it in HQ." },
 	tracer_default = { kind = "Tracer", slot = "Tracer", name = "Standard Tracer", role = "Tracer", rarity = "Standard", icon = "bullet", price = 0, description = "The issue tracer. Warm white rounds.", color = Color3.fromRGB(255, 236, 200) },
 	tracer_cyan = { kind = "Tracer", slot = "Tracer", name = "Cyan Tracer", role = "Tracer", rarity = "Common", icon = "bullet", price = 300, description = "Cold cyan rounds that read clearly against warm maps.", color = Color3.fromRGB(63, 208, 224) },
@@ -473,6 +477,7 @@ Progression.ShopOrder = {
 	"p9_sidekick_desert_line", "p9_sidekick_arctic_ghost", "p9_sidekick_crimson_authority", "p9_sidekick_obsidian",
 	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag", "charm_starter_crest",
 	"charm_obsidian_tag", "charm_desert_compass", "charm_arctic_fang", "charm_crimson_skull",
+	"pet_Aerie", "pet_Buoy", "pet_Brineback", "pet_Cairn",
 	"charm_ember_core", "charm_frost_star", "charm_glass_bloom",
 	"banner_district09", "banner_ember", "banner_frost", "banner_bloom",
 } :: { string }
