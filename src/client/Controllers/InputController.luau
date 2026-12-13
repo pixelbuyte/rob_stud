@@ -35,7 +35,7 @@ local Config = require(Shared.Config)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local Signal = require(Shared.Util.Signal)
 
-export type Mode = "Foot" | "Drone" | "Bike"
+export type Mode = "Aerie" | "Foot" | "Drone" | "Bike"
 
 local InputController = {}
 InputController.ReloadRequested = Signal.new()
@@ -585,7 +585,7 @@ function InputController.init()
 		shownPrompts[prompt] = nil
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if mode == "Drone" then
+		if mode == "Aerie" then return elseif mode == "Drone" then
 			droneBegan(input, processed)
 		elseif mode == "Bike" then
 			bikeBegan(input, processed)

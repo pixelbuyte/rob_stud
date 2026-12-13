@@ -269,6 +269,7 @@ local function statusDisplay()
 	refresh()
 end
 function Controller.start()
+	require(script.Parent.AeriePilot).start()
 	require(ui.CompanionReveal).start()
 	statusDisplay()
 	local elapsed = 0

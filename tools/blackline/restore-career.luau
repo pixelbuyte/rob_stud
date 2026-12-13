@@ -41,6 +41,11 @@ put(sv.Map,"BreakwaterArena","server/Map")
 put(sv.Systems,"PortWildlifeSystem","server/Systems")
 put(cl.Controllers,"CompanionController","client/Controllers")
 put(cl.UI,"PlayerBanner","client/UI")
+put(cl.Controllers,"AeriePilot","client/Controllers")
+replace(sh.Net,"| \"DroneControl\"","| \"AerieControl\" | \"DroneControl\"")
+replace(sh.Net,"\"DroneControl\",","\"AerieControl\", \"DroneControl\",")
+replace(cl.Controllers.InputController,"export type Mode = \"Foot\"","export type Mode = \"Aerie\" | \"Foot\"")
+replace(cl.Controllers.InputController,"if mode == \"Drone\" then\n\t\t\tdroneBegan","if mode == \"Aerie\" then return elseif mode == \"Drone\" then\n\t\t\tdroneBegan")
 replace(sv,"local loaded", "table.insert(ORDER, \"PortWildlifeSystem\")\nlocal loaded")
 local a=sv.Systems.ArenaSystem
 replace(a,"current.model.Parent = storage",[[if current.id == "Breakwater" then require(script.Parent.Parent.Map.BreakwaterArena).water(false) end

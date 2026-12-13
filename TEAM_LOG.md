@@ -44,3 +44,4 @@
 - 2026-12-13 | Islands map recovery and duplicate removal verified in Studio with six bots across five switches (BLACKLINE_TASKS.md). Next test real votes and full rounds.
 - 2026-12-13 | Restored Breakwater wildlife and adjusted follower size. Four MeshParts measured in Studio and wildlife-smoke passed. Next test player prompts.
 - 2026-12-13 | Restored Armory banners. Four visible Preview.show images in Studio. Next check mobile layout.
+- 2026-12-13 | Optional scout flight on Breakwater. Studio simulated bond, Y swap, ascent 2 to 25.94, steering and automatic return. AerieFlight.jpg. Next test actual F prompt, touch and multiplayer.

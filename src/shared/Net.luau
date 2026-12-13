@@ -100,7 +100,7 @@ export type EventName =
 	-- [RoofGnawer] Monastery dragon (RoofGnawerSystem / RoofGnawerController)
 	| "DragonAction"
 	| "DragonFx"
-export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl" | "BikeControl" | "DragonControl" -- [RoofGnawer] DragonControl
+export type UnreliableName = "ShotFx" | "AimPitch" | "AerieControl" | "DroneControl" | "BikeControl" | "DragonControl" -- [RoofGnawer] DragonControl
 
 local EVENTS: { EventName } = {
 	"HQEmote",
@@ -153,7 +153,7 @@ local EVENTS: { EventName } = {
 	"DragonAction",
 	"DragonFx",
 }
-local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "DroneControl", "BikeControl", "DragonControl" } -- [RoofGnawer] DragonControl
+local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "AerieControl", "DroneControl", "BikeControl", "DragonControl" } -- [RoofGnawer] DragonControl
 
 local FOLDER_NAME = "CrosswireNet"
 

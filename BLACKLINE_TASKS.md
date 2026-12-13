@@ -31,3 +31,7 @@ Check a box only after observing the result. Append the test and next action to 
 Rebuild from repo root with Lune 0.11.2 using a fresh destination path.
 
     lune run tools/blackline/restore-career.luau path/to/BLACKLINE-Career.rbxl path/to/new.rbxl
+
+## Flight build | BLACKLINE-Flight.rbxl supersedes Islands
+- [x] Optional Aerie chase camera and steering on Breakwater. F at perch for scout, Y to toggle, W/S forward or backward, A/D turn, Space/Left Ctrl climb or descend. E still rides. Studio simulated bond and verified Y both ways, climb, turn, forward motion and timeout. See BLACKLINE-Partners/AerieFlight.jpg.
+- [ ] Verify normal prompt through a queued match, mobile touch controls, remote spectator view and multiplayer latency. Flight currently returns to patrol after input timeout.

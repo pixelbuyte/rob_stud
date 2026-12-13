@@ -121,7 +121,48 @@ local function root(p: Player?): BasePart?
 	end
 	return nil
 end
+local pilot = cfg.Pilot
+local steering = Vector3.zero
+local lastPacket = -math.huge
+local guided: CFrame? = nil
+local function steer(p: Player, axes: any)
+	if owners.Aerie ~= p or ride or typeof(axes) ~= "Vector3" or not (axes.Magnitude <= 1.001) then
+		return
+	end
+	local now = os.clock()
+	if now - lastPacket < 1 / pilot.MaxHz or not root(p) then return end
+	steering, lastPacket = axes, now
+end
+
+local function fly(m: Model, orbit: CFrame, dt: number): CFrame
+	if os.clock() - lastPacket > pilot.Timeout then
+		guided = nil
+		return orbit
+	end
+	local current = guided or m:GetPivot()
+	local yaw = current.Rotation * CFrame.Angles(0, -steering.X * pilot.Turn * dt, 0)
+	local pos = current.Position
+	local dest = pos + (yaw.LookVector * steering.Z * pilot.Speed + Vector3.yAxis * steering.Y * pilot.Climb) * dt
+	dest = Vector3.new(math.clamp(dest.X,-pilot.LimitX,pilot.LimitX),
+		math.clamp(dest.Y,pilot.Floor,pilot.Ceiling),math.clamp(dest.Z,-pilot.LimitZ,pilot.LimitZ))
+	local delta = dest - pos
+	if delta.Magnitude > 0 then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = {m}
+		params.RespectCanCollide = true
+		local hit = workspace:Spherecast(pos,pilot.Radius,delta,params)
+		if hit then dest = pos + delta.Unit * math.max(0,hit.Distance - 0.05) end
+	end
+	local result = CFrame.new(dest) * yaw
+	guided = result
+	return result
+end
+
 local function release()
+	local m = pets.Aerie
+	if m then m:SetAttribute("ScoutUntil",nil) end
+	guided, steering, lastPacket = nil, Vector3.zero, -math.huge
 	local r = ride
 	ride = nil
 	if r and r.Parent then
@@ -198,6 +239,9 @@ local function spawnAll()
 				if board then
 					r.Anchored = true
 					ride = r
+				else
+					local cycle = cfg.RestSeconds + cfg.FlightSeconds
+					m:SetAttribute("ScoutUntil",workspace:GetServerTimeNow() + cycle - (os.clock()-began)%cycle)
 				end
 			end
 			m:SetAttribute("Status", nil)
@@ -631,6 +675,13 @@ local function update()
 			local skill = assert(m.PrimaryPart):FindFirstChild("SkySlam") :: ProximityPrompt
 			skill.Enabled = prompt.Enabled
 			if p and r then
+				if not ride then
+					cf = fly(m, cf, dt)
+					if guided then
+						rest = false
+						angle = math.sin(t * cfg.FlapRate) * cfg.FlapAngle
+					end
+				end
 				cf = eagle(p, cf, t)
 			else
 				drop()
@@ -659,6 +710,7 @@ local function update()
 end
 function System.init()
 	Damage.addWorldHandler(hitPet)
+	require(Shared.Net).unreliable("AerieControl").OnServerEvent:Connect(steer)
 end
 function System.start()
 	while task.wait(cfg.Step) do

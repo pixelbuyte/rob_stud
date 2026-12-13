@@ -59,6 +59,12 @@ local config = {
 	Radius = 55,
 	Perch = V(-38, 2, 32),
 	FlightSeconds = 20,
+	Pilot = {
+		Speed = 29, Climb = 17, Turn = 2.45, Radius = 1.35,
+		LimitX = 145, LimitZ = 95, Ceiling = 52, Floor = 3,
+		SendHz = 15, MaxHz = 30, Timeout = 0.4,
+		CameraBack = 8, CameraRise = 4, CameraSmooth = 13,
+	},
 	RestSeconds = 7,
 	Height = 32,
 	Span = 45,
