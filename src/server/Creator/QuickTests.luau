@@ -10,6 +10,7 @@
 --                 the reward Gate never counts them and every reset removes them
 --   ClearEffects  every handler's clearPlayer(player, "ClearEffects") through ctx.clearEffects
 --   Recharge      this creator's melee power and gadget cooldowns, and the creator action cooldowns
+-- QuickReset, QuickHeal and Recharge are refused on Public servers (Notices.PublicTestOnly).
 -- clearPlayer("ClearEffects") also clears the creator's own statuses; "DisableAll" / "Leaving" remove
 -- the creator's dummies; resetWorld removes every creator dummy.
 
@@ -135,7 +136,13 @@ end
 
 function QuickTests.onToggle(_player: Player, _toggleId: string, _on: boolean) end
 
+-- Public servers: no free heals, respawns or cooldown refills in a match with other humans.
+local PUBLIC_REFUSED: { [string]: boolean } = { QuickReset = true, QuickHeal = true, Recharge = true }
+
 function QuickTests.onAction(player: Player, actionId: string, _a: any, _b: any, _c: any): (boolean, string?)
+	if PUBLIC_REFUSED[actionId] and ctx.sessionKind() == "Public" then
+		return false, NOTICES.PublicTestOnly
+	end
 	if actionId == "QuickReset" then
 		return quickReset(player)
 	elseif actionId == "QuickHeal" then

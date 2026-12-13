@@ -19,9 +19,11 @@
 --   Track(model)              CreatorTracked = now + Track.Seconds; a marker on the creator's client.
 --   SetFreezeSeconds(n)       n in Freeze.Choices -> Creator_FreezeSeconds.
 -- Damage modifier (WeaponSystem.setDamageModifier), first matching rule wins:
+--   P. Public session: a CreatorMode player hitting another human                   -> 0
 --   0. a Betrayed bot hitting a human of its own team the betrayal filter refuses -> 0 (policy)
 --   1. the victim is a player with Shielded on                                    -> 0
 --   2. the victim player's Creator_DodgeUntil is in the future                       -> 0
+--      (Public sessions: 1 and 2 only cancel bot and hazard hits, never a human attacker's)
 --   3. a CreatorMode attacker, weaponId "creator_*", canAffect                       -> damage, bypass
 --   4. an attacker with OneShot on, canAffect                                        -> max(damage, OneShot.Damage), bypass
 --   5. anything else                                                                 -> damage
@@ -148,13 +150,20 @@ local function modifier(attacker: Player?, victim: Model, damage: number, weapon
 		return damage, false
 	end
 	local owner = Players:GetPlayerFromCharacter(victim)
+	local public = ctx.sessionKind() == "Public"
+	local humanAttacker = attacker ~= nil and isPlayer(attacker)
+	-- P. Public servers: a player in CreatorMode never hurts another human, with any weapon.
+	if public and owner and humanAttacker and owner ~= attacker and (attacker :: Player):GetAttribute("CreatorMode") == true then
+		return 0, false
+	end
 	-- 0. A Betrayed bot never hurts a human of its own team the policy keeps out (public servers).
 	if owner and attacker == nil and typeof(attackerModel) == "Instance" and attackerModel:GetAttribute("Betrayed") == true then
 		if attackerModel:GetAttribute("CrosswireTeam") == TeamUtil.teamOf(owner) and not betrayalFilter(attackerModel, victim) then
 			return 0, false
 		end
 	end
-	if owner then
+	-- Public servers: Shielded and dodge i-frames only cancel bot and hazard hits, never a human's.
+	if owner and not (public and humanAttacker) then
 		-- 1. Shielded creator.
 		if ctx.isOn(owner, "Shielded") then
 			return 0, false
@@ -298,7 +307,9 @@ local function onDetonate(player: Player, a: any): (boolean, string?)
 					ctx.damage(player, other.model, DETONATE.SplashDamage, "creator_detonate_splash", position)
 				end
 			end
-			local environment = ctx.Environment
+			-- Public servers skip the environment blast: a woken barrel's blast and fire reach humans
+			-- through HazardDamageSystem (uncredited once the creator is unarmed or gone).
+			local environment = if ctx.sessionKind() == "Public" then nil else ctx.Environment
 			if environment and typeof(environment.applyExplosion) == "function" then
 				local ok, failure = pcall(environment.applyExplosion, position, DETONATE.PropRadius, DETONATE.PropDamage, player)
 				if not ok then

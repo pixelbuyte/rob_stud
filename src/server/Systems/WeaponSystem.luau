@@ -58,6 +58,8 @@
 --              (melee power, drone, vehicle ...); nil for hazards
 --   Damaged(attacker: Player | Model | nil, victimCharacter: Model, victimPlayer: Player?,
 --           amount: number)                                        health actually removed
+--   CombatContact(attacker, victimCharacter, victimPlayer?, absorbed)   a hit rider armor soaked
+--           completely (no Damaged); still combat for LoadoutSystem's out-of-combat clock
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -122,6 +124,10 @@ local WeaponSystem = {}
 WeaponSystem.Eliminated = Signal.new()
 -- (attacker: Player | Model | nil, victimCharacter: Model, victimPlayer: Player?, amount: number)
 WeaponSystem.Damaged = Signal.new()
+-- [Creator] (attacker: Player | Model | nil, victimCharacter: Model, victimPlayer: Player?, absorbed: number)
+-- a hit rider armor soaked completely: no health removed (so no Damaged, no stats), but it is still
+-- combat (LoadoutSystem's D17 out-of-combat clock).
+WeaponSystem.CombatContact = Signal.new()
 
 -- Deployed players fight; everyone in HQ (or on the results screen) is unarmed and untouchable.
 local function deployed(player: Player): boolean
@@ -498,6 +504,9 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 			character:SetAttribute("Armor", armor - absorbed)
 			amount -= absorbed
 			if amount <= 0 then
+				if absorbed > 0 then
+					WeaponSystem.CombatContact:Fire(if shooter then shooter else attackerModel, character, victim, absorbed)
+				end
 				if victim then
 					Net.event("Damaged"):FireClient(victim, origin)
 				end

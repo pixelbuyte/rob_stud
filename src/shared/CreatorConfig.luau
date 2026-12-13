@@ -62,6 +62,7 @@ CreatorConfig.Notices = {
 	Failed = "That creator power failed (see the server log)",
 	NotAlive = "You need to be alive for that",
 	DummyLimit = "Dummy limit reached",
+	PublicTestOnly = "Not on public servers (test sessions only)",
 }
 
 -- Movement ------------------------------------------------------------------------------------

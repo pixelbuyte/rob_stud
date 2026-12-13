@@ -7,6 +7,7 @@
 -- EquipNow(slot, itemId): put any real item in a slot now, in combat or not, owned or not.
 --   * slot is one of Primary, Secondary, Melee, Gadget1, Gadget2;
 --   * a hand slot needs a Registry def whose .slot is that slot; a gadget slot needs a Gadgets def;
+--   * refused while the creator is frozen (FrozenUntil in the future);
 --   * then LoadoutSystem.selectNow (no ownership / combat / live-play / swap-cooldown checks; a
 --     weapon is drawn through the per-life ammo memory, so swapping back never refills).
 -- Owned items are saved like a normal pick. Unowned ones only last on this server and are put back
@@ -66,6 +67,12 @@ local function equipNow(player: Player, slot: any, itemId: any): (boolean, strin
 		end
 	elseif Gadgets.get(itemId) == nil then
 		return false, "That item does not fit that slot"
+	end
+	-- A frozen creator (StatusSystem FrozenUntil, server time) can't swap gear, like they can't shoot.
+	local character = player.Character
+	local frozenUntil = if character then character:GetAttribute("FrozenUntil") else nil
+	if typeof(frozenUntil) == "number" and frozenUntil > workspace:GetServerTimeNow() then
+		return false, "You can't equip while frozen"
 	end
 	local ok, err = LoadoutSystem.selectNow(player, slot, itemId)
 	if ok and context then

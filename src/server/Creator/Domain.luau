@@ -14,7 +14,8 @@
 --                     caster, bypasses downs and armor); teammates and the caster are never hit;
 --                   * every Domain.CutEveryTicks ticks BuildingCut.cutInSphere slices up to
 --                     Domain.CutsPerPulse plain block parts (Domain.CutsPerCast per cast at most);
---                   * every player inside gets a camera shake (CreatorFx "Shake").
+--                   * every player inside gets a camera shake (CreatorFx "Shake"); Public: only the
+--                     caster and their teammates.
 --                 One field per caster. It ends at its time, on the caster's death or respawn, when
 --                 the Domain toggle goes off, on DisableAll / Leaving / ClearEffects and on every world
 --                 reset. CreatorFx draws the obelisk, rings, arcs and the cyan ally dome from
@@ -22,7 +23,8 @@
 --   Burst()       an energy burst around the caster's root: every combatant within Burst.Radius that
 --                 canAffect allows and that the blast can see takes Burst.Damage ("creator_burst") and
 --                 is knocked away and up; props and pre-fractured walls take Burst.PropDamage through
---                 Environment.applyExplosion; loose cut debris is shoved. It cuts nothing.
+--                 Environment.applyExplosion (skipped in Public sessions); loose cut debris is shoved.
+--                 It cuts nothing.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -85,7 +87,13 @@ local function tick(field: Field)
 		local allowed = math.min(DOMAIN.CutsPerPulse, DOMAIN.CutsPerCast - field.cuts)
 		field.cuts += BuildingCut.cutInSphere(player, centre, radius, allowed)
 	end
+	-- Public servers shake only the caster and their teammates, never other humans.
+	local public = ctx.sessionKind() == "Public"
+	local casterTeam = TeamUtil.teamOf(player)
 	for _, other in Players:GetPlayers() do
+		if public and other ~= player and (casterTeam == nil or TeamUtil.teamOf(other) ~= casterTeam) then
+			continue
+		end
 		local character = other.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") and (root.Position - centre).Magnitude <= radius then
@@ -163,7 +171,9 @@ local function castBurst(player: Player): (boolean, string?)
 			hits += 1
 		end
 	end
-	local env = ctx.Environment
+	-- Public servers skip the environment blast: a woken barrel's blast and fire reach humans through
+	-- HazardDamageSystem (uncredited once the creator is unarmed or gone).
+	local env = if ctx.sessionKind() == "Public" then nil else ctx.Environment
 	if env and typeof(env.applyExplosion) == "function" then
 		local ok, err = pcall(env.applyExplosion, centre, radius, BURST.PropDamage, player)
 		if not ok then

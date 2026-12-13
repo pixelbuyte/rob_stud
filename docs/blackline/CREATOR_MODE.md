@@ -326,7 +326,9 @@ function Gate.rewardsBlocked(player: Player): boolean  -- matchTest or blockedUs
 function Gate.matchIsTest(): boolean
 function Gate.isCreatorKill(attacker: any): boolean
 	-- Player: true when the UserId is in matchCreators or sessionCreators.
-	-- Model:  true when model:GetAttribute("CreatorSpawned") == true or model:GetAttribute("Betrayed") == true.
+	-- Model:  true when model:GetAttribute("CreatorSpawned") == true. (A Betrayed bot's kills on enemies count.)
+function Gate.isBetrayedTeamKill(attacker: any, victimTeam: any): boolean
+	-- true when attacker is a Betrayed model whose CrosswireTeam == victimTeam; StatsSystem skips those hits.
 	-- Anything else (nil, string, destroyed): false. Must never error.
 function Gate.markCreator(player: Player, sticky: boolean) -- sticky = for the whole server session (Public)
 function Gate.blockUser(userId: number)                 -- Public: this user's rewards are off for the server session
@@ -1652,7 +1654,7 @@ Run from the repo root: `C:/Users/darkr/Tools/roblox_bin/lune-0.11.2/lune.exe ru
    - `setMatchTest(true)` blocks a fake player.
    - `resetMatch()` unblocks.
    - `blockUser` survives `resetMatch`.
-   - `isCreatorKill` covers: a marked fake player (non-sticky, cleared by `resetMatch`; sticky survives); a fake model whose `GetAttribute("CreatorSpawned")` is true; a model with `Betrayed`; `nil`; a string. It never errors.
+   - `isCreatorKill` covers: a marked fake player (non-sticky, cleared by `resetMatch`; sticky survives); a fake model whose `GetAttribute("CreatorSpawned")` is true; not a model with only `Betrayed` (see `isBetrayedTeamKill`); `nil`; a string. It never errors.
 4. **PlaneSplit**. For 200 random boxes (random rotations, sizes 1..40) and random planes through the box:
    - When `split` is non-nil, `volume(a) + volume(b) ≈ volume(original)` (1e-6 relative).
    - Both pieces keep the original rotation (`a.cframe.Rotation:FuzzyEq(cf.Rotation)`).

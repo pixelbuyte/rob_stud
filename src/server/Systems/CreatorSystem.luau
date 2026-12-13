@@ -627,6 +627,19 @@ local function damage(creator: Player, model: Model, amount: number, sourceId: s
 	if not canAffect(creator, model) then
 		return false
 	end
+	-- A creator with no team (HQ) can only affect dummies (isEnemy), and WeaponSystem.damage refuses a
+	-- teamless attacker: hurt the dummy through the uncredited hazard path instead (dummies only).
+	if TeamUtil.teamOf(creator) == nil then
+		if MapSystem.dummies == nil or model.Parent ~= MapSystem.dummies then
+			return false
+		end
+		local origin: Vector3? = from
+		if origin == nil then
+			local _, root = creatorBody(creator)
+			origin = if root then root.Position else model:GetPivot().Position
+		end
+		return WeaponSystem.hazardDamage(model, amount, sourceId, origin :: Vector3, nil)
+	end
 	return WeaponSystem.damage(creator, model, amount, sourceId, from)
 end
 
@@ -665,7 +678,14 @@ local function cooldownReady(player: Player, key: string, seconds: number): bool
 	local slots = cooldownTable(player)
 	local t = os.clock()
 	local readyAt = slots[key] or -math.huge
-	if t < readyAt - REMOTE.CooldownSlackSeconds then
+	-- HandShot fires at its full rate, so jitter can bunch two rounds by a whole interval: allow one
+	-- full interval of slack there (the next slot still comes a full interval later, so the sustained
+	-- rate is unchanged; HandCombat's own limiter does the same).
+	local slack = REMOTE.CooldownSlackSeconds
+	if string.sub(key, -8) == "HandShot" then
+		slack = math.max(slack, duration)
+	end
+	if t < readyAt - slack then
 		return false
 	end
 	slots[key] = math.max(t, readyAt) + duration

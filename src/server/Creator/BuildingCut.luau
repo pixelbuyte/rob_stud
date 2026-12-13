@@ -9,6 +9,9 @@
 --   BuildingCut.cutAlong(by, origin, direction, length, maxCuts) -> number    the Building Slash blade
 --   BuildingCut.cutInSphere(by, centre, radius, maxCuts) -> number            the domain's random cuts
 --   BuildingCut.restoreAll() -> number            every original back; every piece and debris gone
+--   BuildingCut.tryRestore(force?) -> (number, deferred)   Public: waits (nothing changes) while a
+--                                                 non-creator human stands inside a cut volume;
+--                                                 Restore retries it, resetWorld restores anyway
 --   BuildingCut.pushLoose(centre, radius, speed) -> number   shove loose cut debris (Burst; cuts nothing)
 --
 -- What a cut does (PlaneSplit does the geometry):
@@ -71,6 +74,8 @@ local SUPPORT_QUERY_FACTOR = 3 -- one support check runs at most this many full 
 local DOMAIN_TILT_MAX = math.rad(35) -- domain cuts: random tilt of the cut plane from level
 local DOMAIN_CUT_BAND = 0.3 -- domain cuts land within this share of the part's height around its centre
 local EVICT_CLEARANCE = 1.6 -- studs a restored part pushes a character clear of its face
+local RESTORE_RETRY_SECONDS = 2 -- Public: a deferred Restore tries again this often
+local RESTORE_RETRIES = 15 -- ... this many times; then the next world reset restores it
 -- Arena folders that are never cut, whatever the arena (MapSystem.refs only describes Floodline).
 local ARENA_SKIP_FOLDERS = { "Cosmetic", "Dynamic", "Switches", "Objective", "Spawns" }
 
@@ -830,7 +835,69 @@ local function evictFrom(cf: CFrame, size: Vector3)
 	end
 end
 
+-- True when a human who is not in creator mode stands inside the box (Public servers never move them).
+local function protectedHumanIn(cf: CFrame, size: Vector3): boolean
+	local list: { Instance } = {}
+	for _, p in Players:GetPlayers() do
+		if p.Character and p:GetAttribute("CreatorMode") ~= true then
+			table.insert(list, p.Character)
+		end
+	end
+	if #list == 0 then
+		return false
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = list
+	return #workspace:GetPartBoundsInBox(cf, size, params) > 0
+end
+
+-- Public servers: a restore that would push a non-creator human out of a wall waits instead.
+local function restoreBlocked(): boolean
+	if ctx == nil or ctx.sessionKind() ~= "Public" then
+		return false
+	end
+	for _, record in snapshots do
+		local parent = record.parent
+		if parent:IsDescendantOf(workspace) and protectedHumanIn(record.clone.CFrame, record.clone.Size) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Bumped by every finished restore, so a stale deferred retry stops.
+local restoreGeneration = 0
+
+-- Puts every original back. On Public servers, when a non-creator human stands inside a cut volume,
+-- nothing changes (returns 0, true: deferred) unless `force` (the match / world reset) is set.
+function BuildingCut.tryRestore(force: boolean?): (number, boolean)
+	if not force and restoreBlocked() then
+		return 0, true
+	end
+	return BuildingCut.restoreAll(), false
+end
+
+-- Retries a deferred restore every RESTORE_RETRY_SECONDS, up to RESTORE_RETRIES times; after that the
+-- next world reset (resetWorld, forced) restores it.
+local function scheduleRestoreRetry()
+	local generation = restoreGeneration
+	task.spawn(function()
+		for _ = 1, RESTORE_RETRIES do
+			task.wait(RESTORE_RETRY_SECONDS)
+			if restoreGeneration ~= generation or #snapshots == 0 then
+				return
+			end
+			local _, deferred = BuildingCut.tryRestore(false)
+			if not deferred then
+				return
+			end
+		end
+	end)
+end
+
 function BuildingCut.restoreAll(): number
+	restoreGeneration += 1
 	for i = #loose, 1, -1 do
 		local part = loose[i].part
 		if part.Parent ~= nil then
@@ -934,7 +1001,14 @@ function BuildingCut.onAction(player: Player, actionId: string, a: any, b: any, 
 	if actionId == "Slash" then
 		return onSlash(player, a, b)
 	elseif actionId == "Restore" then
-		local restored = BuildingCut.restoreAll()
+		local restored, deferred = BuildingCut.tryRestore(false)
+		if deferred then
+			-- Public: a player stands inside a cut; retry shortly, and the match reset restores it anyway.
+			ctx.notice(player, "Restore waits: a player is inside a cut")
+			ctx.audit(player, "restore", "deferred")
+			scheduleRestoreRetry()
+			return true, nil
+		end
 		ctx.notice(player, string.format("Restored %d building part%s", restored, if restored == 1 then "" else "s"))
 		ctx.audit(player, "restore", tostring(restored))
 		return true, nil

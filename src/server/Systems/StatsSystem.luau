@@ -234,6 +234,14 @@ local function onDamaged(attacker: any, victimCharacter: any, victimPlayer: any,
 	if Gate.isCreatorKill(attacker) then
 		return -- [Creator] no damage stat, no assist credit
 	end
+	if typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
+		local victimTeam = if typeof(victimPlayer) == "Instance" and victimPlayer:IsA("Player")
+			then TeamUtil.teamOf(victimPlayer)
+			else victimCharacter:GetAttribute("CrosswireTeam")
+		if Gate.isBetrayedTeamKill(attacker, victimTeam) then
+			return -- [Creator] a Betrayed bot hurting its own team: no damage stat, no assist credit
+		end
+	end
 	if not live() or typeof(amount) ~= "number" or amount <= 0 then
 		return
 	end
@@ -253,12 +261,13 @@ local function onDamaged(attacker: any, victimCharacter: any, victimPlayer: any,
 	log[record.key] = os.clock()
 end
 
-local function onEliminated(_shooterTeam: any, _shooterName: any, _victimTeam: any, attacker: any, victimCharacter: any, victimPlayer: any, weaponId: any)
+local function onEliminated(_shooterTeam: any, _shooterName: any, victimTeam: any, attacker: any, victimCharacter: any, victimPlayer: any, weaponId: any)
 	if not live() then
 		return
 	end
-	if Gate.isCreatorKill(attacker) then
-		-- [Creator] No kill, no death, no KillCounted, no assists for a creator kill.
+	if Gate.isCreatorKill(attacker) or Gate.isBetrayedTeamKill(attacker, victimTeam) then
+		-- [Creator] No kill, no death, no KillCounted, no assists for a creator kill or for a Betrayed
+		-- bot killing its own teammate.
 		if typeof(victimCharacter) == "Instance" and victimCharacter:IsA("Model") then
 			local victimModel: Model = victimCharacter
 			damageLog[victimModel] = nil

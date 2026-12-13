@@ -166,8 +166,9 @@ end
 function Movement.init(context: Ctx)
 	ctx = context
 	-- NoCooldowns: a creator's melee powers come back at once (scale 0); everyone else pays in full.
+	-- Public servers: never (melee powers can hit humans there), so the scale is always 1.
 	MeleeAbilitySystem.setCooldownScaleHook(function(player: Player): number
-		return if ctx.isOn(player, "NoCooldowns") then 0 else 1
+		return if ctx.sessionKind() ~= "Public" and ctx.isOn(player, "NoCooldowns") then 0 else 1
 	end)
 	-- Respawn (creators only): TeamSystem has just set the base jump; re-apply SuperJump on top.
 	ctx.CharacterSpawned:Connect(function(player: Player, _character: Model?, humanoid: Humanoid?)

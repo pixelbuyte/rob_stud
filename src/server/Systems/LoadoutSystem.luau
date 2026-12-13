@@ -764,14 +764,17 @@ function LoadoutSystem.init()
 	end)
 	-- [Creator] D17: damage dealt or taken (players only; bots have no loadout) restarts the
 	-- out-of-combat clock. Damaged(attacker: Player | Model | nil, victimCharacter, victimPlayer?, amount).
-	WeaponSystem.Damaged:Connect(function(attacker: any, _victimCharacter: any, victim: any)
+	-- A hit rider armor soaked completely fires CombatContact instead of Damaged: also combat.
+	local function onCombat(attacker: any, _victimCharacter: any, victim: any)
 		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
 			markCombat(attacker :: Player)
 		end
 		if typeof(victim) == "Instance" and victim:IsA("Player") then
 			markCombat(victim :: Player)
 		end
-	end)
+	end
+	WeaponSystem.Damaged:Connect(onCombat)
+	WeaponSystem.CombatContact:Connect(onCombat)
 	-- [Creator] DataService re-mirrors Equipped_* from the profile after every update; put the unowned
 	-- creator picks back on top.
 	DataService.Changed:Connect(function(player: Player, _profile: any)

@@ -8,8 +8,9 @@
 --   * their UserId is in ALLOWLIST below;
 --   * the place is owned by a user and they are that user (game.CreatorType == User, CreatorId ~= 0);
 --   * the place is owned by a group and their rank in it is at least CreatorConfig.GroupRankMin (254).
--- The answer is resolved once per player when they join (GetRankInGroup can yield and fail; a failure
--- counts as not authorized and is logged once) and cached until they leave.
+-- The answer is resolved once per player when they join (GetRankInGroup can yield and fail; it is tried
+-- 3 times with backoff, then a failure counts as not authorized and is logged once) and cached until
+-- they leave.
 --
 -- Session kind (D3): "Studio" in Studio, "Private" in a private (VIP) server, otherwise "Public".
 -- This game never uses TeleportService reserved servers, so a non-empty PrivateServerId always means a
@@ -42,6 +43,8 @@ Permissions.Resolved = Signal.new()
 
 local RESOLVE_TIMEOUT: number = CreatorConfig.Remote.ResolveTimeoutSeconds
 local POLL_SECONDS = 0.1 -- whenResolved re-checks the cache this often while it waits
+local RANK_ATTEMPTS = 3 -- GetRankInGroup tries before a failure counts as not authorized
+local RANK_BACKOFF_SECONDS = 1 -- wait before retry n: RANK_BACKOFF_SECONDS * 2^(n-1) (1 s, then 2 s)
 
 local cache: { [Player]: boolean } = {}
 local resolving: { [Player]: boolean } = {}
@@ -67,9 +70,20 @@ local function compute(player: Player): boolean
 		return game.CreatorId ~= 0 and player.UserId == game.CreatorId
 	end
 	if game.CreatorType == Enum.CreatorType.Group and game.CreatorId ~= 0 then
-		local ok, rank = pcall(player.GetRankInGroup, player, game.CreatorId)
-		if ok and typeof(rank) == "number" then
-			return rank >= CreatorConfig.GroupRankMin
+		-- A transient web failure must not cache "not authorized" for the whole visit: retry with backoff.
+		-- This yields, but only in resolve's own thread (never inside DataService.update or a remote).
+		local ok: boolean, rank: any = false, nil
+		for attempt = 1, RANK_ATTEMPTS do
+			ok, rank = pcall(player.GetRankInGroup, player, game.CreatorId)
+			if ok and typeof(rank) == "number" then
+				return rank >= CreatorConfig.GroupRankMin
+			end
+			if attempt < RANK_ATTEMPTS then
+				task.wait(RANK_BACKOFF_SECONDS * 2 ^ (attempt - 1))
+				if player.Parent ~= Players then
+					return false -- left while we waited
+				end
+			end
 		end
 		if not failureLogged[player.UserId] then
 			failureLogged[player.UserId] = true

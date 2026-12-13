@@ -16,8 +16,10 @@
 --   Gate.rewardsBlocked(player): boolean            the match is a test, or this user is blocked
 --   Gate.matchIsTest(): boolean
 --   Gate.isCreatorKill(attacker): boolean           a marked creator Player, or a Model made by creator
---                                                   mode (CreatorSpawned) or turned by it (Betrayed).
---                                                   Never errors (nil, strings, destroyed instances).
+--                                                   mode (CreatorSpawned). Never errors (nil, strings,
+--                                                   destroyed instances).
+--   Gate.isBetrayedTeamKill(attacker, victimTeam)   a Betrayed bot hitting its own team (StatsSystem
+--                                                   skips those); never errors.
 --   Gate.markCreator(player, sticky)                sticky = for the whole server session (Public)
 --   Gate.blockUser(userId) / Gate.userBlocked(userId)
 --   Gate.setMatchTest(on)                           CreatorSystem only
@@ -120,7 +122,19 @@ function Gate.isCreatorKill(attacker: any): boolean
 	if userId ~= nil then
 		return matchCreators[userId] == true or sessionCreators[userId] == true
 	end
-	return modelFlag(attacker, "CreatorSpawned") or modelFlag(attacker, "Betrayed")
+	return modelFlag(attacker, "CreatorSpawned")
+end
+
+-- A Betrayed bot (Betrayal toggle) hitting its own team: `attacker` is a Betrayed model whose
+-- CrosswireTeam equals `victimTeam` ("Teal" / "Amber"). Its kills on enemies still count normally.
+function Gate.isBetrayedTeamKill(attacker: any, victimTeam: any): boolean
+	if type(victimTeam) ~= "string" or victimTeam == "" or not modelFlag(attacker, "Betrayed") then
+		return false
+	end
+	local ok, team = pcall(function(): any
+		return attacker:GetAttribute("CrosswireTeam")
+	end)
+	return ok and team == victimTeam
 end
 
 function Gate.markCreator(player: Player, sticky: boolean)

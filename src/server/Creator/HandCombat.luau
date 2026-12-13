@@ -8,8 +8,9 @@
 -- generic Cooldowns.<id> wait; every argument is checked again here):
 --   Punch(dir, comboIndex)  jab, jab, cross, uppercut (HandCombat.Combo). Per creator the server keeps
 --     { nextIndex, lastIndex, lastAt }: the expected next index is accepted only inside
---     ComboWindowSeconds; any other index resets the combo and only index 1 starts a new one; no punch
---     comes sooner than MinStepFraction of the previous punch's seconds. The server picks the target:
+--     ComboWindowSeconds; any other index is played as a fresh jab (step 1) that restarts the combo;
+--     no punch comes sooner than MinStepFraction of the previous punch's seconds, less
+--     Remote.CooldownSlackSeconds + 0.08 s of jitter slack (too fast: refused). The server picks the target:
 --     the nearest living combatant within ReachStuds + ReachSlackStuds of the SERVER head, inside
 --     ConeDegrees of the head's look, within AimToleranceDegrees of `dir`, with clear line of sight
 --     and allowed by the policy (ctx.canAffect). Damage Combo[i].damage as "creator_punch"; the
@@ -79,6 +80,7 @@ local HC = CreatorConfig.HandCombat
 local COMBO = HC.Combo
 local SHOT = HC.Shot
 local REMOTE = CreatorConfig.Remote
+local PUNCH_JITTER_SECONDS = 0.08 -- extra minimum-gap slack on top of Remote.CooldownSlackSeconds
 local SHOT_INTERVAL = 1 / SHOT.PerSecond
 local REACH = HC.ReachStuds + HC.ReachSlackStuds
 local CONE_COS = math.cos(math.rad(HC.ConeDegrees))
@@ -417,11 +419,18 @@ local function punch(player: Player, dirValue: any, indexValue: any): (boolean, 
 	local t = os.clock()
 	local gap = t - combo.lastAt
 	local previous = COMBO[combo.lastIndex]
-	local minGap = if previous then previous.seconds * HC.MinStepFraction else 0
+	-- Network jitter can bunch two requests together: allow the remote slack plus a frame margin.
+	local minGap = if previous
+		then math.max(0, previous.seconds * HC.MinStepFraction - (REMOTE.CooldownSlackSeconds + PUNCH_JITTER_SECONDS))
+		else 0
+	if gap < minGap then
+		return false, nil -- too fast: refused, the combo state stays as it was
+	end
 	local continues = index > 1 and index == combo.nextIndex and gap <= HC.ComboWindowSeconds
-	if (index ~= 1 and not continues) or gap < minGap then
-		combo.nextIndex = 1 -- out of order, out of the window or too fast: only a fresh jab starts again
-		return false, nil
+	if index ~= 1 and not continues then
+		-- Out of order or out of the window (a dropped request, a late one): not refused, but played as
+		-- a fresh jab (step 1 damage, no finisher), and the combo restarts from there.
+		index = 1
 	end
 	combo.lastAt = t
 	combo.lastIndex = index
