@@ -82,6 +82,10 @@ CSG-cut (phones).
   - shows the skins again;
   - undoes terrain cuts and ends any eruption.
 
+  On Public servers the Restore action goes through `tryRestore`: while a human who is not in creator mode stands
+  inside a cut part's original box, or where restored terrain would refill solid rock (`TerrainCut.wouldTrap`),
+  nothing changes. It retries every 2 s, 15 times, and the next world reset restores anyway.
+
 ## 3. Mountains and terrain
 
 `TerrainCut.slash` runs after the building lane, from the first Terrain hit along the aim. It reaches up to
@@ -101,7 +105,8 @@ CSG-cut (phones).
    (`Terrain:GetMaterialColor`). They slide down the slope, at most `MaxRocks` (60) at a time, and each lasts
    `RockLifetimeSeconds` (30).
 5. **Restore.** Snapshots are written back newest first, and any character inside restored rock is moved out. At
-   most `MaxSnapshots` (40) cuts are remembered; further terrain cuts are refused until a reset.
+   most `MaxSnapshots` (40) cuts are remembered; further terrain cuts are refused until a reset. On Public servers
+   the Restore action waits instead while that would move a human (section 2, Restore).
 6. **Rate limit.** At most `MaxCutsPerMinute` (12) terrain cuts.
 
 ## 4. The volcano (Ember Isle)
@@ -116,7 +121,8 @@ CSG-cut (phones).
 - **Eruption.** It runs for `DurationSeconds` (14), with a cooldown of `CooldownSeconds` (30) after it ends. It
   includes:
   - a lava fountain, ash plume, ember sparks, a glow light and a neon column at the vent;
-  - ground shake within `ShakeRadius` (600), stronger nearer, plus camera shake.
+  - ground shake within `ShakeRadius` (600), stronger nearer, plus camera shake. On Public servers only the
+    slasher and their teammates feel it.
 - **Bombs.**
   - Every `WaveSeconds` (1.1) the server sends one `LavaBombs` event: a seed, a count, the vent, a bias toward
     the slasher, and the flight times.
@@ -128,7 +134,8 @@ CSG-cut (phones).
   - At most `MaxBombs` (70) per eruption.
 - **Lava streams.** `FlowCount` (3) streams run down the cone from the crater lip, growing at `FlowSpeed` (18
   studs/s) up to `FlowLengthStuds` (150). They hurt `FlowDps` (40) and cool to Basalt 4 s after the eruption.
-- **Damage.** All damage goes through `ctx.damage` with source `creator_volcano`, checked by `canAffect`.
+- **Damage.** All damage goes through `ctx.damage` with source `creator_volcano`, checked by `canAffect`. On
+  Public servers that only ever reaches bots and dummies, never a human (`canAffect`, and the Targeting rule P).
 - **Ownership and reset.** The server owns all of it. `reset()` (from `restoreAll`) stops it and clears every
   pool, stream and bomb.
 - **Art rule.** Stylized glowing lava and energy only. No realistic explosives.

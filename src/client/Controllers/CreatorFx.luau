@@ -27,8 +27,9 @@
 --   SkinFade(cframe, size)                       a building's visual shell crumbles when first cut
 --   TerrainCut(point, normal, along, length, halfWidth, color, chunks)   the glowing slot in the rock,
 --       dust where the blade met the surface, grit
---   Erupt(vent, duration, shakeRadius, craterRadius) / EruptEnd(vent)   lava fountain, ash plume,
---       embers, glow, ground shake that fades with distance
+--   Erupt(vent, duration, shakeRadius, craterRadius, onlyUserId, onlyTeam) / EruptEnd(vent)   lava
+--       fountain, ash plume, embers, glow, ground shake that fades with distance (Public: only the
+--       slasher and their team shake)
 --   LavaBombs(seed, count, vent, bias, flightTimes)   the server's lava bombs (same seed, same arcs),
 --       splashing where the server says they land
 --   FreezeShell(model, untilAt) / FreezeEnd(model)       ice shell, crystals, countdown; shatters
@@ -1418,8 +1419,9 @@ local function terrainCut(point: any, normal: any, along: any, length: any, half
 	hitStop()
 end
 
--- Erupt(vent, duration, shakeRadius, craterRadius): fountain, ash plume, embers, glow, ground shake.
-local function erupt(vent: any, duration: any, shakeRadius: any, craterRadius: any)
+-- Erupt(vent, duration, shakeRadius, craterRadius, onlyUserId, onlyTeam): fountain, ash plume, embers,
+-- glow, ground shake (only for onlyUserId and onlyTeam when onlyUserId > 0: Public servers).
+local function erupt(vent: any, duration: any, shakeRadius: any, craterRadius: any, onlyUserId: any, onlyTeam: any)
 	if not finiteVector(vent) or not finite(duration) or not finite(shakeRadius) or not finite(craterRadius) then
 		return
 	end
@@ -1494,9 +1496,15 @@ local function erupt(vent: any, duration: any, shakeRadius: any, craterRadius: a
 	local column = newPart(e, Enum.PartType.Cylinder, Vector3.new(1, crater * 0.35, crater * 0.35),
 		CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90)), LAVA, Enum.Material.Neon, 0.25)
 	energyBurst(at + Vector3.new(0, 4, 0), crater * 0.9, LAVA_CORE, LAVA, LAVA_DEEP)
+	-- Public servers name the slasher and their team: nobody else feels the shake. 0 / "": everyone.
+	local shakeHere = true
+	if typeof(onlyUserId) == "number" and onlyUserId > 0 then
+		local team = if typeof(onlyTeam) == "string" and onlyTeam ~= "" then onlyTeam else nil
+		shakeHere = player.UserId == onlyUserId or (team ~= nil and TeamUtil.teamOf(player) == team)
+	end
 	local function shakeAt(scale: number, seconds: number)
 		local cam = workspace.CurrentCamera
-		if cam == nil then
+		if cam == nil or not shakeHere then
 			return
 		end
 		local distance = (cam.CFrame.Position - at).Magnitude

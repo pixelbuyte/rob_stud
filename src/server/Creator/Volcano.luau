@@ -28,6 +28,8 @@
 --   * Hazard damage runs on one loop every HazardTickSeconds (each combatant takes the highest DPS it
 --     stands in), with ctx.damage source "creator_volcano" and the slasher as the source player.
 --   * Nothing here is a realistic explosive: stylised lava, glow and ash only.
+--   * Public servers: ctx.canAffect never lets bombs or lava touch a human (bots and dummies only), and
+--     the eruption's ground shake reaches only the slasher and their teammates (as Domain's does).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -35,6 +37,7 @@ local Shared = ReplicatedStorage.CrosswireShared
 local CreatorConfig = require(Shared.CreatorConfig)
 local LavaBallistics = require(Shared.Util.LavaBallistics)
 local Validate = require(Shared.Util.Validate)
+local TeamUtil = require(Shared.Util.TeamUtil)
 
 type Ctx = any
 
@@ -460,7 +463,12 @@ function Volcano.onSlash(player: Player, origin: Vector3, direction: Vector3, te
 	active = e
 	lastBy = player
 	counters.eruptions += 1
-	ctx.fx("Erupt", vent, CFG.DurationSeconds, CFG.ShakeRadius, e.craterRadius)
+	-- Public servers: only the slasher and their teammates feel the shake (0 / "" = everyone in range).
+	local shakeUserId, shakeTeam = 0, ""
+	if ctx.sessionKind() == "Public" then
+		shakeUserId, shakeTeam = player.UserId, TeamUtil.teamOf(player) or ""
+	end
+	ctx.fx("Erupt", vent, CFG.DurationSeconds, CFG.ShakeRadius, e.craterRadius, shakeUserId, shakeTeam)
 	ctx.audit(player, "volcano", "erupted")
 	ensureHazardLoop()
 	task.spawn(run, e)

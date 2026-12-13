@@ -276,7 +276,7 @@ The client ignores unknown kinds. The server sends to everyone (`ctx.fx`) unless
 | `CutFace` | `(outline: {Vector3}, normal: Vector3, color: Color3, material: string, slide: Vector3)` | BuildingCut | the true cut outline (at most `Cut.MaxCapPoints` points) as a face that cools from white-hot through crimson to `color`, neon cracks, sparks, dust and chips; `slide` is the falling piece's direction (zero when nothing falls) |
 | `SkinFade` | `(cframe: CFrame, size: Vector3)` | BuildingCut | a building's visual shell fades out when its walls are first cut |
 | `TerrainCut` | `(point: Vector3, normal: Vector3, along: Vector3, length: number, halfWidth: number, color: Color3, chunks: number)` | TerrainCut | a glowing slot along the blade sheet in the terrain, dust and grit |
-| `Erupt` | `(vent: Vector3, seconds: number, shakeRadius: number, craterRadius: number)` | Volcano | stylized lava fountain, ash plume, embers, glow and ground shake for `seconds` |
+| `Erupt` | `(vent: Vector3, seconds: number, shakeRadius: number, craterRadius: number, onlyUserId: number, onlyTeam: string)` | Volcano | stylized lava fountain, ash plume, embers, glow and ground shake for `seconds`; on Public servers `onlyUserId` / `onlyTeam` name the slasher and their team, and nobody else feels the shake (0 / "": everyone in range) |
 | `EruptEnd` | `(vent: Vector3)` | Volcano | the eruption fades |
 | `LavaBombs` | `(seed: number, count: number, vent: Vector3, bias: Vector3, flights: {number})` | Volcano | glowing lava bombs on the arcs `LavaBallistics.bombs(seed, ...)` gives, each ending in a splash after its flight time |
 | `FreezeShell` | `(model: Model, untilAt: number)` | Targeting | ice-blue crystal shell around the model, plus a BillboardGui countdown |
