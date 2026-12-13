@@ -187,6 +187,22 @@ function ArenaSystem.init()
 		storage.Parent = ServerStorage
 	end
 
+	-- Older local places parked Ember Isle in backups and left a second Ashwater visible.
+	local backups = ServerStorage:FindFirstChild("MapReplacementBackups")
+	local island = backups and backups:FindFirstChild("EmberIsle")
+	if island and island:IsA("Model") and island:FindFirstChild("Spawns") and not storage:FindFirstChild("EmberIsle") then
+		island:Clone().Parent = storage
+	end
+	local ash = workspace:FindFirstChild("Ashwater")
+	if ash and ash:IsA("Model") then
+		if not storage:FindFirstChild("Ashwater") then
+			ash.Parent = storage
+		else
+			ash.Name = "AshwaterWorkspaceCopy"
+			ash.Parent = backups or ServerStorage
+		end
+	end
+
 	-- MONASTERY ARENA: generated from code (Map/MonasteryArena.luau) unless the place has a baked copy.
 	if storage:FindFirstChild("Monastery") == nil then
 		local ok, err = pcall(function()

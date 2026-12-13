@@ -41,3 +41,6 @@
 - 2026-12-13 Preview | Integrated four gadget previews and fixed controls, foot alignment and platform orientation. Studio captures Pulse.jpg and Design.jpg in BLACKLINE-Partners. Next check mobile.
 - 2026-12-13 Gallery | Local BLACKLINE-Skyfall-Play.rbxl has 64 imported entries from the existing model test file. Trophy case rendered in Models, BLACKLINE-Partners/Cups.jpg. All 289 source modules compiled and HQ, wildlife and solo smoke tests passed. Next audit individual imports and wire HQ interactions.
 - 2026-12-13 Career cups | Shop displays four rotating trophies at 1/5/15/30 saved wins. Proof 10 cups-smoke cases, CareerCups15.jpg and Studio B returned to Storefront with Cups closed. Next verify two players and real saved wins.
+- 2026-12-13 | Islands map recovery and duplicate removal verified in Studio with six bots across five switches (BLACKLINE_TASKS.md). Next test real votes and full rounds.
+- 2026-12-13 | Restored Breakwater wildlife and adjusted follower size. Four MeshParts measured in Studio and wildlife-smoke passed. Next test player prompts.
+- 2026-12-13 | Restored Armory banners. Four visible Preview.show images in Studio. Next check mobile layout.

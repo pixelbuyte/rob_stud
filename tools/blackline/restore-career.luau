@@ -1,0 +1,87 @@
+--!strict
+-- Run from repo root with Lune. Preserve Studio-only maps, demo scripts and art in the Career build.
+local rb,fs,luau,process=require("@lune/roblox"),require("@lune/fs"),require("@lune/luau"),require("@lune/process")
+local input,output=process.args[1],process.args[2]
+assert(input and output and input~=output and not fs.isFile(output),"Supply Career.rbxl and a NEW output file")
+local g=rb.deserializePlace(fs.readFile(input))
+local ss=g:GetService("ServerStorage")
+local arenas=ss.CrosswireArenas
+local cl=g:GetService("StarterPlayer").StarterPlayerScripts.CrosswireClient
+local sh=g:GetService("ReplicatedStorage").CrosswireShared
+local sv=g:GetService("ServerScriptService").CrosswireServer
+local function set(m,src)
+	luau.compile(src)
+	m.Source=src
+end
+local function put(parent,name,path)
+	local m=parent:FindFirstChild(name) or rb.Instance.new("ModuleScript")
+	m.Name=name
+	set(m,fs.readFile("src/"..path.."/"..name..".luau"))
+	m.Parent=parent
+end
+local function replace(m,a,b)
+	m.Source=m.Source:gsub("\r\n","\n")
+	local i,j=m.Source:find(a,1,true)
+	assert(i,m:GetFullName().." missing "..a)
+	set(m,m.Source:sub(1,i-1)..b..m.Source:sub(j+1))
+end
+local backup=ss.MapReplacementBackups
+if not arenas:FindFirstChild("EmberIsle") then
+	local island=backup.EmberIsle:Clone()
+	assert(island:FindFirstChild("Volcano") and #island.Spawns:GetChildren()==16)
+	island.Parent=arenas
+end
+local duplicate=g:GetService("Workspace"):FindFirstChild("Ashwater")
+if duplicate and arenas:FindFirstChild("Ashwater") then
+	duplicate.Name="AshwaterWorkspaceCopy"
+	duplicate.Parent=backup
+end
+for _,id in {"PortWildlife","PortFauna","PortMotion"} do put(sh,id,"shared") end
+put(sv.Map,"BreakwaterArena","server/Map")
+put(sv.Systems,"PortWildlifeSystem","server/Systems")
+put(cl.Controllers,"CompanionController","client/Controllers")
+put(cl.UI,"PlayerBanner","client/UI")
+replace(sv,"local loaded", "table.insert(ORDER, \"PortWildlifeSystem\")\nlocal loaded")
+local a=sv.Systems.ArenaSystem
+replace(a,"current.model.Parent = storage",[[if current.id == "Breakwater" then require(script.Parent.Parent.Map.BreakwaterArena).water(false) end
+		current.model.Parent = storage]])
+replace(a,"arena.model.Parent = workspace",[[if arena.id == "Breakwater" then require(script.Parent.Parent.Map.BreakwaterArena).water(true) end
+	arena.model.Parent = workspace]])
+replace(a,"-- MONASTERY ARENA:",[[if not storage:FindFirstChild("Breakwater") then
+		require(script.Parent.Parent.Map.BreakwaterArena).build(storage, Config)
+	end
+	-- MONASTERY ARENA:]])
+for _,field in {"Pool","Rotation"} do
+	local line=assert(fs.readFile("src/shared/Config.luau"):match(field.." = { [^\n}]+}"))
+	replace(sh.Config,assert(sh.Config.Source:match(field.." = { [^\n}]+}")),line)
+end
+local config=fs.readFile("src/shared/Config.luau")
+replace(sh.Config,"Config.Maps = {",assert(config:match("Config.FeaturedSets = {.-\n}")).."\nConfig.Maps = {\n"..assert(config:match("Breakwater = { DisplayName[^\n]+")))
+local arm=cl.Screens.Armory
+replace(arm.Common,"local itemIcons: ",[[if item.kind == "Banner" then
+		local banner = require(script.Parent.Parent.Parent.UI.PlayerBanner).new(parent, UDim2.fromOffset(size, size * .58),position,2)
+		banner.root.AnchorPoint=anchor or Vector2.zero
+		banner.show(item.id)
+		return banner.root
+	end
+	local itemIcons: ]])
+replace(arm.Preview,"local function clearModels()",[[local banner = require(script.Parent.Parent.Parent.UI.PlayerBanner).new(root,UDim2.new(.84,0,.36,0),UDim2.fromScale(.08,.32),3)
+	Kit.text(banner.root,player.DisplayName,UDim2.new(1,-32,.5,0),UDim2.new(0,16,.08,0),nil,{textSize=22,zIndex=5})
+	Kit.text(banner.root,"@"..player.Name,UDim2.new(1,-32,.3,0),UDim2.new(0,16,.55,0),nil,{textSize=14,zIndex=5})
+	local function clearModels()
+		banner.show(nil)]])
+replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" then
+			banner.show(item.id)
+			paintControls()
+			tools.Visible=false
+			return
+		end
+		local r: Rig?
+		if item.kind]])
+local data=rb.serializePlace(g)
+local check=rb.deserializePlace(data)
+assert(not check:GetService("Workspace"):FindFirstChild("Ashwater"))
+assert(check:GetService("ServerStorage").CrosswireArenas.EmberIsle:FindFirstChild("Volcano"))
+assert(check:GetService("ServerScriptService").CrosswireServer.Source:find("PortWildlifeSystem"))
+fs.writeFile(output,data)
+print("Verified local build",output,#data)
