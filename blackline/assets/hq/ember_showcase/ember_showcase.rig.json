@@ -1,0 +1,375 @@
+{
+ "id": "ember_showcase",
+ "displayName": "Ember Island Showcase",
+ "category": "hq",
+ "kind": "ember_showcase",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 1934,
+ "trisPerState": {
+  "State0_Default": 1934
+ },
+ "bboxMin": [
+  -5.07,
+  -2.09,
+  0.0
+ ],
+ "bboxMax": [
+  5.07,
+  2.09,
+  7.71
+ ],
+ "parts": {
+  "Screen_Island": {
+   "pivot": [
+    0.0,
+    1.51,
+    4.42
+   ],
+   "bboxMin": [
+    -4.4,
+    1.51,
+    2.22
+   ],
+   "bboxMax": [
+    4.4,
+    1.51,
+    6.62
+   ],
+   "tris": 2,
+   "material": "M_Screen_Island",
+   "showIn": [
+    0
+   ],
+   "role": "screen",
+   "textured": true
+  },
+  "Display_West": {
+   "pivot": [
+    -3.08,
+    -0.32,
+    2.96
+   ],
+   "bboxMin": [
+    -3.8973,
+    -0.9819,
+    2.96
+   ],
+   "bboxMax": [
+    -2.3318,
+    0.3057,
+    4.95
+   ],
+   "tris": 144,
+   "material": "M_ember_showcase",
+   "showIn": [],
+   "role": "static"
+  },
+  "Display_Peak": {
+   "pivot": [
+    0.0,
+    -0.32,
+    3.62
+   ],
+   "bboxMin": [
+    -1.4901,
+    -1.6398,
+    3.62
+   ],
+   "bboxMax": [
+    1.4929,
+    0.973,
+    5.224
+   ],
+   "tris": 212,
+   "material": "M_ember_showcase",
+   "showIn": [],
+   "role": "static"
+  },
+  "Display_East": {
+   "pivot": [
+    3.08,
+    -0.32,
+    2.96
+   ],
+   "bboxMin": [
+    2.2627,
+    -0.9819,
+    2.96
+   ],
+   "bboxMax": [
+    3.8282,
+    0.3057,
+    4.95
+   ],
+   "tris": 144,
+   "material": "M_ember_showcase",
+   "showIn": [],
+   "role": "static"
+  },
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -5.07,
+    -2.09,
+    0.0
+   ],
+   "bboxMax": [
+    5.07,
+    2.09,
+    7.71
+   ],
+   "tris": 1064,
+   "material": "M_ember_showcase",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.78,
+    -1.939,
+    1.724
+   ],
+   "bboxMax": [
+    4.78,
+    1.3288,
+    6.395
+   ],
+   "tris": 368,
+   "material": "M_Ember_Light",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    255,
+    89,
+    21
+   ],
+   "textured": false
+  }
+ },
+ "sockets": {
+  "Item_West": [
+   -3.08,
+   -0.32,
+   2.96
+  ],
+  "Item_Peak": [
+   0.0,
+   -0.32,
+   3.62
+  ],
+  "Item_East": [
+   3.08,
+   -0.32,
+   2.96
+  ],
+  "PromptFeatured": [
+   0.0,
+   -5.17,
+   4.3
+  ],
+  "CameraFeatured": [
+   0.0,
+   -12.5,
+   5.42
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   3.855
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Screen_Island",
+    "Display_West",
+    "Display_Peak",
+    "Display_East",
+    "Body",
+    "Glow"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      1.09
+     ],
+     "size": [
+      10.14,
+      4.18,
+      2.18
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      1.47,
+      4.52
+     ],
+     "size": [
+      9.91,
+      1.2,
+      4.68
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -0.32,
+      2.58
+     ],
+     "size": [
+      8.28,
+      2.14,
+      0.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      1.19,
+      7.17
+     ],
+     "size": [
+      6.71,
+      1.8,
+      1.08
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": false,
+ "resetState": "State0_Default",
+ "seed": 13213,
+ "sourceHash": "c36ea3ed96b2c867",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   255,
+   89,
+   21
+  ]
+ },
+ "size": [
+  10.14,
+  4.18,
+  7.71
+ ],
+ "screens": {
+  "Screen_Island": {
+   "center": [
+    0.0,
+    1.51,
+    4.42
+   ],
+   "size": [
+    8.8,
+    4.4
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "up": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0,
+    0.0,
+    0
+   ],
+   "rotationOrder": "XYZ",
+   "surfaceGuiFace": "Front",
+   "uv": "u 0..1 left to right, v 0..1 bottom to top, seen from the front"
+  }
+ },
+ "displayPieces": {
+  "Display_West": {
+   "socket": "Item_West",
+   "radius": 0.94,
+   "maxHeight": 2.65
+  },
+  "Display_Peak": {
+   "socket": "Item_Peak",
+   "radius": 1.52,
+   "maxHeight": 2.65
+  },
+  "Display_East": {
+   "socket": "Item_East",
+   "radius": 0.94,
+   "maxHeight": 2.65
+  }
+ }
+}

@@ -51,7 +51,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 export type EventName =
-	"WeaponFire"
+	| "HQEmote"
+	| "GadgetUpgradeBuy"
+	| "WeaponFire"
 	| "WeaponMelee"
 	| "WeaponReload"
 	| "WeaponEquip"
@@ -100,6 +102,8 @@ export type EventName =
 export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl" | "BikeControl" | "DragonControl" -- [RoofGnawer] DragonControl
 
 local EVENTS: { EventName } = {
+	"HQEmote",
+	"GadgetUpgradeBuy",
 	"WeaponFire",
 	"WeaponMelee",
 	"WeaponReload",

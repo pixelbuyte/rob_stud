@@ -38,6 +38,15 @@ Config.Flow = {
 	OpeningMinSeconds = 1.5,
 }
 
+Config.OperatorPoses = {
+	Emotes = { "Wave", "Salute", "Victory", "Defeat", "Encore", "Bow" },
+	Seconds = { Wave = 2.4, Salute = 2.1, Victory = 3, Defeat = 3.2, Encore = 2.8, Bow = 2.6 } :: { [string]: number },
+	Cooldown = 2,
+	IdlePeriod = 4.6,
+	MaxDistance = 90,
+	MovingSpeed = 1.5,
+}
+
 -- Per-map presentation for the vote cards and the briefing. Thumbnails are in-game captures of
 -- each map's landmark (uploaded by the main session); an empty id shows a styled placeholder.
 Config.Maps = {
@@ -47,15 +56,25 @@ Config.Maps = {
 	Frostline = { DisplayName = "FROSTLINE", Description = "Snowbound mountain outpost with long sightlines.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://90620878671060" },
 	CanalWard = { DisplayName = "CANAL WARD", Description = "Old town canals, bridges and courtyards.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://82089019530137" },
 	Ashwater = { DisplayName = "ASHWATER CALDERA", Description = "Flooded caldera harbour with enterable sheds and piers.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://106048173199649" },
-	EmberIsle = { DisplayName = "EMBER ISLE", Description = "Volcanic island: two bases, a town, a port and a smoking crater.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "" },
+	EmberIsle = { DisplayName = "EMBER ISLE", Description = "Volcanic island: two bases, a town, a port and a smoking crater.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://91976510546771" },
 	-- MONASTERY ARENA (Map/MonasteryArena.luau; Bellvine greenhouse + Roof Gnawer courtyard encounters)
-	Monastery = { DisplayName = "MONASTERY", Description = "Dusk cloister with a glass greenhouse and a rooftop courtyard.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "" },
+	Monastery = { DisplayName = "MONASTERY", Description = "Dusk cloister with a glass greenhouse and a rooftop courtyard.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://106410472014925" },
 } :: { [string]: { DisplayName: string, Description: string, Objective: string, Thumbnail: string } }
 
+-- The Field Guide links to these optional cosmetics.
+Config.FeaturedSets = {
+	{ map = "EmberIsle", title = "ASHFALL", banner = "banner_ember" },
+	{ map = "Frostline", title = "WHITEOUT", banner = "banner_frost" },
+	{ map = "Monastery", title = "NIGHT BLOOM", banner = "banner_bloom" },
+}
+
+Config.LandmarkCharms = {
+	EmberIsle = "charm_ember_core",
+	Monastery = "charm_glass_bloom",
+	Frostline = "charm_frost_star",
+} :: { [string]: string }
+
 -- Shop (Credits only; never Robux) and daily supplies.
--- Starter Pack (PurchaseSystem). ProductId 0 = not on sale yet: the owner creates the developer product
--- in Creator Hub, confirms the price, and puts its id here. DisplayRobux is only what the shop shows
--- until the real price loads from MarketplaceService.
 -- NIGHTSHIFT bike: off the current maps (owner, 2026-12-05: the maps are too small for it). The code,
 -- the Blender model and /cwbike stay; set true again for bigger maps.
 Config.Vehicles = {
@@ -63,7 +82,7 @@ Config.Vehicles = {
 }
 
 Config.StarterPack = {
-	ProductId = 0,
+	ProductId = 3744670184,
 	DisplayRobux = 99,
 	Credits = 2500,
 	Items = { "tracer_gold", "tracer_violet", "charm_starter_crest" },
@@ -631,7 +650,7 @@ Config.Swim = {
 	-- Climbing out: UP at the surface, facing a wall whose top is at most this high above the water,
 	-- lifts the swimmer onto it (quay walls, docks). Open water: UP just holds you at the surface.
 	LedgeClimbMaxHeight = 8,
-	LedgeReach = 3, -- studs in front of the swimmer the wall must be
+	LedgeReach = 4.5, -- studs from the swimmer's centre to the wall face (3 missed a swimmer 4 studs out)
 	LedgeClearance = 1, -- extra studs the feet clear the ledge by
 	LedgeCooldown = 0.8, -- seconds between climbs
 	SurfaceSettleSeconds = 0.15, -- the head must be above water this long before a climb

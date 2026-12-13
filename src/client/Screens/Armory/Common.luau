@@ -145,6 +145,8 @@ function Common.isEquipped(item: ShopItem): boolean
 		return current == item.id
 	elseif item.kind == "Charm" then
 		return player:GetAttribute("Charm") == item.id
+	elseif item.kind == "Banner" then
+		return player:GetAttribute("Banner") == item.id
 	elseif item.kind == "Skin" then
 		return item.weapon ~= nil and Skins.equippedBy(player, item.weapon) == item.id
 	end
@@ -308,6 +310,25 @@ end
 -- The item's icon: Images.ItemIcons[id] (rendered from the real model) when uploaded, else the
 -- class icon (rifle / pistol / knife / drone ...), else initials. A tracer draws a glowing streak.
 function Common.itemIcon(parent: Instance, item: ShopItem, size: number, position: UDim2, anchor: Vector2?): GuiObject
+	if item.kind == "Banner" then
+		local view = require(script.Parent.Parent.Parent.UI.PlayerBanner).new(parent, UDim2.fromOffset(size, size * .58), position, 2)
+		view.root.AnchorPoint = anchor or Vector2.zero
+		view.show(item.id)
+		return view.root
+	end
+	if item.kind == "Charm" and item.collection == "Landmarks" then
+		local model = require(script.Parent.Parent.Parent.UI.LandmarkCharm).build(item.id)
+		if model then
+			local frame: ViewportFrame = Kit.new("ViewportFrame", {
+				Name = "ItemIcon", Size = UDim2.fromOffset(size, size), Position = position,
+				AnchorPoint = anchor or Vector2.zero, BackgroundTransparency = 1, ZIndex = 2,
+				Ambient = Color3.fromRGB(195, 200, 214), LightDirection = Vector3.new(-1, -1, -1),
+			}, parent)
+			model.Parent = frame
+			frame.CurrentCamera = Kit.new("Camera", { CFrame = CFrame.new(0, .14, 3.2), FieldOfView = 32 }, frame)
+			return frame
+		end
+	end
 	local itemIcons: { [string]: string } = IMG.ItemIcons
 	local sprite = itemIcons[item.id]
 	if sprite and sprite ~= "" then

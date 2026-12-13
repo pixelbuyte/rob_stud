@@ -30,6 +30,7 @@ local RigBuilder = require(Shared.Weapons.RigBuilder)
 local Skins = require(Shared.Skins)
 local ProxyRigs = require(Shared.Weapons.ProxyRigs)
 local Kit = require(script.Parent.Parent.Parent.UI.Kit)
+local LandmarkCharm = require(script.Parent.Parent.Parent.UI.LandmarkCharm)
 
 type ShopItem = Progression.ShopItem
 type Button = Kit.Button
@@ -39,6 +40,11 @@ local COLORS = Kit.Colors
 local FONTS = Kit.Fonts
 
 local Preview = {}
+
+function Preview.canEquip(item: ShopItem?): boolean
+	return item ~= nil and (item.kind == "Weapon" or item.kind == "Melee" or item.kind == "Gadget"
+		or (item.kind == "Charm" and item.collection == "Landmarks"))
+end
 
 export type Mode = "Model" | "Equipped"
 
@@ -62,8 +68,8 @@ local DRAG_YAW = 0.012 -- radians per pixel
 local DRAG_PITCH = 0.008
 local PITCH_MIN, PITCH_MAX = -1.25, 0.7
 local STEP_SECONDS = 2.4 -- each usage step shows this long
-local BACKDROP_TOP = Color3.fromRGB(206, 210, 217)
-local BACKDROP_BOTTOM = Color3.fromRGB(140, 146, 157)
+local BACKDROP_TOP = Color3.fromRGB(24, 30, 40)
+local BACKDROP_BOTTOM = Color3.fromRGB(67, 76, 90)
 local HOLO = Color3.fromRGB(70, 210, 255)
 
 type Rig = {
@@ -191,7 +197,11 @@ local function neon(name: string, size: Vector3, color: Color3, transparency: nu
 end
 
 -- The Signal Tag charm from parts (no mesh exists for it yet).
-local function charmModel(): Rig
+local function charmModel(id: string): Rig
+	local landmark = LandmarkCharm.build(id)
+	if landmark and landmark.PrimaryPart then
+		return { model = landmark, handle = landmark.PrimaryPart, parts = {}, motors = {}, sockets = {} }
+	end
 	local model = Instance.new("Model")
 	model.Name = "charm_signal_tag"
 	local handle = neon("Handle", Vector3.new(0.2, 0.2, 0.2), COLORS.Text, 1, model)
@@ -285,8 +295,13 @@ end
 
 -- Puts the item rig in the avatar's hands (or on its mount for worn gadgets).
 local function holdOn(avatar: Model, item: ShopItem, rig: Rig)
-	local def = Registry.get(item.id)
 	local torso = avatar:FindFirstChild("UpperTorso") or avatar:FindFirstChild("Torso")
+	if item.kind == "Charm" and torso and torso:IsA("BasePart") then
+		rig.model:ScaleTo(.32)
+		LandmarkCharm.position(rig.model, torso)
+		return
+	end
+	local def = Registry.get(item.id)
 	if def and torso and torso:IsA("BasePart") then
 		rig.model:PivotTo(torso.CFrame * RigBuilder.worldHoldC0(def, 0))
 		local grip = rig.handle.Position
@@ -360,7 +375,8 @@ end
 
 -- View --------------------------------------------------------------------------------------------
 
-function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
+function Preview.new(parent: Instance, size: UDim2, position: UDim2, options: { hideModeToggle: boolean? }?): View
+	local embedded = options ~= nil and options.hideModeToggle == true
 	local root: Frame = Kit.new("Frame", {
 		Name = "Preview",
 		Size = size,
@@ -369,7 +385,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		ClipsDescendants = true,
 		ZIndex = 1,
 	}, parent)
-	-- A light studio backdrop (its own frame, so the gradient never tints the 3D view).
+	-- A separate backdrop keeps the studio gradient off the model.
 	local backdrop: Frame = Kit.new("Frame", {
 		Name = "Backdrop",
 		Size = UDim2.fromScale(1, 1),
@@ -394,6 +410,13 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		ZIndex = 2,
 	}, root)
 	local world: WorldModel = Kit.new("WorldModel", { Name = "World" }, viewport)
+	local banner = require(script.Parent.Parent.Parent.UI.PlayerBanner).new(root, UDim2.new(1, -24, 0, 94), UDim2.new(0, 12, .5, -47), 3)
+	Kit.text(banner.root, player.DisplayName, UDim2.new(1, -30, 0, 34), UDim2.fromOffset(15, 16), nil, {
+		font = FONTS.Heavy, maxTextSize = 24, alignX = Enum.TextXAlignment.Left, zIndex = 5,
+	})
+	Kit.text(banner.root, "@" .. player.Name, UDim2.new(1, -30, 0, 20), UDim2.fromOffset(15, 53), nil, {
+		maxTextSize = 14, alignX = Enum.TextXAlignment.Left, zIndex = 5,
+	})
 	local camera: Camera = Kit.new("Camera", { Name = "PreviewCamera", FieldOfView = FOV }, viewport)
 	viewport.CurrentCamera = camera
 
@@ -401,7 +424,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		name = "Empty",
 		font = FONTS.Heavy,
 		textSize = 13,
-		color = Color3.fromRGB(70, 74, 84),
+		color = COLORS.Muted,
 		wrap = true,
 		zIndex = 3,
 	})
@@ -506,6 +529,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 	end
 
 	local function clearModels()
+		banner.show(nil)
 		clearDemo()
 		local r = rig
 		rig = nil
@@ -533,13 +557,13 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 
 	local function paintControls()
 		local item = currentItem
-		local canEquip = item ~= nil and (item.kind == "Weapon" or item.kind == "Melee" or item.kind == "Gadget")
+		local canEquip = Preview.canEquip(item)
 		modelButton:setPrimary(mode == "Model")
 		equippedButton:setPrimary(mode == "Equipped")
 		equippedButton:setEnabled(canEquip)
 		modelButton:setEnabled(item ~= nil)
 		rotateButton:setSelected(spinning)
-		toggle.Visible = item ~= nil
+		toggle.Visible = item ~= nil and not embedded
 		tools.Visible = item ~= nil
 	end
 
@@ -791,11 +815,17 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 			paintControls()
 			return
 		end
+		if item.kind == "Banner" then
+			banner.show(item.id)
+			paintControls()
+			tools.Visible = false
+			return
+		end
 		local r: Rig?
 		if item.kind == "Tracer" then
 			r = nil
 		elseif item.kind == "Charm" then
-			r = charmModel()
+			r = charmModel(item.id)
 		else
 			local asset = assetOf(item)
 			r = fromRigBuilder(asset) or fromBounds(asset)
@@ -804,7 +834,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 				Skins.apply(r.parts, if item.kind == "Skin" then item.id else Skins.equippedBy(player, item.id))
 			end
 		end
-		if mode == "Equipped" and (item.kind == "Weapon" or item.kind == "Melee" or item.kind == "Gadget") then
+		if mode == "Equipped" and Preview.canEquip(item) then
 			local a = cloneAvatar()
 			if a then
 				avatar = a
@@ -840,6 +870,11 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 			focus = box.Position
 			radius = math.max(extent.Magnitude / 2, 1)
 			defaultYaw, defaultPitch = math.pi - 0.6, -0.08
+			if item.kind == "Charm" then
+				focus = built.model:GetPivot().Position
+				radius = 1.5
+				defaultYaw, defaultPitch = math.pi + .2, -.08
+			end
 		else
 			built.model:PivotTo(CFrame.identity)
 			base = CFrame.identity
@@ -851,16 +886,18 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 			end
 			if item.kind == "Gadget" then
 				defaultYaw, defaultPitch = math.pi / 2 + 0.6, -0.45
+			elseif item.kind == "Charm" then
+				defaultYaw, defaultPitch = .25, -.10
 			else
 				defaultYaw, defaultPitch = math.pi / 2 + 0.25, -0.12
 			end
 		end
 		yaw, pitch, zoom, zoomIndex = defaultYaw, defaultPitch, 1, 1
-		spinning = item.kind == "Charm"
+		spinning = item.kind == "Charm" and not avatar and player:GetAttribute("Setting_reduceMotion") ~= true
 		startedAt = os.clock()
 		setupDemo(item, built)
 		local steps = item.steps
-		stepChip.Visible = steps ~= nil and #steps > 0
+		stepChip.Visible = not embedded and steps ~= nil and #steps > 0
 		paintControls()
 		updateCamera()
 	end
@@ -928,7 +965,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		show = function(_self: View, id: string?)
 			local item = if id then Progression.shopItem(id) else nil
 			currentItem = item
-			if item and not (item.kind == "Weapon" or item.kind == "Melee" or item.kind == "Gadget") then
+			if item and not Preview.canEquip(item) then
 				mode = "Model"
 			end
 			rebuild()

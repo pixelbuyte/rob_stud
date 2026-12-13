@@ -211,6 +211,10 @@ local function setFlow(player: Player, state: FlowState)
 		return
 	end
 	player:SetAttribute(FLOW_ATTR, state)
+	if state ~= "Results" then
+		player:SetAttribute("ResultPose", nil)
+		player:SetAttribute("ResultPoseAt", nil)
+	end
 	if state ~= "Queued" then
 		player:SetAttribute("QueuedAt", nil)
 	end
@@ -703,6 +707,13 @@ local function showResults(s: Session, winner: string)
 		-- The payload goes out first, so the results screen has its numbers when FlowState opens it.
 		Net.event("Results"):FireClient(player, payload)
 		setFlow(player, "Results")
+		-- LoadCharacter runs asynchronously. Start the pose on the new avatar, even on a slow load.
+		player.CharacterAdded:Once(function()
+			if results[player] == payload and flowOf(player) == "Results" then
+				player:SetAttribute("ResultPose", payload.outcome)
+				player:SetAttribute("ResultPoseAt", workspace:GetServerTimeNow())
+			end
+		end)
 		TeamSystem.sendToHQ(player)
 	end
 	MatchSystem.idle()
@@ -981,7 +992,31 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+local nextEmote: { [Player]: number } = {}
+local function onEmote(player: Player, name: any)
+	local poses = Config.OperatorPoses
+	local now = workspace:GetServerTimeNow()
+	if now < (nextEmote[player] or 0) then
+		return
+	end
+	nextEmote[player] = now + poses.Cooldown
+	local flow = flowOf(player)
+	if (flow ~= "HQ" and flow ~= "Queued") or typeof(name) ~= "string"
+		or #name > 16 or not table.find(poses.Emotes, name) then
+		return
+	end
+	local character = player.Character
+	local human = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not human or human.Health <= 0 or human.Sit or not root or not root:IsA("BasePart")
+		or root.AssemblyLinearVelocity.Magnitude > poses.MovingSpeed then
+		return
+	end
+	Net.event("HQEmote"):FireAllClients(character, name, now)
+end
+
 local function onPlayerRemoving(player: Player)
+	nextEmote[player] = nil
 	removeFromQueue(player)
 	leaveSession(player)
 	StatsSystem.remove(player)
@@ -1005,6 +1040,7 @@ function SessionSystem.init()
 	publishQueue()
 
 	Net.event("FlowEnterHQ").OnServerEvent:Connect(onEnterHQ)
+	Net.event("HQEmote").OnServerEvent:Connect(onEmote)
 	Net.event("FlowReturnHQ").OnServerEvent:Connect(onReturnHQ)
 	Net.event("QueueJoin").OnServerEvent:Connect(onQueueJoin)
 	Net.event("QueueLeave").OnServerEvent:Connect(onQueueLeave)

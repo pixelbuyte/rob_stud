@@ -1,0 +1,295 @@
+{
+ "id": "inspection_bay",
+ "displayName": "Operator Inspection Bay",
+ "category": "hq",
+ "kind": "inspection_bay",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 2134,
+ "trisPerState": {
+  "State0_Default": 2134
+ },
+ "bboxMin": [
+  -3.765,
+  -3.59,
+  0.0
+ ],
+ "bboxMax": [
+  3.765,
+  3.59,
+  8.06
+ ],
+ "parts": {
+  "Turntable": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.46
+   ],
+   "bboxMin": [
+    -2.84,
+    -2.84,
+    0.46
+   ],
+   "bboxMax": [
+    2.84,
+    2.84,
+    0.594
+   ],
+   "tris": 332,
+   "material": "M_inspection_bay",
+   "showIn": [
+    0
+   ],
+   "role": "moving",
+   "attach": "Turntable"
+  },
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -3.765,
+    -3.59,
+    0.0
+   ],
+   "bboxMax": [
+    3.765,
+    3.59,
+    8.06
+   ],
+   "tris": 1478,
+   "material": "M_inspection_bay",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -3.26,
+    -3.0853,
+    0.46
+   ],
+   "bboxMax": [
+    3.26,
+    3.0853,
+    7.11
+   ],
+   "tris": 324,
+   "material": "M_inspection_bay_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  }
+ },
+ "sockets": {
+  "AvatarFeet": [
+   0.0,
+   0.0,
+   0.568
+  ],
+  "CameraInspect": [
+   0.0,
+   -11.0,
+   3.55
+  ],
+  "PromptInspect": [
+   0.0,
+   -5.3,
+   4.3
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   4.03
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Turntable",
+    "Body",
+    "Glow"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.23
+     ],
+     "size": [
+      5.4,
+      5.4,
+      0.46
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      -3.17,
+      1.86,
+      3.37
+     ],
+     "size": [
+      1.1,
+      1.56,
+      6.74
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      3.17,
+      1.86,
+      3.37
+     ],
+     "size": [
+      1.1,
+      1.56,
+      6.74
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      2.39,
+      3.72
+     ],
+     "size": [
+      5.55,
+      0.34,
+      6.86
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      1.86,
+      7.58
+     ],
+     "size": [
+      4.82,
+      1.36,
+      0.96
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": false,
+ "resetState": "State0_Default",
+ "seed": 13211,
+ "sourceHash": "c36ea3ed96b2c867",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ]
+ },
+ "size": [
+  7.53,
+  7.18,
+  8.06
+ ],
+ "turntable": {
+  "part": "Turntable",
+  "pivot": [
+   0,
+   0,
+   0.46
+  ],
+  "axis": [
+   0,
+   0,
+   1
+  ],
+  "socket": "AvatarFeet",
+  "travelDegrees": 360
+ },
+ "previewAction": {
+  "part": "Turntable",
+  "fps": 30,
+  "rotationZDegrees": [
+   [
+    1,
+    0
+   ],
+   [
+    241,
+    360
+   ]
+  ],
+  "interpolation": "LINEAR"
+ }
+}

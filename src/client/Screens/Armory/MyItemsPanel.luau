@@ -96,6 +96,17 @@ end
 
 local function paintCollections(frame: ScrollingFrame)
 	local owned, total = 0, 0
+	header(frame, "LANDMARK CHARMS AND PLAYER BANNERS")
+	for _, item in Progression.itemsForTab("Cosmetics") do
+		if item.kind == "Banner" or (item.kind == "Charm" and item.collection == "Landmarks") then
+			total += 1
+			if Common.owns(item.id) then owned += 1 end
+			local state, color = itemState(item.id)
+			row(frame, "Landmark_" .. item.id, item.displayName, item.role, state, color, function()
+				showInArmory(item.id)
+			end)
+		end
+	end
 	for _, collection in Skins.Collections do
 		local members = {}
 		local have = 0
@@ -119,7 +130,7 @@ local function paintCollections(frame: ScrollingFrame)
 		end
 	end
 	if summary then
-		summary.Text = string.format("Weapon skins owned: %d / %d. Cosmetic only.", owned, total)
+		summary.Text = string.format("Collection items owned   %d / %d", owned, total)
 	end
 end
 
@@ -239,7 +250,7 @@ local function build()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 	rowsFrame = list
-	for _, name in { "Owned", "Skins", "Wishlist", "PurchaseHistory", "Credits" } do
+	for _, name in { "Owned", "Skins", "Banner", "Charm", "Wishlist", "PurchaseHistory", "Credits" } do
 		player:GetAttributeChangedSignal(name):Connect(function()
 			if modal and modal:isOpen() then
 				paint()

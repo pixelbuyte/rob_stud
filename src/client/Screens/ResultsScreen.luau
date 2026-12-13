@@ -1039,6 +1039,7 @@ local function build(): Refs
 	local window = Kit.panel(canvas, UDim2.fromScale(1, 1), UDim2.new(), nil, { name = "Window" })
 
 	-- Header: // OUTCOME, map // mode, score, wallet
+	require(script.Parent.Parent.UI.PlayerBanner).equipped(window, UDim2.fromOffset(277, 60), UDim2.fromOffset(EDGE - 6, 2), 1)
 	local slash = Kit.text(window, "//", UDim2.fromOffset(34, 34), UDim2.fromOffset(EDGE, 8), nil, {
 		name = "Slash",
 		font = FONTS.Heavy,

@@ -2,6 +2,8 @@
 -- BLACKLINE Armory, daily supplies and settings, server side (docs/blackline/EQUIPMENT_SPEC.md
 -- sections 5 and 6, docs/blackline/FLOW_SPEC.md). Credits only: nothing is ever sold for Robux and
 -- no developer products exist.
+-- (The separate Design Shop, Systems/OutfitSystem, offers real Roblox catalog items through Roblox's own
+-- purchase window; it sells no game items.)
 --
 -- Remotes (client -> server)
 --   ShopBuy(itemIds: {string})   a cart, all or nothing. Every id must be in
@@ -252,6 +254,12 @@ local function onEquip(player: Player, itemId: any)
 			data.equipped.tracer = id
 		end)
 		notice(player, "ShopEquipped", item.displayName)
+	elseif item.kind == "Banner" then
+		local remove = profile.equipped.banner == id
+		DataService.update(player, function(data)
+			data.equipped.banner = if remove then "" else id
+		end)
+		notice(player, "ShopEquipped", if remove then "Banner removed" else item.displayName)
 	elseif item.kind == "Charm" then
 		DataService.update(player, function(data)
 			data.equipped.charm = id

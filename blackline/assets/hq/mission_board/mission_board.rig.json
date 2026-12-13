@@ -1,0 +1,258 @@
+{
+ "id": "mission_board",
+ "displayName": "Operations Board",
+ "category": "hq",
+ "kind": "mission_board",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 1366,
+ "trisPerState": {
+  "State0_Default": 1366
+ },
+ "bboxMin": [
+  -5.3,
+  -1.3,
+  0.0
+ ],
+ "bboxMax": [
+  5.3,
+  1.3,
+  7.38
+ ],
+ "parts": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -5.3,
+    -1.3,
+    0.0
+   ],
+   "bboxMax": [
+    5.3,
+    1.3,
+    7.38
+   ],
+   "tris": 1304,
+   "material": "M_mission_board",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.6685,
+    -1.195,
+    0.375
+   ],
+   "bboxMax": [
+    4.6685,
+    -0.435,
+    6.513
+   ],
+   "tris": 60,
+   "material": "M_mission_board_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  },
+  "Screen_Ops": {
+   "pivot": [
+    0.0,
+    -0.464,
+    4.22
+   ],
+   "bboxMin": [
+    -4.0,
+    -0.464,
+    2.22
+   ],
+   "bboxMax": [
+    4.0,
+    -0.464,
+    6.22
+   ],
+   "tris": 2,
+   "material": "M_Ops_Display",
+   "showIn": [
+    0
+   ],
+   "role": "screen",
+   "textured": true
+  }
+ },
+ "sockets": {
+  "PromptOps": [
+   0.0,
+   -4.4,
+   4.3
+  ],
+  "CameraOps": [
+   0.0,
+   -10.0,
+   4.22
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   3.69
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Body",
+    "Glow",
+    "Screen_Ops"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.46
+     ],
+     "size": [
+      10.6,
+      2.6,
+      0.92
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      -0.14,
+      3.8
+     ],
+     "size": [
+      10.12,
+      1.9,
+      5.76
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.01,
+      7.03
+     ],
+     "size": [
+      5.9,
+      1.0,
+      0.7
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": false,
+ "resetState": "State0_Default",
+ "seed": 13151,
+ "sourceHash": "342758593b4e596d",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ]
+ },
+ "size": [
+  10.6,
+  2.6,
+  7.38
+ ],
+ "screens": {
+  "Screen_Ops": {
+   "center": [
+    0.0,
+    -0.464,
+    4.22
+   ],
+   "size": [
+    8.0,
+    4.0
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "up": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0,
+    0.0,
+    0
+   ],
+   "rotationOrder": "XYZ",
+   "surfaceGuiFace": "Front",
+   "uv": "u 0..1 left to right, v 0..1 bottom to top, seen from the front"
+  }
+ }
+}

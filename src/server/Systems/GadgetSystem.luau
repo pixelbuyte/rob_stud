@@ -81,6 +81,7 @@ local TeamSystem = require(script.Parent.TeamSystem)
 local VehicleSystem = require(script.Parent.VehicleSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 
+local UpgradeSystem = require(script.Parent.UpgradeSystem)
 local GadgetSystem = {}
 
 GadgetSystem.DRONE_TAG = "BlacklineDrone"
@@ -829,7 +830,7 @@ local function startGhost(player: Player, character: Model, def: Gadgets.Def): b
 	end
 	endGhost(player, false)
 	local startAt = now()
-	local total = (def.activateSeconds or 0.5) + (def.duration or 4)
+	local total = (def.activateSeconds or 0.5) + UpgradeSystem.cloakSeconds(player)
 	character:SetAttribute(Gadgets.GHOST_BROKEN, nil)
 	character:SetAttribute(Gadgets.GHOST_START, startAt)
 	character:SetAttribute(Gadgets.GHOST_UNTIL, startAt + total)

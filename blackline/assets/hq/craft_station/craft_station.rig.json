@@ -1,0 +1,371 @@
+{
+ "id": "craft_station",
+ "displayName": "Crafting Workshop",
+ "category": "hq",
+ "kind": "craft_station",
+ "contract": 1,
+ "origin": "bottom-centre on the floor; moving parts / screens: see pivots",
+ "materialCategory": "metal",
+ "trisTotal": 2194,
+ "trisPerState": {
+  "State0_Default": 2194
+ },
+ "bboxMin": [
+  -4.61,
+  -1.958,
+  0.0
+ ],
+ "bboxMax": [
+  4.61,
+  1.915,
+  7.38
+ ],
+ "parts": {
+  "Screen_Craft": {
+   "pivot": [
+    0.0,
+    0.73,
+    5.06
+   ],
+   "bboxMin": [
+    -1.97,
+    0.559,
+    4.09
+   ],
+   "bboxMax": [
+    1.97,
+    0.901,
+    6.03
+   ],
+   "tris": 2,
+   "material": "M_Screen_Craft",
+   "showIn": [
+    0
+   ],
+   "role": "screen",
+   "textured": true
+  },
+  "Dial": {
+   "pivot": [
+    3.45,
+    -0.84,
+    3.78
+   ],
+   "bboxMin": [
+    3.0292,
+    -1.2608,
+    3.78
+   ],
+   "bboxMax": [
+    3.8708,
+    -0.4192,
+    4.01
+   ],
+   "tris": 88,
+   "material": "M_craft_station",
+   "showIn": [
+    0
+   ],
+   "role": "moving",
+   "attach": "Dial"
+  },
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -4.61,
+    -1.958,
+    0.0
+   ],
+   "bboxMax": [
+    4.61,
+    1.915,
+    7.38
+   ],
+   "tris": 2044,
+   "material": "M_craft_station",
+   "showIn": [],
+   "role": "static"
+  },
+  "Glow": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bboxMin": [
+    -3.91,
+    -1.765,
+    2.88
+   ],
+   "bboxMax": [
+    3.91,
+    0.81,
+    6.485
+   ],
+   "tris": 60,
+   "material": "M_craft_station_Glow",
+   "showIn": [
+    0
+   ],
+   "role": "glow",
+   "glowColor": [
+    40,
+    200,
+    255
+   ],
+   "textured": false
+  }
+ },
+ "sockets": {
+  "PromptCraft": [
+   0.0,
+   -4.91,
+   4.3
+  ],
+  "PreviewItem": [
+   0.0,
+   -0.52,
+   3.44
+  ],
+  "CameraCraft": [
+   0.0,
+   -6.74,
+   6.38
+  ],
+  "Center": [
+   0.0,
+   0.0,
+   3.69
+  ]
+ },
+ "states": [
+  {
+   "name": "State0_Default",
+   "index": 0,
+   "label": "Default",
+   "parts": [
+    "Screen_Craft",
+    "Dial",
+    "Body",
+    "Glow"
+   ],
+   "durability": 0,
+   "collision": [
+    {
+     "center": [
+      -3.21,
+      -0.09,
+      1.5
+     ],
+     "size": [
+      2.25,
+      3.51,
+      3.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      3.21,
+      -0.09,
+      1.5
+     ],
+     "size": [
+      2.25,
+      3.51,
+      3.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      3.16
+     ],
+     "size": [
+      9.22,
+      3.85,
+      0.46
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      1.39,
+      3.67
+     ],
+     "size": [
+      8.74,
+      0.89,
+      5.84
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    },
+    {
+     "center": [
+      0.0,
+      1.16,
+      6.9
+     ],
+     "size": [
+      9.0,
+      1.58,
+      0.96
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "attach": "Root",
+     "material": "Metal"
+    }
+   ],
+   "traversable": false,
+   "opening": null,
+   "debris": [],
+   "effect": "none"
+  }
+ ],
+ "debris": [],
+ "staticCollision": [],
+ "maxDurability": 0,
+ "fullDestructionAllowed": false,
+ "resetState": "State0_Default",
+ "seed": 13212,
+ "sourceHash": "c36ea3ed96b2c867",
+ "axes": "Blender (x,y,z) -> Roblox (-x, z, y) relative to the model (contract section 2)",
+ "palette": {
+  "primary": [
+   43,
+   45,
+   49
+  ],
+  "accent": [
+   255,
+   122,
+   26
+  ],
+  "glow": [
+   40,
+   200,
+   255
+  ]
+ },
+ "size": [
+  9.22,
+  3.873,
+  7.38
+ ],
+ "screens": {
+  "Screen_Craft": {
+   "center": [
+    0.0,
+    0.73,
+    5.06
+   ],
+   "size": [
+    3.94,
+    1.97
+   ],
+   "normal": [
+    0.0,
+    -0.9848,
+    0.1736
+   ],
+   "up": [
+    0.0,
+    0.1736,
+    0.9848
+   ],
+   "right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    -10,
+    0.0,
+    0
+   ],
+   "rotationOrder": "XYZ",
+   "surfaceGuiFace": "Front",
+   "uv": "u 0..1 left to right, v 0..1 bottom to top, seen from the front"
+  }
+ },
+ "selector": {
+  "part": "Dial",
+  "pivot": [
+   3.45,
+   -0.84,
+   3.78
+  ],
+  "axis": [
+   0,
+   0,
+   1
+  ],
+  "travelDegrees": 360
+ },
+ "previewAction": {
+  "part": "Dial",
+  "fps": 30,
+  "rotationZDegrees": [
+   [
+    1,
+    0
+   ],
+   [
+    6,
+    101
+   ],
+   [
+    9,
+    95
+   ],
+   [
+    20,
+    95
+   ],
+   [
+    27,
+    -4
+   ],
+   [
+    31,
+    0
+   ]
+  ],
+  "interpolation": "BEZIER"
+ }
+}

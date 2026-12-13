@@ -1,7 +1,6 @@
 --!strict
 -- SETTINGS (docs/blackline/FLOW_SPEC.md, "Client screens"): a Kit modal with four sliders (touch
--- sensitivity, ADS sensitivity, field of view, master volume) and two toggles (auto sprint, left
--- FIRE button). Opened from OPENING and HQ.
+-- sensitivity, ADS sensitivity, field of view, master volume) and three toggles.
 --   * Every change is previewed at once by setting the Setting_<name> attribute on the local Player
 --     (a local, non-replicating write). The readers: CameraController (fov, adsSensitivity,
 --     touchSensitivity), InputController (autoSprint), FlowController (masterVolume through the
@@ -52,6 +51,7 @@ local PRESENTATION: { [string]: { label: string, unit: string?, hint: string? } 
 	masterVolume = { label = "MASTER VOLUME", unit = "pct" },
 	autoSprint = { label = "AUTO SPRINT", hint = "Push the stick fully forward to sprint." },
 	leftFire = { label = "LEFT FIRE BUTTON", hint = "Adds a FIRE button for the left thumb (touch)." },
+	reduceMotion = { label = "REDUCE MOTION", hint = "Reduce camera shake and automatic spins." },
 }
 
 local sliderSpecs: { SliderSpec } = {}
@@ -94,7 +94,7 @@ local MODAL_SIZE = Vector2.new(580, 336)
 local LEFT_WIDTH = 320
 local COLUMN_GAP = 20
 local SLIDER_ROW = 62
-local TOGGLE_ROW = 70
+local TOGGLE_ROW = 60
 local SAVE_DELAY = 0.6 -- seconds after the last edit before SettingsSave fires
 
 type Painter = (value: number | boolean) -> ()

@@ -16,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
+local Season = require(Shared.Season)
 local Net = require(Shared.Net)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local SettingsScreen = require(script.Parent.SettingsScreen)
@@ -27,7 +28,7 @@ local Fonts = Kit.Fonts
 local OpeningScreen = {}
 
 -- Layout (base pixels; the content canvas scales and fits the screen).
-local CANVAS = Vector2.new(560, 226)
+local CANVAS = Vector2.new(604, 258)
 local BOTTOM_MARGIN = 20
 local DISPLAY_ORDER = 20
 -- Behaviour.
@@ -42,6 +43,8 @@ local HQ_NAME = "BlacklineHQ"
 type Refs = {
 	gui: ScreenGui,
 	status: TextLabel,
+	season: TextLabel,
+	checks: { Frame },
 	enter: Kit.Button,
 	settings: Kit.Button,
 }
@@ -104,6 +107,11 @@ local function refresh()
 	end
 	r.status.Text = text
 	r.status.TextColor3 = color
+	local season = Season.current(workspace:GetServerTimeNow())
+	r.season.Text = if season then string.format("SEASON %02d    /    %s", season.number, string.upper(season.name)) else "BLACKLINE    /    HEADQUARTERS"
+	for i, complete in { profileReady(), hqReady(), waited } do
+		r.checks[i].BackgroundColor3 = if complete then Colors.Orange else Colors.GraphiteRaised
+	end
 	local canEnter = ready and not entering()
 	r.enter:setEnabled(canEnter)
 	r.enter:setLabel(if entering() then "ENTERING..." else "ENTER HQ")
@@ -157,7 +165,18 @@ local function build(): Refs
 		anchor = Vector2.new(0.5, 1),
 	})
 
-	local wordmark = Kit.text(canvas, 'BLACKLINE <font color="#FF7A1A">///</font>', UDim2.new(1, 0, 0, 80), UDim2.fromOffset(0, 0), nil, {
+	local season = Kit.text(canvas, "", UDim2.new(1, 0, 0, 20), UDim2.new(), nil, {
+		name = "Season", font = Fonts.Heavy, textSize = 14, color = Colors.Orange,
+	})
+	local checks: { Frame } = {}
+	for index, name in { "Profile", "Headquarters", "Intro" } do
+		checks[index] = Kit.new("Frame", {
+			Name = name, Size = UDim2.fromOffset(124, 3), BorderSizePixel = 0,
+			Position = UDim2.fromOffset(111 + (index - 1) * 129, 143),
+			BackgroundColor3 = Colors.GraphiteRaised,
+		}, canvas)
+	end
+	local wordmark = Kit.text(canvas, 'BLACKLINE <font color="#FF7A1A">///</font>', UDim2.new(1, 0, 0, 80), UDim2.fromOffset(0, 23), nil, {
 		name = "Wordmark",
 		font = Fonts.Heavy,
 		maxTextSize = 72, -- scales down to fit the canvas width
@@ -168,13 +187,13 @@ local function build(): Refs
 		local heavy = Font.fromEnum(Enum.Font.GothamBlack)
 		wordmark.FontFace = Font.new(heavy.Family, Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
 	end)
-	Kit.text(canvas, "COMPETITIVE  4V4  TACTICAL  SHOOTER", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 80), nil, {
+	Kit.text(canvas, "COMPETITIVE  4V4  TACTICAL  SHOOTER", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 105), nil, {
 		name = "Tagline",
 		font = Fonts.Bold,
 		textSize = 13,
 		color = Colors.Muted,
 	})
-	local status = Kit.text(canvas, "", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 112), nil, {
+	local status = Kit.text(canvas, "", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 162), nil, {
 		name = "Status",
 		font = Fonts.Heavy,
 		textSize = 14,
@@ -215,7 +234,7 @@ local function build(): Refs
 		end
 	end)
 
-	return { gui = gui, status = status, enter = enterButton, settings = settingsButton }
+	return { gui = gui, season = season, checks = checks, status = status, enter = enterButton, settings = settingsButton }
 end
 
 local function ensure(): Refs

@@ -207,7 +207,7 @@ end
 -- "Primary" | "Secondary" | "Melee" | "Gadget" (Gadget1 or Gadget2) | "Tracer" | "Charm".
 -- `steps` (gadgets and powered melee) say in plain words what the item is for and how to use it.
 
-export type ShopKind = "Weapon" | "Melee" | "Gadget" | "Tracer" | "Charm" | "Skin"
+export type ShopKind = "Weapon" | "Melee" | "Gadget" | "Tracer" | "Charm" | "Skin" | "Banner"
 export type ShopCategory = "weapon" | "melee" | "gadget" | "cosmetic"
 
 export type PowerInfo = {
@@ -318,6 +318,7 @@ local CATEGORY: { [string]: ShopCategory } = {
 	Gadget = "gadget",
 	Tracer = "cosmetic",
 	Charm = "cosmetic",
+	Banner = "cosmetic",
 	Skin = "cosmetic",
 }
 
@@ -362,12 +363,20 @@ local entries: { [string]: Entry } = {
 		"Press FIRE: a hologram of you forms there.",
 		"Enemies that shoot it give away their position.",
 	} },
-	ghost_module = { kind = "Gadget", slot = "Gadget", name = "Ghost Module", role = "Stealth", rarity = "Epic", icon = "ghost", price = 1500, description = "Partial camouflage for a few seconds.", steps = {
+	ghost_module = { kind = "Gadget", slot = "Gadget", name = "Ghost Module", role = "Stealth", rarity = "Epic", icon = "ghost", price = 1500, description = "Near-invisible to enemies for 8 s, rising to 24.6 s from level 10 to 20 or with Credits upgrades. Firing, damage or a power breaks it.", steps = {
 		"Equip it in slot 4 and press FIRE.",
-		"You fade almost invisible to enemies for about 4 s.",
+		"You fade almost invisible to enemies (8 s, longer with level and upgrades).",
 		"Firing, taking damage or using equipment ends it.",
 	} },
 	-- Cosmetics
+	banner_ember = { kind = "Banner", slot = "Banner", name = "Caldera Glow", role = "Player banner", rarity = "Rare", icon = "banner_ember", collection = "Ember Isle", price = 300, color = Color3.fromRGB(255, 127, 58), description = "The crater at sundown. Displays in Operators and match results." },
+	banner_frost = { kind = "Banner", slot = "Banner", name = "Polar Signal", role = "Player banner", rarity = "Rare", icon = "banner_frost", collection = "Frostline", price = 300, color = Color3.fromRGB(94, 225, 250), description = "An arctic skyline for Operators and match results." },
+	banner_bloom = { kind = "Banner", slot = "Banner", name = "Violet Hour", role = "Player banner", rarity = "Rare", icon = "banner_bloom", collection = "Monastery", price = 300, color = Color3.fromRGB(220, 159, 255), description = "The greenhouse at dusk. Displays in Operators and match results." },
+	banner_district09 = { kind = "Banner", slot = "Banner", name = "District 09", role = "Player banner", rarity = "Common", icon = "banner_district09", price = 0, forSale = false, color = Color3.fromRGB(255, 212, 97), description = "Reach level 2 to display District 09 in Operators and match results.",
+		earn = { card = "LEVEL REWARD", caption = "LEVEL 2", state = "LVL 2", button = "REACH LEVEL 2" } },
+	charm_ember_core = { kind = "Charm", slot = "Charm", name = "Ember Core", role = "Charm", rarity = "Rare", icon = "charm_ember_core", price = 450, collection = "Landmarks", color = Color3.fromRGB(255, 102, 35), description = "A molten crystal from the rim of Ember Isle. Wear it in HQ." },
+	charm_frost_star = { kind = "Charm", slot = "Charm", name = "Frost Star", role = "Charm", rarity = "Epic", icon = "charm_frost_star", price = 750, collection = "Landmarks", color = Color3.fromRGB(92, 218, 255), description = "A six-point ice star from Frostline. Wear it in HQ." },
+	charm_glass_bloom = { kind = "Charm", slot = "Charm", name = "Glass Bloom", role = "Charm", rarity = "Epic", icon = "charm_glass_bloom", price = 750, collection = "Landmarks", color = Color3.fromRGB(221, 132, 255), description = "A violet flower from the Monastery greenhouse. Wear it in HQ." },
 	tracer_default = { kind = "Tracer", slot = "Tracer", name = "Standard Tracer", role = "Tracer", rarity = "Standard", icon = "bullet", price = 0, description = "The issue tracer. Warm white rounds.", color = Color3.fromRGB(255, 236, 200) },
 	tracer_cyan = { kind = "Tracer", slot = "Tracer", name = "Cyan Tracer", role = "Tracer", rarity = "Common", icon = "bullet", price = 300, description = "Cold cyan rounds that read clearly against warm maps.", color = Color3.fromRGB(63, 208, 224) },
 	tracer_crimson = { kind = "Tracer", slot = "Tracer", name = "Crimson Tracer", role = "Tracer", rarity = "Common", icon = "bullet", price = 300, description = "Deep red rounds. Cosmetic only.", color = Color3.fromRGB(226, 44, 52) },
@@ -464,6 +473,8 @@ Progression.ShopOrder = {
 	"p9_sidekick_desert_line", "p9_sidekick_arctic_ghost", "p9_sidekick_crimson_authority", "p9_sidekick_obsidian",
 	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag", "charm_starter_crest",
 	"charm_obsidian_tag", "charm_desert_compass", "charm_arctic_fang", "charm_crimson_skull",
+	"charm_ember_core", "charm_frost_star", "charm_glass_bloom",
+	"banner_district09", "banner_ember", "banner_frost", "banner_bloom",
 } :: { string }
 
 -- Armory tabs: tab id -> the item slots it lists.
@@ -472,7 +483,7 @@ Progression.ShopTabs = {
 	Secondary = { "Secondary" },
 	Melee = { "Melee" },
 	Gadgets = { "Gadget" },
-	Cosmetics = { "Skin", "Tracer", "Charm" },
+	Cosmetics = { "Skin", "Tracer", "Charm", "Banner" },
 } :: { [string]: { string } }
 
 Progression.MaxCartItems = 10
@@ -686,6 +697,7 @@ Progression.DefaultEquipped = {
 	Gadget2 = "breach_charge",
 	tracer = "tracer_default",
 	charm = "",
+	banner = "",
 } :: { [string]: string }
 
 -- Every free item id (DataService grants them to every profile).
@@ -716,10 +728,11 @@ local settingsSchema: { [string]: SettingSpec } = {
 	masterVolume = { kind = "number", default = 1, min = 0, max = 1, step = 0.05, label = "Master volume" },
 	autoSprint = { kind = "boolean", default = true, label = "Auto sprint" },
 	leftFire = { kind = "boolean", default = false, label = "Left fire button" },
+	reduceMotion = { kind = "boolean", default = false, label = "Reduce motion" },
 }
 Progression.Settings = settingsSchema
 
-Progression.SettingsOrder = { "touchSensitivity", "adsSensitivity", "fov", "masterVolume", "autoSprint", "leftFire" } :: { string }
+Progression.SettingsOrder = { "touchSensitivity", "adsSensitivity", "fov", "masterVolume", "autoSprint", "leftFire", "reduceMotion" } :: { string }
 
 -- Validates one setting. Returns (true, cleanValue) for a known key with a value of the right
 -- type (numbers finite, clamped and snapped), otherwise (false, nil).
