@@ -2,7 +2,6 @@
 -- Update the private Skyfall viewport in the local Career build.
 return function(cl, _sh, _sv, _put, replace)
 	local stage = cl.UI.SkyStage
-	local reveal = cl.UI.CompanionReveal
 	-- A paired lid splits at the crest. Keep both halves attached to the case pivots.
 	replace(stage,"local chest = {}",[[local chest = {}
 	local trim = if id=="Aerie" then gold elseif id=="Cairn" then rgb(220,197,235)
@@ -131,10 +130,4 @@ return function(cl, _sh, _sv, _put, replace)
 		local fit = math.max(1, (if s >= 0 and s < 5.2 then 1.52 else 1.08)/math.max(.4,aspect))
 		eye = target + (eye-target)*fit
 		cam.FieldOfView = fov - (if hit >= 0 then 2 * (1 - pulse) else 0)]])
-	-- Reduced motion uses a static final portrait, including the progress ribbon.
-	replace(reveal,'line.Size = UDim2.new(t / len, 0, 0, 4)', 'line.Size = UDim2.new(if reduced then 1 else t / len, 0, 0, 4)')
-	replace(reveal,'if not reduced or t == dt then','if not reduced or t == 0 then')
-	replace(reveal,'local details = text(data, "Skills", stats, 86, 14, white)',[[local details = text(data, "Skills", stats, 86, 14, white)
-	details.TextScaled=true
-	Kit.new("UITextSizeConstraint",{MaxTextSize=14,MinTextSize=9},details)]])
 end

@@ -1,6 +1,6 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Treasure.rbxl. The Bonds window was patched in memory for testing. Reopen Treasure from disk next time. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-Vault.rbxl. This supersedes Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
 
@@ -59,3 +59,6 @@ Local build with the AllMaps features plus the following work. The Studio Edit c
 - [x] Three local Breakwater tools displayed compass, return pin and 2x optics readings in Studio with simulated input state. Hold R at an exhibit. J uses it and K dismisses it. Touch controls are provided. Navigation and optical zoom only.
 - [x] Four chest designs saved in treasure-chests.png. The films use modeled split chests inspired by the sheet. No PNG uploaded.
 - [ ] Full Play review on Treasure. Check opening, checkout, search and empty states, film timing, gear hotkeys and lens reset, mobile input, queued two-client play and rewards. Local memory was too low for a safe multi-client launch. The earlier backlog remains open unless superseded here.
+
+## Vault | 14 Dec 2026
+- [x] Companion chest PNG embedded in unlock and preview scenes. Local Studio buy triggered Cairn Relay, Aerie preview rendered. Reduced-motion static version and cleanup passed. In-match purchases retain the existing toast.

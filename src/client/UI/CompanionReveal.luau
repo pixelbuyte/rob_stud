@@ -5,6 +5,7 @@ local State = require(Shared.State)
 local Styles = require(Shared.CompanionStyles)
 local Rules = require(Shared.PortWildlife)
 local Progression = require(Shared.Progression)
+local Chest = require(script.Parent.CompanionChest)
 local Stage = require(script.Parent.SkyStage)
 local Badge = require(script.Parent.RankBadge)
 local Run = game:GetService("RunService")
@@ -106,7 +107,7 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 	end
 	local badge = Badge.draw(head, item.rarity, 221, 0, 58)
 	local ring =
-		text(head, "Tier", "S U P E R    R A R E     /     " .. string.upper(item.rarity), 59, 14, rgb(237, 205, 255))
+		text(head, "Tier", "C O M P A N I O N     /     " .. string.upper(item.rarity), 59, 14, rgb(237, 205, 255))
 	local who = text(data, "Owner", "@" .. owner.Name .. "     /     " .. reason, 2, 15, cyan)
 	local name = text(data, "Companion", string.upper(item.displayName), 23, 47, white)
 	local lv = Rules.level(owner:GetAttribute("PetXP_" .. id) or 0)
@@ -118,6 +119,8 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		string.upper(item.description)
 	)
 	local details = text(data, "Skills", stats, 86, 14, white)
+	details.TextScaled=true
+	Kit.new("UITextSizeConstraint",{MaxTextSize=14,MinTextSize=9},details)
 	local skip: TextButton = Kit.new(
 		"TextButton",
 		{
@@ -181,6 +184,7 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		return
 	end
 	cleanup = dispose
+	local openChest = if reason=="UNLOCKED" or reason=="PREVIEW" then Chest.mount(sky,reduced) else nil
 	local t = 0
 	local len = if reduced then 3 else Styles.duration
 	local function advance(dt: number)
@@ -208,8 +212,9 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		end
 		ring.TextTransparency = 1 - entry
 		data.Position = UDim2.fromScale(0.5, 0.967 + 0.18 * (1 - entry) ^ 2)
-		line.Size = UDim2.new(t / len, 0, 0, 4)
-		if not reduced or t == dt then
+		if openChest then openChest(t) end
+		line.Size = UDim2.new(if reduced then 1 else t / len, 0, 0, 4)
+		if not reduced or t == 0 then
 			draw(u)
 		end
 	end

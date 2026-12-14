@@ -95,6 +95,7 @@ replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" t
 		if item.kind]])
 require("./shop-pass")(cl,sh,sv,put,replace)
 require("./reveal-pass")(cl,sh,sv,put,replace)
+for _,name in {"ChestPixels","CompanionChest","CompanionReveal"} do put(cl.UI,name,"client/UI") end
 local data=rb.serializePlace(g)
 local check=rb.deserializePlace(data)
 assert(not check:GetService("Workspace"):FindFirstChild("Ashwater"))

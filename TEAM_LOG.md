@@ -56,3 +56,4 @@
 - 2026-12-14 | Storefront progression and search. Studio Edit shop check returned four correct aliases and zero literal malformed matches. Next touch checkout.
 - 2026-12-14 | Three navigation exhibits. Studio Edit gadget fixture returned west bearing, AT PIN and 2x. Next physical R/J/K tests.
 - 2026-12-14 | Seven updated films and chest variants. Studio Edit cinema test 343 frames with paired mesh counts, chest art saved. Next live visual review.
+- 2026-12-14 | Vault companion chest. Studio Play local Cairn purchase 100250 to 91750 CR triggered Relay with artwork visible. Aerie preview screenshot verified. Static variant and cleanup passed in Edit. Next verify physical touch controls.
