@@ -1,5 +1,5 @@
 --!strict
--- Visual layers travel with their parent arena. Do not activate imported scripts or physics.
+-- Arena interactions use trusted systems. Imported scripts stay disabled.
 local RS = game:GetService("ReplicatedStorage")
 local Dressing = {}
 local V,C = Vector3.new,CFrame
@@ -20,6 +20,154 @@ local function base(parent: Instance,pos:Vector3,size:Vector3,color:Color3,lit:b
 end
 local slate=Color3.fromRGB(43,52,63)
 local teal=Color3.fromRGB(61,212,226)
+local rules=require(RS.CrosswireShared.PortWildlife)
+local function prompt(model:Model,title:string,action:string,kind:string)
+	local box,size=model:GetBoundingBox()
+	local holder=Instance.new("Part")
+	holder.Name="Interaction"
+	holder.Transparency=1
+	holder.Anchored=true
+	holder.CanCollide,holder.CanQuery,holder.CanTouch=false,false,false
+	holder.Size=V(.1,.1,.1)
+	holder.Position=box.Position+V(0,math.min(0,3-size.Y/2),0)
+	holder.Parent=model
+	local button=Instance.new("ProximityPrompt")
+	button.Name="IslandAction"
+	button.ActionText,button.ObjectText=action,title
+	button:SetAttribute("Action",kind)
+	button.MaxActivationDistance=9
+	button.KeyboardKeyCode=Enum.KeyCode.R
+	button.RequiresLineOfSight=false
+	button.HoldDuration=.28
+	button.Parent=holder
+	return button,holder
+end
+local function solid(part:BasePart)
+	part.CanCollide=true
+	part.CanQuery=true
+end
+local function wall(group:Instance,pos:Vector3,size:Vector3,hidden:boolean?)
+	local p=Instance.new("Part")
+	p.Name="Extension"
+	p.Anchored=true
+	p.Size,p.Position=size,pos
+	p.Color=slate
+	p.Material=Enum.Material.Slate
+	p.Transparency=if hidden then 1 else 0
+	p.Parent=group
+end
+local function extend(abbey:Instance,g:Folder)
+	local north=nil
+	for _,p in abbey:GetDescendants() do
+		if p:IsA("Part") and p.CanCollide and math.abs(p.Position.Z-81)<.2 and p.Size.X>=223 and p.Size.Y>=12 and p.Position.Y<8 then north=p break end
+	end
+	if not north then return end
+	-- Two equal entrances on either side of the greenhouse.
+	for _,span in {{-112,-65},{-53,53},{65,112}} do
+		local segment=north:Clone()
+		segment.Size=V(span[2]-span[1],north.Size.Y,north.Size.Z)
+		segment.CFrame=north.CFrame+V((span[2]+span[1])/2,0,0)
+		segment.Parent=north.Parent
+	end
+	north:Destroy()
+	for _,v in g:GetChildren() do
+		if v:IsA("BasePart") then solid(v) end
+	end
+	for _,side in {-1,1} do
+		wall(g,V(112*side,6,115),V(2,12,66))
+		wall(g,V(112*side,54,115),V(2,84,66),true)
+	end
+	wall(g,V(0,6,147),V(224,12,2))
+	wall(g,V(0,54,147),V(224,84,2),true)
+end
+local function bloom(model:Model,name:string)
+	local button,holder=prompt(model,name,"Restore health","Heal")
+	local ready=0
+	button.Triggered:Connect(function(p)
+		local c=p.Character
+		local h=c and c:FindFirstChildOfClass("Humanoid")
+		local r=c and c:FindFirstChild("HumanoidRootPart")
+		if not h or not r or not r:IsA("BasePart") or h.Health<=0 or h.Health>=h.MaxHealth then return end
+		if not model:IsDescendantOf(workspace) or p:GetAttribute("FlowState")~="InMatch" or not require(RS.CrosswireShared.State).isCombatLive() then return end
+		if (r.Position-holder.Position).Magnitude>button.MaxActivationDistance or os.clock()<ready then return end
+		ready=os.clock()+rules.RecoverySeconds
+		h.Health=math.min(h.MaxHealth,h.Health+rules.RecoveryHP)
+		button.Enabled=false
+		local glow=Instance.new("Highlight")
+		glow.FillColor=teal
+		glow.DepthMode=Enum.HighlightDepthMode.Occluded
+		glow.Parent=model
+		game:GetService("Debris"):AddItem(glow,1)
+		task.delay(rules.RecoverySeconds,function() if button.Parent then button.Enabled=true end end)
+	end)
+end
+local stations={
+	HQ_MissionBoard={"Operations","View contracts","Contracts"},
+	HQ_TrophyGallery={"Trophy gallery","View cups","Cups"},
+	HQ_TrainingGate={"Training gate","Start agility trial","Trial"},
+	HQ_InspectionBay={"Inspection bay","Inspect companions","Shop"},
+	HQ_EmberIsland={"Ember Isle","View island guide","Guide"},
+	HQ_CraftStation={"Workshop","Manage inventory","Items"},
+	credit_chip={"Credit chip","Daily supplies","Daily"},
+}
+local goods={
+	WarpGrapple="warp_grapple",KineticBarrier="kinetic_barrier",
+	Gadget_CharmSignalTag="charm_signal_tag",Gadget_SmartReconGoggles="goggles",
+	Gadget_C="Gadget_C",Gadget_D="Gadget_D",recon_drone="recon_drone",ghost_module="ghost_module",
+	decoy_projector="decoy_projector",field_medkit="field_medkit",
+}
+local function wire(m:Model,name:string)
+	local action=stations[name]
+	local species=name:match("^(%a+)_")
+	if action then
+		prompt(m,action[1],action[2],action[3])
+	elseif species and rules.Health[species] then
+		prompt(m,species,"Try companion","Try_"..species)
+	elseif goods[name] then
+		prompt(m,name:gsub("_"," "),"Inspect",goods[name])
+	elseif name=="ChoirMoss" or name=="CinderOrchid" or name=="MN_Fountain" or name=="MN_Well" then
+		bloom(m,name:gsub("^MN_",""))
+	elseif name:sub(1,3)=="MN_" or name:sub(1,4)=="B01_" then
+		for _,p in m:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency<1 then
+				p.CanQuery=true
+				p.CanCollide=not (name=="MN_Ivy_Drape" or name=="MN_Banner" or name=="MN_Lamp_Wall")
+			end
+		end
+		if name=="MN_Lamp_Wall" or name=="MN_Obelisk" then
+			local light=Instance.new("PointLight")
+			light.Color,light.Range,light.Brightness=teal,20,2
+			light.Parent=m:FindFirstChildWhichIsA("BasePart",true)
+		end
+	end
+end
+local function vehicles(props:Instance?)
+	if not props then return end
+	local tags=game:GetService("CollectionService")
+	local function mount(bike:Instance)
+		if not bike:IsA("Model") or bike:FindFirstChild("Nightshift_Vehicle") then return end
+		local source=props:FindFirstChild("Nightshift_Vehicle")
+		if not source or not source:IsA("Model") then return end
+		local skin=source:Clone()
+		local box=skin:GetExtentsSize()
+		skin:ScaleTo(skin:GetScale()*rules.BikeLength/math.max(box.X,box.Z))
+		local center,dimensions=skin:GetBoundingBox()
+		skin:PivotTo(bike:GetPivot()*C.new(0,dimensions.Y/2,0)*center:ToObjectSpace(skin:GetPivot()))
+		for _,part in skin:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored=true
+				part.CanTouch,part.CanCollide,part.CanQuery=false,false,false
+			elseif part:IsA("LuaSourceContainer") or part:IsA("Constraint") then part:Destroy() end
+		end
+		for _,part in bike:GetChildren() do
+			if part:IsA("BasePart") and not part.Name:match("^Light") then part.Transparency=1 end
+		end
+		skin:SetAttribute("ArtSource","Nightshift_Vehicle")
+		skin.Parent=bike
+	end
+	tags:GetInstanceAddedSignal("BlacklineBike"):Connect(mount)
+	for _,m in tags:GetTagged("BlacklineBike") do mount(m) end
+end
 local function place(group:Folder,source:Instance?,name:string,pos:Vector3,yaw:number,span:number)
 	local template=source and source:FindFirstChild(name)
 	if not template or not template:IsA("Model") then return end
@@ -40,6 +188,7 @@ local function place(group:Folder,source:Instance?,name:string,pos:Vector3,yaw:n
 	model:PivotTo(C.new(pos+V(0,dim.Y/2,0))*C.Angles(0,math.rad(yaw),0)*cf:ToObjectSpace(model:GetPivot()))
 	model:SetAttribute("ArtSource",name)
 	model.Parent=group
+	wire(model,name)
 end
 function Dressing.init() end
 function Dressing.start()
@@ -49,6 +198,7 @@ function Dressing.start()
 	local kit=library:FindFirstChild("MonasteryKit")
 	local props=library:FindFirstChild("HQ_Gadgets_Vehicles_Plants")
 	local creatures=library:FindFirstChild("Creatures")
+	vehicles(props)
 	local storage=game.ServerStorage:WaitForChild("CrosswireArenas")
 	local function arena(id:string)
 		return storage:FindFirstChild(id) or workspace:FindFirstChild(id)
@@ -56,11 +206,21 @@ function Dressing.start()
 	local port=arena("Breakwater")
 	if port and not port:FindFirstChild("IslandArt") then
 		local g=layer(port)
-		place(g,props,"Nightshift_Vehicle",V(103,0,12),-28,10)
-		place(g,props,"Nightshift_RiderArmor",V(108,0,14),-30,4)
+		local ground=port:FindFirstChild("Gameplay")
+		if ground then
+			for _,part in ground:GetChildren() do
+				if part:IsA("BasePart") and part.Name=="Limit" and part.Position.Z>110 then
+					part.CFrame+=V(0,0,41)
+				end
+			end
+		end
+		for _,side in {-1,1} do
+			wall(g,V(side*151,12,135),V(2,80,42),true)
+			wall(g,V(side*94,-1,117),V(12,2,14))
+		end
 		for i,id in {"B01_Facade","B01_Facade_Assembled"} do
 			local x=if i==1 then -94 else 94
-			base(g,V(x,-4,137),V(50,8,32),slate)
+			wall(g,V(x,-4,137),V(50,8,32))
 			place(g,props,id,V(x,0,137),0,42)
 		end
 		-- Equipment laid out on workbenches inside both freight sheds.
@@ -124,10 +284,14 @@ function Dressing.start()
 		mn("Cart",86,0,91,8)
 		mn("Barrel",80,0,91,3)
 		mn("Crate",91,0,91,4)
+		extend(abbey,g)
 	end
 	local hq=workspace:WaitForChild("BlacklineHQ",30)
 	if not hq or hq:FindFirstChild("IslandArt") then return end
 	local g=layer(hq)
+	place(g,props,"Nightshift_RiderArmor",V(26,600,-36),165,4)
+	local armor=g:FindFirstChild("Nightshift_RiderArmor")
+	if armor and armor:IsA("Model") then prompt(armor,"Nightshift","Riding guide","Ride") end
 	-- Reuse the existing table, rack, lockers, kiosk and supply crate.
 	for _,id in {"command_table","armory_rack","locker_bank","supply_kiosk","supply_crate"} do
 		local model=hq:FindFirstChild(id,true)

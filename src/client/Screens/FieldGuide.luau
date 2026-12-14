@@ -12,7 +12,7 @@ local function build(): Kit.Modal
 	local m = Kit.modal("FieldGuide", { title = "FIELD GUIDE", size = Vector2.new(620, 372) })
 	local body = m.body
 	local maps = Config.Arenas.Rotation
-	local index = 1
+	local index = table.find(maps,"EmberIsle") or 1
 	local image: ImageLabel = Kit.new("ImageLabel", {
 		Name = "Landmark", Size = UDim2.fromOffset(320, 180), BackgroundColor3 = colors.GraphiteRaised,
 		ScaleType = Enum.ScaleType.Crop, BorderSizePixel = 0,
@@ -48,13 +48,13 @@ local function build(): Kit.Modal
 		objective.Text = info.Objective
 		local group = if table.find(Config.Vote.Pool, id) then "VOTE POOL" else "ROTATION"
 		count.Text = string.format("MAP %02d / %02d     %s", index, #maps, group)
-		local item = Progression.shopItem(Config.LandmarkCharms[id] or "")
+		local item = Progression.shopItem((Config.LandmarkCharms or {})[id] or "")
 		action:setLabel(if item then "VIEW " .. string.upper(item.displayName) .. " IN SHOP" else "BACK TO HQ")
 	end
 	back.Activated:Connect(function() render(-1) end)
 	nextMap.Activated:Connect(function() render(1) end)
 	action.Activated:Connect(function()
-		local charm = Config.LandmarkCharms[maps[index]]
+		local charm = (Config.LandmarkCharms or {})[maps[index]]
 		m:close()
 		if charm then
 			require(script.Parent.ShopScreen).open("Cosmetics", { item = charm })

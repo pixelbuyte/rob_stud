@@ -1,6 +1,6 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Islands.rbxl. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-AllMaps.rbxl. The Bonds window was patched in memory for testing. Reopen AllMaps from disk next time. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
 
@@ -12,16 +12,16 @@ Check a box only after observing the result. Append the test and next action to 
 - [x] Match HQ companions to wild height. Studio measured actual MeshParts for Brineback 3.2, Aerie 3.4, Buoy 3.5, Cairn 4.2 studs. Increased spacing.
 - [x] Restore all four banner thumbnails and main Armory preview code. Preview.show returned visible map art for District 09, Ember, Frost and Bloom. Check small screens separately.
 - [x] Restore Breakwater server wildlife. All four spawned in a simulated active phase. Lune wildlife-smoke passed movement, progression and lives.
-- [ ] Test live player bond and skills in a real Breakwater match. Use /cwmap Breakwater before queuing in Studio. Approach a wild companion and hold E. Aerie must land first, E rides or F scouts and slams. Cairn E switches aim mode after bonding, F triggers manual gaze. Buoy climbs, scans and deploys a rope. Brineback venom and stomp are automatic. Equipped followers on other maps are cosmetic.
+- [ ] Test live player bond and skills in a real Breakwater match. Use /cwmap Breakwater before queuing in Studio. Approach a wild companion and hold E. Aerie must land first, E rides or F scouts and slams. Cairn E switches aim mode after bonding, F triggers manual gaze. Buoy climbs, scans and deploys a rope. Brineback venom and stomp are automatic. See AllMaps below for equipped skills.
 - [ ] Verify normal vote and full rounds on Ashwater and Ember Isle, player spawns, bot traversal, terrain and late joins. Check distant streaming and residual asset warning 81504106.
-- [ ] Confirm whether equipped companions should gain abilities beyond Breakwater. Additional maps need valid paths, perches and rope anchors.
+- [x] Owner requested skills everywhere. See the AllMaps test below.
 
 ## Earlier work and open requests
 - [x] Local shop search, stats, alternate Cairn and Aerie looks, seven intro paths, 100,250 CR owner test balance, level previews and four career cups. See SKYFALL_HANDOFF.md and CAREER_HANDOFF.md in Downloads/BLACKLINE-Partners for test scope.
 - [ ] Compare 63 original GLBs with 64 gallery entries. Correct mismatches and replace remaining placeholder art. Verify all on mobile.
 - [ ] Finish Cairn jaw closure, teeth, nose and inset eyes on the original rig. Review Aerie rings, Buoy rope, Brineback textures and animations with Claude.
 - [ ] Finish sound, partner encounters, ring effects and Ember volcano drop. Current intro uses doubles and does not interrupt or eliminate live players.
-- [ ] Connect six HQ stations and physical trophy shelves. Verify gestures, ownership, duplicate rejection, banner saves, real XP and cups with two clients and rejoin.
+- [ ] Verify all six HQ stations by walking up and using R. Finish physical trophy shelves. Verify gestures, ownership, duplicate rejection, banner saves, real XP and cups with two clients and rejoin.
 - [ ] Complete saved loadouts, battle pass, results, skill art, rarity badges and mobile controls. Confirm every level through 30.
 - [ ] Integrate full FFA, duel and tournament queues. Standalone rule checks cover only part of the work.
 - [ ] Finish Breakwater vehicles, tunnels and destructible scenery. Verify Monastery, District 09, Frostline and Blacksite. Test goggles and slash systems in the combined place.
@@ -40,3 +40,12 @@ Rebuild from repo root with Lune 0.11.2 using a fresh destination path.
 - [x] Breakwater Aerie first-person view, no automatic scan or grab. F at perch, Y to pilot, Z to zoom 1/2/4x, mouse to aim and F or left click to dive. Studio verified 4x, camera return and one 36 HP hit on a temporary opponent under simulated match conditions.
 - [x] Verified 74 named instances on server startup. See tools/blackline/talon-placements.csv for 64 import entries and 10 existing library assets, including five already in HQ. New placements are visual only.
 - [ ] Review model orientation, visual clipping, mobile flight controls and multiplayer diving. Test real match entry, asset loading and HQ interactions.
+
+## AllMaps | latest local build
+- [x] Local cart purchased all four (100250 to 74250 CR), equipped Aerie, then simulated active rounds via MatchSystem.prepare and changed equipped charm for each species. 36 nearby spawns on Floodline, Blacksite, Frostline, District09, CanalWard, Ashwater, EmberIsle, Monastery and Breakwater. Waiting cleared the field companion.
+- [x] Y on Ember Isle launches equipped Aerie directly. Space climbed from 29.7 to 50.4. Z zoomed from 72 degrees to 41.29 and 21.34. Camera returned on map switch. Y exits, E at perch rides, F or click in flight dives. No passive scanning.
+- [x] Counted 74 unique ArtSource values while Breakwater active, two skinned bikes, 20 HQ prompts, 10 workbench prompts and four recovery prompts. Monastery R healed from 50 to 75. Three prototype viewport cameras and clones verified. See tools/blackline/allmaps-placements.csv.
+- [x] Called HQ handlers for cups, contracts, items, guide, daily, storefront and Cairn preview without exceptions. Check physical placement and interactions separately.
+- [ ] Test real queued matches with two players owning the same species, all abilities on all maps, mobile and rejoining. Test Buoy rope geometry, Cairn manual prompt visibility and Brineback timing.
+- [ ] Ride both bikes, review facade and garden collisions, finish functional equipment for Gadget_C, Gadget_D and goggles. Rider armor stand currently gives guidance. Workshop opens inventory pending crafting.
+- [ ] Reconcile separate Gallery/Wolves experiments before merging. No publication. Local Studio CR and unlocks reset on stop.

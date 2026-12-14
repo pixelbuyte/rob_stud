@@ -47,3 +47,7 @@
 - 2026-12-13 | Optional scout flight on Breakwater. Studio simulated bond, Y swap, ascent 2 to 25.94, steering and automatic return. AerieFlight.jpg. Next test actual F prompt, touch and multiplayer.
 - 2026-12-13 | Aerie eagle eye and manual dive. Studio 4x, 100 to 64 HP test, release and FOV restored, wildlife-smoke passed. Next mobile and live match.
 - 2026-12-13 | Verified 74 named placements on clean Talon restart, listed in talon-placements.csv. Next art review and interaction wiring.
+
+- 2026-12-13 | AllMaps personal companions. Studio cart 100250 to 74250 CR, 36/36 simulated spawns, cleanup true. Next two-client queued rounds.
+- 2026-12-13 | Y launches Aerie on Ember Isle. Studio altitude 29.7 to 50.4, 4x FOV 21.34, map switch restored 72. Lune wildlife-smoke passed. Next touch checks.
+- 2026-12-13 | Art interactions in AllMaps. Studio counted 74 distinct sources, 34 prompts and two bikes. R at Monastery fountain gave 25 HP. Three prototype views opened. Next geometry review and functional prototypes.

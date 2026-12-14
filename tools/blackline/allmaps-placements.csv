@@ -1,0 +1,75 @@
+Location,Name,Source,Role
+BlacklineHQ,Aerie_Movement_A,BlacklineModels,30s species preview
+BlacklineHQ,Aerie_Movement_B,BlacklineModels,30s species preview
+BlacklineHQ,Aerie_Perch,BlacklineModels,30s species preview
+BlacklineHQ,Brineback_A,BlacklineModels,30s species preview
+BlacklineHQ,Brineback_B,BlacklineModels,30s species preview
+BlacklineHQ,Brineback_Refined,BlacklineModels,30s species preview
+BlacklineHQ,Buoy_A,BlacklineModels,30s species preview
+BlacklineHQ,Buoy_B,BlacklineModels,30s species preview
+BlacklineHQ,Buoy_Refined,BlacklineModels,30s species preview
+BlacklineHQ,Cairn_Jaw,BlacklineModels,30s species preview
+BlacklineHQ,Cairn_Original,BlacklineModels,30s species preview
+BlacklineHQ,Cairn_Refined,BlacklineModels,30s species preview
+BlacklineHQ,HQ_CraftStation,BlacklineModels,Inventory only
+BlacklineHQ,HQ_EmberIsland,BlacklineModels,Field guide
+BlacklineHQ,HQ_InspectionBay,BlacklineModels,Storefront
+BlacklineHQ,HQ_MissionBoard,BlacklineModels,Contracts
+BlacklineHQ,HQ_TrainingGate,BlacklineModels,Timed agility trial
+BlacklineHQ,HQ_TrophyGallery,BlacklineModels,Cup cabinet
+BlacklineHQ,armory_rack,BlacklineAssets/HQ,Reuse existing HQ fixture
+BlacklineHQ,command_table,BlacklineAssets/HQ,Reuse existing HQ fixture
+BlacklineHQ,credit_chip,BlacklineAssets/HQ,Daily supplies
+BlacklineHQ,locker_bank,BlacklineAssets/HQ,Reuse existing HQ fixture
+BlacklineHQ,supply_crate,BlacklineAssets/HQ,Reuse existing HQ fixture
+BlacklineHQ,supply_kiosk,BlacklineAssets/HQ,Reuse existing HQ fixture
+Monastery,MN_Arcade_Bay,BlacklineModels,Collision scenery
+Monastery,MN_Banner,BlacklineModels,Decoration
+Monastery,MN_Barrel,BlacklineModels,Collision scenery
+Monastery,MN_Buttress,BlacklineModels,Collision scenery
+Monastery,MN_Cart,BlacklineModels,Collision scenery
+Monastery,MN_Column_Broken,BlacklineModels,Collision scenery
+Monastery,MN_Crate,BlacklineModels,Collision scenery
+Monastery,MN_Fountain,BlacklineModels,Recover 25 HP
+Monastery,MN_Greenhouse_CornerPier,BlacklineModels,Collision scenery
+Monastery,MN_Greenhouse_DoorBay,BlacklineModels,Collision scenery
+Monastery,MN_Greenhouse_DoorBay_Wide,BlacklineModels,Collision scenery
+Monastery,MN_Greenhouse_GableBay,BlacklineModels,Collision scenery
+Monastery,MN_Greenhouse_GlassBay,BlacklineModels,Collision scenery
+Monastery,MN_Greenhouse_GlassBay_Half,BlacklineModels,Collision scenery
+Monastery,MN_Greenhouse_RoofBay,BlacklineModels,Collision scenery
+Monastery,MN_Greenhouse_RoofBay_Half,BlacklineModels,Collision scenery
+Monastery,MN_Ivy_Drape,BlacklineModels,Decoration
+Monastery,MN_Kit_All,BlacklineModels,Collision scenery
+Monastery,MN_KneeWall,BlacklineModels,Collision scenery
+Monastery,MN_KneeWall_Half,BlacklineModels,Collision scenery
+Monastery,MN_Lamp_Wall,BlacklineModels,Lighting
+Monastery,MN_Obelisk,BlacklineModels,Lighting and collision
+Monastery,MN_Pillar_Gothic,BlacklineModels,Collision scenery
+Monastery,MN_Planter,BlacklineModels,Collision scenery
+Monastery,MN_RoseWindow,BlacklineModels,Collision scenery
+Monastery,MN_Stair_Ramp,BlacklineModels,Collision scenery
+Monastery,MN_Wall_Arch,BlacklineModels,Collision scenery
+Monastery,MN_Wall_Crenel,BlacklineModels,Collision scenery
+Monastery,MN_Wall_Plain,BlacklineModels,Collision scenery
+Monastery,MN_Wall_Plain_B,BlacklineModels,Collision scenery
+Monastery,MN_Wall_Plain_Cap,BlacklineModels,Collision scenery
+Monastery,MN_Wall_Plain_Fill,BlacklineModels,Collision scenery
+Monastery,MN_Wall_Plain_Upper,BlacklineModels,Collision scenery
+Monastery,MN_Well,BlacklineModels,Recover 25 HP
+Breakwater,B01_Facade,BlacklineModels,Collision scenery
+Breakwater,B01_Facade_Assembled,BlacklineModels,Collision scenery
+Breakwater,Gadget_C,BlacklineModels,3D inspection only
+Breakwater,Gadget_CharmSignalTag,BlacklineModels,Item detail link
+Breakwater,Gadget_D,BlacklineModels,3D inspection only
+Breakwater,Gadget_SmartReconGoggles,BlacklineModels,3D inspection only
+Breakwater,KineticBarrier,BlacklineModels,Item detail link
+BlacklineHQ,Nightshift_RiderArmor,BlacklineModels,Riding guide only
+Breakwater,Nightshift_Vehicle,BlacklineModels,Live bike skin
+Breakwater,WarpGrapple,BlacklineModels,Item detail link
+Breakwater,decoy_projector,BlacklineAssets/Gadgets,Item detail link
+Breakwater,field_medkit,BlacklineAssets/Gadgets,Item detail link
+Breakwater,ghost_module,BlacklineAssets/Gadgets,Item detail link
+Breakwater,recon_drone,BlacklineAssets/Gadgets,Item detail link
+Ashwater,ChoirMoss,BlacklineModels,Recover 25 HP
+Ashwater,CinderOrchid,BlacklineModels,Recover 25 HP

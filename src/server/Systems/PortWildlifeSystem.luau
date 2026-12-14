@@ -11,6 +11,35 @@ local cfg = require(Shared.PortWildlife)
 local Models = require(Shared.PortFauna)
 local Motion = require(Shared.PortMotion)
 local System = {}
+local function equipped(p: Player): string?
+	if p:GetAttribute("FlowState")~="InMatch" then return nil end
+	local profile=Data.get(p)
+	local item=profile and profile.equipped.charm
+	if profile and type(item)=="string" and item:sub(1,4)=="pet_" and profile.owned[item] then
+		local id=item:sub(5)
+		if cfg.Health[id] then return id end
+	end
+	return nil
+end
+type Balance = { hp:number, lives:number, ready:number, seconds:number }
+local balances: {[number]:{[string]:Balance}} = {}
+-- Each equipped animal owns its timers, motion, prompts and flight state.
+-- One separate encounter manages the public Breakwater wildlife.
+local function encounter(owner: Player?, selected: string?)
+local launch: CFrame? = nil
+local sortie = false
+local dispatch: ((Player,boolean)->())? = nil
+local function floorAt(r:BasePart,id:string):CFrame
+	local q=RaycastParams.new()
+	q.RespectCanCollide=true
+	q.FilterDescendantsInstances={r.Parent :: Instance}
+	local pos=r.CFrame:PointToWorldSpace(Vector3.new(cfg.ShoulderOffset,0,cfg.TrailOffset))
+	local wall=workspace:Raycast(r.Position,pos-r.Position,q)
+	if wall then pos=r.Position end
+	local hit=workspace:Raycast(pos,-Vector3.yAxis*cfg.FloorDepth,q)
+	local y=if hit then hit.Position.Y else r.Position.Y-3
+	return CFrame.new(pos.X,y+cfg.WildHeight[id]/2,pos.Z)*r.CFrame.Rotation
+end
 local pets: { [string]: Model } = {}
 local owners: { [string]: Player } = {}
 local ride: BasePart? = nil
@@ -22,7 +51,7 @@ local lastAttack = -math.huge
 local climbStart: { time: number, pos: Vector3 }? = nil
 local rope: TrussPart? = nil
 type Record = { hp: number, lives: number, ready: number, seconds: number }
-local ledgers: { [number]: { [string]: Record } } = {}
+local ledgers: { [number]: { [string]: Record } } = balances
 local function record(uid: number, id: string): Record
 	local petsForPlayer = ledgers[uid]
 	if not petsForPlayer then
@@ -144,10 +173,13 @@ local function fly(m: Model, orbit: CFrame, dt: number): CFrame
 	end
 	local current = guided or m:GetPivot()
 	local yaw = current.Rotation * CFrame.Angles(0, -steering.X * pilot.Turn * dt, 0)
-	local pos = current.Position
+	local centre=if launch then launch.Position else Vector3.zero
+	local pos = current.Position-centre
 	local dest = pos + (yaw.LookVector * steering.Z * pilot.Speed + Vector3.yAxis * steering.Y * pilot.Climb) * dt
 	dest = Vector3.new(math.clamp(dest.X,-pilot.LimitX,pilot.LimitX),
 		math.clamp(dest.Y,pilot.Floor,pilot.Ceiling),math.clamp(dest.Z,-pilot.LimitZ,pilot.LimitZ))
+	pos+=centre
+	dest+=centre
 	local delta = dest - pos
 	if delta.Magnitude > 0 then
 		local params = RaycastParams.new()
@@ -164,20 +196,22 @@ end
 
 local function release()
 	local m = pets.Aerie
+	sortie=false
 	if m then m:SetAttribute("ScoutUntil",nil) m:SetAttribute("DiveUsed",nil) end
 	guided, steering, lastPacket = nil, Vector3.zero, -math.huge
 	local r = ride
 	ride = nil
 	if r and r.Parent then
-		r.CFrame = CFrame.new(cfg.Perch + Vector3.new(0, 2, 0))
+		r.CFrame = launch or CFrame.new(cfg.Perch + Vector3.new(0, 2, 0))
 		r.Anchored = false
 	end
+	launch=nil
 end
 local function clear(keepLives: boolean?)
 	if not keepLives then
 		table.clear(ledgers)
 	end
-	for _, player in Players:GetPlayers() do
+	for _, player in owners do
 		player:SetAttribute("CompanionStatus", nil)
 	end
 	manual = false
@@ -199,13 +233,18 @@ local function clear(keepLives: boolean?)
 end
 local function live()
 	local phase = State.get("Phase")
-	return (phase == "Active" or phase == "SuddenDeath") and Arena.active().id == "Breakwater"
+	return (phase == "Active" or phase == "SuddenDeath") and (owner ~= nil or Arena.active().id == "Breakwater")
 end
 local function spawnAll()
 	began = os.clock()
 	for _, id in cfg.Names do
+		if selected and selected~=id then continue end
 		local m = Models.create(id, game:GetService("ServerStorage"):FindFirstChild("PortFauna"))
 		if m:FindFirstChild("Body") then m:SetAttribute("PortSpecies",id) end
+		if owner then
+			m.Name="Bond_"..id.."_"..owner.UserId
+			m:SetAttribute("FieldOwner",owner.UserId)
+		end
 		local body = assert(m.PrimaryPart)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "Bond"
@@ -213,8 +252,10 @@ local function spawnAll()
 		prompt.ActionText = if id == "Aerie" then "Ride one flight" else "Tame for round"
 		prompt.MaxActivationDistance = cfg.Reach
 		prompt.HoldDuration = cfg.Hold
+		if owner then prompt.RequiresLineOfSight=false end
 		prompt.Parent = body
 		local function bond(player: Player, board: boolean)
+			if (owner and player~=owner) or (not owner and equipped(player)) then return end
 			local r = root(player)
 			if not live() or not r or r.Anchored or not prompt.Enabled or owners[id] or pets[id] ~= m then
 				return
@@ -236,8 +277,13 @@ local function spawnAll()
 			end
 			if id == "Aerie" then
 				local _, _, landed = Motion.sample(id, os.clock() - began)
-				if not landed then
+				if not owner and not landed then
 					return
+				end
+				if owner then
+					began,previous=os.clock(),0
+					launch=r.CFrame
+					sortie=true
 				end
 				if board then
 					r.Anchored = true
@@ -263,6 +309,7 @@ local function spawnAll()
 			attack.GamepadKeyCode = Enum.KeyCode.ButtonY
 			attack.UIOffset = Vector2.new(0, 80)
 			attack.Parent = body
+			if owner then dispatch=bond end
 			attack.Triggered:Connect(function(player)
 				bond(player, false)
 			end)
@@ -316,7 +363,8 @@ local function spawnAll()
 			end
 		end
 		pets[id] = m
-		m:PivotTo((Motion.sample(id, 0)))
+		local r=owner and root(owner)
+		m:PivotTo(if r then floorAt(r,id) else (Motion.sample(id,0)))
 		m.Parent = workspace
 	end
 end
@@ -459,7 +507,29 @@ local function eagle(p: Player, cf: CFrame, t: number, dt: number): CFrame
 	end
 	return cf
 end
+local foot: Vector3? = nil
+local roof: Vector3? = nil
+local nextWall=0
+local function ledge(p: Player,t:number)
+	local r=root(p)
+	if not r or t<nextWall then return end
+	nextWall=t+cfg.WallCheck
+	local q=RaycastParams.new()
+	q.RespectCanCollide=true
+	q.FilterDescendantsInstances={p.Character :: Model}
+	local wall=workspace:Raycast(r.Position,r.CFrame.LookVector*cfg.WallReach,q)
+	if not wall or math.abs(wall.Normal.Y)>.2 or not wall.Instance.Anchored or wall.Instance.Transparency==1 then return end
+	local out=wall.Normal
+	local top=workspace:Raycast(wall.Position-out*2+Vector3.yAxis*cfg.WallHeight,-Vector3.yAxis*cfg.WallHeight,q)
+	local base=workspace:Raycast(wall.Position+out*1.2,-Vector3.yAxis*cfg.FloorDepth,q)
+	if not top or not base or top.Normal.Y<.75 or top.Position.Y-base.Position.Y<5 or top.Position.Y-base.Position.Y>cfg.WallHeight then return end
+	if workspace:Raycast(base.Position+Vector3.yAxis,Vector3.yAxis*(top.Position.Y-base.Position.Y+3),q) then return end
+	foot,roof=base.Position,top.Position
+end
 local function buoy(p: Player, cf: CFrame, t: number): CFrame
+	if owner and not climbStart then ledge(p,t) end
+	local pose, ready = cf,false
+	if not owner or foot then
 	if not climbStart then
 		climbStart = { time = t, pos = cf.Position }
 	end
@@ -467,18 +537,29 @@ local function buoy(p: Player, cf: CFrame, t: number): CFrame
 	local elapsed = t - start.time
 	if elapsed > cfg.ClimbTime + cfg.RopeTime then
 		retract()
-		p:SetAttribute("CompanionStatus", nil)
-		owners.Buoy = nil
-		pets.Buoy:SetAttribute("Tamer", nil)
+		foot,roof=nil,nil
+		if not owner then
+			p:SetAttribute("CompanionStatus", nil)
+			owners.Buoy = nil
+			pets.Buoy:SetAttribute("Tamer", nil)
+		end
 		return cf
 	end
-	local pose, ready = Motion.climb(start.pos, elapsed)
+	local bottom=foot or cfg.RopeFoot
+	local top=roof or cfg.RopeTop
+	if owner then
+		local u=math.min(1,elapsed/cfg.ClimbTime)
+		local at=if u<.5 then start.pos:Lerp(bottom+Vector3.yAxis*1.75,u*2) else (bottom+Vector3.yAxis*1.75):Lerp(top+Vector3.yAxis*1.75,u*2-1)
+		pose,ready=CFrame.new(at),u>=1
+	else
+		pose,ready=Motion.climb(start.pos,elapsed)
+	end
 	if ready and not rope then
 		local ladder = Instance.new("TrussPart")
 		ladder.Name = "BuoyRope"
 		ladder.Anchored = true
-		ladder.Size = Vector3.new(2, cfg.RopeTop.Y, 2)
-		ladder.Position = (cfg.RopeFoot + cfg.RopeTop) * 0.5
+		ladder.Size = Vector3.new(2, top.Y-bottom.Y, 2)
+		ladder.Position = bottom+Vector3.yAxis*((top.Y-bottom.Y)/2)
 		ladder.Color = Color3.fromRGB(225, 158, 68)
 		ladder.Parent = workspace
 		rope = ladder
@@ -492,6 +573,7 @@ local function buoy(p: Player, cf: CFrame, t: number): CFrame
 			cord.Color = ladder.Color
 			cord.Parent = ladder
 		end
+	end
 	end
 	if t >= nextScan then
 		nextScan = t + cfg.ScanPeriod / scale(p, "Buoy")
@@ -642,10 +724,19 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 end
 local function update()
 	if not live() then
-		if next(pets) or next(ledgers) then
-			clear()
+		if next(pets) then
+			clear(true)
 		end
 		return
+	end
+	local anchor = owner and root(owner)
+	if owner and selected then
+		local entry=record(owner.UserId,selected)
+		if not anchor or entry.lives<=0 or os.clock()<entry.ready then
+			if next(pets) then clear(true) foot,roof=nil,nil end
+			return
+		end
+		if entry.hp<=0 then entry.hp=cfg.Health[selected] end
 	end
 	if not next(pets) then
 		spawnAll()
@@ -653,7 +744,7 @@ local function update()
 	local t = os.clock() - began
 	local dt = math.min(t - previous, cfg.Step * 2)
 	local cycle = cfg.FlightSeconds + cfg.RestSeconds
-	if math.floor(t / cycle) > math.floor(previous / cycle) then
+	if pets.Aerie and math.floor(t / cycle) > math.floor(previous / cycle) then
 		release()
 		drop()
 		used = false
@@ -666,12 +757,38 @@ local function update()
 	previous = t
 	for id, m in pets do
 		local cf, angle, rest = Motion.sample(id, t)
+		if owner and anchor then
+			local ground=floorAt(anchor,id)
+			if id=="Aerie" then
+				if not sortie then
+					cf,rest=ground,true
+				elseif ride and launch then
+					local u=math.clamp((t-cfg.RestSeconds)/cfg.FlightSeconds,0,1)
+					local goal=launch:PointToWorldSpace(Vector3.new(0,cfg.Height,-cfg.Span)*math.sin(u*math.pi))
+					local q=RaycastParams.new()
+					q.FilterDescendantsInstances={owner.Character :: Model,m}
+					q.RespectCanCollide=true
+					local offset=goal-launch.Position
+					local hit=if offset.Magnitude>.01 then workspace:Spherecast(launch.Position,2,offset,q) else nil
+					local safe=if hit then launch.Position+offset.Unit*math.max(0,hit.Distance-.2) else goal
+					cf=CFrame.new(safe-Vector3.yAxis*2.6)*launch.Rotation
+				else
+					cf=ground+Vector3.yAxis*cfg.HoverHeight
+				end
+			else
+				cf=ground
+				owners[id]=owner
+				if m:GetAttribute("Tamer")~=owner.UserId then m:SetAttribute("Tamer",owner.UserId) end
+				if wolf and (wolf-ground.Position).Magnitude>cfg.WarpDistance then wolf=nil end
+			end
+		end
 		local p = owners[id]
 		local r = root(p)
 		if
 			p
 			and (
 				p.Parent ~= Players
+				or (not owner and equipped(p)~=nil)
 				or p:GetAttribute("FlowState") ~= "InMatch"
 				or (id == "Aerie" and (not r or (ride ~= nil and r ~= ride)))
 			)
@@ -745,17 +862,96 @@ local function update()
 		Motion.animate(m, cf, angle)
 	end
 end
+	local lastRequest=-math.huge
+	local function scout(p:Player)
+		if owner~=p or not dispatch or not pets.Aerie or os.clock()-lastRequest<cfg.Hold then return end
+		lastRequest=os.clock()
+		dispatch(p,false)
+	end
+	return {scout=scout,update=update,clear=clear,steer=steer,attack=attack,hit=hitPet}
+end
+
+local wild = encounter(nil,nil)
+type Session = typeof(wild)
+local sessions: {[Player]:Session} = {}
+local species: {[Player]:string} = {}
+local round: number? = nil
+local currentMap = ""
+local function remove(p: Player)
+	local session = sessions[p]
+	if session then
+		session.clear(true)
+		sessions[p], species[p] = nil,nil
+		p:SetAttribute("FieldCompanion",nil)
+	end
+end
+local function reset()
+	for p in sessions do remove(p) end
+	wild.clear()
+	table.clear(balances)
+end
+local function step()
+	local phase = State.get("Phase")
+	if phase ~= "Active" and phase ~= "SuddenDeath" then
+		if round ~= nil then reset() round=nil end
+		return
+	end
+	local index=State.get("MatchIndex") or 0
+	local map=Arena.active().id
+	if index~=round or map~=currentMap then
+		reset()
+		round,currentMap=index,map
+	end
+	for _,p in Players:GetPlayers() do
+		local id=equipped(p)
+		if id~=species[p] then
+			remove(p)
+			if id then
+				species[p]=id
+				sessions[p]=encounter(p,id)
+				p:SetAttribute("FieldCompanion",id)
+			end
+		end
+	end
+	wild.update()
+	for p,session in sessions do
+		local ok,err=pcall(session.update)
+		if not ok then
+			warn("[Companion]",err)
+			remove(p)
+		end
+	end
+end
 function System.init()
-	Damage.addWorldHandler(hitPet)
-	require(Shared.Net).event("AerieDive").OnServerEvent:Connect(attack)
-	require(Shared.Net).unreliable("AerieControl").OnServerEvent:Connect(steer)
+	Players.PlayerRemoving:Connect(remove)
+	Damage.addWorldHandler(function(part:Instance,amount:number,attacker:Player?)
+		local model=part:FindFirstAncestorOfClass("Model")
+		local uid=model and model:GetAttribute("FieldOwner")
+		if uid then
+			local p=Players:GetPlayerByUserId(uid)
+			local session=p and sessions[p]
+			return if session then session.hit(part,amount,attacker) else false
+		end
+		return wild.hit(part,amount,attacker)
+	end)
+	local net=require(Shared.Net)
+	net.event("AerieLaunch").OnServerEvent:Connect(function(p)
+		local current=sessions[p]
+		if current and species[p]=="Aerie" then current.scout(p) end
+	end)
+	net.event("AerieDive").OnServerEvent:Connect(function(p,direction)
+		(sessions[p] or wild).attack(p,direction)
+	end)
+	net.unreliable("AerieControl").OnServerEvent:Connect(function(p,axes)
+		(sessions[p] or wild).steer(p,axes)
+	end)
 end
 function System.start()
 	while task.wait(cfg.Step) do
-		local ok, err = pcall(update)
+		local ok,err=pcall(step)
 		if not ok then
-			clear(true)
-			warn(err)
+			warn("[Wildlife]",err)
+			wild.clear(true)
 			task.wait(1)
 		end
 	end

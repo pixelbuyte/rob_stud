@@ -676,7 +676,7 @@ end
 
 function VehicleSystem.populate(_arena: any)
 	VehicleSystem.reset()
-	if Config.Vehicles and Config.Vehicles.SpawnOnMaps == false then
+	if _arena.id ~= "Breakwater" and Config.Vehicles and Config.Vehicles.SpawnOnMaps == false then
 		return -- bikes are off the current maps (Config.Vehicles)
 	end
 	local params = geometryParams()

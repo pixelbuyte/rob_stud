@@ -10,6 +10,8 @@ local camera = require(script.Parent.CameraController)
 local player = Players.LocalPlayer
 local Pilot = {}
 function Pilot.start()
+	local launch=require(shared.Net).event("AerieLaunch")
+	local requestUntil=0
 	local strike = require(shared.Net).event("AerieDive")
 	local remote = require(shared.Net).unreliable("AerieControl")
 	local gui = Instance.new("ScreenGui")
@@ -93,7 +95,7 @@ function Pilot.start()
 		if not flying then return end
 		flying=false
 		UIS.MouseBehavior=oldMouse
-		local art=workspace:FindFirstChild("WildAerie")
+		local art=workspace:FindFirstChild("WildAerie_"..player.UserId) or workspace:FindFirstChild("WildAerie")
 		if art and art:IsA("Model") and art.PrimaryPart then art.PrimaryPart.LocalTransparencyModifier=0 end
 		table.clear(held)
 		if input.mode()=="Aerie" then
@@ -106,7 +108,14 @@ function Pilot.start()
 	local function switch()
 		if flying then stop() return end
 		local cam = workspace.CurrentCamera
-		if not bird or input.mode()~="Foot" or not cam then return end
+		if input.mode()~="Foot" or not cam then return end
+		if not bird then
+			if gui.Enabled and os.clock()>requestUntil then
+				requestUntil=os.clock()+2
+				launch:FireServer()
+			end
+			return
+		end
 		before=cam.CameraType
 		oldFov,oldMouse=cam.FieldOfView,UIS.MouseBehavior
 		index,pitch,yaw=1,tune.Pitch,0
@@ -125,10 +134,21 @@ function Pilot.start()
 	UIS.WindowFocusReleased:Connect(stop)
 	gui.Enabled=false
 	Run:BindToRenderStep("AerieCamera",Enum.RenderPriority.Camera.Value+5,function(dt)
-		local m=workspace:FindFirstChild("Aerie")
+		local m=workspace:FindFirstChild("Bond_Aerie_"..player.UserId) or workspace:FindFirstChild("Aerie")
 		local left=if m then (m:GetAttribute("ScoutUntil") or 0)-workspace:GetServerTimeNow() else 0
 		local char=player.Character
 		local h=char and char:FindFirstChildOfClass("Humanoid")
+		if m and m:GetAttribute("FieldOwner")==player.UserId and not m:GetAttribute("Tamer") and left<=0
+			and player:GetAttribute("FlowState")=="InMatch" and h and h.Health>0 then
+			stop()
+			bird=nil
+			gui.Enabled=true
+			toggle.Position=UDim2.fromScale(.5,.82)
+			toggle.Text=if UIS.TouchEnabled then "FLY AERIE" else "[Y]   FLY AERIE"
+			zoom.Visible,dive.Visible,sight.Visible,hint.Visible=false,false,false,false
+			for _,b in pads do b.Visible=false end
+			return
+		end
 		if not m or not m:IsA("Model") or not m.PrimaryPart or left<=0 or m:GetAttribute("Tamer")~=player.UserId
 			or player:GetAttribute("FlowState")~="InMatch" or not h or h.Health<=0 then
 			stop()
@@ -137,6 +157,11 @@ function Pilot.start()
 			return
 		end
 		bird=m
+		toggle.Position=UDim2.fromScale(.5,.30)
+		if requestUntil>os.clock() and not flying then
+			requestUntil=0
+			switch()
+		end
 		gui.Enabled=true
 		toggle.Text=string.format("%s%s   /   %02ds",if UIS.TouchEnabled then "" else "[Y]   ",
 			if flying then "RETURN TO PLAYER" else "PILOT AERIE",math.ceil(left))
@@ -157,7 +182,7 @@ function Pilot.start()
 			local axes=Vector3.new(down(k.D)-down(k.A),down(k.Space)-down(k.LeftControl),down(k.W)-down(k.S))
 			remote:FireServer(if axes.Magnitude>1 then axes.Unit else axes)
 		end
-		local art=workspace:FindFirstChild("WildAerie")
+		local art=workspace:FindFirstChild("WildAerie_"..player.UserId) or workspace:FindFirstChild("WildAerie")
 		if art and art:IsA("Model") and art.PrimaryPart then art.PrimaryPart.LocalTransparencyModifier=1 end
 		if UIS.MouseEnabled and not UIS.TouchEnabled then
 			UIS.MouseBehavior=Enum.MouseBehavior.LockCenter

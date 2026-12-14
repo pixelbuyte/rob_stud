@@ -46,6 +46,7 @@ local model = {
 local hits = 0
 local e = table.clone(rb)
 e.cfg = _G.port
+e.balances = {}
 e.Damage = {
 	damage = function(_, m, amount)
 		assert(m == model and amount == 36)

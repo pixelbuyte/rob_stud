@@ -78,6 +78,8 @@ local function acquire(key: Instance, id: string, source: BasePart): Entry
 		local targetHeight = if key:IsA("Player") then cfg.FollowerHeight[id] else cfg.WildHeight[id]
 		model:ScaleTo(targetHeight / model:GetExtentsSize().Y)
 		model.Name = if key:IsA("Player") then "Equipped" .. id else "Wild" .. id
+		local uid=key:GetAttribute("FieldOwner")
+		if uid then model.Name..="_"..uid end
 		model:PivotTo(source.CFrame)
 		model.Parent = workspace
 		e.model = model
@@ -126,7 +128,7 @@ local function follow(p: Player, cam: Camera, t: number, dt: number, reduced: bo
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	-- Other players' cosmetics stay in HQ so they cannot give away a position in a match.
-	local allowed = state == "HQ" or state == "Queued" or (p == localPlayer and state == "InMatch" and not bonded(p))
+	local allowed = state == "HQ" or state == "Queued" or (p == localPlayer and state == "InMatch" and not p:GetAttribute("FieldCompanion") and not bonded(p))
 	if
 		not allowed
 		or typeof(id) ~= "string"
@@ -202,6 +204,17 @@ function Controller.init()
 	local function track(m: Instance)
 		if m:IsA("Model") and Rig.actions[m:GetAttribute("PortSpecies")] then
 			wild[m] = true
+			local uid=m:GetAttribute("FieldOwner")
+			if uid and uid~=localPlayer.UserId then
+				for _,prompt in m:GetDescendants() do
+					if prompt:IsA("ProximityPrompt") then
+						prompt.Enabled=false
+						prompt:GetPropertyChangedSignal("Enabled"):Connect(function()
+							if prompt.Enabled then prompt.Enabled=false end
+						end)
+					end
+				end
+			end
 		end
 	end
 	workspace.ChildAdded:Connect(track)
@@ -270,6 +283,7 @@ local function statusDisplay()
 end
 function Controller.start()
 	require(script.Parent.AeriePilot).start()
+	require(script.Parent.IslandActions).start()
 	require(ui.CompanionReveal).start()
 	statusDisplay()
 	local elapsed = 0

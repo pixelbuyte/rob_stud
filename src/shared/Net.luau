@@ -59,6 +59,7 @@ export type EventName =
 	| "WeaponEquip"
 	| "WeaponState"
 	| "GadgetUse"
+	| "AerieLaunch"
 	| "AerieDive"
 	| "DroneFire"
 	| "BikeFire"
@@ -112,6 +113,7 @@ local EVENTS: { EventName } = {
 	"WeaponEquip",
 	"WeaponState",
 	"GadgetUse",
+	"AerieLaunch",
 	"AerieDive",
 	"DroneFire",
 	"BikeFire",
