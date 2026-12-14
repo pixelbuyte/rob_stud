@@ -58,3 +58,6 @@
 - 2026-12-14 | Seven updated films and chest variants. Studio Edit cinema test 343 frames with paired mesh counts, chest art saved. Next live visual review.
 - 2026-12-14 | Vault companion chest. Studio Play local Cairn purchase 100250 to 91750 CR triggered Relay with artwork visible. Aerie preview screenshot verified. Static variant and cleanup passed in Edit. Next verify physical touch controls.
 - 2026-12-14 | VaultPlus. Studio Play cart yielded Rings, Survey, Surge. Simulated InMatch showed 2 compact cards then HQ Impact and Relay. Verified single pet no duplicate toast, mixed cart receipt retained and duplicate rejected at 72750 CR unchanged. Next two-client testing.
+- 2026-12-14 | Realms artwork and sound. Local Studio rendered companion backdrops, verified RealmCairn in Storefront and sound asset loading. Next listen for balance.
+- 2026-12-14 | Motion lobby and four companion loops. Windows image decoder confirmed 64 frames each for island-hangar.gif and bond-realms.gif. Next check native effects on phone.
+- 2026-12-14 | Motion combat visuals and reveal timing. restore-career verified BLACKLINE-Motion.rbxl 18480124 bytes. Lune motion passed 8078 math samples, wildlife-smoke passed. Next check actual contact with two Studio clients after reopening.

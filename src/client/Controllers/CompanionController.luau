@@ -5,6 +5,7 @@ local Run = game:GetService("RunService")
 local ui = script.Parent.Parent.UI
 local Art = require(ui.StoreArt)
 local Styles = require(game.ReplicatedStorage.CrosswireShared.CompanionStyles)
+local Audio = require(ui.BondAudio)
 local Rig = require(ui.CompanionRig)
 local cfg = require(game:GetService("ReplicatedStorage").CrosswireShared.PortWildlife)
 local localPlayer = Players.LocalPlayer
@@ -27,6 +28,8 @@ type Entry = {
 	last: Vector3?,
 	action: number?,
 	stamp: number?,
+	launch: Vector3?,
+	struck: boolean?,
 	floor: number?,
 	nextRay: number,
 }
@@ -106,7 +109,13 @@ local function draw(e: Entry, cf: CFrame, clip: number, t: number, dt: number, r
 		model:PivotTo(cf)
 	end
 	e.last = cf.Position
-	Rig.pose(model, Rig.actions[e.id][clip][2], if reduced then 0 else t)
+	local animation = Rig.actions[e.id][clip][2]
+	if e.look=="CairnDusk" then
+		animation=({"Cairn_SprintLoop","Cairn_DoubleBite","Cairn_HornToss","Cairn_FaceOff"})[clip]
+	elseif e.look=="AerieStorm" then
+		animation=({"Aerie_CarryLoop","Aerie_CarryLoop","Aerie_DiveGrab","Aerie_PerchLand"})[clip]
+	end
+	Rig.pose(model,animation,if reduced then 0 else t)
 end
 local function bonded(p: Player): boolean
 	for m in wild do
@@ -186,10 +195,12 @@ local function animateWild(m: Model, cam: Camera, t: number, dt: number, reduced
 	end
 	local e = acquire(m, id, root)
 	local stamp = m:GetAttribute("ActionAt")
-	if stamp and stamp ~= e.stamp then
+	if stamp and stamp ~= e.stamp and e.last then
 		e.action = t
-		e.stamp = stamp
+		e.launch=e.last
+		e.struck=false
 	end
+	e.stamp=stamp
 	local clip = 1
 	if m:GetAttribute("Resting") then
 		clip = #Rig.actions[id]
@@ -198,7 +209,56 @@ local function animateWild(m: Model, cam: Camera, t: number, dt: number, reduced
 	elseif id~="Aerie" and e.last and (e.last-root.Position).Magnitude<.01 then
 		clip = if id=="Buoy" and m:GetAttribute("Tamer") then 2 else #Rig.actions[id]
 	end
-	draw(e, root.CFrame, clip, if e.action then t - e.action else t, dt, reduced)
+	local pose=root.CFrame
+	local clock=if e.action then t-e.action else t
+	if id=="Cairn" and e.action and clock<cfg.ActionTime then
+		local u=clock/cfg.ActionTime
+		if not e.struck and u>=.22 then
+			e.struck=true
+			Audio.contact(root)
+			if not reduced then
+				local spark=Instance.new("ParticleEmitter")
+				spark.Texture="rbxasset://textures/particles/sparkles_main.dds"
+				spark.Rate=0
+				spark.Lifetime=NumberRange.new(.13,.31)
+				spark.Speed=NumberRange.new(6,12)
+				spark.SpreadAngle=Vector2.new(65,65)
+				spark.Color=ColorSequence.new(Color3.fromRGB(255,241,187),Color3.fromRGB(158,81,255))
+				spark.Size=NumberSequence.new(.45,0)
+				spark.LightEmission=.9
+				spark.Parent=root
+				spark:Emit(12)
+				game:GetService("Debris"):AddItem(spark,.5)
+			end
+		end
+		if e.look=="CairnDusk" and m:GetAttribute("HornStrike")~=true then clip=2 end
+	end
+	if id=="Cairn" and e.action and clock<cfg.ActionTime and not reduced then
+		local point=m:GetAttribute("Contact")
+		if typeof(point)=="Vector3" then
+			local start=e.launch or pose.Position
+			local delta=(point-start)*Vector3.new(1,0,1)
+			if delta.Magnitude>.05 and delta.Magnitude<cfg.WarpDistance then
+				local u=math.clamp(clock/cfg.ActionTime,0,1)
+				local dir=delta.Unit
+				local brace=math.sin(math.pi*math.min(1,u/.09))
+				local leap=math.sin(math.pi*math.clamp((u-.07)/.38,0,1))
+				local drive=math.clamp((u-.08)/.16,0,1)
+				local settle=math.clamp((u-.32)/.68,0,1)
+				local travel=math.max(0,delta.Magnitude-1.65)*drive-.25*brace
+				local pos=start+dir*travel+Vector3.yAxis*(.51*leap-.17*brace)
+				local facing=CFrame.lookAt(pos,pos+dir)*CFrame.Angles(.16*leap-.19*brace,0,0)
+				pose=facing:Lerp(pose,settle*settle*(3-2*settle))
+			end
+		end
+		if clip==3 then clock=math.max(0,clock-cfg.ActionTime*.36) end
+	elseif id=="Brineback" and e.action and clock<cfg.ActionTime and not reduced then
+		local u=clock/cfg.ActionTime
+		local hop=math.clamp(u/.42,0,1)
+		pose+=Vector3.yAxis*(3.6*hop*(1-hop))
+		if u>=.42 then clip=3 clock-=cfg.ActionTime*.42 end
+	end
+	draw(e,pose,clip,clock,dt,reduced)
 end
 function Controller.init()
 	local function track(m: Instance)

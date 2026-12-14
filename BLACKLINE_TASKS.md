@@ -1,8 +1,15 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-VaultPlus.rbxl. This supersedes Vault and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-Motion.rbxl. This supersedes Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
+
+## Motion | 14 Dec
+- [x] Realms Studio preview showed the illustrated environments. Shop client confirmed RealmCairn. Sound assets loaded.
+- [x] Decode both four-second animated previews in Downloads/BLACKLINE-Partners. Verified 64 frames each at 864 × 486.
+- [x] Compile Motion and check cinematic math. Lune checks/motion passed 8078 samples over seven scenes and two aspect ratios.
+- [ ] Play Motion to verify live bite and horn sync, Brineback slam, particle layers, reduced motion, phone framing and audio mix. Studio was saved and closed on request.
+- [ ] Check two-player attack replication. No balance changes intended.
 
 ## Islands build
 - [x] Reduce Studio to one local window. Verified one process, BLACKLINE-Islands.rbxl.

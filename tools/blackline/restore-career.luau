@@ -94,7 +94,12 @@ replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" t
 		local r: Rig?
 		if item.kind]])
 require("./shop-pass")(cl,sh,sv,put,replace)
-require("./reveal-pass")(cl,sh,sv,put,replace)
+for _,name in {"SkyStage","RealmArt","BondAudio","RealmCairn","RealmAerie","RealmBuoy","RealmBrineback","RealmHangar"} do
+	put(cl.UI,name,"client/UI")
+end
+replace(cl.Screens.OpeningScreen,'local shade: Frame = Kit.new("Frame", {',[=[local background = require(script.Parent.Parent.UI.RealmArt).mount(gui,"Hangar")
+	if background then background.ZIndex=0 end
+	local shade: Frame = Kit.new("Frame", {]=])
 for _,name in {"ChestPixels","CompanionChest","CompanionReveal"} do put(cl.UI,name,"client/UI") end
 replace(sv.Systems.ShopSystem,[=[notice(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "))]=],[=[local companionsOnly = true
 		for _, id in cart :: { string } do
@@ -107,6 +112,26 @@ replace(sv.Systems.ShopSystem,[=[notice(player, "ShopBought", "Unlocked: " .. ta
 replace(cl.Controllers.FlowController,[=[local function onNotice(kind: any, text: any)]=],[=[local function onNotice(kind: any, text: any, companionsOnly: boolean?)
 	-- The reveal already shows the receipt. ShopScreen still gets the confirmation.
 	if kind=="ShopBought" and companionsOnly==true then return end]=])
+replace(cl,"\nstore.open()\n","\n")
+replace(cl,"task.delay(1, demo)","-- Level previews stay on the Studio button.")
+replace(cl.Screens.Storefront,"local function selectAt(i: number)",[=[local realm: ImageLabel? = nil
+	local function setRealm(key:string?)
+		if realm then realm:Destroy() realm=nil end
+		if not key then return end
+		local image=require(script.Parent.Parent.UI.RealmArt).mount(stage,key)
+		if image then
+			image.ZIndex=1
+			image.ImageColor3=Color3.fromRGB(169,174,190)
+			Kit.new("UIGradient",{Transparency=NumberSequence.new({
+				NumberSequenceKeypoint.new(0,.71),NumberSequenceKeypoint.new(.43,.06),NumberSequenceKeypoint.new(.66,.04),NumberSequenceKeypoint.new(1,.53)
+			})},image)
+			realm=image
+		end
+	end
+	local function selectAt(i: number)]=])
+replace(cl.Screens.Storefront,"film.Visible = pet",[[setRealm(if pet then item.id:sub(5) else nil)
+		film.Visible = pet]])
+replace(cl.Screens.Storefront,"dimensions.Z * 0.9) * 2.35","dimensions.Z * 0.9) * 2.86")
 local data=rb.serializePlace(g)
 local check=rb.deserializePlace(data)
 assert(not check:GetService("Workspace"):FindFirstChild("Ashwater"))

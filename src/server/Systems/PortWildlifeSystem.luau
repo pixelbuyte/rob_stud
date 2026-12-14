@@ -702,9 +702,11 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 		nextScout = t + cfg.ScanPeriod
 	end
 	if target and best <= cfg.BiteRange then
+		local horn = level(p, "Cairn") >= 2
+		pets.Cairn:SetAttribute("HornStrike",horn)
+		pets.Cairn:SetAttribute("Contact",goal)
 		pets.Cairn:SetAttribute("ActionAt",t)
 		nextCharge = t + cfg.Cooldown
-		local horn = level(p, "Cairn") >= 2
 		local amount = cfg.Bite + (if horn then cfg.HornDamage else 0)
 		if horn then
 			for _, k in { -1, 1 } do

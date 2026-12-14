@@ -6,6 +6,8 @@ local Styles = require(Shared.CompanionStyles)
 local Rules = require(Shared.PortWildlife)
 local Progression = require(Shared.Progression)
 local Chest = require(script.Parent.CompanionChest)
+local Audio = require(script.Parent.BondAudio)
+local Realms = require(script.Parent.RealmArt)
 local Stage = require(script.Parent.SkyStage)
 local Badge = require(script.Parent.RankBadge)
 local Run = game:GetService("RunService")
@@ -111,6 +113,12 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		},
 		sky
 	)
+	local landscape=Realms.mount(sky,id)
+	local highSky:ImageLabel?=nil
+	if scene=="Relay" and not reduced then
+		highSky=Realms.mount(sky,"Aerie")
+		if highSky then highSky.ImageTransparency=1 end
+	end
 	local vp: ViewportFrame = Kit.new(
 		"ViewportFrame",
 		{
@@ -123,6 +131,7 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		},
 		sky
 	)
+	vp:SetAttribute("Illustrated",landscape~=nil)
 	local function layer(name: string, pos: UDim2, size: UDim2, anchor: Vector2): Frame
 		return Kit.new(
 			"Frame",
@@ -236,6 +245,7 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 	end
 	cleanup = dispose
 	local openChest = if reason=="UNLOCKED" or reason=="PREVIEW" then Chest.mount(sky,reduced) else nil
+	local score=Audio.track(gui,scene,reduced)
 	local t = 0
 	local len = if reduced then 3 else Styles.duration
 	local function advance(dt: number)
@@ -243,6 +253,11 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		if t >= len or (reason ~= "PREVIEW" and localPlayer:GetAttribute("FlowState") == "InMatch") then
 			close()
 			return
+		end
+		score(t)
+		if highSky then
+			local amount=math.clamp(math.min((t-5.13)/.33,(7.32-t)/.44),0,1)
+			highSky.ImageTransparency=1-amount
 		end
 		local u = if reduced then 9 else t
 		local action = u > 2.3 and u < 7.5

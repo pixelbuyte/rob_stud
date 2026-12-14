@@ -142,6 +142,8 @@ local function build(): Refs
 	gui.IgnoreGuiInset = true
 
 	-- Darkens the lower part of the establishing shot so the wordmark and buttons read.
+	local background = require(script.Parent.Parent.UI.RealmArt).mount(gui,"Hangar")
+	if background then background.ZIndex=0 end
 	local shade: Frame = Kit.new("Frame", {
 		Name = "Shade",
 		Size = UDim2.fromScale(1, 1),
