@@ -29,6 +29,14 @@ local ORDER = { "MapSystem", "ArenaSystem", "DataService", "LeaderboardService",
 table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "BellvineSystem")
 -- [RoofGnawer] Monastery rooftop dragon: after the arena / match / weapon / vehicle systems, before DevCommands.
 table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "RoofGnawerSystem")
+-- [GadgetsV2] Ghost Module upgrades (Credits) and the level/tier cloak duration: after DataService, before DevCommands.
+table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "UpgradeSystem")
+-- [TrapPlants] Claw Cage / Cinder Pod / Bell Snare: after GadgetSystem (BlacklineGadgets folder), DataService and WeaponSystem, before DevCommands.
+table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, "TrapPlantSystem")
+-- [Creatures] Ashwater Cinder Orchid / Choir Moss / Cloister Husk: after Weapon / Status / Arena systems, before DevCommands.
+for _, creature in { "CinderOrchidSystem", "ChoirMossSystem", "CloisterHuskSystem" } do
+	table.insert(ORDER, table.find(ORDER, "DevCommands") or #ORDER + 1, creature)
+end
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

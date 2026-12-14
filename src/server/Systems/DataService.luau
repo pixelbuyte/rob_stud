@@ -39,6 +39,7 @@
 -- Later fields without a version bump (missing = default): outfit (Design Shop asset ids, mirrored as
 -- the DesignOutfit attribute, a comma list); reviveTokens + reviveOps (ReviveTokenSystem mirrors the
 -- ReviveTokens attribute itself).
+-- [TrapPlants] trapPlants (item id -> count) + trapOps (TrapPlantSystem mirrors TrapCount_<id> attributes).
 --
 -- Profile note: `rewarded` maps sessionKey -> the server time it was awarded (FLOW_SPEC shows
 -- `true`); the time lets RewardSystem keep only the newest entries. Check it with `~= nil`.
@@ -99,6 +100,15 @@ export type Profile = {
 	outfit: { number }, -- OutfitSystem: Roblox catalog asset ids worn from the Design Shop (empty = own avatar)
 	reviveTokens: number, -- ReviveTokenSystem: stored revive tokens (shared/ReviveShop.luau), whole, >= 0
 	reviveOps: { [string]: number }, -- ReviveTokenSystem: Credits operation id -> server time (idempotent buys)
+	-- [ReviveRobux] PurchaseSystem: Robux revive purchases (loyalty) and one-time specials used.
+	reviveRobuxBuys: number,
+	reviveSpecials: { [string]: boolean },
+	-- [GadgetsV2] UpgradeSystem: Ghost Module cloak upgrade tier (0..10) and Credits op ids (idempotent buys).
+	cloakTier: number,
+	upgradeOps: { [string]: number },
+	-- [TrapPlants] TrapPlantSystem: trap plant stacks (item id -> count, 0..999) and Credits op ids (idempotent buys).
+	trapPlants: { [string]: number },
+	trapOps: { [string]: number },
 }
 
 -- One Credits purchase in the history list (one entry per cart).
@@ -225,6 +235,12 @@ local function defaultProfile(): Profile
 		outfit = {},
 		reviveTokens = 0,
 		reviveOps = {},
+		reviveRobuxBuys = 0, -- [ReviveRobux]
+		reviveSpecials = {}, -- [ReviveRobux]
+		cloakTier = 0, -- [GadgetsV2]
+		upgradeOps = {}, -- [GadgetsV2]
+		trapPlants = {}, -- [TrapPlants]
+		trapOps = {}, -- [TrapPlants]
 	}
 end
 
@@ -366,6 +382,48 @@ local function reconcile(raw: any): Profile
 			end
 		end
 	end
+	-- [ReviveRobux] Robux revive purchase count and the one-time specials used (sku -> true).
+	profile.reviveRobuxBuys = wholeNumber(raw.reviveRobuxBuys, 0, 0, 1e6)
+	if typeof(raw.reviveSpecials) == "table" then
+		for key, value in raw.reviveSpecials do
+			if typeof(key) == "string" and #key <= 32 and value == true then
+				profile.reviveSpecials[key] = true
+			end
+		end
+	end
+	-- [GadgetsV2] Ghost Module upgrade tier (UpgradeSystem) and its recent Credits operation ids.
+	profile.cloakTier = wholeNumber(raw.cloakTier, 0, 0, 10)
+	if typeof(raw.upgradeOps) == "table" then
+		local n = 0
+		for key, value in raw.upgradeOps do
+			if typeof(key) == "string" and #key <= 64 and typeof(value) == "number" and value == value and n < 64 then
+				profile.upgradeOps[key] = value
+				n += 1
+			end
+		end
+	end
+	-- [TrapPlants] Trap plant stacks (generic: short word keys, whole counts) and recent Credits op ids.
+	if typeof(raw.trapPlants) == "table" then
+		local n = 0
+		for key, value in raw.trapPlants do
+			if typeof(key) == "string" and #key <= 32 and string.match(key, "^[%w_]+$") ~= nil and n < 16 then
+				local count = wholeNumber(value, 0, 0, 999)
+				if count > 0 then
+					profile.trapPlants[key] = count
+					n += 1
+				end
+			end
+		end
+	end
+	if typeof(raw.trapOps) == "table" then
+		local n = 0
+		for key, value in raw.trapOps do
+			if typeof(key) == "string" and #key <= 64 and typeof(value) == "number" and value == value and n < 64 then
+				profile.trapOps[key] = value
+				n += 1
+			end
+		end
+	end
 
 	if typeof(raw.settings) == "table" then
 		for name in Progression.Settings do
@@ -501,6 +559,12 @@ local function snapshot(profile: Profile): { [string]: any }
 		outfit = table.clone(profile.outfit),
 		reviveTokens = profile.reviveTokens,
 		reviveOps = table.clone(profile.reviveOps),
+		reviveRobuxBuys = profile.reviveRobuxBuys, -- [ReviveRobux]
+		reviveSpecials = table.clone(profile.reviveSpecials), -- [ReviveRobux]
+		cloakTier = profile.cloakTier, -- [GadgetsV2]
+		upgradeOps = table.clone(profile.upgradeOps), -- [GadgetsV2]
+		trapPlants = table.clone(profile.trapPlants), -- [TrapPlants]
+		trapOps = table.clone(profile.trapOps), -- [TrapPlants]
 	}
 end
 

@@ -4,15 +4,26 @@
 -- missing; a copy baked into the place (HQBuilder.build(workspace, { replace = true }) from the
 -- command bar) is kept and only the command-table interface is added when it is missing.
 --
--- Layout (top view, the player side of the command table is -Z):
+-- Layout (top view, the player side of the command table is -Z; the lobby is X -48..48 and the
+-- shop wing, Map/HQShopWing.luau, is X 50..114 through a 34-stud opening in the east wall):
 --
---   Z=+40  ┌──────────── BLACKLINE wordmark wall ────────────┐
---          │  lockers                               lockers  │
---   Z=+8   │              [ COMMAND TABLE ]                  │
---          │         LOADOUT (-X)     DEPLOY (+X)            │
---   Z=-28  │        HQSpawn  HQSpawn  HQSpawn  HQSpawn       │
---   Z=-34  │                 OpeningCamera                   │
---   Z=-40  └─────────────────────────────────────────────────┘
+--             X=-48                                            X=+48       X=+114
+--   Z=+40  ┌──────────── BLACKLINE wordmark wall ────────────┬────────────────┐
+--          │  lockers                               lockers  │  SHOP WING     │
+--   Z=+28  │                                                 ╵  racks, NEW    │
+--          │                                                    DROPS, lounge,│
+--   Z=+8   │              [ COMMAND TABLE ]                     mannequins,   │
+--          │         LOADOUT (-X)     DEPLOY (+X)            ╷  big windows   │
+--   Z=-6   │                                                 │                │
+--   Z=-28  │        HQSpawn  HQSpawn  HQSpawn  HQSpawn       │  CHECKOUT,     │
+--   Z=-34  │                 OpeningCamera                   │  DESIGN STUDIO │
+--   Z=-40  └─────────────────────────────────────────────────┴────────────────┘
+--
+-- Shop wing (Model "ShopWing", built by HQShopWing.ensure from ensureExtras, so a baked HQ gets it
+-- too): replaces Shell.WallEast with WallEastSouth / WallEastNorth / WallEastHeader around the opening
+-- (Z -6..+28, 21 tall) and removes the east pillars at Z 0 / 16 and the decorative lockers in that
+-- span. DesignShop prompts (HQAction "DesignShop") sit on its checkout counter and two podiums; they
+-- show up in Refs.allPrompts, and SessionSystem ignores the action (the client opens the shop).
 --
 -- Contents
 --   HQSpawn          plain Parts (not SpawnLocations, so they never steal team spawns); TeamSystem
@@ -54,6 +65,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.CrosswireShared
 local Config = require(Shared.Config)
+local HQShopWing = require(script.Parent.HQShopWing)
 
 local HQBuilder = {}
 
@@ -1060,7 +1072,7 @@ local function buildProps(hq: Model)
 	end
 end
 
--- Lighting and props, added to a fresh or a baked HQ (idempotent).
+-- Lighting, props and the shop wing, added to a fresh or a baked HQ (idempotent).
 local function ensureExtras(hq: Model)
 	brightenLamps(hq)
 	local okLights, lightErr = pcall(buildLighting, hq)
@@ -1070,6 +1082,10 @@ local function ensureExtras(hq: Model)
 	local okProps, propErr = pcall(buildProps, hq)
 	if not okProps then
 		warn("[Blackline HQ] props: " .. tostring(propErr))
+	end
+	local okWing, wingErr = pcall(HQShopWing.ensure, hq, { center = HQBuilder.CENTER, room = ROOM })
+	if not okWing then
+		warn("[Blackline HQ] shop wing: " .. tostring(wingErr))
 	end
 end
 

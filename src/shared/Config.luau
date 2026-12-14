@@ -47,9 +47,9 @@ Config.Maps = {
 	Frostline = { DisplayName = "FROSTLINE", Description = "Snowbound mountain outpost with long sightlines.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://90620878671060" },
 	CanalWard = { DisplayName = "CANAL WARD", Description = "Old town canals, bridges and courtyards.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://82089019530137" },
 	Ashwater = { DisplayName = "ASHWATER CALDERA", Description = "Flooded caldera harbour with enterable sheds and piers.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://106048173199649" },
-	EmberIsle = { DisplayName = "EMBER ISLE", Description = "Volcanic island: two bases, a town, a port and a smoking crater.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "" },
+	EmberIsle = { DisplayName = "EMBER ISLE", Description = "Volcanic island: two bases, a town, a port and a smoking crater.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://91976510546771" },
 	-- MONASTERY ARENA (Map/MonasteryArena.luau; Bellvine greenhouse + Roof Gnawer courtyard encounters)
-	Monastery = { DisplayName = "MONASTERY", Description = "Dusk cloister with a glass greenhouse and a rooftop courtyard.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "" },
+	Monastery = { DisplayName = "MONASTERY", Description = "Dusk cloister with a glass greenhouse and a rooftop courtyard.", Objective = "Team deathmatch. First team to the kill target wins.", Thumbnail = "rbxassetid://106410472014925" },
 } :: { [string]: { DisplayName: string, Description: string, Objective: string, Thumbnail: string } }
 
 -- Shop (Credits only; never Robux) and daily supplies.
@@ -63,7 +63,7 @@ Config.Vehicles = {
 }
 
 Config.StarterPack = {
-	ProductId = 0,
+	ProductId = 3744670184,
 	DisplayRobux = 99,
 	Credits = 2500,
 	Items = { "tracer_gold", "tracer_violet", "charm_starter_crest" },
@@ -121,6 +121,11 @@ Config.Blaster = {
 	-- Max studs between the reported shot origin and the shooter's head on the server;
 	-- the head -> origin segment must also be clear of geometry.
 	MaxOriginOffset = 6,
+	-- A fast-moving shooter (swing bar release, dragon drop) is ahead of the server's copy of its head:
+	-- along the direction the server saw the head move since the last shot, the origin check allows
+	-- that speed x OriginLagSeconds more, at most OriginSpeedSlackMax studs (WeaponSystem.validOrigin).
+	OriginLagSeconds = 0.2,
+	OriginSpeedSlackMax = 8,
 	-- Lag tolerance: a client-claimed character hit is accepted when the claimed point lies
 	-- on the shot ray with nothing solid in front of it, nothing solid between it and the
 	-- target, and the target moved no further than speed * ping + LagHitBase from it.
@@ -580,6 +585,8 @@ Config.Hazards = {
 		lava = "Lava", -- Ember Isle volcano (EmberIsle.Volcano.LavaDamage)
 		bellvine = "Bellvine", -- [Bellvine] Monastery greenhouse plant sweep (Config.Bellvine.DamageSourceId)
 		roof_gnawer = "Roof Gnawer", -- [RoofGnawer] Monastery dragon's pounce (Config.RoofGnawer.DamageSourceId)
+		ash_dragon = "Ash Dragon", -- [DragonV2] Ashwater dragon's wild moves (DragonConfig.Variants.basalt)
+		cinder_pod = "Cinder Pod", -- [TrapPlants] an ownerless (dev) Cinder Pod's burst / burning patch
 	} :: { [string]: string },
 	DefaultKillerName = "Hazard",
 	DevBoomDistance = 10, -- /cwboom: studs in front of the player (radius 14, so about 20 damage at the root)
@@ -613,6 +620,28 @@ Config.Health = {
 	HealLingerSeconds = 0.8, -- HUD: "+N HP" stays this long after a heal ends
 }
 
+-- Swing bars (SwingController, client): jump into a part tagged "SwingBar" (a horizontal pipe or rail; its
+-- long axis is the bar) to grab it and swing under it; jump again to let go and fly off with the swing's
+-- speed. Studs and seconds; angles in degrees from hanging straight down.
+Config.Swing = {
+	Tag = "SwingBar",
+	GrabRadius = 3.2, -- the hands (root + HandHeight) must come this close to the bar's axis
+	HandHeight = 2.4, -- studs above the HumanoidRootPart where the hands are
+	GrabBelow = 3.5, -- the hands may be up to this far under the bar's axis...
+	GrabAbove = 1.2, -- ...or this far over it
+	Radius = 4.2, -- swing radius: bar axis to HumanoidRootPart
+	Gravity = 1, -- share of Workspace.Gravity on the swing
+	PumpAccel = 38, -- studs/s^2 along the swing while holding move along it (pump higher)
+	Damping = 0.12, -- 1/s, loss of swing speed
+	MaxAngle = 115, -- the swing stops rising past this angle (no full loops)
+	ShimmySpeed = 7, -- studs/s along the bar while holding move along it
+	EntrySpeedShare = 0.85, -- share of the airborne speed (across the bar) carried into the swing
+	ReleaseBoost = 1.15, -- launch speed = swing speed x this
+	ReleaseUp = 9, -- extra upward studs/s on letting go
+	RegrabSeconds = 0.5, -- after letting go, the same bar can't be grabbed for this long
+	MaxHangSeconds = 20, -- lets go on its own after this long
+}
+
 -- Swimming, oxygen and drowning in Terrain water (docs/blackline/SWIMMING.md). SwimController and
 -- SwimHud on the client, OxygenSystem on the server. Speeds are studs/s, rates 1/s.
 Config.Swim = {
@@ -631,7 +660,7 @@ Config.Swim = {
 	-- Climbing out: UP at the surface, facing a wall whose top is at most this high above the water,
 	-- lifts the swimmer onto it (quay walls, docks). Open water: UP just holds you at the surface.
 	LedgeClimbMaxHeight = 8,
-	LedgeReach = 3, -- studs in front of the swimmer the wall must be
+	LedgeReach = 4.5, -- studs from the swimmer's centre to the wall face (3 missed a swimmer 4 studs out)
 	LedgeClearance = 1, -- extra studs the feet clear the ledge by
 	LedgeCooldown = 0.8, -- seconds between climbs
 	SurfaceSettleSeconds = 0.15, -- the head must be above water this long before a climb

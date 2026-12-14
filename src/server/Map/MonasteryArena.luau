@@ -952,8 +952,11 @@ local function buildAnchors()
 	newPart(r, "Perch", CFrame.lookAt(V(0, 35, -76.5), V(0, 35, -50)), V(6, 0.2, 4), MARKER)
 	-- Open floor only (Z -69..-26): the roofed arcade (Z -78..-69.5, roof Y 27) is left out so the
 	-- pounce circle never lands under the arcade roof, where the dragon would clip through it.
-	newPart(r, "CourtyardZone", CFrame.new(0, COURT_Y + 6, -47.5), V(60, 12, 43), MARKER)
-	newPart(r, "AirspaceZone", CFrame.new(0, (COURT_Y + 72) / 2, -43), V(84, 72 - COURT_Y, 50), MARKER)
+	-- BodyInset = 1: the dragon's whole body (not just its pivot) stays inside both zones (DragonConfig.zoneInset).
+	local court = newPart(r, "CourtyardZone", CFrame.new(0, COURT_Y + 6, -47.5), V(60, 12, 43), MARKER)
+	court:SetAttribute("BodyInset", 1)
+	local air = newPart(r, "AirspaceZone", CFrame.new(0, (COURT_Y + 72) / 2, -43), V(84, 72 - COURT_Y, 50), MARKER)
+	air:SetAttribute("BodyInset", 1)
 	-- Visible marking of the dragon airspace: a faint violet frame floating along its edges
 	-- (cosmetic: no collision, no shots). Keep in step with AirspaceZone above.
 	local edgeY = COURT_Y + 18

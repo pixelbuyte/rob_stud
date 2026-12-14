@@ -286,16 +286,19 @@ local function onShutterPhase(phase: string?)
 	end
 end
 
--- shooter is a Player, or a bot Model
-local function muzzleOf(shooter: Instance): Vector3?
+-- The barrel tip of the shooter's third-person weapon (WorldWeapon), posed to their aim pitch by
+-- CharacterRigController. shooter is a Player, or a bot Model.
+local function muzzleOf(shooter: Instance): CFrame?
 	local character: Instance? = if shooter:IsA("Player") then shooter.Character elseif shooter:IsA("Model") then shooter else nil
 	local weapon = if character then character:FindFirstChild("BlacklineWorldWeapon") else nil
 	local muzzle = if weapon then weapon:FindFirstChild("Muzzle", true) else nil
 	if muzzle and muzzle:IsA("Attachment") then
-		return muzzle.WorldPosition
+		return muzzle.WorldCFrame
 	end
 	return nil
 end
+
+local REMOTE_FLASH_DISTANCE = 250 -- studs: other players' muzzle flashes beyond this are skipped
 
 function EffectsController.init()
 	local existing = workspace:FindFirstChild("CrosswireLocalFx")
@@ -326,12 +329,18 @@ function EffectsController.start()
 			return
 		end
 		local color = TeamUtil.color(team)
-		local from = (if shooter and typeof(shooter) == "Instance" then muzzleOf(shooter) else nil) or origin
+		-- Visual start only: the server traced the shot from the shooter's eye (origin); the tracer
+		-- leaves their gun's barrel tip and ends at the server's hit point.
+		local muzzle = if shooter and typeof(shooter) == "Instance" then muzzleOf(shooter) else nil
+		local from = if muzzle then muzzle.Position else origin
 		for _, hitPos in hits do
 			EffectsController.tracer(from, hitPos, color)
 			EffectsController.impact(hitPos, color)
 		end
 		local camera = workspace.CurrentCamera
+		if muzzle and camera and (camera.CFrame.Position - from).Magnitude < REMOTE_FLASH_DISTANCE then
+			EffectsController.muzzleFlash(muzzle, color)
+		end
 		if camera and (camera.CFrame.Position - from).Magnitude < 160 then
 			local def = if typeof(weaponId) == "string" then Registry.get(weaponId) else nil
 			Sfx.play(if def then def.sound else "Fire", from, 0.7)

@@ -23,6 +23,8 @@
 --     Space / R2 up, Left Ctrl / C / L2 down; B (pad) or the drone's own slot key (G / D-pad left
 --     when it sits in Gadget1) exits. Touch: UP / DOWN / EXIT buttons.
 -- setMode() and the Roblox menu opening both clear every held input, so nothing stays pressed.
+-- Swimming (SwimController) reads its own keys: Space / pad A up, Left Ctrl / C / pad B down, and
+-- turns crouch off while in water; setFireBlocked(true) stops firing while the head is under water.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -157,12 +159,24 @@ local function striking(): boolean
 	return activeSlot() == "Melee"
 end
 
+-- SwimController: no shots, swings or thrown gadgets while the own head is under water
+-- (Config.Swim.BlockFireUnderwater). Held inputs stay held and fire again once unblocked.
+local fireBlocked = false
+
+function InputController.setFireBlocked(on: boolean)
+	fireBlocked = on == true
+end
+
+function InputController.isFireBlocked(): boolean
+	return fireBlocked
+end
+
 -- Called once per frame by the weapon controller. A tap shorter than a frame still counts once.
 function InputController.isFiring(): boolean
 	local pending = tapPending
 	tapPending = false
 	local strike = striking()
-	return mode == "Foot" and (mouseFire or padFire or touchFiring() or pending or strike)
+	return mode == "Foot" and not fireBlocked and (mouseFire or padFire or touchFiring() or pending or strike)
 end
 
 function InputController.isAiming(): boolean

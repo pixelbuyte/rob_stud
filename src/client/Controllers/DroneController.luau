@@ -5,8 +5,20 @@
 --     the body stands still (WeaponController), and jumping is switched off;
 --   * the camera becomes Scriptable at the drone's CameraEye; a right-side touch drag, the mouse or
 --     the right stick looks around;
---   * the left stick / WASD fly horizontally (read from the default controls), UP / DOWN, Space /
---     Ctrl or the triggers climb;
+--   * [GadgetsV2] WASD / the arrow keys fly horizontally, read straight from the keyboard
+--     (UserInputService:IsKeyDown), as do the gamepad left stick (Thumbstick1) and the BLACKLINE
+--     touch joystick; the default controls' move vector is only an extra source. Up: Space / E /
+--     the touch UP button / R2. Down: Ctrl / C / Q (Q only when the drone isn't in Gadget2, where Q
+--     recalls it) / the touch DOWN button / L2.
+--     Root cause of "WASD does nothing on laptops": horizontal flight used only
+--     PlayerModule ControlModule:GetMoveVector() plus the touch stick, and InputController never
+--     reads WASD in drone mode. GetMoveVector is zero whenever the active ControlModule controller
+--     isn't an enabled keyboard controller: on touch-screen laptops the touch controller is picked
+--     (last input = touch) and then disabled (ControlsController / FlowController turn
+--     GuiService.TouchControlsEnabled off for the BLACKLINE touch HUD), and the switch back to the
+--     keyboard controller only happens on LastInputTypeChanged, which loses a key already held; the
+--     ClickToMove movement setting and controls started without a keyboard do the same.
+--     BikeController and RoofGnawerController already read the keys directly for the same reason.
 --   * the predicted pose goes to the server on DroneControl at ~20 Hz; the server validates it and
 --     writes Correct + CorrectSeq when it had to clamp, and the client snaps there. Prediction
 --     uses the radius and map bounds the server publishes on the drone, and the same sweep rule,
@@ -57,6 +69,7 @@ local eyeOffset = Vector3.new(0, -0.3, -0.4)
 local lookTouches: { [InputObject]: boolean } = {}
 local pendingLook = Vector2.zero
 local padLook = Vector2.zero
+local padMove = Vector2.zero -- [GadgetsV2] gamepad left stick, read directly
 local sendClock = 0
 local connections: { RBXScriptConnection } = {}
 local hidden: { BasePart } = {}
@@ -125,6 +138,63 @@ local function moveVector(): Vector3
 	return Vector3.zero
 end
 
+-- [GadgetsV2] Keyboard and gamepad flight read directly (see the header for why GetMoveVector
+-- alone fails on laptops). X = right, Z = back, like GetMoveVector.
+local PAD_DEADZONE = 0.2
+
+local function keyAxis(positive: { Enum.KeyCode }, negative: { Enum.KeyCode }): number
+	local value = 0
+	for _, key in positive do
+		if UserInputService:IsKeyDown(key) then
+			value += 1
+			break
+		end
+	end
+	for _, key in negative do
+		if UserInputService:IsKeyDown(key) then
+			value -= 1
+			break
+		end
+	end
+	return value
+end
+
+local function typing(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil
+end
+
+local function keyboardMove(): Vector3
+	if typing() then
+		return Vector3.zero
+	end
+	return Vector3.new(
+		keyAxis({ Enum.KeyCode.D, Enum.KeyCode.Right }, { Enum.KeyCode.A, Enum.KeyCode.Left }),
+		0,
+		keyAxis({ Enum.KeyCode.S, Enum.KeyCode.Down }, { Enum.KeyCode.W, Enum.KeyCode.Up })
+	)
+end
+
+local function padMoveVector(): Vector3
+	if padMove.Magnitude < PAD_DEADZONE then
+		return Vector3.zero
+	end
+	return Vector3.new(padMove.X, 0, -padMove.Y)
+end
+
+-- E always climbs; Q descends unless Q is this drone's recall key (drone equipped in Gadget2).
+-- Space / Ctrl / C, the touch buttons and the triggers come from InputController.droneVertical().
+local function keyboardVertical(): number
+	if typing() then
+		return 0
+	end
+	local up = if UserInputService:IsKeyDown(Enum.KeyCode.E) then 1 else 0
+	local down = 0
+	if UserInputService:IsKeyDown(Enum.KeyCode.Q) and Gadgets.equippedId(player, "Gadget2") ~= "recon_drone" then
+		down = 1
+	end
+	return up - down
+end
+
 local function humanoidOf(): Humanoid?
 	local character = player.Character
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -146,6 +216,13 @@ local function collisionParams(model: Model): RaycastParams
 	local bots = workspace:FindFirstChild("CrosswireBots")
 	if bots then
 		table.insert(list, bots)
+	end
+	-- [GadgetsV2] The server's drone sweep (MapSystem.geometryParams) also leaves these out.
+	for _, name in { "CrosswireRuntime", "CrosswireDummies" } do
+		local extra = workspace:FindFirstChild(name)
+		if extra then
+			table.insert(list, extra)
+		end
 	end
 	params.FilterDescendantsInstances = list
 	params.IgnoreWater = true
@@ -281,17 +358,23 @@ local function step(dt: number)
 	pitch = math.clamp(pitch, MIN_PITCH, MAX_PITCH)
 
 	-- Fly: stick / WASD relative to where the drone faces, plus climb.
-	-- Keyboard / gamepad from the default controls, plus the BLACKLINE touch joystick
-	-- (ControlsController switches the Roblox thumbstick off on phones).
+	-- [GadgetsV2] Keyboard (WASD / arrows) and the gamepad left stick read directly, plus the
+	-- BLACKLINE touch joystick (ControlsController switches the Roblox thumbstick off on phones).
+	-- The default controls' move vector only fills in when none of those is in use, so a working
+	-- keyboard controller never doubles the speed.
 	local stick = InputController.stickVector()
-	local move = moveVector() + Vector3.new(stick.X, 0, stick.Y)
+	local move = keyboardMove() + padMoveVector() + Vector3.new(stick.X, 0, stick.Y)
+	if move.Magnitude < 0.05 then
+		move = moveVector()
+	end
 	local flat = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(Vector3.new(move.X, 0, move.Z))
 	if flat.Magnitude > 1 then
 		flat = flat.Unit
 	end
 	local speed = if def and def.speed then def.speed else 18
 	local climb = if def and def.climb then def.climb else 10
-	local target = flat * speed + Vector3.yAxis * InputController.droneVertical() * climb
+	local vertical = math.clamp(InputController.droneVertical() + keyboardVertical(), -1, 1)
+	local target = flat * speed + Vector3.yAxis * vertical * climb
 	velocity += (target - velocity) * (1 - math.exp(-dt * 7))
 	-- Same order as the server: clamp the goal (ceiling, leash, map bounds), then sweep to it, so
 	-- the clamps can never carry the drone through a wall.
@@ -392,6 +475,7 @@ local function enter(model: Model)
 	table.clear(lookTouches)
 	pendingLook = Vector2.zero
 	padLook = Vector2.zero
+	padMove = Vector2.zero
 	sendClock = 0
 	params = nil
 	-- Attributes replicate with the instance, so these are already here.
@@ -517,6 +601,8 @@ function DroneController.start()
 	UserInputService.InputChanged:Connect(function(input)
 		if input.KeyCode == Enum.KeyCode.Thumbstick2 then
 			padLook = Vector2.new(input.Position.X, input.Position.Y)
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick1 then -- [GadgetsV2] left stick flies directly
+			padMove = Vector2.new(input.Position.X, input.Position.Y)
 		end
 	end)
 	-- Losing the character any other way (reset, map change) also ends the flight.

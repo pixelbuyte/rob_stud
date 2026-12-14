@@ -275,14 +275,14 @@ local function powerSteps(noun: string, def: Powers.PowerDef): { string }
 	local second: string
 	local third: string
 	if def.shape == "Dash" then
-		second = "You dash up to " .. num(def.length or 0) .. " m ahead; solid cover stops you."
-		third = num(def.damage) .. " damage to enemies along the path."
+		second = "You phase up to " .. num(def.length or 0) .. " m ahead, through enemies and thin cover, briefly untouchable."
+		third = num(def.damage) .. " damage to every enemy you pass."
 	elseif def.shape == "Line" then
-		second = num(def.pulses or 1) .. " eruptions run " .. num(def.length or 0) .. " m ahead along a " .. num(def.width or 0) .. " m lane."
-		third = num(def.damage) .. " damage per pulse; each pulse hits a target once."
+		second = num(def.pulses or 1) .. " eruptions, " .. num(def.pulseRadius or 0) .. " m wide each, march " .. num(def.length or 0) .. " m where you aim."
+		third = num(def.damage) .. " damage per eruption; each one hits a target once."
 	else
-		second = "Strike the floor: a ring hits every enemy within " .. num(def.radius or 0) .. " m."
-		third = num(def.damage) .. " damage to exposed enemies"
+		second = "Aim and strike: a ring hits every enemy within " .. num(def.radius or 0) .. " m of the aim point."
+		third = num(def.damage) .. (if def.damageEdge and def.damageEdge ~= def.damage then " (" .. num(def.damageEdge) .. " at the edge)" else "") .. " damage to exposed enemies"
 		local slow = def.slowFactor
 		if slow and slow < 1 then
 			third ..= " and a " .. num(math.floor((1 - slow) * 100 + 0.5)) .. "% slow for " .. num(def.slowSeconds or 0) .. " s"
@@ -334,12 +334,12 @@ local entries: { [string]: Entry } = {
 	p9_sidekick = { kind = "Weapon", slot = "Secondary", name = "P-9 Sidekick", role = "Pistol", rarity = "Common", icon = "pistol", price = 400, description = "Light, quick pistol for finishing a fight after a reload." },
 	m45_enforcer = { kind = "Weapon", slot = "Secondary", name = "M45 Enforcer", role = "Heavy Pistol", rarity = "Rare", icon = "pistol", price = 700, description = "Heavy-hitting pistol with a slower, harder kick." },
 	-- Melee
-	shadow_tanto = { kind = "Melee", slot = "Melee", name = "Shadow Tanto", role = "Knife", rarity = "Standard", icon = "knife", price = 0, power = "shadow_dash", description = "Standard-issue blade with the Shadow Dash power." },
+	shadow_tanto = { kind = "Melee", slot = "Melee", name = "Shadow Tanto", role = "Knife", rarity = "Standard", icon = "knife", price = 0, power = "shadow_dash", description = "Standard-issue blade with the Phase Dash power." },
 	tactical_baton = { kind = "Melee", slot = "Melee", name = "Tactical Baton", role = "Baton", rarity = "Common", icon = "knife", price = 450, power = "kinetic_pulse", description = "Extending baton that slams out a Kinetic Pulse." },
 	phantom_karambit = { kind = "Melee", slot = "Melee", name = "Phantom Karambit", role = "Knife", rarity = "Rare", icon = "knife", price = 500, description = "Curved karambit. Quick swings, close reach." },
 	raven_blade = { kind = "Melee", slot = "Melee", name = "Raven Blade", role = "Knife", rarity = "Rare", icon = "knife", price = 500, description = "Black-feather combat knife. Quick swings, close reach." },
 	obsidian_blade = { kind = "Melee", slot = "Melee", name = "Obsidian Blade", role = "Blade", rarity = "Epic", icon = "knife", price = 650, power = "magma_eruption", description = "Volcanic blade that splits the floor with Magma Eruption." },
-	crimson_fang = { kind = "Melee", slot = "Melee", name = "Crimson Fang", role = "Blade", rarity = "Epic", icon = "knife", price = 650, power = "shadow_dash", description = "Serrated blade with the Shadow Dash power." },
+	crimson_fang = { kind = "Melee", slot = "Melee", name = "Crimson Fang", role = "Blade", rarity = "Epic", icon = "knife", price = 650, power = "shadow_dash", description = "Serrated blade with the Phase Dash power." },
 	frost_axe = { kind = "Melee", slot = "Melee", name = "Frost Axe", role = "Axe", rarity = "Legendary", icon = "knife", price = 900, power = "glacial_slam", description = "Ice axe whose Glacial Slam damages and slows everyone around the impact." },
 	-- Gadgets
 	recon_drone = { kind = "Gadget", slot = "Gadget", name = "Recon Drone", role = "Recon", rarity = "Standard", icon = "drone", price = 0, description = "Scout the next room from a live camera feed.", steps = {
@@ -357,15 +357,35 @@ local entries: { [string]: Entry } = {
 		"Hold slot 4 and press FIRE to heal up to 25 HP over 2 s.",
 		"Taking damage stops the heal and uses up the charge.",
 	} },
-	decoy_projector = { kind = "Gadget", slot = "Gadget", name = "Decoy Projector", role = "Deception", rarity = "Rare", icon = "decoy", price = 1200, description = "Projects a hologram of you that draws enemy attention and fire.", steps = {
-		"Equip it in slot 4 and aim where the decoy should stand.",
-		"Press FIRE: a hologram of you forms there.",
-		"Enemies that shoot it give away their position.",
+	decoy_projector = { kind = "Gadget", slot = "Gadget", name = "Decoy Projector", role = "Deception", rarity = "Rare", icon = "decoy", price = 1200, description = "A lifelike copy of you that runs, strafes and fakes fire to draw enemy attention.", steps = {
+		"Equip it in slot 4 and aim where the decoy should form.",
+		"Press FIRE: your copy runs out, strafes and fires harmless shots.",
+		"Enemies who shoot it down are flashed and revealed to your team.",
 	} },
-	ghost_module = { kind = "Gadget", slot = "Gadget", name = "Ghost Module", role = "Stealth", rarity = "Epic", icon = "ghost", price = 1500, description = "Partial camouflage for a few seconds.", steps = {
+	ghost_module = { kind = "Gadget", slot = "Gadget", name = "Ghost Module", role = "Stealth", rarity = "Epic", icon = "ghost", price = 1500, description = "Near-invisible to enemies for 8 s, rising to 24.6 s from level 10 to 20 or with Credits upgrades. Firing, damage or a power breaks it.", steps = {
 		"Equip it in slot 4 and press FIRE.",
-		"You fade almost invisible to enemies for about 4 s.",
+		"You fade almost invisible to enemies (8 s, longer with level and upgrades).",
 		"Firing, taking damage or using equipment ends it.",
+	} },
+	recon_pulse = { kind = "Gadget", slot = "Gadget", name = "Recon Pulse", role = "Intel", rarity = "Rare", icon = "sonar", price = 800, description = "Wrist sonar. A wave sweeps 40 studs ahead through walls and reveals enemies to your team for 4 seconds.", steps = {
+		"Equip it in slot 4 and face where enemies might be.",
+		"Press FIRE: a sonar wave sweeps forward through walls.",
+		"Enemies it passes are outlined for your whole team for 4 s.",
+	} },
+	warp_grapple = { kind = "Gadget", slot = "Gadget", name = "Warp Grapple", role = "Mobility", rarity = "Rare", icon = "grapple", price = 1100, description = "Fire a tether at a surface up to 45 studs away and zip there in half a second.", steps = {
+		"Equip it in slot 4 and aim at a floor, wall or ledge.",
+		"Press FIRE: the tether locks on and you zip there.",
+		"Walls pull you onto the ledge above or drop you safely below.",
+	} },
+	kinetic_barrier = { kind = "Gadget", slot = "Gadget", name = "Kinetic Barrier", role = "Defense", rarity = "Epic", icon = "shield", price = 1300, description = "Deploys an 8-stud energy wall that blocks bullets for 10 seconds or 400 damage.", steps = {
+		"Equip it in slot 4 and face where the wall should stand.",
+		"Press FIRE: a hex shield wall forms a few studs ahead.",
+		"It blocks every bullet until it takes 400 damage or 10 s pass.",
+	} },
+	emp_overcharge = { kind = "Gadget", slot = "Gadget", name = "EMP Overcharge", role = "Disruptor", rarity = "Epic", icon = "emp", price = 1400, description = "Thrown charge. Its shock dome shuts off enemy gadgets and powers for 5 seconds.", steps = {
+		"Equip it in slot 4 and aim where it should land.",
+		"Press FIRE to throw: it crackles, then bursts a 14-stud dome.",
+		"Enemies inside lose gadgets and powers for 5 s; drones and cloaks drop.",
 	} },
 	-- Cosmetics
 	tracer_default = { kind = "Tracer", slot = "Tracer", name = "Standard Tracer", role = "Tracer", rarity = "Standard", icon = "bullet", price = 0, description = "The issue tracer. Warm white rounds.", color = Color3.fromRGB(255, 236, 200) },
@@ -459,7 +479,7 @@ Progression.ShopOrder = {
 	"ar47_vandal", "r90_striker", "vx9_specter", "sg12_breaker", "dmr14_hunter", "sr7_longshot",
 	"titan12", "p9_sidekick", "m45_enforcer",
 	"shadow_tanto", "tactical_baton", "phantom_karambit", "raven_blade", "obsidian_blade", "crimson_fang", "frost_axe",
-	"recon_drone", "breach_charge", "field_medkit", "decoy_projector", "ghost_module",
+	"recon_drone", "breach_charge", "field_medkit", "recon_pulse", "warp_grapple", "decoy_projector", "kinetic_barrier", "emp_overcharge", "ghost_module",
 	"ar47_vandal_desert_line", "ar47_vandal_arctic_ghost", "ar47_vandal_crimson_authority", "ar47_vandal_obsidian",
 	"p9_sidekick_desert_line", "p9_sidekick_arctic_ghost", "p9_sidekick_crimson_authority", "p9_sidekick_obsidian",
 	"tracer_default", "tracer_cyan", "tracer_crimson", "tracer_violet", "tracer_gold", "charm_signal_tag", "charm_starter_crest",

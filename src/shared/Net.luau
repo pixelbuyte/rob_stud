@@ -20,6 +20,8 @@
 --   Revive tokens (docs/blackline/REVIVE_SHOP.md): ReviveBuy(opId: string, sku: string, shownPrice: number,
 --     priceVersion: number) buys with Credits; ReviveToken(action: "Use" | "Respawn", ticket: number) on the
 --     downed / death panel; answers are FlowNotice ReviveBought / ReviveBuyError / ReviveUsed / ReviveUseError.
+--     [ReviveRobux] ReviveToken also takes ("Credits", ticket, shownPrice, priceVersion) and ("Intent", ticket,
+--     sku) (Robux prompt from the panel); extra answers ReviveUsePrice / ReviveKept / ReviveGranted.
 --   VoteCast(arenaId: string)   [post-match map vote; one live vote per player, changeable]
 --   LoadoutSelect(slot: "Primary" | "Secondary" | "Melee", weaponId: string)
 --   GadgetUse(gadgetId: string, look: Vector3)   [using the drone again while it flies recalls it]
@@ -41,11 +43,27 @@
 --   BellvineRescuePing(active: boolean, position: Vector3?, trappedName: string?, endsAt: number?)
 --     server -> teammates: show / clear the "Rescue at Greenhouse" waypoint
 --   BellvineInvite(message: string)   server -> the held player: open the Roblox friend-invite prompt
--- [RoofGnawer] Monastery rooftop dragon (docs/blackline/ENCOUNTERS.md)
---   DragonAction(action: "Claim" | "Flame" | "Dismount")   client -> server (rate-limited; server re-checks all)
+-- [RoofGnawer] [DragonV2] Encounter dragon, Monastery + Ashwater (docs/blackline/DRAGON_V2.md)
+--   DragonAction(action: "Claim" | "ClaimCancel" | "Dismount" | "Skill" | "Flame", skillId: string?, aim: Vector3?)
+--     client -> server (rate-limited; server re-checks all). "Flame" = Skill "breath". aim: point or unit dir.
 --   DragonControl(position: Vector3, yaw: number)   [unreliable, ~20 Hz; the rider's predicted pose]
---   DragonFx(kind: string, model: Model, a: any?, b: any?)   server -> clients: "Impact" (centre, radius),
---     "FlameWindup" (seconds), "FlameBurst" (origin, direction), "Screech"
+--   DragonFx(kind: string, model: Model, a: any?, b: any?)   server -> clients: Telegraph, TelegraphClear, Move,
+--     Impact, Breath, Projectile, Burn, Dash, Expose, Roar, SightScan (rider only), Scanned (scanned player
+--     only), Snatch; older kinds still sent: "FlameWindup", "Screech". Payloads: DRAGON_V2.md
+-- [GadgetsV2] Gadget upgrades (docs/blackline/GADGETS_V2.md, UpgradeSystem)
+--   GadgetUpgradeBuy(opId: string, upgradeId: "cloak", tier: number, shownPrice: number, priceVersion: number)
+--     client -> server, Credits; answers FlowNotice UpgradeBought / UpgradeError / UpgradePriceChanged
+-- [TrapPlants] Deployable trap plants (docs/blackline/TRAP_PLANTS.md)
+--   TrapPlantBuy(opId: string, itemId: string, shownPrice: number, priceVersion: number)   client -> server, Credits only
+--   TrapPlantDeploy(itemId: string, look: Vector3?)   client -> server (rate-limited; placement checked on the server)
+--   TrapPlantHelp()   client -> server, a held player calls their team
+--   TrapPlantFx(kind: string, model: Model?, a: any?, b: any?)   server -> clients: "Plant", "Mark" (centres, {warn, radius}),
+--     "Burst" (centres, patchSeconds), "Ring" (centre, radius), "Snap" (victim, from), "Break" (at), "Help" (at, name), "Free"
+-- [Creatures] Ashwater creatures (docs/blackline/CREATURES.md; kinds in Shared/Encounters/CreatureConfig.Fx)
+--   CreatureFx(kind: string, a: any?, b: any?, c: any?, d: any?, e: any?)   server -> clients only (no client input):
+--     "OrchidMark"/"OrchidFire" (model, centres, radius, seconds), "MossSwell" (model, seconds),
+--     "MossCloud" (model, centre, radius, spread, hold), "StalkBreak" (stalk), "HuskSlam" (model, from, to, width,
+--     travel), "HuskCrumble" (model)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -97,6 +115,15 @@ export type EventName =
 	-- [RoofGnawer] Monastery dragon (RoofGnawerSystem / RoofGnawerController)
 	| "DragonAction"
 	| "DragonFx"
+	-- [GadgetsV2] Ghost Module upgrades (UpgradeSystem / CloakUpgradePanel)
+	| "GadgetUpgradeBuy"
+	-- [TrapPlants] deployable trap plants (TrapPlantSystem / TrapPlantController)
+	| "TrapPlantBuy"
+	| "TrapPlantDeploy"
+	| "TrapPlantHelp"
+	| "TrapPlantFx"
+	-- [Creatures] Ashwater creatures (CinderOrchid / ChoirMoss / CloisterHusk systems -> CreatureFxController)
+	| "CreatureFx"
 export type UnreliableName = "ShotFx" | "AimPitch" | "DroneControl" | "BikeControl" | "DragonControl" -- [RoofGnawer] DragonControl
 
 local EVENTS: { EventName } = {
@@ -146,6 +173,15 @@ local EVENTS: { EventName } = {
 	-- [RoofGnawer]
 	"DragonAction",
 	"DragonFx",
+	-- [GadgetsV2]
+	"GadgetUpgradeBuy",
+	-- [TrapPlants]
+	"TrapPlantBuy",
+	"TrapPlantDeploy",
+	"TrapPlantHelp",
+	"TrapPlantFx",
+	-- [Creatures]
+	"CreatureFx",
 }
 local UNRELIABLE: { UnreliableName } = { "ShotFx", "AimPitch", "DroneControl", "BikeControl", "DragonControl" } -- [RoofGnawer] DragonControl
 

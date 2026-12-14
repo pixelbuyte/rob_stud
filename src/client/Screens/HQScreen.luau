@@ -4,8 +4,9 @@
 -- bottom left, jump bottom right) and the Roblox buttons (top left):
 --   * top right: Credits and Level chips (Credits / Level / XP attributes from DataService);
 --   * right column: the DEPLOY panel (mode label, queue status, FIND MATCH) and LOADOUT, OPERATORS,
---     SETTINGS;
---   * left column: SHOP and DAILY SUPPLIES side buttons (DailyReadyAt drives the caption) and
+--     SETTINGS, then the oxygen tier line (UI/OxygenProgress);
+--   * left column: SHOP (with DESIGN SHOP beside it: Screens/DesignShopScreen, required on use) and
+--     DAILY SUPPLIES side buttons (DailyReadyAt drives the caption) and
 --     LEADERBOARDS (Screens/LeaderboardsScreen, required on use) with CAREER beside it
 --     (Screens/CareerScreen, required on use).
 -- While a session is running and can still be joined (its team pick, or a live match with room),
@@ -17,7 +18,7 @@
 -- seconds if none arrives. While a short queue waits for its solo start (State QueueSoloAt), the
 -- mode line under DEPLOY reads "STARTING WITH BOTS IN 6s" (orange).
 -- Openers shared with FlowController: HQScreen.openShop(tab), HQScreen.openLoadout(returnTo) and
--- HQScreen.focusDeploy() (the command table's Deploy prompt).
+-- HQScreen.focusDeploy() (the command table's Deploy prompt); HQScreen.openDesignShop().
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -32,6 +33,7 @@ local State = require(Shared.State)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local SettingsScreen = require(script.Parent.SettingsScreen)
 local OperatorsScreen = require(script.Parent.OperatorsScreen)
+local OxygenProgress = require(script.Parent.Parent.UI.OxygenProgress)
 
 local player = Players.LocalPlayer
 local Colors = Kit.Colors
@@ -142,6 +144,16 @@ function HQScreen.openShop(tab: string)
 		shop.open(tab)
 	else
 		Kit.toast("THE SHOP IS NOT AVAILABLE YET", { tone = "muted" })
+	end
+end
+
+--- Opens the Design Shop (real Roblox catalog items) through DesignShopScreen.open().
+function HQScreen.openDesignShop()
+	local screen = lazyModule(script.Parent, "DesignShopScreen")
+	if screen and typeof(screen.open) == "function" then
+		screen.open()
+	else
+		Kit.toast("THE DESIGN SHOP IS NOT AVAILABLE YET", { tone = "muted" })
 	end
 end
 
@@ -513,6 +525,8 @@ local function build(): Refs
 		textSize = 13,
 	})
 	settings.Activated:Connect(SettingsScreen.open)
+	-- Oxygen tier progress under the menu (UI/OxygenProgress, docs/blackline/SWIMMING.md).
+	OxygenProgress.mount(right, 4)
 
 	-- Left side: wordmark, SHOP and DAILY SUPPLIES.
 	local left: Frame = Kit.new("Frame", {
@@ -532,14 +546,28 @@ local function build(): Refs
 		alignX = Enum.TextXAlignment.Left,
 		layoutOrder = 1,
 	})
-	local shop = Kit.button(left, "SHOP", {
+	-- SHOP keeps the column width; DESIGN SHOP sits next to it (Screens/DesignShopScreen), the way
+	-- CAREER sits next to LEADERBOARDS, so the column stays clear of the touch thumbstick.
+	local shopRow: Frame = Kit.new("Frame", {
+		Name = "ShopRow",
+		Size = UDim2.new(1, 0, 0, 48),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+	}, left)
+	local shop = Kit.button(shopRow, "SHOP", {
 		name = "Shop",
 		size = UDim2.new(1, 0, 0, 48),
-		layoutOrder = 2,
 	})
 	shop.Activated:Connect(function()
 		HQScreen.openShop("Shop")
 	end)
+	local designShop = Kit.button(shopRow, "DESIGN SHOP", {
+		name = "DesignShop",
+		size = UDim2.fromOffset(112, 48),
+		position = UDim2.new(1, ROW_GAP, 0, 0),
+		textSize = 13,
+	})
+	designShop.Activated:Connect(HQScreen.openDesignShop)
 	local daily = Kit.button(left, "DAILY SUPPLIES", {
 		name = "Daily",
 		size = UDim2.new(1, 0, 0, 56),

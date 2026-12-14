@@ -28,6 +28,7 @@ local ORDER = {
 	"MeleeAbilityController",
 	"ControlsController",
 	"SwimController",
+	"SwingController",
 	"LoadoutController",
 	"VoteController",
 	"ScoreboardController",
@@ -38,6 +39,10 @@ local ORDER = {
 table.insert(ORDER, "BellvineController")
 -- [RoofGnawer] Monastery rooftop dragon: wingbeats, landing circle, flame, claim prompt, rider HUD and controls.
 table.insert(ORDER, "RoofGnawerController")
+-- [TrapPlants] trap plant warnings, HELD banner, Cut Roots prompts, Z / touch PLANT and the shop card.
+table.insert(ORDER, "TrapPlantController")
+-- [Creatures] Ashwater creature warnings, embers, spore cloud, stalk glow, husk slam / weak point / health bar.
+table.insert(ORDER, "CreatureFxController")
 
 local loaded: { [string]: any } = {}
 for _, name in ORDER do

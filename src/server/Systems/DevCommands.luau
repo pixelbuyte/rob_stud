@@ -30,10 +30,13 @@
 --                      ring from your current impact point, plus one inside the ring behind a wall
 --   /cwrecharge        clears every melee power cooldown and windup, and every gadget cooldown
 --   /cwbike            ride your team's NIGHTSHIFT bike (spawns one in front if none is free); again to get off
+--   /cwswingbar [h|clear]  a test swing bar 12 studs ahead, h (default 10) studs up; clear removes them
 --   /cwhurt [n]        hazard damage to yourself (default 20): armor, regen and damage HUD tests
 --   /cwcap <n|off>     team picker capacity per team (1 lets two clients race for the last spot)
---   /cwrevive [tokens <n> | receipt <revive_1|revive_3> <purchaseId> | uses]  revive tokens: status,
---                      set stock, fake Robux receipt (test stub, no Robux), reset this match's allowance
+--   /cwrevive [tokens <n> | receipt <sku> [id] | now [sku] [delay] | uses | buys <n> | specials |
+--             down | die]  revives (REVIVE_SHOP.md): status, set stock, fake Robux receipt for any
+--                      product (test stub, no Robux), panel REVIVE NOW simulation, reset this match's
+--                      allowance, set the loyalty count, reset one-time specials, down / kill yourself
 -- [Bellvine] Monastery greenhouse trap (docs/blackline/ENCOUNTERS.md):
 --   /cwbellvine            state, hold, immunity and the decision log
 --   /cwbellvine here       test Bellvine 14 studs ahead on any arena (attacks only while combat is live)
@@ -41,15 +44,30 @@
 --   /cwbellvine rescue     a teammate dummy walks to a knot and cuts the roots (server-validated)
 --   /cwbellvine friend <s> [locked|full|enemy]  simulated invited friend arriving after s seconds
 --   /cwbellvine release | clear
--- [RoofGnawer] Monastery rooftop dragon (docs/blackline/ENCOUNTERS.md):
---   /cwdragon              state (phase, hp, damage per team, claim team, rider, ride time left, flame)
---   /cwdragon spawn [here] respawn on the arena perch (`here`: temporary anchors around you, any map)
+--   [BellvineV2] /cwbellvine here volcanic | variant <volcanic|base|arena> | lunge | reverse | erupt | provoke |
+--                fury <n> | tp   (docs/blackline/maps/ashwater/ENCOUNTERS.md)
+-- [AshwaterEncounters] /cwashenc [list | tp <dragon|bellvine|orchid|moss|husk> | rebuild]  Ashwater chambers
+-- [RoofGnawer] [DragonV2] Encounter dragon, Monastery + Ashwater (docs/blackline/DRAGON_V2.md):
+--   /cwdragon              state (variant, phase, wild / mounted hp, damage per team, claim, rider, skills)
+--   /cwdragon spawn [here] [basalt|default]   respawn on the arena perch (`here`: temporary anchors, any map)
 --   /cwdragon live on|off  let it fight / take damage while combat is not live
 --   /cwdragon hp <n> | defeat [tie] <me|blue|red>   set hp / defeat crediting a team (tie: final hit wins)
---   /cwdragon claim | race [me|bot]   claim it yourself / you + a friendly bot claim in the same frame
+--   /cwdragon claim | race [me|bot]   hold-claim it yourself / you + a friendly bot start a claim in one frame
 --   /cwdragon ride <s|default>   shorter ride (also shortens the ride in progress) for expiry tests
 --   /cwdragon targets [bots]     enemy + friendly targets under the nose (dummies, or moves live bots)
---   /cwdragon flame | end | clear   Flame Burst with a hit/immunity report / dismount / remove
+--   /cwdragon bench [mounted]    2 rifle bots fire 10 s at a passive dragon: damage, DPS, damage/0.85
+--   /cwdragon bench live         same 2 rifles, but the dragon keeps fighting and the hits are real: HP left
+--   /cwdragon skill <id> at      rider skill aimed at the EnemyTarget dummy from /cwdragon targets
+--   /cwdragon wild <pounce|tail|spit|shove|snatch> | snatch | expose   force the next wild move / open the throat
+--   /cwdragon skill <breath|bomb|dive|burst|dash|sight> | flame | end | clear   rider skill + hit report / dismount / remove
+-- [GadgetsV2] /cwcloak [info | level <n|off> | tier <0-10>]   Ghost Module cloak duration tests
+-- [TrapPlants] /cwtrap [state]   plants, holds and your trap inventory
+--   /cwtrap give <claw_cage|claw_cage_mk2|cinder_pod|bell_snare|claw|claw2|cinder|bell|all> [n]   set a stack (free)
+--   /cwtrap spawn <claw|claw2|cinder|bell> [enemy]   dev plant ahead (enemy: the other team's, walk into it)
+--   /cwtrap free | clear | live on|off | hp <n>
+-- [Creatures] Ashwater creatures (docs/blackline/CREATURES.md):
+--   /cwcreature <orchid|moss|husk> [state | spawn [here] | fire | clear]   (moss also: break)
+--   /cwhusk [slam | hp <n> | state]
 -- Tests:  game.ServerStorage.CrosswireDev:Invoke("/cwbridge")  (from the Server datamodel)
 --
 -- Useful combos for the playtest gates:
@@ -404,29 +422,9 @@ local handlers: { [string]: Handler } = {
 		if target == nil then
 			return "No player"
 		end
-		local sub = string.lower(args[2] or "")
-		if sub == "tokens" then
-			local count = tonumber(args[3] or "")
-			if count == nil or count ~= count or count < 0 then
-				return "Usage: /cwrevive tokens <n>"
-			end
-			return if ReviveTokenSystem.devSetTokens(target, count) then "Revive tokens set to " .. math.floor(count) else "Profile not loaded"
-		elseif sub == "receipt" then
-			-- Test stub: a fake Robux receipt through PurchaseSystem's real handler.
-			return PurchaseSystem.devReceipt(target, args[3] or "", args[4] or "1")
-		elseif sub == "uses" then
-			ReviveTokenSystem.devResetUses(target)
-			return "This match's revive allowance reset"
-		end
-		local profile = DataService.get(target)
-		return string.format(
-			"tokens=%s usesLeft=%s ticket=%s kind=%s offer=%s | /cwrevive tokens <n> | receipt <revive_1|revive_3> <purchaseId> | uses",
-			if profile then tostring(profile.reviveTokens) else "?",
-			tostring(target:GetAttribute("ReviveUsesLeft")),
-			tostring(target:GetAttribute("ReviveTicket")),
-			tostring(target:GetAttribute("ReviveTicketKind")),
-			tostring(target:GetAttribute("ReviveOffer"))
-		)
+		-- [ReviveRobux] subcommands live in ReviveTokenSystem.devCommand (status, tokens, receipt,
+		-- now, uses, buys, specials, down, die).
+		return ReviveTokenSystem.devCommand(target, args)
 	end,
 	xp = function(player, args)
 		-- /cwxp [n]                 adds n XP (default 650, the spec's worked example)
@@ -463,6 +461,44 @@ local handlers: { [string]: Handler } = {
 	end,
 	bike = function(player, args)
 		return if player then VehicleSystem.devRide(player, string.lower(args[2] or "") == "here") else "no player"
+	end,
+	swingbar = function(player, args)
+		-- A test swing bar (Config.Swing.Tag) across your view, 12 studs ahead, `height` (default 10)
+		-- studs over your feet. /cwswingbar clear removes the test bars.
+		local folder = workspace:FindFirstChild("CrosswireDevSwingBars")
+		if string.lower(args[2] or "") == "clear" then
+			if folder then
+				folder:Destroy()
+			end
+			return "test swing bars removed"
+		end
+		local character = if player then player.Character else nil
+		local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if rootPart == nil or not rootPart:IsA("BasePart") then
+			return "No character"
+		end
+		if folder == nil then
+			folder = Instance.new("Folder")
+			folder.Name = "CrosswireDevSwingBars"
+			folder.Parent = workspace
+		end
+		-- Below about 8 studs the hanging body (Swing.Radius under the bar) would touch the floor.
+		local height = math.clamp(tonumber(args[2] or "") or 10, 8, 30)
+		local look = rootPart.CFrame.LookVector * Vector3.new(1, 0, 1)
+		look = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
+		local feet = rootPart.Position - Vector3.new(0, 3, 0)
+		local centre = feet + look * 12 + Vector3.new(0, height, 0)
+		local bar = Instance.new("Part")
+		bar.Name = "TestSwingBar"
+		bar.Shape = Enum.PartType.Cylinder
+		bar.Size = Vector3.new(14, 0.8, 0.8) -- a cylinder's long axis is X
+		bar.CFrame = CFrame.lookAt(centre, centre + look) -- X = the player's right: the bar runs across the view
+		bar.Anchored = true
+		bar.Material = Enum.Material.Metal
+		bar.Color = Color3.fromRGB(150, 150, 155)
+		bar.Parent = folder
+		game:GetService("CollectionService"):AddTag(bar, Config.Swing.Tag)
+		return string.format("swing bar at %.0f, %.0f, %.0f (%d over your feet): jump into it, jump to let go", centre.X, centre.Y, centre.Z, height)
 	end,
 	hurt = function(player, args)
 		-- Hazard damage to yourself (no kill credit): tests armor, regen and the damage HUD.
@@ -690,11 +726,53 @@ handlers.bellvine = function(player, args)
 	return BellvineSystem.dev(player, args)
 end
 
+-- [AshwaterEncounters] /cwashenc [list | tp <dragon|bellvine|orchid|moss|husk> | rebuild]
+-- (docs/blackline/maps/ashwater/ENCOUNTERS.md)
+handlers.ashenc = function(player, args)
+	return require(script.Parent.Parent.Map.AshwaterEncounters).dev(player, args)
+end
+-- [/AshwaterEncounters]
+
 -- [RoofGnawer] /cwdragon [state | spawn [here] | live on|off | hp <n> | defeat [tie] <team> | claim |
 -- race [me|bot] | ride <s|default> | targets [bots] | flame | end | clear] (docs/blackline/ENCOUNTERS.md)
 local RoofGnawerSystem = require(script.Parent.RoofGnawerSystem)
 handlers.dragon = function(player, args)
 	return RoofGnawerSystem.dev(player, args)
+end
+
+-- [GadgetsV2] /cwcloak [info | level <n|off> | tier <0-10>]: Ghost Module cloak duration (level
+-- override and upgrade tier; docs/blackline/GADGETS_V2.md "Owner feedback pass")
+local UpgradeSystem = require(script.Parent.UpgradeSystem)
+handlers.cloak = function(player, args)
+	if player == nil then
+		return "Run /cwcloak from a player's chat."
+	end
+	return UpgradeSystem.dev(player, args)
+end
+
+-- [TrapPlants] /cwtrap [state | give <item|claw|claw2|cinder|bell|all> [n] | spawn <claw|claw2|cinder|bell> [enemy] |
+-- free | clear | live on|off | hp <n>] (docs/blackline/TRAP_PLANTS.md)
+local TrapPlantSystem = require(script.Parent.TrapPlantSystem)
+handlers.trap = function(player, args)
+	return TrapPlantSystem.dev(player, args)
+end
+
+-- [Creatures] /cwcreature <orchid|moss|husk> [state | spawn [here] | fire | clear] and /cwhusk [slam | hp <n> | state]
+-- (docs/blackline/CREATURES.md). Each system's dev() takes the args after the creature name.
+local CreatureSystems = {
+	orchid = require(script.Parent.CinderOrchidSystem),
+	moss = require(script.Parent.ChoirMossSystem),
+	husk = require(script.Parent.CloisterHuskSystem),
+}
+handlers.creature = function(player, args)
+	local system = CreatureSystems[string.lower(args[2] or "")]
+	if system == nil then
+		return "Usage: /cwcreature <orchid|moss|husk> [state | spawn [here] | fire | clear]"
+	end
+	return system.dev(player, { table.unpack(args, 3) })
+end
+handlers.husk = function(player, args)
+	return CreatureSystems.husk.dev(player, { table.unpack(args, 2) })
 end
 
 function DevCommands.run(player: Player?, text: string): string

@@ -17,12 +17,23 @@
 --   Breaching Charge: raycast from the head to a wall within placeRange, mounted by its Mount
 --     socket with its back to the wall. It arms for armSeconds, then breaches through the
 --     Environment hook (destructible walls, glass, doors). It does no player damage.
---   Decoy Projector: a hologram copy of the user's character (anchored, non-collide, queryable so
---     shots hit it) stands on the ground where they aim, within range (or a few studs ahead). It
---     lasts duration seconds; hitsToDissipate shots (pellets of one blast count once) dissipate it.
---     Tag BlacklineDecoy, attributes OwnerId, Team, BornAt, EndsAt, Hits, DissipatedAt. Bots treat
---     it as an enemy (BotSystem reads the tag). Clients animate it (GadgetController).
---   Ghost Module: a cloak. The character gets GhostStart / GhostUntil (server time; GhostBroken on
+--   Decoy Projector ([GadgetsV2] v2, GADGETS_V2.md "Owner feedback pass"): a real-looking copy of
+--     the user (their own materials, clothing, accessories and gun; a "Body" Model the server never
+--     moves) forms on the ground where they aim, within range (or a few studs ahead). It then runs
+--     forward and strafes side to side along a path planned once (shared/Weapons/DecoyMotion,
+--     attributes PathStart / P1..Pn / PathModes ...) that stops short of walls and drops; the server
+--     moves only the invisible HumanoidRootPart (bots aim at it) and Hitbox (shots hit it), and
+--     every client animates the body from the same plan (DecoyFx). It fakes fire at the nearest
+--     visible enemy (AimAt): harmless ShotFx bursts that pass beside their head. It has health
+--     (def.health); a teammate's shot stops on it without damage. Shot down (Popped), the players
+--     who shot it get a short flash (DecoyFlashAt / DecoyFlashUntil) and they and every enemy in
+--     sight within popRadius are marked for the owner's team. From twinLevel a second copy forms
+--     beside the first. It lasts duration seconds. Tag BlacklineDecoy, attributes OwnerId, Team,
+--     BornAt, EndsAt, Hits, Health, MaxHealth, HitAt, Origin, WeaponId, DissipatedAt. Bots treat it
+--     as an enemy (BotSystem reads the tag).
+--   Ghost Module: a cloak, [GadgetsV2] lasting UpgradeSystem.cloakSeconds (8 s below level 10,
+--     8.4 -> 24.6 s across levels 10..20, plus bought tiers, max 24.6 s). The character gets
+--     GhostStart / GhostUntil (server time; GhostBroken on
 --     an early end); clients draw it (CloakFx: near-invisible to enemies, a faint shimmer up close or
 --     at speed; see-through blue to teammates) and bots only notice it up close, with poor aim.
 --     Firing (WeaponFire / WeaponMelee / DroneFire / BikeFire) ends it after fireGrace; taking
@@ -80,6 +91,10 @@ local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local VehicleSystem = require(script.Parent.VehicleSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
+-- [GadgetsV2] cloak duration by level + upgrade tier; decoy v2 motion plan and fake fire.
+local UpgradeSystem = require(script.Parent.UpgradeSystem)
+local DecoyMotion = require(Shared.Weapons.DecoyMotion)
+local Registry = require(Shared.Weapons.Registry)
 
 local GadgetSystem = {}
 
@@ -96,9 +111,25 @@ type DecoyState = {
 	model: Model,
 	owner: Player,
 	def: Gadgets.Def,
+	key: string, -- its slot in active[owner]: def.id, or def.id .. "#2" for the twin
+	team: string,
 	hits: number,
 	lastHit: number, -- os.clock() of the last counted hit
 	ending: boolean,
+	-- [GadgetsV2] decoy v2
+	health: number,
+	shooters: { [Player]: boolean }, -- enemy players whose shots landed (flashed + marked on pop)
+	plan: DecoyMotion.Plan,
+	anchor: BasePart,
+	hitbox: BasePart,
+	hitboxLift: number, -- hitbox centre above the root centre
+	lastPos: Vector3,
+	weaponId: string,
+	shotGap: number, -- seconds between fake shots in a burst
+	nextScan: number,
+	target: Model?,
+	nextShot: number,
+	burstLeft: number,
 }
 local decoys: { [Model]: DecoyState } = {}
 
@@ -144,6 +175,7 @@ local HOLOGRAM_PART_LIMIT = 80 -- body parts, accessories and the held weapon
 local DECOY_STEP = 1.5 -- studs between placement candidates, from the aim point back to minRange
 local DEVICE_LINGER = 0.6 -- seconds a worn device stays after its effect ends
 local DEFAULT_HOLOGRAM = Color3.fromRGB(63, 208, 224)
+local TWIN_SUFFIX = "#2" -- [GadgetsV2] active[player] key of the second decoy (def.id .. TWIN_SUFFIX)
 
 type DroneState = {
 	model: Model,
@@ -288,6 +320,9 @@ local function aliveCharacter(player: Player): (Model?, BasePart?)
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local head = if character then character:FindFirstChild("Head") else nil
+	if character and character:GetAttribute("BellvineHeld") then
+		return nil, nil -- [TrapPlants] held by roots / a trap plant: no gadgets, and a flying drone ends
+	end
 	-- Downed players (ReviveSystem) can't use gadgets, and a flying drone ends.
 	if character and humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not character:GetAttribute("Downed") then
 		return character, head
@@ -829,7 +864,8 @@ local function startGhost(player: Player, character: Model, def: Gadgets.Def): b
 	end
 	endGhost(player, false)
 	local startAt = now()
-	local total = (def.activateSeconds or 0.5) + (def.duration or 4)
+	-- [GadgetsV2] Level 10..20 scales 8.4 -> 24.6 s, plus bought tiers, capped (UpgradeSystem).
+	local total = (def.activateSeconds or 0.5) + UpgradeSystem.cloakSeconds(player)
 	character:SetAttribute(Gadgets.GHOST_BROKEN, nil)
 	character:SetAttribute(Gadgets.GHOST_START, startAt)
 	character:SetAttribute(Gadgets.GHOST_UNTIL, startAt + total)
@@ -947,47 +983,78 @@ local function isDevicePart(part: Instance, character: Model): boolean
 	return false
 end
 
--- A translucent copy of every visible body part, accessory and held weapon, posed as the character
--- is now and moved to `placed`. Parts are flat children of the model; "HumanoidRootPart" is an
--- invisible anchor that bots aim from (BotSystem.aimPointOf).
-local function buildHologram(character: Model, root: BasePart, placed: CFrame, def: Gadgets.Def): Model?
+-- [GadgetsV2] True when `part` belongs to a held gadget (a WorldWeapon model with GadgetId): the
+-- decoy copies the gun, never the projector in hand.
+local function isHeldGadgetPart(part: Instance, character: Model): boolean
+	local node = part.Parent
+	while node and node ~= character do
+		if node:GetAttribute("GadgetId") ~= nil then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- [GadgetsV2] A real-looking copy of the owner: every visible body part, accessory and held weapon,
+-- with their own materials and colours, posed as the character is now and placed at `placed`. The
+-- copies sit flat in a "Body" Model with a stateless Humanoid (so classic clothing renders), and are
+-- never queried: shots hit the invisible "Hitbox" box instead, which the server moves along the
+-- decoy's path. "HumanoidRootPart" is the invisible anchor bots aim at (BotSystem.aimPointOf). The
+-- server never moves the body parts; clients pose them from the "Origin" attribute (DecoyFx).
+local function buildHologram(character: Model, root: BasePart, placed: CFrame, bodyHeight: number, rootHeight: number): (Model?, BasePart?, BasePart?)
 	local model = Instance.new("Model")
 	model.Name = "Decoy"
-	local color = def.hologramColor or DEFAULT_HOLOGRAM
+	local body = Instance.new("Model")
+	body.Name = "Body"
 	local rootFrame = root.CFrame
 	local count = 0
 	for _, source in character:GetDescendants() do
 		if count >= HOLOGRAM_PART_LIMIT then
 			break
 		end
-		if source:IsA("BasePart") and source ~= root and source.Transparency < 0.95 and not isDevicePart(source, character) then
+		if source:IsA("BasePart") and source ~= root and source.Transparency < 0.95 and not isDevicePart(source, character) and not isHeldGadgetPart(source, character) then
 			-- Clone returns nil for a non-Archivable part; it never throws.
 			local copy: Instance? = source:Clone()
 			if copy and copy:IsA("BasePart") then
 				for _, child in copy:GetChildren() do
-					if not child:IsA("DataModelMesh") then
+					if not (child:IsA("DataModelMesh") or child:IsA("SurfaceAppearance") or child:IsA("Decal")) then
 						child:Destroy()
 					end
 				end
 				copy.Anchored = true
 				copy.CanCollide = false
 				copy.CanTouch = false
-				copy.CanQuery = true -- shots hit it
-				copy.CastShadow = false
+				copy.CanQuery = false -- the Hitbox takes the shots
 				copy.Massless = true
-				copy.Material = Enum.Material.ForceField
-				copy.Color = color
-				copy.Transparency = math.max(source.Transparency, 0.1)
 				copy.CFrame = placed * rootFrame:ToObjectSpace(source.CFrame)
-				copy.Parent = model
+				copy.Parent = body
 				count += 1
 			end
 		end
 	end
 	if count == 0 then
 		model:Destroy()
-		return nil
+		body:Destroy()
+		return nil, nil, nil
 	end
+	for _, child in character:GetChildren() do
+		if child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("BodyColors") then
+			local copy: Instance? = child:Clone()
+			if copy then
+				copy.Parent = body
+			end
+		end
+	end
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.EvaluateStateMachine = false
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.Parent = body
+	body.Parent = model
+
 	local anchor = Instance.new("Part")
 	anchor.Name = "HumanoidRootPart"
 	anchor.Size = root.Size
@@ -999,21 +1066,23 @@ local function buildHologram(character: Model, root: BasePart, placed: CFrame, d
 	anchor.CFrame = placed
 	anchor.Parent = model
 	model.PrimaryPart = anchor
-	-- Glow and outline. Occluded, so the hologram never shows through walls.
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = color
-	highlight.FillTransparency = 0.8
-	highlight.OutlineColor = color
-	highlight.OutlineTransparency = 0.25
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.Parent = model
-	local light = Instance.new("PointLight")
-	light.Color = color
-	light.Brightness = 1.2
-	light.Range = 10
-	light.Shadows = false
-	light.Parent = anchor
-	return model
+
+	local hitbox = Instance.new("Part")
+	hitbox.Name = "Hitbox"
+	hitbox.Size = Vector3.new(2.2, bodyHeight, 1.4)
+	hitbox.Transparency = 1
+	hitbox.Anchored = true
+	hitbox.CanCollide = false
+	hitbox.CanTouch = false
+	hitbox.CanQuery = true -- shots hit it
+	hitbox.CastShadow = false
+	hitbox.CFrame = placed + Vector3.new(0, bodyHeight / 2 - rootHeight, 0)
+	hitbox.Parent = model
+	model:SetAttribute("Origin", placed)
+	pcall(function()
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	end)
+	return model, anchor, hitbox
 end
 
 -- Starts the dissipate: shots pass through at once, clients play the effect, then it is removed.
@@ -1031,17 +1100,166 @@ local function dissipateDecoy(model: Model)
 	end
 	local owner = state.owner
 	local id = state.def.id
+	local key = state.key
 	task.delay(state.def.fadeSeconds or 0.6, function()
 		decoys[model] = nil
 		local list = active[owner]
-		if list and list[id] == model then
-			list[id] = nil
+		if list and list[key] == model then
+			list[key] = nil
 		end
 		model:Destroy()
-		if list == nil or list[id] == nil then
+		if list == nil or (list[id] == nil and list[id .. TWIN_SUFFIX] == nil) then
 			removeDevice(owner, id) -- unless a newer decoy is running
 		end
 	end)
+end
+
+-- [GadgetsV2] Decoy v2 ---------------------------------------------------------------------------
+
+local function flatUnitOf(v: Vector3, fallback: Vector3): Vector3
+	local flat = Vector3.new(v.X, 0, v.Z)
+	return if flat.Magnitude > 0.05 then flat.Unit else fallback
+end
+
+local function decoyParams(): RaycastParams
+	local params = MapSystem.geometryParams()
+	params:AddToFilter(folder)
+	return params
+end
+
+-- Walks a body-sized box from `from` (a root-centre position) along the flat `dir` for up to
+-- `distance` studs, in DECOY_STEP steps, and returns where it had to stop: before a wall (chest and
+-- knee rays), a drop or a steep slope (ground ray), or a gap too small for the body.
+local function decoyLeg(from: Vector3, dir: Vector3, distance: number, rootHeight: number, bodyHeight: number, params: RaycastParams, overlap: OverlapParams): Vector3
+	local pos = from
+	local left = distance
+	while left > 0.05 do
+		local step = math.min(DECOY_STEP, left)
+		local probe = dir * (step + 0.9)
+		if workspace:Raycast(pos + Vector3.new(0, 0.6, 0), probe, params) or workspace:Raycast(pos - Vector3.new(0, rootHeight - 1.2, 0), probe, params) then
+			break
+		end
+		local ahead = pos + dir * step
+		local ground = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -(rootHeight + 5), 0), params)
+		if ground == nil or ground.Normal.Y < 0.6 then
+			break
+		end
+		local foot = ground.Position
+		local boxHeight = math.max(1, bodyHeight - 0.5)
+		if #workspace:GetPartBoundsInBox(CFrame.new(foot + Vector3.new(0, 0.5 + boxHeight / 2, 0)), Vector3.new(1.6, boxHeight, 1.6), overlap) > 0 then
+			break
+		end
+		pos = foot + Vector3.new(0, rootHeight, 0)
+		left -= step
+	end
+	return pos
+end
+
+local function decoyStance(placed: CFrame, params: RaycastParams): (number, number)
+	local below = workspace:Raycast(placed.Position, Vector3.new(0, -10, 0), params)
+	local rootHeight = if below then math.clamp(placed.Position.Y - below.Position.Y, 1, 6) else 3
+	return rootHeight, rootHeight + 1.9 -- root height above the ground, ground to the top of the head
+end
+
+-- Run forward (a little off the aim), then strafe side to side; legs stop short of walls and drops.
+local function planDecoyPath(placed: CFrame, def: Gadgets.Def, side: number, startAt: number, rootHeight: number, bodyHeight: number): DecoyMotion.Plan
+	local params = decoyParams()
+	local overlap = geometryOverlap()
+	local face = flatUnitOf(placed.LookVector, Vector3.new(0, 0, -1))
+	local spread = math.rad(def.runSpreadDegrees or 20)
+	local runDir = CFrame.Angles(0, (math.random() * 2 - 1) * spread, 0):VectorToWorldSpace(face)
+	local right = face:Cross(Vector3.yAxis)
+	local points = { placed.Position }
+	local modes = "R"
+	local at = decoyLeg(placed.Position, runDir, def.runDistance or 10, rootHeight, bodyHeight, params, overlap)
+	table.insert(points, at)
+	for _, distance in def.strafeLegs or {} do
+		if #points >= 8 then
+			break
+		end
+		local dir = right * side * (if distance >= 0 then 1 else -1)
+		at = decoyLeg(at, dir, math.abs(distance), rootHeight, bodyHeight, params, overlap)
+		table.insert(points, at)
+		modes ..= "S"
+	end
+	return {
+		start = startAt,
+		points = points,
+		modes = modes,
+		face = face,
+		run = def.runSpeed or 13,
+		strafe = def.strafeSpeed or 7.5,
+		pause = def.pathPause or 0.22,
+	}
+end
+
+-- The gun the copy "fires": the owner's equipped primary (else the bot rifle), for the tracer
+-- sound and the burst cadence.
+local function decoyWeapon(player: Player): (string, number)
+	local id = player:GetAttribute("Equipped_Primary")
+	local def = if typeof(id) == "string" then Registry.get(id) else nil
+	if def == nil or def.slot == "Melee" or def.rpm == nil or def.rpm <= 0 then
+		def = Registry.get(Registry.BotWeapon)
+	end
+	if def == nil then
+		return Registry.BotWeapon, 0.12
+	end
+	return def.id, math.clamp(60 / def.rpm, 0.06, 0.5)
+end
+
+local function spawnDecoy(player: Player, character: Model, root: BasePart, placed: CFrame, def: Gadgets.Def, team: string, key: string, side: number, bornAt: number): Model?
+	local params = decoyParams()
+	local rootHeight, bodyHeight = decoyStance(placed, params)
+	local model, anchor, hitbox = buildHologram(character, root, placed, bodyHeight, rootHeight)
+	if model == nil or anchor == nil or hitbox == nil then
+		return nil
+	end
+	local duration = def.duration or 8
+	local health = def.health or 100
+	local plan = planDecoyPath(placed, def, side, bornAt + (def.formSeconds or 0.5), rootHeight, bodyHeight)
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("Team", team)
+	model:SetAttribute("BornAt", bornAt)
+	model:SetAttribute("EndsAt", bornAt + duration)
+	model:SetAttribute("Hits", 0)
+	model:SetAttribute("Health", health)
+	model:SetAttribute("MaxHealth", health)
+	model:SetAttribute("RootHeight", rootHeight)
+	DecoyMotion.write(model, plan)
+	local weaponId, shotGap = decoyWeapon(player)
+	model:SetAttribute("WeaponId", weaponId)
+	model.Parent = folder
+	CollectionService:AddTag(model, Gadgets.DECOY_TAG)
+	local list = active[player] or {}
+	active[player] = list
+	list[key] = model
+	decoys[model] = {
+		model = model,
+		owner = player,
+		def = def,
+		key = key,
+		team = team,
+		hits = 0,
+		lastHit = -math.huge,
+		ending = false,
+		health = health,
+		shooters = {},
+		plan = plan,
+		anchor = anchor,
+		hitbox = hitbox,
+		hitboxLift = bodyHeight / 2 - rootHeight,
+		lastPos = placed.Position,
+		weaponId = weaponId,
+		shotGap = shotGap,
+		nextScan = 0,
+		target = nil,
+		nextShot = bornAt + (def.formSeconds or 0.5) + 0.3,
+		burstLeft = 0,
+	}
+	task.delay(duration, function()
+		dissipateDecoy(model) -- no-op when it already dissipated or was cleared
+	end)
+	return model
 end
 
 local function deployDecoy(player: Player, character: Model, head: BasePart, def: Gadgets.Def, look: Vector3): boolean
@@ -1058,51 +1276,213 @@ local function deployDecoy(player: Player, character: Model, head: BasePart, def
 	if placed == nil then
 		return false -- no ground or no room within range
 	end
-	local model = buildHologram(character, root, placed, def)
-	if model == nil then
+	clearActive(player, def.id)
+	clearActive(player, def.id .. TWIN_SUFFIX)
+	local bornAt = now()
+	local side = if math.random() < 0.5 then 1 else -1
+	if spawnDecoy(player, character, root, placed, def, team, def.id, side, bornAt) == nil then
 		return false
 	end
-	local bornAt = now()
-	local duration = def.duration or 8
-	model:SetAttribute("OwnerId", player.UserId)
-	model:SetAttribute("Team", team)
-	model:SetAttribute("BornAt", bornAt)
-	model:SetAttribute("EndsAt", bornAt + duration)
-	model:SetAttribute("Hits", 0)
-	local list = active[player] or {}
-	active[player] = list
-	clearActive(player, def.id)
-	model.Parent = folder
-	CollectionService:AddTag(model, Gadgets.DECOY_TAG)
-	list[def.id] = model
-	decoys[model] = { model = model, owner = player, def = def, hits = 0, lastHit = -math.huge, ending = false }
+	-- From twinLevel a second copy forms beside the first and strafes the other way.
+	if UpgradeSystem.level(player) >= (def.twinLevel or math.huge) then
+		local params = decoyParams()
+		local rootHeight, bodyHeight = decoyStance(placed, params)
+		local face = flatUnitOf(placed.LookVector, Vector3.new(0, 0, -1))
+		local right = face:Cross(Vector3.yAxis)
+		local spot = decoyLeg(placed.Position, right * -side, def.twinOffset or 3, rootHeight, bodyHeight, params, geometryOverlap())
+		if (spot - placed.Position).Magnitude >= 1.5 then
+			spawnDecoy(player, character, root, CFrame.lookAt(spot, spot + face), def, team, def.id .. TWIN_SUFFIX, -side, bornAt)
+		end
+	end
 	attachDevice(player, character, def)
-	task.delay(duration, function()
-		dissipateDecoy(model) -- no-op when it already dissipated or was cleared
-	end)
 	return true
 end
 
--- Shots that hit a decoy count toward dissipating it instead of reaching the environment.
-local function decoyHit(instance: Instance): boolean
-	local model = instance:FindFirstAncestorWhichIsA("Model")
-	local state = if model and model:IsA("Model") then decoys[model] else nil
+-- Marks a character for `team` until `untilAt`, never shortening a longer mark.
+local function markFor(character: Model, team: string, untilAt: number)
+	local current = character:GetAttribute("SpottedUntil")
+	if typeof(current) == "number" and current >= untilAt and character:GetAttribute("SpottedTeam") == team then
+		return
+	end
+	character:SetAttribute("SpottedUntil", untilAt)
+	character:SetAttribute("SpottedTeam", team)
+end
+
+-- Shot down: the players who shot it get a short flash (DecoyFlashAt / DecoyFlashUntil on their
+-- character) and are marked for the owner's team, and so is every enemy in sight within popRadius
+-- (bots' bullets carry no shooter).
+local function popDecoy(state: DecoyState)
+	local def = state.def
+	local t = now()
+	local model = state.model
+	model:SetAttribute("Popped", t)
+	local markUntil = t + (def.popMarkSeconds or 3)
+	local blind = def.popBlindSeconds or 0.8
+	for shooter in state.shooters do
+		local character = shooter.Character
+		if shooter.Parent == Players and character then
+			character:SetAttribute("DecoyFlashAt", t)
+			character:SetAttribute("DecoyFlashUntil", t + blind)
+			markFor(character, state.team, markUntil)
+		end
+	end
+	local centre = state.lastPos + Vector3.new(0, 1, 0)
+	local radius = def.popRadius or 30
+	local params = decoyParams()
+	for _, character in enemyCharacters(state.team) do
+		local head = character:FindFirstChild("Head")
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if head and head:IsA("BasePart") and humanoid and humanoid.Health > 0 then
+			local offset = head.Position - centre
+			if offset.Magnitude <= radius and workspace:Raycast(centre, offset, params) == nil then
+				markFor(character, state.team, markUntil)
+			end
+		end
+	end
+	dissipateDecoy(model)
+end
+
+-- Shots that hit a decoy take its health instead of reaching the environment. A teammate's shot
+-- stops on it without damage (the owner's team sees it tinted).
+local function decoyHit(instance: Instance, amount: number?, shooter: Player?, shooterModel: Model?): boolean
+	local node: Instance? = instance.Parent
+	local state: DecoyState? = nil
+	while node and node ~= workspace do
+		if node:IsA("Model") and decoys[node :: Model] then
+			state = decoys[node :: Model]
+			break
+		end
+		node = node.Parent
+	end
 	if state == nil then
 		return false
 	end
 	if state.ending then
 		return true
 	end
+	if shooter and TeamUtil.teamOf(shooter) == state.team then
+		return true
+	end
+	-- [Review] A friendly bot's bullet (WeaponSystem passes the bot model) also stops without damage.
+	if shooter == nil and shooterModel and shooterModel:GetAttribute("CrosswireTeam") == state.team then
+		return true
+	end
+	local damage = if typeof(amount) == "number" and amount == amount then math.clamp(amount, 0, 1000) else 0
+	state.health -= damage
+	if shooter then
+		state.shooters[shooter] = true
+	end
 	local t = os.clock()
 	if t - state.lastHit >= (state.def.hitDebounce or 0.06) then
-		state.lastHit = t
-		state.hits += 1
+		state.hits += 1 -- pellets of one blast count as one hit (the client's flinch)
 		state.model:SetAttribute("Hits", state.hits)
-		if state.hits >= (state.def.hitsToDissipate or 2) then
-			dissipateDecoy(state.model)
-		end
+	end
+	state.lastHit = t
+	state.model:SetAttribute("Health", math.max(0, math.floor(state.health + 0.5)))
+	state.model:SetAttribute("HitAt", now())
+	if state.health <= 0 then
+		popDecoy(state)
 	end
 	return true
+end
+
+-- The nearest enemy in sight within fireRange (cloaked ones are ignored); AimAt tells clients
+-- where the copy points its gun.
+local function decoyPickTarget(state: DecoyState, at: Vector3)
+	local eye = at + Vector3.new(0, 1.5, 0)
+	local params = decoyParams()
+	local best: Model? = nil
+	local bestDistance = state.def.fireRange or 90
+	local t = now()
+	for _, character in enemyCharacters(state.team) do
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local head = character:FindFirstChild("Head")
+		local ghost = character:GetAttribute(Gadgets.GHOST_UNTIL)
+		local cloaked = typeof(ghost) == "number" and ghost > t
+		if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") and not cloaked then
+			local offset = head.Position - eye
+			local distance = offset.Magnitude
+			if distance < bestDistance and workspace:Raycast(eye, offset, params) == nil then
+				best = character
+				bestDistance = distance
+			end
+		end
+	end
+	if state.target ~= best then
+		state.target = best
+		state.burstLeft = 0
+	end
+	local head = if best then best:FindFirstChild("Head") else nil
+	state.model:SetAttribute("AimAt", if head and head:IsA("BasePart") then head.Position else nil)
+end
+
+-- One harmless shot: a tracer, muzzle flash and the gun's sound for everyone (ShotFx), passing
+-- missMin..missMax studs beside the target's head. It never damages anything.
+local function decoyFakeShot(state: DecoyState, at: Vector3, t: number)
+	local def = state.def
+	local target = state.target
+	local head = if target then target:FindFirstChild("Head") else nil
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	if state.burstLeft <= 0 then
+		state.burstLeft = math.random(def.fireBurstMin or 3, def.fireBurstMax or 5)
+	end
+	local facing = flatUnitOf(head.Position - at, state.plan.face)
+	local right = facing:Cross(Vector3.yAxis)
+	local origin = at + Vector3.new(0, 0.55, 0) + facing * 1.6 + right * 0.35
+	local toHead = head.Position - origin
+	if toHead.Magnitude < 1 then
+		return
+	end
+	local unit = toHead.Unit
+	local side = unit:Cross(Vector3.yAxis)
+	side = if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis
+	local up = side:Cross(unit).Unit
+	local angle = math.random() * 2 * math.pi
+	local missMin = def.missMin or 1.8
+	local miss = missMin + math.random() * math.max(0, (def.missMax or 3.2) - missMin)
+	local aimPoint = head.Position + (side * math.cos(angle) + up * math.sin(angle) * 0.6) * miss
+	local shot = aimPoint - origin
+	local length = math.min(shot.Magnitude + 40, 400)
+	local result = workspace:Raycast(origin, shot.Unit * length, decoyParams())
+	local hit = if result then result.Position else origin + shot.Unit * length
+	Net.unreliable("ShotFx"):FireAllClients(state.model, origin, hit, state.team, state.weaponId)
+	state.burstLeft -= 1
+	if state.burstLeft > 0 then
+		state.nextShot = t + state.shotGap
+	else
+		local gapMin = def.fireGapMin or 0.45
+		state.nextShot = t + gapMin + math.random() * math.max(0, (def.fireGapMax or 1.1) - gapMin)
+	end
+end
+
+-- Every frame: move each decoy's anchor and hitbox along its plan; a few times a second pick a
+-- target; fire the fake bursts.
+local function stepDecoys()
+	if next(decoys) == nil then
+		return
+	end
+	local t = now()
+	for _, state in decoys do
+		if state.ending or state.model.Parent == nil then
+			continue
+		end
+		local sample = DecoyMotion.sample(state.plan, t)
+		if (sample.position - state.lastPos).Magnitude > 0.01 then
+			state.lastPos = sample.position
+			local frame = CFrame.lookAt(sample.position, sample.position + sample.facing)
+			state.anchor.CFrame = frame
+			state.hitbox.CFrame = frame + Vector3.new(0, state.hitboxLift, 0)
+		end
+		if t >= state.nextScan then
+			state.nextScan = t + 0.25
+			decoyPickTarget(state, sample.position)
+		end
+		if sample.mode ~= "F" and state.target and t >= state.nextShot then
+			decoyFakeShot(state, sample.position, t)
+		end
+	end
 end
 
 -- Shared helpers for the compendium gadgets ---------------------------------------------------
@@ -1732,7 +2112,7 @@ local function droneGun(player: Player, state: DroneState, direction: Vector3, t
 				damage *= def.gunHeadMultiplier or 1.5
 			end
 			WeaponSystem.damage(player, character, damage, "drone_gun", origin)
-		elseif droneHit(result.Instance, damage) or decoyHit(result.Instance) or barrierHit(result.Instance, damage, player) then
+		elseif droneHit(result.Instance, damage) or decoyHit(result.Instance, damage, player) or barrierHit(result.Instance, damage, player) then
 			Net.event("HitConfirm"):FireClient(player, "Hit")
 		else
 			local hook = WeaponSystem.environmentHook()
@@ -1946,9 +2326,11 @@ function GadgetSystem.init()
 	WeaponSystem.addWorldHandler(function(instance: Instance, amount: number): boolean
 		return droneHit(instance, amount)
 	end)
-	WeaponSystem.addWorldHandler(function(instance: Instance, _amount: number): boolean
-		return decoyHit(instance)
+	-- [GadgetsV2] decoys take the shot's damage and remember who shot them (pop flash + mark).
+	WeaponSystem.addWorldHandler(function(instance: Instance, amount: number, shooter: Player?, shooterModel: Model?): boolean
+		return decoyHit(instance, amount, shooter, shooterModel)
 	end)
+	RunService.Heartbeat:Connect(stepDecoys)
 	-- Kinetic Barrier shields: their own collision group (Default still collides with it, so every
 	-- shot query, which casts as Default, stops on them), and shots take their health.
 	local grouped, groupError = pcall(function()

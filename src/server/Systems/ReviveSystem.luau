@@ -30,9 +30,14 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+-- Bleed-out paused for a Robux revive checkout (pauseBleedOut): seconds that were left.
+local pausedLeft: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
 local function clearDown(character: Model)
+	pausedLeft[character] = nil
 	character:SetAttribute("Downed", nil)
 	character:SetAttribute("DownedUntil", nil)
+	character:SetAttribute("DownedPaused", nil)
 	character:SetAttribute("SlowFactor", nil)
 	character:SetAttribute("SlowedUntil", nil)
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -40,6 +45,20 @@ local function clearDown(character: Model)
 	if prompt then
 		prompt:Destroy()
 	end
+end
+
+-- Bleeds the character out at `untilAt` (server time) unless DownedUntil moved since (a pause, a
+-- resume or a new down each schedule their own end).
+local function scheduleBleedOut(character: Model, untilAt: number)
+	task.delay(math.max(0, untilAt - now()), function()
+		if character.Parent and character:GetAttribute("Downed") and character:GetAttribute("DownedUntil") == untilAt then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			clearDown(character)
+			if humanoid then
+				humanoid.Health = 0 -- bled out
+			end
+		end
+	end)
 end
 
 local function revive(downedPlayer: Player, character: Model, reviver: Player | Model)
@@ -50,7 +69,15 @@ local function revive(downedPlayer: Player, character: Model, reviver: Player | 
 	clearDown(character)
 	humanoid.Health = math.min(humanoid.MaxHealth, R.ReviveHealth)
 	ReviveSystem.Revived:Fire(downedPlayer, reviver)
-	local reviverName = if reviver:IsA("Player") then reviver.DisplayName else (reviver:FindFirstChildOfClass("Humanoid") :: Humanoid).DisplayName
+	-- A bot reviver's Humanoid can be gone (it died the same frame): fall back to the model name
+	-- instead of erroring inside BotSystem's loop.
+	local reviverName: string
+	if reviver:IsA("Player") then
+		reviverName = reviver.DisplayName
+	else
+		local botHumanoid = reviver:FindFirstChildOfClass("Humanoid")
+		reviverName = if botHumanoid and botHumanoid.DisplayName ~= "" then botHumanoid.DisplayName else reviver.Name
+	end
 	Net.event("FlowNotice"):FireClient(downedPlayer, "Revived", reviverName .. " revived you")
 	if reviver:IsA("Player") then
 		Net.event("FlowNotice"):FireClient(reviver, "Revive", "Revived " .. downedPlayer.DisplayName)
@@ -120,18 +147,22 @@ local function tryDown(character: Model, victim: Player?): boolean
 		if not (rh and rh.Health > 0 and rroot and rroot:IsA("BasePart")) or rc:GetAttribute("Downed") then
 			return
 		end
+		if rc:GetAttribute("BellvineHeld") then
+			return -- [Review] a player held by a Claw Cage / Bellvine can't revive
+		end
 		if (rroot.Position - root.Position).Magnitude > 12 then
 			return
 		end
 		revive(victim, character, reviver)
 	end)
-	ReviveSystem.Downed:Fire(victim, character)
-	task.delay(R.BleedOutSeconds, function()
-		if character.Parent and character:GetAttribute("Downed") and character:GetAttribute("DownedUntil") == untilAt then
-			clearDown(character)
-			humanoid.Health = 0 -- bled out
-		end
+	-- Finished off while down (WeaponSystem kills a downed target outright and only clears the
+	-- Downed flag): remove the prompt and the crawl attributes too, or teammates keep seeing
+	-- "Revive" on the corpse and hold it for nothing until the respawn.
+	humanoid.Died:Once(function()
+		clearDown(character)
 	end)
+	ReviveSystem.Downed:Fire(victim, character)
+	scheduleBleedOut(character, untilAt)
 	return true
 end
 
@@ -146,8 +177,22 @@ function ReviveSystem.botRevive(character: Model, bot: Model): boolean
 	if bot:GetAttribute("CrosswireTeam") ~= TeamUtil.teamOf(downedPlayer) or (root.Position - botRoot.Position).Magnitude > 9 then
 		return false
 	end
+	local botHumanoid = bot:FindFirstChildOfClass("Humanoid")
+	if not (botHumanoid and botHumanoid.Health > 0) or bot:GetAttribute("Downed") then
+		return false -- a dead bot can't finish a revive
+	end
+	if bot:GetAttribute("BellvineHeld") then
+		return false -- [Review] neither can a bot held by a Claw Cage / Bellvine
+	end
 	revive(downedPlayer, character, bot)
 	return true
+end
+
+-- Studio test (DevCommands /cwrevive down): downs the player exactly like a lethal hit would, with
+-- the same rules (live combat, a standing teammate or team bot to help). Returns true when downed.
+function ReviveSystem.devDown(player: Player): boolean
+	local character = player.Character
+	return character ~= nil and tryDown(character, player)
 end
 
 function ReviveSystem.isDowned(character: Model?): boolean
@@ -165,6 +210,43 @@ function ReviveSystem.standUp(character: Model): boolean
 	return true
 end
 
+-- ReviveTokenSystem (a Robux revive checkout opened): stops the bleed-out clock. The down still
+-- ends after `maxSeconds` (a checkout that never reports back), and finishing shots and teammate
+-- revives work as usual. Attribute DownedPaused = true while paused; DownedUntil is that cap.
+-- Returns false when not downed or already paused.
+function ReviveSystem.pauseBleedOut(character: Model, maxSeconds: number): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local untilAt = character:GetAttribute("DownedUntil")
+	if not (humanoid and humanoid.Health > 0 and character:GetAttribute("Downed")) or typeof(untilAt) ~= "number" or pausedLeft[character] then
+		return false
+	end
+	pausedLeft[character] = math.max(0, untilAt - now())
+	-- A backstop 2 s past the caller's cap: the caller's own cap (resumeBleedOut) normally runs first
+	-- and gives back the time that was left; this only fires if the caller never resumes.
+	local capAt = now() + maxSeconds + 2
+	character:SetAttribute("DownedPaused", true)
+	character:SetAttribute("DownedUntil", capAt)
+	character:SetAttribute("SlowedUntil", capAt)
+	scheduleBleedOut(character, capAt)
+	return true
+end
+
+-- The checkout closed without a purchase: the clock runs again with what was left (at least
+-- `minSeconds`, so a player who just closed the window can still pick another option).
+function ReviveSystem.resumeBleedOut(character: Model, minSeconds: number): boolean
+	local left = pausedLeft[character]
+	if left == nil or not character:GetAttribute("Downed") then
+		return false
+	end
+	pausedLeft[character] = nil
+	local untilAt = now() + math.max(left, minSeconds)
+	character:SetAttribute("DownedPaused", nil)
+	character:SetAttribute("DownedUntil", untilAt)
+	character:SetAttribute("SlowedUntil", untilAt)
+	scheduleBleedOut(character, untilAt)
+	return true
+end
+
 -- ReviveTokenSystem (free respawn from the downed panel): bleeds out now, exactly like the timer
 -- running out (the elimination was already credited at the down). Returns false when not downed.
 function ReviveSystem.bleedOut(character: Model): boolean
@@ -179,9 +261,10 @@ end
 
 function ReviveSystem.init()
 	WeaponSystem.setDownHook(tryDown)
-	-- A new life is never downed; a match reset stands everyone up.
+	-- A new life is never downed; a match reset stands everyone up. Sudden death is still live
+	-- combat (State.isCombatLive): downs carry on into it instead of standing up at 1 HP.
 	State.changed("Phase", function(phase)
-		if phase ~= "Active" then
+		if phase ~= "Active" and phase ~= "SuddenDeath" then
 			for _, player in Players:GetPlayers() do
 				local c = player.Character
 				if c and c:GetAttribute("Downed") then

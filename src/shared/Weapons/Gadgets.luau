@@ -2,7 +2,8 @@
 -- BLACKLINE gadgets: data for the two gadget slots. The server owns every use (GadgetSystem);
 -- clients only animate rigs and draw effects (GadgetController).
 -- Numbers come from the reference sheets (drone cooldown 30 s; decoy 8 s / 25 s / 25 studs;
--- ghost cloak 8 s / 25 s (owner brief 2026-12); field medkit 25 HP over 2 s, one charge per life). The piloted drone gets a longer battery than the sheet's 12 s so there
+-- ghost cloak 8 s / 25 s (owner brief 2026-12; from level 10 it scales to 24.6 s, plus Credits
+-- upgrades: shared/Weapons/GadgetUpgrades.luau); field medkit 25 HP over 2 s, one charge per life). The piloted drone gets a longer battery than the sheet's 12 s so there
 -- is time to fly and look around. The compendium set (Recon Pulse, Kinetic Barrier, EMP Overcharge,
 -- Warp Grapple) is described in docs/blackline/GADGETS_V2.md.
 --
@@ -65,6 +66,26 @@ export type Def = {
 	lookDegrees: number?, -- idle look-around: head turn either way
 	lookPeriod: number?, -- seconds per look-around cycle
 	hologramColor: Color3?,
+	-- [GadgetsV2] Decoy v2: it runs, strafes, fakes fire and pops (health = decoy HP; GADGETS_V2.md)
+	runSpeed: number?, -- studs/s on the run leg
+	strafeSpeed: number?, -- studs/s on strafe legs
+	runDistance: number?, -- first leg, along the aim (+-runSpreadDegrees)
+	runSpreadDegrees: number?,
+	strafeLegs: { number }?, -- strafe distances after the run; the sign alternates the side
+	pathPause: number?, -- seconds of stop between legs
+	fireRange: number?, -- fakes fire at the nearest visible enemy within this
+	fireBurstMin: number?,
+	fireBurstMax: number?,
+	fireGapMin: number?, -- seconds between bursts
+	fireGapMax: number?,
+	missMin: number?, -- studs the fake shots pass beside the target
+	missMax: number?,
+	popMarkSeconds: number?, -- enemies who shot it (and enemies near it) are marked this long on pop
+	popBlindSeconds: number?, -- players who shot it get a screen flash this long on pop
+	popRadius: number?, -- enemies in sight within this are marked on pop
+	twinLevel: number?, -- from this player level a second decoy forms beside the first
+	twinOffset: number?, -- studs to the side of the first
+	teamTint: Color3?, -- the owner's team sees the decoy with this subtle tint
 	-- Ghost module (cloak). Server: duration, cooldown, fireGrace, bot numbers. Client (CloakFx): the rest.
 	activateSeconds: number?, -- activation ripple before the cloak is full
 	fireGrace: number?, -- seconds after a shot / swing before the cloak breaks
@@ -182,6 +203,27 @@ local defs: { [string]: Def } = {
 		lookDegrees = 40,
 		lookPeriod = 4.5,
 		hologramColor = CYAN,
+		-- [GadgetsV2] Decoy v2 (hitsToDissipate above is unused now: it has health instead)
+		health = 100,
+		runSpeed = 13,
+		strafeSpeed = 7.5,
+		runDistance = 10,
+		runSpreadDegrees = 20,
+		strafeLegs = { 5, -4, 3.5, -4 },
+		pathPause = 0.22,
+		fireRange = 90,
+		fireBurstMin = 3,
+		fireBurstMax = 5,
+		fireGapMin = 0.45,
+		fireGapMax = 1.1,
+		missMin = 1.8,
+		missMax = 3.2,
+		popMarkSeconds = 3,
+		popBlindSeconds = 0.8,
+		popRadius = 30,
+		twinLevel = 15,
+		twinOffset = 3,
+		teamTint = Color3.fromRGB(70, 150, 255),
 		-- Worn on the right hip, screen facing out (LookVector = the hip's +X).
 		mountPart = "LowerTorso",
 		mountOffset = CFrame.new(1, -0.05, 0) * CFrame.Angles(0, -math.pi / 2, 0),
@@ -195,7 +237,7 @@ local defs: { [string]: Def } = {
 		asset = "ghost_module",
 		icon = "ghost",
 		cooldown = 25,
-		duration = 8, -- after the activation ripple
+		duration = 8, -- after the activation ripple; [GadgetsV2] the live value scales with level + upgrades (GadgetUpgrades)
 		activateSeconds = 0.35,
 		fireGrace = 0.2,
 		decloakSeconds = 0.35,

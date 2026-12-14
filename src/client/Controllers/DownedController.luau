@@ -95,6 +95,8 @@ local function marker(character: Model): BillboardGui?
 	return bb
 end
 
+local frozenLeft: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
 local function step()
 	local myTeam = teamOf(player)
 	local seen: { [Model]: boolean } = {}
@@ -106,6 +108,12 @@ local function step()
 			local downed = c:GetAttribute("Downed") == true
 			local untilAt = c:GetAttribute("DownedUntil")
 			local left = if typeof(untilAt) == "number" then math.clamp((untilAt - serverNow()) / Config.Revive.BleedOutSeconds, 0, 1) else 0
+			-- A Robux revive checkout pauses the bleed-out (DownedPaused): the bar holds where it was.
+			if c:GetAttribute("DownedPaused") == true then
+				left = frozenLeft[c] or left
+			else
+				frozenLeft[c] = if downed then left else nil
+			end
 			if other == player then
 				if prompt and prompt:IsA("ProximityPrompt") then
 					prompt.Enabled = false

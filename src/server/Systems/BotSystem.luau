@@ -371,8 +371,30 @@ local function geometry(): RaycastParams
 	return geometryCache :: RaycastParams
 end
 
+-- Sight and shot lines also pass through ShotThrough colliders (fences, rails); movement
+-- probes keep using geometry(), because those colliders still block walking.
+local sightCache: RaycastParams? = nil
+local sightCachedAt = 0
+local function sightGeometry(): RaycastParams
+	local now = os.clock()
+	if sightCache == nil or now - sightCachedAt > 0.25 then
+		local params = MapSystem.geometryParams()
+		local gadgets = workspace:FindFirstChild("BlacklineGadgets")
+		if gadgets then
+			params:AddToFilter(gadgets)
+		end
+		local shotThrough = CollectionService:GetTagged("ShotThrough")
+		if #shotThrough > 0 then
+			params:AddToFilter(shotThrough)
+		end
+		sightCache = params
+		sightCachedAt = now
+	end
+	return sightCache :: RaycastParams
+end
+
 local function clearLine(from: Vector3, to: Vector3): boolean
-	return workspace:Raycast(from, to - from, geometry()) == nil
+	return workspace:Raycast(from, to - from, sightGeometry()) == nil
 end
 
 local function enemiesOf(team: Types.TeamName): { Model }
@@ -544,7 +566,7 @@ local function maybeUseSwitch(bot: Bot, now: number): boolean
 		if target == nil then
 			return false
 		end
-		local hit = workspace:Raycast(head.Position, target.Position - head.Position, geometry())
+		local hit = workspace:Raycast(head.Position, target.Position - head.Position, sightGeometry())
 		if hit and hit.Instance:IsDescendantOf(switchModel) then
 			bot.nextShot = 0
 			shoot(bot, target.Position, 1, now)
@@ -1055,6 +1077,12 @@ local function step(bot: Bot)
 	if root == nil or humanoid == nil or humanoid.Health <= 0 then
 		return
 	end
+	-- [DragonV2] Seated (a dragon saddle, any Seat) or riding a dragon: no brain. MoveTo / Jump / root
+	-- writes would unseat it, and the dragon's Occupant watcher would end the ride.
+	local body = bot.model
+	if humanoid.SeatPart ~= nil or (body ~= nil and body:GetAttribute("DragonRider") ~= nil) then
+		return
+	end
 	local now = os.clock()
 	local live = State.isCombatLive()
 
@@ -1290,6 +1318,33 @@ function BotSystem.setSkill(name: string): boolean
 		return true
 	end
 	return false
+end
+
+-- [DragonV2] A bot body with the team's rifle but no brain and no spawn shield, for the /cwdragon bench
+-- (RoofGnawerSystem fires it through WeaponSystem.npcFire on a fixed schedule). Parented under `parent`
+-- (MapSystem.dummies when nil). The caller destroys it. nil until the bot templates exist.
+function BotSystem.benchBody(team: Types.TeamName, cframe: CFrame, parent: Instance?): Model?
+	local template = templates[team]
+	if template == nil then
+		return nil
+	end
+	local model = template:Clone()
+	model.Name = "Bench" .. team .. tostring(math.random(100, 999))
+	model:SetAttribute("CrosswireTeam", team)
+	model:SetAttribute("DragonBench", true)
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	humanoid.MaxHealth = Config.Blaster.MaxHealth
+	humanoid.Health = Config.Blaster.MaxHealth
+	humanoid.WalkSpeed = 0
+	humanoid.DisplayName = model.Name
+	model:PivotTo(cframe)
+	model.Parent = parent or MapSystem.dummies
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		root.Anchored = true -- stands still for the whole bench
+	end
+	task.spawn(TeamSystem.attachBlaster, model, humanoid, Config.Teams[team].Color)
+	return model
 end
 
 function BotSystem.describe(): string

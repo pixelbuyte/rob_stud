@@ -5,9 +5,13 @@
 --   * Auto-framed from the model's bounding box; an orbit camera turns around it.
 --   * Rotate: drag (mouse or finger); the ROTATE button toggles a slow turntable. ZOOM steps in
 --     (the mouse wheel also zooms). RESET returns to the default view.
---   * MODEL / EQUIPPED: the item alone, or a copy of the player's own avatar holding it (weapons
---     in the third-person hold of RigBuilder.worldHoldC0 with both arms turned to the Grip and
---     Support sockets; gadgets on their mount part or in the right hand).
+--   * MODEL / EQUIPPED: the item alone, or a copy of the player's own avatar holding it. Guns use a
+--     display low-ready across the body (shop mockups): right hand on the Grip socket by the right
+--     hip, barrel forward-left, left hand on the Support socket, both elbows bent by two-bone IK
+--     (reachArm). Melee keeps RigBuilder.worldHoldC0; gadgets sit on their mount part or in the
+--     right hand. Preview.new(..., { hideModeToggle = true }) hides the MODEL / EQUIPPED buttons
+--     when the screen draws its own toggle and calls setMode.
+--   * Dark warehouse backdrop with an orange floor line (shop mockup "Forge").
 --   * Gadgets and powered melee loop a small demo of what they do (drone rotors and hover, the
 --     charge's clamps closing and blinking, a decoy hologram forming, the ghost cloak fading, the
 --     melee power's windup, impact ring, dash afterimages or eruptions) and a numbered usage
@@ -62,8 +66,9 @@ local DRAG_YAW = 0.012 -- radians per pixel
 local DRAG_PITCH = 0.008
 local PITCH_MIN, PITCH_MAX = -1.25, 0.7
 local STEP_SECONDS = 2.4 -- each usage step shows this long
-local BACKDROP_TOP = Color3.fromRGB(206, 210, 217)
-local BACKDROP_BOTTOM = Color3.fromRGB(140, 146, 157)
+local BACKDROP_TOP = Color3.fromRGB(40, 42, 49) -- dark warehouse (shop mockup "Forge")
+local BACKDROP_BOTTOM = Color3.fromRGB(13, 14, 17)
+local FLOOR_GLOW = Color3.fromRGB(255, 122, 26)
 local HOLO = Color3.fromRGB(70, 210, 255)
 
 type Rig = {
@@ -283,17 +288,118 @@ local function aimArm(avatar: Model, side: string, target: Vector3)
 	end
 end
 
+local function attachmentAt(part: BasePart, name: string): Vector3?
+	local found = part:FindFirstChild(name)
+	if found and found:IsA("Attachment") then
+		return found.WorldPosition
+	end
+	return nil
+end
+
+-- Two-bone IK for an R15 arm: the elbow bends so the hand's grip point lands on `target`, the elbow
+-- pointing toward `pole` (a world direction). Upper arm turns about the shoulder, then the lower arm
+-- and hand (kept rigid together) turn about the new elbow. Returns false for a non-R15 arm.
+local function reachArm(avatar: Model, side: string, target: Vector3, pole: Vector3): boolean
+	local upperFound = avatar:FindFirstChild(side .. "UpperArm")
+	local lowerFound = avatar:FindFirstChild(side .. "LowerArm")
+	local handFound = avatar:FindFirstChild(side .. "Hand")
+	if not (upperFound and upperFound:IsA("BasePart") and lowerFound and lowerFound:IsA("BasePart") and handFound and handFound:IsA("BasePart")) then
+		return false
+	end
+	local upper = upperFound :: BasePart
+	local lower = lowerFound :: BasePart
+	local hand = handFound :: BasePart
+	local shoulder = attachmentAt(upper, side .. "ShoulderRigAttachment")
+	local elbow = attachmentAt(upper, side .. "ElbowRigAttachment")
+	if shoulder == nil or elbow == nil then
+		return false
+	end
+	local s = shoulder :: Vector3
+	local e = elbow :: Vector3
+	local g = attachmentAt(hand, side .. "GripAttachment") or hand.Position
+	local a = (e - s).Magnitude
+	local b = (g - e).Magnitude
+	local toTarget = target - s
+	if a < 1e-3 or b < 1e-3 or toTarget.Magnitude < 1e-3 then
+		return false
+	end
+	local d = math.clamp(toTarget.Magnitude, math.abs(a - b) + 1e-3, a + b - 1e-3)
+	local u = toTarget.Unit
+	local p = pole - u * pole:Dot(u)
+	if p.Magnitude < 1e-3 then
+		p = Vector3.new(0, -1, 0) - u * -u.Y
+	end
+	p = p.Unit
+	local cosA = math.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)
+	local sinA = math.sqrt(1 - cosA * cosA)
+	local newElbow = s + u * (a * cosA) + p * (a * sinA)
+	local reach = s + u * d
+	-- Upper arm (and, rigidly with it for now, the lower arm and hand) about the shoulder.
+	local turnUpper = CFrame.new(s) * CFrame.fromRotationBetweenVectors((e - s).Unit, (newElbow - s).Unit) * CFrame.new(-s)
+	upper.CFrame = turnUpper * upper.CFrame
+	lower.CFrame = turnUpper * lower.CFrame
+	hand.CFrame = turnUpper * hand.CFrame
+	-- Lower arm and hand about the new elbow onto the target.
+	local movedGrip = turnUpper * g
+	local fromDir = movedGrip - newElbow
+	local toDir = reach - newElbow
+	if fromDir.Magnitude > 1e-3 and toDir.Magnitude > 1e-3 then
+		local turnLower = CFrame.new(newElbow) * CFrame.fromRotationBetweenVectors(fromDir.Unit, toDir.Unit) * CFrame.new(-newElbow)
+		lower.CFrame = turnLower * lower.CFrame
+		hand.CFrame = turnLower * hand.CFrame
+	end
+	return true
+end
+
+-- Display hold for the Armory (not the in-match hold): a relaxed low-ready across the body, as on
+-- the shop mockups. Right hand on the grip near the right hip, the stock tucked by the right side,
+-- the barrel pointing forward-left and a little down, so the gun shows broadside to the default
+-- front three-quarter camera; the left hand on the handguard with the elbow bent under it.
+-- Offsets are for a 1.6-stud-tall UpperTorso and scale with the avatar.
+local DISPLAY_GRIP_RIFLE = Vector3.new(0.62, -0.5, -0.62)
+local DISPLAY_DIR_RIFLE = Vector3.new(-0.72, -0.2, -0.66)
+local DISPLAY_GRIP_SIDEARM = Vector3.new(0.3, -0.55, -0.95)
+local DISPLAY_DIR_SIDEARM = Vector3.new(-0.45, -0.3, -0.84)
+local POLE_RIGHT = Vector3.new(0.7, -1, 0.45) -- elbows hang down and out, torso space
+local POLE_LEFT = Vector3.new(-0.8, -1, 0.05)
+
+local function gripPoint(rig: Rig): Vector3
+	local grip = rig.sockets.Grip
+	return if grip then grip.WorldPosition else rig.handle.Position
+end
+
 -- Puts the item rig in the avatar's hands (or on its mount for worn gadgets).
 local function holdOn(avatar: Model, item: ShopItem, rig: Rig)
 	local def = Registry.get(item.id)
 	local torso = avatar:FindFirstChild("UpperTorso") or avatar:FindFirstChild("Torso")
 	if def and torso and torso:IsA("BasePart") then
-		rig.model:PivotTo(torso.CFrame * RigBuilder.worldHoldC0(def, 0))
-		local grip = rig.handle.Position
-		aimArm(avatar, "Right", grip)
+		local torsoCF = torso.CFrame
+		local scale = torso.Size.Y / 1.6
+		if def.slot == "Melee" then
+			rig.model:PivotTo(torsoCF * RigBuilder.worldHoldC0(def, 0))
+			if not reachArm(avatar, "Right", gripPoint(rig), torsoCF:VectorToWorldSpace(POLE_RIGHT)) then
+				aimArm(avatar, "Right", gripPoint(rig))
+			end
+			return
+		end
+		local sidearm = def.category == "Sidearm"
+		local gripLocal = (if sidearm then DISPLAY_GRIP_SIDEARM else DISPLAY_GRIP_RIFLE) * scale
+		local dir = torsoCF:VectorToWorldSpace((if sidearm then DISPLAY_DIR_SIDEARM else DISPLAY_DIR_RIFLE).Unit)
+		local gripWorld = torsoCF:PointToWorldSpace(gripLocal)
+		-- Point the rig along `dir`, upright (slight cant comes from the downward pitch), then slide it
+		-- so its Grip socket sits exactly on the hand spot.
+		local facing = CFrame.lookAt(gripWorld, gripWorld + dir, Vector3.yAxis)
+		local pivotToGrip = rig.model:GetPivot():ToObjectSpace(CFrame.new(gripPoint(rig)))
+		rig.model:PivotTo(facing * CFrame.new(-pivotToGrip.Position))
+		rig.model:PivotTo(rig.model:GetPivot() + (gripWorld - gripPoint(rig)))
+		local grip = gripPoint(rig)
+		if not reachArm(avatar, "Right", grip, torsoCF:VectorToWorldSpace(POLE_RIGHT)) then
+			aimArm(avatar, "Right", grip)
+		end
 		local support = rig.sockets.Support
-		if support and def.slot ~= "Melee" then
-			aimArm(avatar, "Left", support.WorldPosition)
+		local supportAt = if support then support.WorldPosition else grip + facing:VectorToWorldSpace(Vector3.new(-0.12, -0.12, 0.05))
+		if not reachArm(avatar, "Left", supportAt, torsoCF:VectorToWorldSpace(POLE_LEFT)) then
+			aimArm(avatar, "Left", supportAt)
 		end
 		return
 	end
@@ -360,7 +466,12 @@ end
 
 -- View --------------------------------------------------------------------------------------------
 
-function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
+export type Options = {
+	hideModeToggle: boolean?, -- the screen draws its own "On My Avatar | Model Only" toggle and calls setMode
+}
+
+function Preview.new(parent: Instance, size: UDim2, position: UDim2, opts: Options?): View
+	local hideModeToggle = opts ~= nil and opts.hideModeToggle == true
 	local root: Frame = Kit.new("Frame", {
 		Name = "Preview",
 		Size = size,
@@ -369,7 +480,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		ClipsDescendants = true,
 		ZIndex = 1,
 	}, parent)
-	-- A light studio backdrop (its own frame, so the gradient never tints the 3D view).
+	-- A dark warehouse backdrop (its own frame, so the gradient never tints the 3D view).
 	local backdrop: Frame = Kit.new("Frame", {
 		Name = "Backdrop",
 		Size = UDim2.fromScale(1, 1),
@@ -382,6 +493,23 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		Rotation = 90,
 		Color = ColorSequence.new(BACKDROP_TOP, BACKDROP_BOTTOM),
 	}, backdrop)
+	-- A soft orange floor line under the avatar's feet, like the warehouse light strips on the mockup.
+	local floorGlow: Frame = Kit.new("Frame", {
+		Name = "FloorGlow",
+		Size = UDim2.new(0.8, 0, 0, 3),
+		Position = UDim2.fromScale(0.5, 0.88),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = COLORS.Orange,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, backdrop)
+	Kit.new("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.4),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, floorGlow)
 	local viewport: ViewportFrame = Kit.new("ViewportFrame", {
 		Name = "Viewport",
 		Size = UDim2.fromScale(1, 1),
@@ -401,7 +529,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		name = "Empty",
 		font = FONTS.Heavy,
 		textSize = 13,
-		color = Color3.fromRGB(70, 74, 84),
+		color = COLORS.Muted,
 		wrap = true,
 		zIndex = 3,
 	})
@@ -539,7 +667,7 @@ function Preview.new(parent: Instance, size: UDim2, position: UDim2): View
 		equippedButton:setEnabled(canEquip)
 		modelButton:setEnabled(item ~= nil)
 		rotateButton:setSelected(spinning)
-		toggle.Visible = item ~= nil
+		toggle.Visible = item ~= nil and not hideModeToggle
 		tools.Visible = item ~= nil
 	end
 

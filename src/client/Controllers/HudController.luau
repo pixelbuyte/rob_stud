@@ -228,6 +228,10 @@ local function openArmory()
 	end
 	local shop = lazyModule(script.Parent.Parent:FindFirstChild("Screens"), "ShopScreen")
 	if shop and typeof(shop.open) == "function" then
+		-- While the Armory is open, B belongs to it (it toggles the cart panel).
+		if typeof(shop.isOpen) == "function" and shop.isOpen() then
+			return
+		end
 		local ok, err = pcall(shop.open, "Armory")
 		if not ok then
 			warn("[HUD] ShopScreen.open failed: " .. tostring(err))

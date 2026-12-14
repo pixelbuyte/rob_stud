@@ -639,6 +639,10 @@ local ICON_ALIAS: { [string]: string } = {
 	breach_charge = "charge",
 	decoy_projector = "decoy",
 	ghost_module = "ghost",
+	recon_pulse = "sonar",
+	kinetic_barrier = "shield",
+	emp_overcharge = "emp",
+	warp_grapple = "grapple",
 	Primary = "rifle",
 	Secondary = "pistol",
 	Melee = "knife",
@@ -849,6 +853,8 @@ end
 export type ButtonOptions = {
 	name: string?,
 	variant: string?, -- "primary" (orange fill) or "secondary" (graphite, default)
+	fill: Color3?, -- primary fill colour instead of orange (e.g. the Design Shop's green BUY NOW)
+	fillPressed: Color3?, -- primary fill while held (default: fill lightened)
 	icon: string?, -- icon key or asset id, shown left of the label
 	size: UDim2?, -- default 168x44 (never below 44x44)
 	position: UDim2?,
@@ -886,6 +892,8 @@ function Kit.button(parent: Instance?, label: string, opts: ButtonOptions?): But
 	local enabled = o.enabled ~= false
 	local pressed = false
 	local size = o.size or UDim2.fromOffset(UI.ButtonSize.X, UI.ButtonSize.Y)
+	local fillColor = o.fill or COLORS.Orange
+	local fillPressedColor = o.fillPressed or (if o.fill then o.fill:Lerp(COLORS.White, 0.3) else COLORS.OrangePressed)
 
 	local root: ImageButton = new("ImageButton", {
 		Name = o.name or ("Button_" .. safeName(label)),
@@ -944,7 +952,7 @@ function Kit.button(parent: Instance?, label: string, opts: ButtonOptions?): But
 	local function paint()
 		local textColor: Color3
 		if primary then
-			paintLayer(background, "Fill", if pressed then COLORS.OrangePressed else COLORS.Orange, if enabled then 0 else 0.55)
+			paintLayer(background, "Fill", if pressed then fillPressedColor else fillColor, if enabled then 0 else 0.55)
 			textColor = COLORS.Text
 		elseif pressed then
 			paintLayer(background, "Fill", COLORS.GraphitePressed, 0.05)

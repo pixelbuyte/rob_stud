@@ -183,6 +183,9 @@ local function playerCaster(player: Player): Caster?
 end
 
 local function botCaster(model: Model, team: string): Caster?
+	if model:GetAttribute("BellvineHeld") then
+		return nil -- [TrapPlants] a bot held by a Claw Cage (or Bellvine) can't use powers
+	end
 	local humanoid, root = aliveParts(model)
 	if humanoid and root and (team == "Teal" or team == "Amber") then
 		return { key = model, player = nil, model = model, humanoid = humanoid, root = root, team = team }

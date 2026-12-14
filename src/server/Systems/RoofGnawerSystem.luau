@@ -1,42 +1,31 @@
 --!strict
--- [RoofGnawer] Monastery encounter 2: the Roof Gnawer, a winged stone dragon. Defeat it, claim it, ride it.
--- Spec: docs/blackline/ENCOUNTERS.md (Roof Gnawer section). Tuning: Config.RoofGnawer.
+-- [RoofGnawer] [DragonV2] The dragon encounter: defeat it, claim it, ride it. One system, two maps:
+--   Monastery  Encounters.RoofGnawer (no Variant attribute) -> "default" stone Roof Gnawer. No FlightPoints:
+--              the flight lane is generated inside AirspaceZone.
+--   Ashwater   Encounters.RoofGnawer (Variant = "basalt", ClawSnatch = true) -> the Ash Dragon, with the
+--              authored FlightPoints FP1..n, Entrance and Exit. Shorter cooldowns, harder hits, Claw Snatch.
+-- Spec, numbers, contract and Studio tests: docs/blackline/DRAGON_V2.md. Tuning:
+-- src/shared/Encounters/DragonConfig.luau. Code: this file (spawn, damage, defeat, claim, remotes, dev) and
+-- Systems/Dragon/DragonCore (shared state + helpers), DragonWild (AI + 5 moves), DragonRide (ride + mounted HP
+-- + 6 skills), DragonBench (/cwdragon bench).
 --
 -- Anchors (map contract): <active arena>.Encounters.RoofGnawer with Parts Perch, CourtyardZone,
--- AirspaceZone, LandingPad, RestSpot. No folder = the encounter stays dormant on that map.
+-- AirspaceZone, LandingPad, RestSpot; optional Folder FlightPoints (Parts FP1..FPn), Parts Entrance / Exit;
+-- folder attributes Variant ("default" | "basalt") and ClawSnatch (bool). No folder = dormant on that map.
+-- Round: spawns once per MatchIndex when the match reaches PreMatch / Active (flies in from Entrance when
+-- there is one); PostMatch, Waiting or an arena change clear everything (rider set down, victim released).
 --
--- Round: spawns neutral on the Perch when a match on that arena reaches PreMatch / Active (once per
--- MatchIndex); PostMatch, Waiting or an arena change clear it (ride ended, rider restored, model gone).
+-- Damage to the dragon only comes through WeaponSystem's validated hit resolution (world handler on the
+-- hitboxes): players' shots and melee with the shooter, bots' shots with their model (4th argument). Every
+-- validated hit counts for that team. Wild scale: perched x0.5, flying x0.75, exposed (glowing throat after a
+-- major attack) x2 on every hitbox and x3 on HitboxThroat.
+-- Defeat: glides to RestSpot. The team with the most validated damage (tie: the final hit's team) gets
+-- Claim.WindowSeconds. A claim is a Claim.HoldSeconds hold at the saddle (DragonAction "Claim" starts it,
+-- "ClaimCancel" stops it); any damage to the holder, leaving the saddle, dying or being downed breaks it.
+-- The first hold to finish mounts; at most one claim per round. Unclaimed: it flies off for the round.
 --
--- Fight (only while combat is live): Perched -> Crouch (warning: crouched on the wall, purple circle
--- under a random living combatant in the CourtyardZone) -> Pounce (leaps onto the circle; everyone in
--- it takes hazard damage "roof_gnawer") -> Recovery (on the ground, takes bonus damage) -> Return.
--- Damage only comes through WeaponSystem's validated hit resolution: the hitboxes are plain world
--- parts (no Humanoid), so player shots / melee land in a WeaponSystem world handler with the shooter.
--- Damage per team and the team of the last validated hit are tracked (bot bullets count for no team).
---
--- Defeat: glides to RestSpot and folds its wings. The team with the most validated damage (tie: the
--- team of the final validated hit) gets ClaimWindowSeconds to claim. Clients show a local "Claim
--- Dragon" prompt at the saddle only to eligible players; the server re-checks everything and accepts
--- exactly one claim (remote events run one at a time, the first accepted claim wins, the rest get a
--- notice). Unclaimed: it flies off for the round. Claimable at most once per round.
---
--- Ride: RideSeconds from the mount. The rider's client predicts and sends DragonControl(pos, yaw)
--- ~20 Hz; the server spends a speed budget, sweeps the body sphere against walls, clamps the pivot
--- into AirspaceZone and writes Correct + CorrectSeq when it had to clamp (the bike / drone pattern).
--- Flame Burst: DragonAction("Flame") -> windup (server timed) -> a cone ahead and below the nose; only
--- living, non-downed, non-shielded combatants of the OTHER team take damage (WeaponSystem.damage,
--- kill credit to the rider). No opposing team = Flame Burst disabled (FlameBlocked attribute). The
--- last LandingWarnSeconds: "Landing soon", the server ignores rider input and flies to the
--- LandingPad. At RideEndsAt the attack is refused (requests and in-flight windups both check the
--- server time), the dragon is on the pad and the rider is set down beside it. Early dismount, death,
--- downed, leaving, disconnect or a reset end the ride: the rider is put on the ground (courtyard) or
--- the pad, the dragon lands on the pad and then leaves.
---
--- Model attributes (read by RoofGnawerController): Phase, PhaseAt, Health, MaxHealth, WingsFolded,
--- CircleCenter, CircleRadius, CircleEndsAt, RecoveryEndsAt, ClaimTeam, ClaimEndsAt, RiderId,
--- RiderName, RiderTeam, RideEndsAt, Autopilot, FlameReadyAt, FlameWindupUntil, FlameBlocked,
--- AirCFrame, AirSize, AirMargin, PadPoint, Correct, CorrectSeq, DamageTeal, DamageAmber.
+-- Remotes: DragonAction(action, skillId?, aim?) [Claim | ClaimCancel | Dismount | Skill | Flame (= Skill
+-- breath)], DragonControl(pos, yaw) unreliable, DragonFx(kind, model, a, b) server -> client.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -48,7 +37,6 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(Shared.State)
 local TeamUtil = require(Shared.Util.TeamUtil)
-local Validate = require(Shared.Util.Validate)
 local ArenaSystem = require(script.Parent.ArenaSystem)
 local MapSystem = require(script.Parent.MapSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
@@ -56,199 +44,78 @@ local WeaponSystem = require(script.Parent.WeaponSystem)
 local ReviveSystem = require(script.Parent.ReviveSystem)
 local VehicleSystem = require(script.Parent.VehicleSystem)
 local RoofGnawerModel = require(script.Parent.Parent.Map.RoofGnawerModel)
+local Core = require(script.Parent.Dragon.DragonCore)
+local Wild = require(script.Parent.Dragon.DragonWild)
+local Ride = require(script.Parent.Dragon.DragonRide)
+local Bench = require(script.Parent.Dragon.DragonBench)
 
 local RoofGnawerSystem = {}
 
+type Anchors = Core.Anchors
+type Dragon = Core.Dragon
+type Hold = Core.Hold
+
+local DC = Core.Config
+local WILD = DC.Wild
+local CLAIM = DC.Claim
+local LANE = DC.Lane
 local CFG = Config.RoofGnawer
-local TAG = "BlacklineRoofGnawer"
-local BUDGET_SECONDS = 0.4
-local BUDGET_SLACK = 1.15
-local SURFACE_GAP = 0.05
-local FIGHT_PHASES = { Perched = true, Crouch = true, Pounce = true, Recovery = true, Return = true }
+local state = Core.state
 
-type Anchors = {
-	folder: Instance,
-	perch: BasePart,
-	courtyard: BasePart,
-	airspace: BasePart,
-	pad: BasePart,
-	rest: BasePart,
-	temporary: Instance?, -- dev "spawn here" anchors (destroyed with the dragon)
-}
-
-type Rider = {
-	player: Player?, -- nil only for the dev claim race when the bot wins
-	character: Model,
-	humanoid: Humanoid,
-	team: string,
-	connections: { RBXScriptConnection },
-}
-
-type Dragon = {
-	model: Model,
-	seat: Seat,
-	anchors: Anchors,
-	phase: string,
-	health: number,
-	token: number, -- bumped to cancel whatever sequence (fight loop, glide, claim window) is running
-	damage: { [string]: number },
-	lastHitTeam: string?,
-	claimTeam: string?,
-	claimOpenedAt: number, -- server time the claim window opened (the prompt hold is enforced from here)
-	claimed: boolean,
-	rider: Rider?,
-	rideEndsAt: number,
-	autopilot: boolean,
-	flameReadyAt: number,
-	flameWindupUntil: number,
-	lastFlameReport: { string },
-	perchPivot: CFrame,
-	padPoint: Vector3,
-	position: Vector3,
-	yaw: number,
-	updatedAt: number,
-	budget: number,
-	verticalBudget: number,
-	correctSeq: number,
-	controlCount: number,
-	controlWindow: number,
-	blockClock: number,
-}
-
-local dragon: Dragon? = nil
 local spawnedMatch: number? = nil
-local devLive = false
-local devRideSeconds: number? = nil
 local actionWindows: { [Player]: { at: number, count: number } } = {}
-
-local function now(): number
-	return workspace:GetServerTimeNow()
-end
-
-local function yawOf(look: Vector3): number
-	return math.atan2(-look.X, -look.Z)
-end
-
-local function pivotAt(position: Vector3, yaw: number): CFrame
-	return CFrame.new(position) * CFrame.Angles(0, yaw, 0)
-end
-
-local function fightLive(): boolean
-	return State.isCombatLive() or devLive
-end
-
-local function inMatch(player: Player): boolean
-	local flow = player:GetAttribute("FlowState")
-	return flow == "InMatch" or (flow == nil and RunService:IsStudio())
-end
-
-local function teamLabel(team: string?): string
-	if team == "Teal" or team == "Amber" then
-		return Config.Teams[team].DisplayName
-	end
-	return "NOBODY"
-end
-
-local function notify(player: Player?, kind: string, text: string)
-	if player and player.Parent == Players then
-		Net.event("FlowNotice"):FireClient(player, kind, text)
-	end
-end
-
--- Everyone in the match (and Studio testers without a flow state).
-local function notifyMatch(kind: string, text: string, except: Player?)
-	for _, player in Players:GetPlayers() do
-		if player ~= except and inMatch(player) then
-			notify(player, kind, text)
-		end
-	end
-end
-
-local function fx(kind: string, model: Model, a: any?, b: any?)
-	Net.event("DragonFx"):FireAllClients(kind, model, a, b)
-end
-
--- Geometry helpers ------------------------------------------------------------------------------------
-
-local function halfHeight(part: BasePart): number
-	local cf, size = part.CFrame, part.Size
-	return 0.5 * (math.abs(cf.XVector.Y) * size.X + math.abs(cf.YVector.Y) * size.Y + math.abs(cf.ZVector.Y) * size.Z)
-end
-
-local function geometryParams(extra: { Instance }?): RaycastParams
-	local params = MapSystem.geometryParams()
-	params.RespectCanCollide = true
-	for _, player in Players:GetPlayers() do
-		if player.Character then
-			params:AddToFilter(player.Character)
-		end
-	end
-	for _, name in { "BlacklineGadgets", "BlacklineVehicles" } do
-		local found = workspace:FindFirstChild(name)
-		if found then
-			params:AddToFilter(found)
-		end
-	end
-	if extra then
-		for _, instance in extra do
-			params:AddToFilter(instance)
-		end
-	end
-	return params
-end
-
--- Where something stands at an anchor: the collidable surface under it, else the part's top.
-local function standPoint(part: BasePart, ignore: Instance?): Vector3
-	local top = part.Position + Vector3.new(0, halfHeight(part), 0)
-	local hit = workspace:Raycast(
-		top + Vector3.new(0, 0.5, 0),
-		Vector3.new(0, -40, 0),
-		geometryParams(if ignore then { ignore } else nil)
-	)
-	if hit and hit.Position.Y >= top.Y - 30 then
-		return hit.Position
-	end
-	return top
-end
-
-local function inZone(zone: BasePart, point: Vector3, below: number, above: number): boolean
-	local o = zone.CFrame:PointToObjectSpace(point)
-	local h = zone.Size / 2
-	return math.abs(o.X) <= h.X and math.abs(o.Z) <= h.Z and o.Y >= -h.Y - below and o.Y <= h.Y + above
-end
-
-local function clampZone(zone: BasePart, point: Vector3, margin: number): Vector3
-	local o = zone.CFrame:PointToObjectSpace(point)
-	local h = (zone.Size / 2 - Vector3.one * margin):Max(Vector3.zero)
-	return zone.CFrame:PointToWorldSpace(
-		Vector3.new(math.clamp(o.X, -h.X, h.X), math.clamp(o.Y, -h.Y, h.Y), math.clamp(o.Z, -h.Z, h.Z))
-	)
-end
-
--- The drone / bike sweep: stop short of the first surface, never cross one (nil = started inside).
-local function sweep(from: Vector3, path: Vector3, params: RaycastParams): Vector3?
-	local length = path.Magnitude
-	if length < 0.001 then
-		return from
-	end
-	local unit = path.Unit
-	local allowed = length
-	local sphere = workspace:Spherecast(from, CFG.BodyRadius, path, params)
-	if sphere then
-		allowed = math.max(0, sphere.Distance - SURFACE_GAP)
-	end
-	local ray = workspace:Raycast(from, unit * (allowed + CFG.BodyRadius + SURFACE_GAP), params)
-	if ray then
-		allowed = math.min(allowed, math.max(0, ray.Distance - CFG.BodyRadius - SURFACE_GAP))
-	end
-	local to = from + unit * allowed
-	if allowed > 0.001 and workspace:Raycast(to, from - to, params) then
-		return nil
-	end
-	return to
-end
+local AIR_PHASES = { Arriving = true, Flying = true, Snatching = true, Return = true, Pounce = true }
+local PERCH_PHASES = { Perched = true, Crouch = true }
 
 -- Anchors -----------------------------------------------------------------------------------------------
+
+local function pointNumber(name: string): number
+	return tonumber(string.match(name, "%d+") or "") or 1e6
+end
+
+-- The authored lane (FlightPoints/FP1..n) or, without one, points on an ellipse inside AirspaceZone with
+-- room for the body.
+local function lanePoints(folder: Instance, airspace: BasePart, perch: BasePart): ({ Vector3 }, boolean)
+	local authored: { BasePart } = {}
+	local fp = folder:FindFirstChild("FlightPoints")
+	if fp then
+		for _, child in fp:GetChildren() do
+			if child:IsA("BasePart") then
+				table.insert(authored, child)
+			end
+		end
+	end
+	if #authored > 0 then
+		table.sort(authored, function(a: BasePart, b: BasePart): boolean
+			return pointNumber(a.Name) < pointNumber(b.Name)
+		end)
+		local list: { Vector3 } = {}
+		for _, p in authored do
+			table.insert(list, p.Position)
+		end
+		return list, true
+	end
+	local list: { Vector3 } = {}
+	local half = airspace.Size / 2
+	local height = -half.Y + airspace.Size.Y * LANE.HeightShare
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = Core.geometryParams({ folder }).FilterDescendantsInstances
+	overlap.RespectCanCollide = true
+	for i = 1, LANE.GeneratedPoints do
+		local a = (i - 1) / LANE.GeneratedPoints * 2 * math.pi
+		local local3 =
+			Vector3.new(math.cos(a) * half.X * LANE.RadiusShare, height, math.sin(a) * half.Z * LANE.RadiusShare)
+		local p = airspace.CFrame:PointToWorldSpace(local3)
+		if #workspace:GetPartBoundsInRadius(p, LANE.Clearance, overlap) == 0 then
+			table.insert(list, p)
+		end
+	end
+	if #list == 0 then
+		table.insert(list, perch.Position + Vector3.new(0, 8, 0))
+	end
+	return list, false
+end
 
 local function anchorsIn(folder: Instance): Anchors?
 	local function part(name: string): BasePart?
@@ -257,32 +124,49 @@ local function anchorsIn(folder: Instance): Anchors?
 	end
 	local perch, courtyard, airspace, pad, rest =
 		part("Perch"), part("CourtyardZone"), part("AirspaceZone"), part("LandingPad"), part("RestSpot")
-	if perch and courtyard and airspace and pad and rest then
-		return {
-			folder = folder,
-			perch = perch,
-			courtyard = courtyard,
-			airspace = airspace,
-			pad = pad,
-			rest = rest,
-			temporary = nil,
-		}
+	if not (perch and courtyard and airspace and pad and rest) then
+		return nil
 	end
-	return nil
+	local variantAttr = folder:GetAttribute("Variant")
+	local variant = if variantAttr == "basalt" then "basalt" else "default"
+	local snatchAttr = folder:GetAttribute("ClawSnatch")
+	local clawSnatch = if typeof(snatchAttr) == "boolean" then snatchAttr else DC.variant(variant).clawSnatch
+	local points, authored = lanePoints(folder, airspace, perch)
+	return {
+		folder = folder,
+		perch = perch,
+		courtyard = courtyard,
+		airspace = airspace,
+		pad = pad,
+		rest = rest,
+		entrance = part("Entrance"),
+		exit = part("Exit"),
+		flightPoints = points,
+		authoredLane = authored,
+		variant = variant,
+		clawSnatch = clawSnatch,
+		temporary = nil,
+	}
 end
 
-local function activeAnchors(): Anchors?
+local function activeFolder(): Instance?
 	local arena = ArenaSystem.active()
 	if arena == nil then
 		return nil
 	end
 	local encounters = arena.model:FindFirstChild("Encounters")
-	local folder = if encounters then encounters:FindFirstChild("RoofGnawer") else nil
+	return if encounters then encounters:FindFirstChild("RoofGnawer") else nil
+end
+
+local warned: { [Instance]: boolean } = {}
+local function activeAnchors(): Anchors?
+	local folder = activeFolder()
 	if folder == nil then
 		return nil
 	end
 	local anchors = anchorsIn(folder)
-	if anchors == nil then
+	if anchors == nil and not warned[folder] then
+		warned[folder] = true
 		warn(
 			"[RoofGnawer] Encounters.RoofGnawer is missing Perch / CourtyardZone / AirspaceZone / LandingPad / RestSpot; dormant"
 		)
@@ -290,688 +174,7 @@ local function activeAnchors(): Anchors?
 	return anchors
 end
 
--- Combatants --------------------------------------------------------------------------------------------
-
-type Target = { model: Model, player: Player?, team: string?, root: BasePart, humanoid: Humanoid }
-
--- Living combatants (players on a team with a character, bots) plus, in Studio, test dummies.
-local function targets(): { Target }
-	local list: { Target } = {}
-	local function add(model: Model, player: Player?, team: string?)
-		local root = model:FindFirstChild("HumanoidRootPart")
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 then
-			table.insert(list, { model = model, player = player, team = team, root = root, humanoid = humanoid })
-		end
-	end
-	for _, c in MapSystem.combatants() do
-		add(c.model, c.player, c.team)
-	end
-	if RunService:IsStudio() then
-		for _, dummy in MapSystem.dummies:GetChildren() do
-			if dummy:IsA("Model") then
-				local team = dummy:GetAttribute("CrosswireTeam")
-				add(dummy, nil, if typeof(team) == "string" then team else nil)
-			end
-		end
-	end
-	return list
-end
-
-local function hasOpposingTeam(team: string): boolean
-	for _, c in MapSystem.combatants() do
-		if c.team ~= team then
-			return true
-		end
-	end
-	-- Studio: an enemy test dummy counts, so one human can test Flame Burst without bots.
-	if RunService:IsStudio() then
-		for _, dummy in MapSystem.dummies:GetChildren() do
-			local dummyTeam = dummy:GetAttribute("CrosswireTeam")
-			local humanoid = dummy:FindFirstChildOfClass("Humanoid")
-			if typeof(dummyTeam) == "string" and dummyTeam ~= team and humanoid and humanoid.Health > 0 then
-				return true
-			end
-		end
-	end
-	return false
-end
-
--- Phase / attributes ------------------------------------------------------------------------------------
-
-local function setPhase(d: Dragon, phase: string)
-	d.phase = phase
-	d.model:SetAttribute("Phase", phase)
-	d.model:SetAttribute("PhaseAt", now())
-end
-
--- Hitboxes only take shots while it fights; afterwards shots pass through to the rider / players.
-local function setHitboxes(d: Dragon, on: boolean)
-	for _, name in { "Hitbox", "HitboxHead" } do
-		local part = d.model:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			part.CanQuery = on
-		end
-	end
-end
-
-local function clearCircle(d: Dragon)
-	d.model:SetAttribute("CircleCenter", nil)
-	d.model:SetAttribute("CircleRadius", nil)
-	d.model:SetAttribute("CircleEndsAt", nil)
-end
-
-local function alive(d: Dragon, token: number): boolean
-	return dragon == d and d.token == token and d.model.Parent ~= nil
-end
-
-local function sleep(d: Dragon, token: number, seconds: number): boolean
-	local untilT = os.clock() + seconds
-	while os.clock() < untilT do
-		task.wait(math.min(0.1, math.max(0, untilT - os.clock())))
-		if not alive(d, token) then
-			return false
-		end
-	end
-	return alive(d, token)
-end
-
--- Server-moved glide from one pivot to another with an arc (false = cancelled).
-local function glide(d: Dragon, token: number, from: CFrame, to: CFrame, seconds: number, arc: number): boolean
-	local start = os.clock()
-	while true do
-		if not alive(d, token) then
-			return false
-		end
-		local a = math.clamp((os.clock() - start) / math.max(seconds, 0.05), 0, 1)
-		local position = from.Position:Lerp(to.Position, a) + Vector3.new(0, arc * 4 * a * (1 - a), 0)
-		d.model:PivotTo(CFrame.new(position) * from.Rotation:Lerp(to.Rotation, a))
-		d.position = position
-		if a >= 1 then
-			break
-		end
-		RunService.Heartbeat:Wait()
-	end
-	d.yaw = yawOf(to.LookVector)
-	return true
-end
-
--- Departure: rises and leaves for the rest of the round.
-local function depart(d: Dragon, reason: string)
-	if dragon ~= d then
-		return
-	end
-	d.token += 1
-	local token = d.token
-	clearCircle(d)
-	d.model:SetAttribute("WingsFolded", false)
-	d.model:SetAttribute("ClaimTeam", nil)
-	d.model:SetAttribute("ClaimEndsAt", nil)
-	setPhase(d, "Departing")
-	if reason == "unclaimed" then
-		notifyMatch("DragonGone", "The Roof Gnawer flew off.")
-	end
-	task.spawn(function()
-		local from = d.model:GetPivot()
-		local away = from * CFrame.new(0, 70, 50)
-		glide(d, token, from, away, CFG.DepartSeconds, 0)
-		if alive(d, token) then
-			d.model:Destroy()
-			if d.anchors.temporary then
-				d.anchors.temporary:Destroy()
-			end
-			dragon = nil
-		end
-	end)
-end
-
--- Ride ---------------------------------------------------------------------------------------------------
-
-local function flameBlockReason(d: Dragon): string?
-	local rider = d.rider
-	if rider == nil then
-		return "No rider"
-	end
-	if rider.player == nil then
-		return "Bot rider"
-	end
-	if not hasOpposingTeam(rider.team) then
-		return "No opposing team"
-	end
-	return nil
-end
-
-local function padPivot(d: Dragon): CFrame
-	return pivotAt(d.padPoint, d.yaw)
-end
-
--- A safe spot for a rider who gets off: the ground under the dragon when it is in the courtyard,
--- otherwise beside the landing pad.
-local function dropSpot(d: Dragon, rider: Rider, expired: boolean): Vector3
-	local padSide = d.padPoint + CFrame.Angles(0, d.yaw, 0).RightVector * 5 + Vector3.new(0, 3, 0)
-	if expired then
-		return padSide
-	end
-	local hit = workspace:Raycast(
-		d.position + Vector3.new(0, 2, 0),
-		Vector3.new(0, -200, 0),
-		geometryParams({ d.model, rider.character })
-	)
-	if hit and inZone(d.anchors.courtyard, hit.Position, 6, 12) then
-		return hit.Position + Vector3.new(0, 3, 0)
-	end
-	return padSide
-end
-
-local function landAndDepart(d: Dragon)
-	local token = d.token
-	task.spawn(function()
-		local from = d.model:GetPivot()
-		local to = padPivot(d)
-		local distance = (to.Position - from.Position).Magnitude
-		if distance > 0.5 then
-			local seconds = math.max(CFG.LandSeconds, distance / CFG.Speed)
-			if not glide(d, token, from, to, seconds, 0) then
-				return
-			end
-		end
-		d.model:SetAttribute("WingsFolded", true)
-		if sleep(d, token, 2) then
-			depart(d, "rode")
-		end
-	end)
-end
-
-local function endRide(d: Dragon, reason: string)
-	local rider = d.rider
-	if rider == nil then
-		return
-	end
-	d.rider = nil
-	d.token += 1
-	d.autopilot = false
-	for _, connection in rider.connections do
-		connection:Disconnect()
-	end
-	rider.character:SetAttribute("DragonRider", nil)
-	for _, key in
-		{
-			"RiderId",
-			"RiderName",
-			"RiderTeam",
-			"RideEndsAt",
-			"Autopilot",
-			"FlameReadyAt",
-			"FlameWindupUntil",
-			"FlameBlocked",
-			"Correct",
-			"CorrectSeq",
-		}
-	do
-		d.model:SetAttribute(key, nil)
-	end
-	local weldInstance = d.seat:FindFirstChild("SeatWeld")
-	if weldInstance then
-		weldInstance:Destroy()
-	end
-	rider.humanoid.Sit = false
-	if reason ~= "died" and reason ~= "left" and rider.character.Parent ~= nil and rider.humanoid.Health > 0 then
-		local spot = dropSpot(d, rider, reason == "expired")
-		rider.character:PivotTo(pivotAt(spot, d.yaw))
-	end
-	local player = rider.player
-	if player then
-		if reason == "expired" then
-			notify(player, "DragonLanded", "The dragon landed. Ride over.")
-		elseif reason == "dismount" then
-			notify(player, "DragonLanded", "You dismounted. The dragon is landing.")
-		end
-	end
-	setPhase(d, "Landing")
-	if reason == "expired" then
-		d.model:PivotTo(padPivot(d))
-		d.position = d.padPoint
-	end
-	landAndDepart(d)
-end
-
-local function mount(d: Dragon, player: Player?, character: Model, humanoid: Humanoid, team: string)
-	d.token += 1 -- ends the claim window wait
-	d.claimed = true
-	local t = now()
-	local rider: Rider = { player = player, character = character, humanoid = humanoid, team = team, connections = {} }
-	d.rider = rider
-	-- WeaponSystem refuses guns and melee from a character with DragonRider: Flame Burst is the
-	-- rider's only attack (the client hides weapons in Bike mode; this stops a modified client).
-	character:SetAttribute("DragonRider", true)
-	d.rideEndsAt = t + (devRideSeconds or CFG.RideSeconds)
-	d.autopilot = false
-	d.flameReadyAt = t
-	d.flameWindupUntil = 0
-	d.updatedAt = t
-	d.budget = 0
-	d.verticalBudget = 0
-	d.position = d.model:GetPivot().Position
-	d.yaw = yawOf(d.model:GetPivot().LookVector)
-	d.blockClock = 0
-	clearCircle(d)
-	d.model:SetAttribute("ClaimTeam", nil)
-	d.model:SetAttribute("ClaimEndsAt", nil)
-	d.model:SetAttribute("WingsFolded", false)
-	d.model:SetAttribute("RiderId", if player then player.UserId else -1)
-	d.model:SetAttribute("RiderName", if player then player.DisplayName else character.Name)
-	d.model:SetAttribute("RiderTeam", team)
-	d.model:SetAttribute("RideEndsAt", d.rideEndsAt)
-	d.model:SetAttribute("Autopilot", false)
-	d.model:SetAttribute("FlameReadyAt", t)
-	d.model:SetAttribute("FlameWindupUntil", 0)
-	d.model:SetAttribute("FlameBlocked", flameBlockReason(d))
-	setPhase(d, "Riding")
-	d.seat:Sit(humanoid)
-	table.insert(
-		rider.connections,
-		d.seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-			if d.rider == rider and d.seat.Occupant ~= humanoid then
-				endRide(d, "unseated")
-			end
-		end)
-	)
-	table.insert(
-		rider.connections,
-		humanoid.Died:Connect(function()
-			if d.rider == rider then
-				endRide(d, "died")
-			end
-		end)
-	)
-	-- If the seat never took the rider (Sit refused), end the ride instead of flying an empty saddle.
-	task.delay(1, function()
-		if d.rider == rider and d.seat.Occupant ~= humanoid then
-			endRide(d, "unseated")
-		end
-	end)
-	local name = if player then player.DisplayName else character.Name
-	notify(
-		player,
-		"DragonClaimed",
-		string.format("Dragon claimed! %d s ride. Flame Burst hits the other team.", math.floor(d.rideEndsAt - t + 0.5))
-	)
-	notifyMatch("DragonClaimed", string.format("%s (%s) claimed the Roof Gnawer.", name, teamLabel(team)), player)
-end
-
--- Validated claim. `claimant` is a Player, or (dev claim race only) a bot / dummy Model.
-local function tryClaim(d: Dragon, claimant: Player | Model): (boolean, string)
-	if d.claimed or d.rider ~= nil then
-		return false, "Another rider claimed the dragon first."
-	end
-	if d.phase ~= "Claimable" then
-		return false, "The dragon can't be claimed right now."
-	end
-	local player: Player? = nil
-	local character: Model? = nil
-	local team: string? = nil
-	if claimant:IsA("Player") then
-		local asPlayer = claimant :: Player
-		player = asPlayer
-		character = asPlayer.Character
-		team = TeamUtil.teamOf(asPlayer)
-		if not inMatch(asPlayer) then
-			return false, "Only players in the match can claim the dragon."
-		end
-		if VehicleSystem.isRiding(asPlayer) then
-			return false, "Get off the bike first."
-		end
-	elseif claimant:IsA("Model") then
-		local asModel = claimant :: Model
-		character = asModel
-		local attr = asModel:GetAttribute("CrosswireTeam")
-		team = if typeof(attr) == "string" then attr else nil
-	end
-	if team == nil or team ~= d.claimTeam then
-		return false, string.format("Only %s can claim the dragon.", teamLabel(d.claimTeam))
-	end
-	local claimTeam = team :: string
-	if character == nil then
-		return false, "You must be alive to claim the dragon."
-	end
-	local body = character :: Model
-	local humanoid = body:FindFirstChildOfClass("Humanoid")
-	local root = body:FindFirstChild("HumanoidRootPart")
-	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
-		return false, "You must be alive to claim the dragon."
-	end
-	local alivePart = root :: BasePart
-	local aliveHumanoid = humanoid :: Humanoid
-	if body:GetAttribute("Downed") or body:GetAttribute("BellvineHeld") then
-		return false, "You can't claim the dragon right now."
-	end
-	if aliveHumanoid.Sit or aliveHumanoid.SeatPart ~= nil then
-		return false, "You're already riding something."
-	end
-	if (alivePart.Position - d.seat.Position).Magnitude > CFG.ClaimDistance then
-		return false, "Get closer to the saddle."
-	end
-	mount(d, player, body, aliveHumanoid, claimTeam)
-	return true, "claimed"
-end
-
--- Flame Burst: the cone ahead of and below the nose. Returns one line per candidate (dev report).
-local function burst(d: Dragon, rider: Rider): { string }
-	local report: { string } = {}
-	local player = rider.player
-	if player == nil then
-		return { "no player rider" }
-	end
-	local pivot = pivotAt(d.position, d.yaw)
-	local mouth = pivot:PointToWorldSpace(Vector3.new(0, 6.2, -8.6))
-	local direction = (CFrame.Angles(0, d.yaw, 0) * CFrame.Angles(-math.rad(CFG.FlamePitchDegrees), 0, 0)).LookVector
-	local cosCone = math.cos(math.rad(CFG.FlameConeDegrees))
-	local params = geometryParams({ d.model })
-	fx("FlameBurst", d.model, mouth, direction)
-	for _, target in targets() do
-		local label = target.model.Name
-		local skip: string? = nil
-		if target.model == rider.character then
-			skip = "rider"
-		elseif target.team == nil then
-			skip = "neutral"
-		elseif target.team == rider.team then
-			skip = "teammate"
-		elseif target.model:GetAttribute("Downed") then
-			skip = "downed"
-		elseif target.model:FindFirstChildOfClass("ForceField") then
-			skip = "spawn-protected"
-		end
-		if skip == nil then
-			local offset = target.root.Position - mouth
-			local distance = offset.Magnitude
-			if distance > CFG.FlameRange + 2 then
-				skip = string.format("out of range (%.0f)", distance)
-			elseif distance > 3 and offset.Unit:Dot(direction) < cosCone then
-				skip = "outside the cone"
-			else
-				local blocker = workspace:Raycast(mouth, offset, params)
-				if blocker and not blocker.Instance:IsDescendantOf(target.model) then
-					skip = "behind cover"
-				end
-			end
-		end
-		if skip then
-			table.insert(report, label .. ": immune / missed (" .. skip .. ")")
-		else
-			local before = target.humanoid.Health
-			local ok = WeaponSystem.damage(player, target.model, CFG.FlameDamage, CFG.FlameSourceId, mouth)
-			table.insert(
-				report,
-				string.format(
-					"%s: %s (%.0f -> %.0f)",
-					label,
-					if ok then "HIT" else "refused by WeaponSystem",
-					before,
-					target.humanoid.Health
-				)
-			)
-		end
-	end
-	d.lastFlameReport = report
-	return report
-end
-
-local function requestFlame(d: Dragon, player: Player): string
-	local rider = d.rider
-	if rider == nil or rider.player ~= player or d.phase ~= "Riding" then
-		return "not the rider"
-	end
-	local t = now()
-	if t >= d.rideEndsAt then
-		return "ride over: attack disabled"
-	end
-	if t < d.flameWindupUntil or t < d.flameReadyAt then
-		return string.format("cooling down (%.1f s)", math.max(d.flameWindupUntil, d.flameReadyAt) - t)
-	end
-	local reason = flameBlockReason(d)
-	if reason then
-		notify(player, "DragonFlameError", "Flame Burst disabled: " .. reason)
-		return "blocked: " .. reason
-	end
-	d.flameWindupUntil = t + CFG.FlameWindup
-	d.flameReadyAt = t + CFG.FlameWindup + CFG.FlameCooldown
-	d.model:SetAttribute("FlameWindupUntil", d.flameWindupUntil)
-	d.model:SetAttribute("FlameReadyAt", d.flameReadyAt)
-	fx("FlameWindup", d.model, CFG.FlameWindup)
-	local token = d.token
-	task.delay(CFG.FlameWindup, function()
-		-- The windup in flight is re-checked: same ride, same rider, still before RideEndsAt.
-		if dragon ~= d or d.token ~= token or d.rider ~= rider or d.phase ~= "Riding" then
-			return
-		end
-		if now() >= d.rideEndsAt then
-			return
-		end
-		burst(d, rider)
-	end)
-	return "windup"
-end
-
-local function onControl(player: Player, position: any, yaw: any)
-	local d = dragon
-	local rider = if d then d.rider else nil
-	if d == nil or rider == nil or rider.player ~= player or d.phase ~= "Riding" or d.autopilot then
-		return
-	end
-	local clock = os.clock()
-	if clock - d.controlWindow > 1 then
-		d.controlWindow = clock
-		d.controlCount = 0
-	end
-	d.controlCount += 1
-	if d.controlCount > CFG.ControlRate then
-		return
-	end
-	if not (Validate.finiteVector3(position) and Validate.finiteNumber(yaw)) then
-		return
-	end
-	local reported = position :: Vector3
-	local t = now()
-	local dt = math.clamp(t - d.updatedAt, 1 / 120, 1)
-	d.updatedAt = t
-	d.budget = math.min(CFG.Speed * BUDGET_SECONDS, d.budget + CFG.Speed * BUDGET_SLACK * dt)
-	d.verticalBudget =
-		math.min(CFG.VerticalSpeed * BUDGET_SECONDS, d.verticalBudget + CFG.VerticalSpeed * BUDGET_SLACK * dt)
-	local corrected = false
-	local flat = Vector3.new(reported.X - d.position.X, 0, reported.Z - d.position.Z)
-	if flat.Magnitude > d.budget then
-		flat = if flat.Magnitude > 1e-4 then flat.Unit * d.budget else Vector3.zero
-		corrected = true
-	end
-	local dy = reported.Y - d.position.Y
-	if math.abs(dy) > d.verticalBudget then
-		dy = math.sign(dy) * d.verticalBudget
-		corrected = true
-	end
-	local lift = Vector3.new(0, CFG.BodyHeight, 0)
-	local path = flat + Vector3.new(0, dy, 0)
-	local swept = sweep(d.position + lift, path, geometryParams({ d.model, d.anchors.folder }))
-	local target: Vector3
-	if swept == nil then
-		target = d.position
-		corrected = true
-	else
-		target = swept - lift
-		if (target - (d.position + path)).Magnitude > 1e-3 then
-			corrected = true
-		end
-	end
-	local boxed = clampZone(d.anchors.airspace, target, CFG.AirspaceMargin)
-	if (boxed - target).Magnitude > 1e-3 then
-		target = boxed
-		corrected = true
-	end
-	d.budget = math.max(0, d.budget - Vector3.new(target.X - d.position.X, 0, target.Z - d.position.Z).Magnitude)
-	d.verticalBudget = math.max(0, d.verticalBudget - math.abs(target.Y - d.position.Y))
-	d.position = target
-	d.yaw = yaw :: number
-	d.model:PivotTo(pivotAt(target, d.yaw))
-	if corrected and (target - reported).Magnitude > 2 then
-		d.correctSeq += 1
-		d.model:SetAttribute("Correct", target)
-		d.model:SetAttribute("CorrectSeq", d.correctSeq)
-	end
-end
-
--- Last seconds: fly to the pad on our own (rider input is ignored), arriving by RideEndsAt.
-local function autopilotStep(d: Dragon, dt: number, t: number)
-	local remaining = math.max(d.rideEndsAt - t, 0.05)
-	local target = d.padPoint
-	local position = d.position
-	local flat = Vector3.new(target.X - position.X, 0, target.Z - position.Z)
-	local distance = flat.Magnitude
-	local horizontalSpeed = math.min(math.max(CFG.Speed, distance / math.max(remaining - 0.8, 0.25)), CFG.Speed * 3)
-	-- Approach at cruise height (AutopilotHover above the pad): glide down to it gradually from high up,
-	-- and climb to it before crossing the courtyard from low down (so the path clears the parapets and
-	-- cover), then settle onto the pad. No last-instant plunge from altitude.
-	local cruiseY = target.Y + CFG.AutopilotHover
-	local far = distance > 6
-	if far and position.Y < cruiseY - 2 then
-		horizontalSpeed *= 0.25
-	end
-	local step = if distance > 1e-3 then flat.Unit * math.min(distance, horizontalSpeed * dt) else Vector3.zero
-	local wantY = if far then cruiseY else target.Y
-	local dy = wantY - position.Y
-	local verticalSpeed =
-		math.max(CFG.VerticalSpeed, math.abs(dy) / math.max(remaining - (if far then 1.5 else 0.2), 0.3))
-	local rise = math.sign(dy) * math.min(math.abs(dy), verticalSpeed * dt)
-	local nextPosition = position + step + Vector3.new(0, rise, 0)
-	if distance > 1 then
-		local wantYaw = yawOf(flat.Unit)
-		local delta = (wantYaw - d.yaw + math.pi) % (2 * math.pi) - math.pi
-		d.yaw += delta * math.clamp(dt * 4, 0, 1)
-	end
-	d.position = nextPosition
-	d.model:PivotTo(pivotAt(nextPosition, d.yaw))
-end
-
-local function rideStep(dt: number)
-	local d = dragon
-	local rider = if d then d.rider else nil
-	if d == nil or rider == nil or d.phase ~= "Riding" then
-		return
-	end
-	local t = now()
-	if t >= d.rideEndsAt then
-		endRide(d, "expired")
-		return
-	end
-	if not d.autopilot and t >= d.rideEndsAt - CFG.LandingWarnSeconds then
-		d.autopilot = true
-		d.model:SetAttribute("Autopilot", true)
-		notify(rider.player, "DragonLanding", "Landing soon!")
-	end
-	if d.autopilot then
-		autopilotStep(d, dt, t)
-	end
-	d.blockClock -= dt
-	if d.blockClock <= 0 then
-		d.blockClock = 0.5
-		d.model:SetAttribute("FlameBlocked", flameBlockReason(d))
-	end
-end
-
--- Fight -------------------------------------------------------------------------------------------------
-
-local function floorUnder(point: Vector3, d: Dragon): Vector3
-	local hit = workspace:Raycast(
-		point + Vector3.new(0, 2, 0),
-		Vector3.new(0, -40, 0),
-		geometryParams({ d.model, d.anchors.folder })
-	)
-	return if hit then hit.Position else point - Vector3.new(0, 3, 0)
-end
-
-local function pickTarget(d: Dragon): Target?
-	local pool: { Target } = {}
-	for _, target in targets() do
-		if not target.model:GetAttribute("Downed") and inZone(d.anchors.courtyard, target.root.Position, 4, 14) then
-			table.insert(pool, target)
-		end
-	end
-	if #pool == 0 then
-		return nil
-	end
-	return pool[math.random(1, #pool)]
-end
-
-local function impact(d: Dragon, center: Vector3)
-	fx("Impact", d.model, center, CFG.CircleRadius)
-	for _, target in targets() do
-		local p = target.root.Position
-		local flat = Vector3.new(p.X - center.X, 0, p.Z - center.Z).Magnitude
-		if flat <= CFG.CircleRadius and math.abs(p.Y - (center.Y + 3)) <= 6 then
-			WeaponSystem.hazardDamage(target.model, CFG.PounceDamage, CFG.DamageSourceId, center)
-		end
-	end
-end
-
-local function fightLoop(d: Dragon, token: number)
-	while alive(d, token) do
-		if not fightLive() then
-			if d.phase ~= "Perched" then
-				setPhase(d, "Perched")
-			end
-			if not sleep(d, token, 0.5) then
-				return
-			end
-			continue
-		end
-		local target = pickTarget(d)
-		if target == nil then
-			if d.phase ~= "Perched" then
-				setPhase(d, "Perched")
-			end
-			if not sleep(d, token, 0.5) then
-				return
-			end
-			continue
-		end
-		-- Warning: crouch on the wall, mark the circle under the target.
-		local center = floorUnder(target.root.Position, d)
-		d.model:SetAttribute("CircleCenter", center)
-		d.model:SetAttribute("CircleRadius", CFG.CircleRadius)
-		d.model:SetAttribute("CircleEndsAt", now() + CFG.CrouchSeconds + CFG.PounceSeconds)
-		setPhase(d, "Crouch")
-		fx("Screech", d.model)
-		if not sleep(d, token, CFG.CrouchSeconds) then
-			return
-		end
-		-- Attack: pounce onto the circle.
-		setPhase(d, "Pounce")
-		local from = d.model:GetPivot()
-		local flat = Vector3.new(center.X - from.Position.X, 0, center.Z - from.Position.Z)
-		local yaw = if flat.Magnitude > 0.1 then yawOf(flat.Unit) else d.yaw
-		if not glide(d, token, from, pivotAt(center, yaw), CFG.PounceSeconds, CFG.PounceArcHeight) then
-			return
-		end
-		impact(d, center)
-		clearCircle(d)
-		-- Recovery: on the ground, open to bonus damage.
-		d.model:SetAttribute("RecoveryEndsAt", now() + CFG.RecoverySeconds)
-		setPhase(d, "Recovery")
-		if not sleep(d, token, CFG.RecoverySeconds) then
-			return
-		end
-		d.model:SetAttribute("RecoveryEndsAt", nil)
-		setPhase(d, "Return")
-		if not glide(d, token, d.model:GetPivot(), d.perchPivot, CFG.ReturnSeconds, 8) then
-			return
-		end
-		setPhase(d, "Perched")
-		if not sleep(d, token, CFG.IdleSeconds) then
-			return
-		end
-	end
-end
-
--- Defeat -> claim window -------------------------------------------------------------------------------
+-- Wild damage -------------------------------------------------------------------------------------------
 
 local function claimTeamOf(d: Dragon): string?
 	local teal, amber = d.damage.Teal or 0, d.damage.Amber or 0
@@ -983,157 +186,436 @@ local function claimTeamOf(d: Dragon): string?
 	return if teal > 0 then d.lastHitTeam else nil
 end
 
+local function breakHold(d: Dragon, why: string)
+	local hold = d.hold
+	if hold == nil then
+		return
+	end
+	d.hold = nil
+	d.model:SetAttribute("ClaimHolderId", nil)
+	d.model:SetAttribute("ClaimHoldEndsAt", nil)
+	Core.notify(hold.player, "DragonClaimError", "Claim interrupted: " .. why)
+end
+
 local function defeat(d: Dragon)
-	if not FIGHT_PHASES[d.phase] then
+	if not DC.FightPhases[d.phase] then
 		return
 	end
 	d.token += 1
 	local token = d.token
-	clearCircle(d)
-	d.model:SetAttribute("RecoveryEndsAt", nil)
+	Wild.releaseSnatch(d, "cancel")
+	Core.clearTelegraphs(d)
+	Core.clearCircle(d)
+	for _, key in { "RecoveryEndsAt", "ExposedUntil", "MoveId", "MovePhase" } do
+		d.model:SetAttribute(key, nil)
+	end
+	d.exposedUntil = 0
 	d.health = 0
 	d.model:SetAttribute("Health", 0)
-	setHitboxes(d, false)
+	Core.setHitboxes(d, false)
 	local team = claimTeamOf(d)
 	d.claimTeam = team
-	setPhase(d, "Defeated")
-	fx("Screech", d.model)
+	Core.setPhase(d, "Defeated")
+	Core.fx(d, "Roar")
+	Core.fx(d, "Screech") -- older clients
 	task.spawn(function()
 		local rest = d.anchors.rest
-		local point = standPoint(rest, d.model)
-		local look = Vector3.new(rest.CFrame.LookVector.X, 0, rest.CFrame.LookVector.Z)
-		local restYaw = if look.Magnitude > 0.01 then yawOf(look.Unit) else d.yaw
-		if not glide(d, token, d.model:GetPivot(), pivotAt(point, restYaw), CFG.DefeatFlightSeconds, 5) then
+		local point = Core.standPoint(rest, d.model)
+		local look = Core.flat(rest.CFrame.LookVector)
+		local restYaw = if look then Core.yawOf(look) else d.yaw
+		if not Core.glide(d, token, d.model:GetPivot(), Core.pivotAt(point, restYaw), WILD.DefeatFlightSeconds, 5) then
 			return
 		end
 		d.position = point
 		d.model:SetAttribute("WingsFolded", true)
+		local name = d.look.displayName
 		if team == nil then
-			notifyMatch("DragonDown", "The Roof Gnawer is down, but no team earned it.")
-			if sleep(d, token, 2) then
-				depart(d, "unclaimed")
+			Core.notifyMatch("DragonDown", string.format("The %s is down, but no team earned it.", name))
+			if Core.sleep(d, token, 2) then
+				Core.depart(d, "unclaimed")
 			end
 			return
 		end
-		d.claimOpenedAt = now()
+		local t = Core.now()
+		d.claimOpenedAt = t
+		d.claimEndsAt = t + CLAIM.WindowSeconds
 		d.model:SetAttribute("ClaimTeam", team)
-		d.model:SetAttribute("ClaimEndsAt", d.claimOpenedAt + CFG.ClaimWindowSeconds)
-		setPhase(d, "Claimable")
-		notifyMatch(
+		d.model:SetAttribute("ClaimEndsAt", d.claimEndsAt)
+		Core.setPhase(d, "Claimable")
+		Core.notifyMatch(
 			"DragonDown",
 			string.format(
-				"Roof Gnawer down! %s has %d s to claim it at the saddle.",
-				teamLabel(team),
-				CFG.ClaimWindowSeconds
+				"%s down! %s has %d s to claim it: hold Claim at the saddle for %d s.",
+				name,
+				Core.teamLabel(team),
+				CLAIM.WindowSeconds,
+				CLAIM.HoldSeconds
 			)
 		)
-		if sleep(d, token, CFG.ClaimWindowSeconds) and d.phase == "Claimable" and not d.claimed then
-			depart(d, "unclaimed")
+		-- Open until the window ends; a hold that started in time may still finish after it.
+		while Core.alive(d, token) and d.phase == "Claimable" and not d.claimed do
+			if Core.now() >= d.claimEndsAt and d.hold == nil then
+				Core.depart(d, "unclaimed")
+				return
+			end
+			task.wait(0.1)
 		end
 	end)
 end
 
--- Validated weapon / melee damage on the hitboxes (WeaponSystem world handler).
-local function onWorldHit(instance: Instance, amount: number, shooter: Player?): boolean
-	local d = dragon
-	if d == nil or not instance:IsDescendantOf(d.model) then
-		return false
+-- A validated hit on the hitboxes. `team` = the attacker's team (nil: no credit).
+local function wildHit(d: Dragon, instance: Instance, amount: number, team: string?, attacker: Instance?)
+	if not DC.FightPhases[d.phase] or not Core.fightLive() or d.health <= 0 then
+		return
 	end
-	if not FIGHT_PHASES[d.phase] or not fightLive() or d.health <= 0 then
-		return true -- the body still stops the shot
+	if d.benchTally then
+		d.benchTally(amount, attacker, instance)
+		return
 	end
-	if typeof(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
-		return true
+	local scale: number
+	if Core.now() < d.exposedUntil then
+		scale = WILD.ExposedDamageMultiplier * (if instance.Name == "HitboxThroat" then WILD.ThroatMultiplier else 1)
+	elseif PERCH_PHASES[d.phase] then
+		scale = WILD.PerchDamageScale
+	elseif AIR_PHASES[d.phase] then
+		scale = WILD.AirDamageScale
+	else
+		scale = 1
 	end
-	local scale = if d.phase == "Recovery"
-		then CFG.RecoveryDamageScale
-		elseif d.phase == "Perched" or d.phase == "Crouch" then CFG.PerchDamageScale
-		else 1
 	local dealt = math.min(d.health, amount * scale)
 	d.health -= dealt
 	d.model:SetAttribute("Health", math.max(0, math.floor(d.health + 0.5)))
-	local team = if shooter then TeamUtil.teamOf(shooter) else nil
 	if team then
 		d.damage[team] = (d.damage[team] or 0) + dealt
 		d.lastHitTeam = team
 		d.model:SetAttribute("Damage" .. team, math.floor(d.damage[team] + 0.5))
 	end
+	if attacker and attacker:IsA("Model") then
+		local t = Core.now()
+		local r = d.recent[attacker]
+		if r == nil or t - r.at > WILD.TargetRecentSeconds then
+			d.recent[attacker] = { amount = dealt, at = t }
+		else
+			r.amount += dealt
+			r.at = t
+		end
+	end
 	if d.health <= 0 then
 		defeat(d)
 	end
-	return true
+end
+
+-- WeaponSystem world handler: hits on the hitboxes (players' shots / melee and bots' shots).
+local function onWorldHit(instance: Instance, amount: number, shooter: Player?, shooterModel: Model?): boolean
+	local d = state.dragon
+	if d == nil or not instance:IsDescendantOf(d.model) then
+		return false
+	end
+	if typeof(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
+		return true
+	end
+	local team: string? = nil
+	local attacker: Instance? = nil
+	if shooter then
+		team = TeamUtil.teamOf(shooter)
+		attacker = shooter.Character
+	elseif shooterModel then
+		local attr = shooterModel:GetAttribute("CrosswireTeam")
+		team = if typeof(attr) == "string" then attr else nil
+		attacker = shooterModel
+	end
+	if d.rider then
+		Ride.mountedHit(d, amount, team, attacker, instance)
+		return true
+	end
+	wildHit(d, instance, amount, team, attacker)
+	return true -- the body stops the shot whatever phase it is in
+end
+
+-- Claim ----------------------------------------------------------------------------------------------------
+
+type Claimant = { player: Player?, character: Model, humanoid: Humanoid, root: BasePart, team: string }
+
+-- Everything a claim needs, re-checked at the start and the end of the hold.
+local function claimCheck(d: Dragon, claimant: Player | Model): (Claimant?, string)
+	if d.claimed or d.rider ~= nil then
+		return nil, "Another rider claimed the dragon first."
+	end
+	if d.phase ~= "Claimable" then
+		return nil, "The dragon can't be claimed right now."
+	end
+	local player: Player? = nil
+	local character: Model? = nil
+	local team: string? = nil
+	if claimant:IsA("Player") then
+		local asPlayer = claimant :: Player
+		player = asPlayer
+		character = asPlayer.Character
+		team = TeamUtil.teamOf(asPlayer)
+		if not Core.inMatch(asPlayer) then
+			return nil, "Only players in the match can claim the dragon."
+		end
+		if VehicleSystem.isRiding(asPlayer) then
+			return nil, "Get off the bike first."
+		end
+	elseif claimant:IsA("Model") then
+		character = claimant :: Model
+		local attr = character:GetAttribute("CrosswireTeam")
+		team = if typeof(attr) == "string" then attr else nil
+	end
+	if team == nil or team ~= d.claimTeam then
+		return nil, string.format("Only %s can claim the dragon.", Core.teamLabel(d.claimTeam))
+	end
+	if character == nil then
+		return nil, "You must be alive to claim the dragon."
+	end
+	local body = character :: Model
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+	local root = body:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+		return nil, "You must be alive to claim the dragon."
+	end
+	if body:GetAttribute("Downed") or body:GetAttribute("BellvineHeld") or body:GetAttribute("DragonSnatched") then
+		return nil, "You can't claim the dragon right now."
+	end
+	if humanoid.Sit or humanoid.SeatPart ~= nil then
+		return nil, "You're already riding something."
+	end
+	return { player = player, character = body, humanoid = humanoid, root = root :: BasePart, team = team :: string },
+		"ok"
+end
+
+-- Starts the hold. Returns (true, "hold") or (false, why).
+local function startClaim(d: Dragon, claimant: Player | Model): (boolean, string)
+	local c, why = claimCheck(d, claimant)
+	if c == nil then
+		return false, why
+	end
+	local t = Core.now()
+	if t >= d.claimEndsAt then
+		return false, "The claim window is over."
+	end
+	local holding = d.hold
+	if holding then
+		if holding.character == c.character then
+			return true, "hold" -- already holding
+		end
+		return false, string.format("%s is already claiming the dragon.", holding.character.Name)
+	end
+	-- From the ClaimPoint (standing height under the saddle), scaled with the body: the saddle itself can sit
+	-- high on a big kit.
+	if (c.root.Position - Core.claimPoint(d)).Magnitude > CLAIM.Distance * Core.sizeFactor(d) then
+		return false, "Get closer to the saddle."
+	end
+	local armor = c.character:GetAttribute("Armor")
+	local hold: Hold = {
+		player = c.player,
+		character = c.character,
+		humanoid = c.humanoid,
+		root = c.root,
+		team = c.team,
+		endsAt = t + CLAIM.HoldSeconds,
+		lastHealth = c.humanoid.Health,
+		lastArmor = if typeof(armor) == "number" then armor else 0,
+	}
+	d.hold = hold
+	d.model:SetAttribute("ClaimHolderId", if c.player then c.player.UserId else -1)
+	d.model:SetAttribute("ClaimHoldEndsAt", hold.endsAt)
+	Core.notify(c.player, "DragonClaim", string.format("Claiming... stay at the saddle for %d s.", CLAIM.HoldSeconds))
+	return true, "hold"
+end
+
+-- Heartbeat: break the hold on damage / distance / death; mount when it completes.
+local function holdStep()
+	local d = state.dragon
+	local hold = if d then d.hold else nil
+	if d == nil or hold == nil then
+		return
+	end
+	if d.phase ~= "Claimable" or d.claimed then
+		breakHold(d, "the dragon moved")
+		return
+	end
+	local humanoid = hold.humanoid
+	local character = hold.character
+	if character.Parent == nil or humanoid.Health <= 0 or hold.root.Parent == nil then
+		breakHold(d, "you died")
+		return
+	end
+	if hold.player and hold.player.Parent ~= Players then
+		breakHold(d, "left")
+		return
+	end
+	if character:GetAttribute("Downed") or character:GetAttribute("DragonSnatched") then
+		breakHold(d, "you were downed")
+		return
+	end
+	if humanoid.Health < hold.lastHealth - 0.01 then
+		breakHold(d, "you took damage")
+		return
+	end
+	hold.lastHealth = math.max(hold.lastHealth, humanoid.Health)
+	local armor = character:GetAttribute("Armor")
+	local armorNow = if typeof(armor) == "number" then armor else 0
+	if armorNow < hold.lastArmor - 0.01 then
+		breakHold(d, "you took damage")
+		return
+	end
+	hold.lastArmor = math.max(hold.lastArmor, armorNow)
+	if (hold.root.Position - Core.claimPoint(d)).Magnitude > CLAIM.BreakDistance * Core.sizeFactor(d) then
+		breakHold(d, "you left the saddle")
+		return
+	end
+	if Core.now() >= hold.endsAt then
+		local claimant: Player | Model = if hold.player then hold.player else character
+		d.hold = nil
+		d.model:SetAttribute("ClaimHolderId", nil)
+		d.model:SetAttribute("ClaimHoldEndsAt", nil)
+		local c, why = claimCheck(d, claimant)
+		if c == nil then
+			Core.notify(hold.player, "DragonClaimError", why)
+			return
+		end
+		Ride.mount(d, c.player, c.character, c.humanoid, c.team)
+	end
 end
 
 -- Spawn / clear ------------------------------------------------------------------------------------------
 
 local function clear(reason: string)
-	local d = dragon
+	local d = state.dragon
 	if d == nil then
 		return
 	end
 	if d.rider then
-		endRide(d, if reason == "left" then "left" else "reset")
+		Ride.endRide(d, if reason == "left" then "left" else "reset")
 	end
-	d.token += 1
-	dragon = nil
-	d.model:Destroy()
-	if d.anchors.temporary then
-		d.anchors.temporary:Destroy()
-	end
+	Wild.releaseSnatch(d, "cancel")
+	breakHold(d, "round over")
+	Core.clearTelegraphs(d)
+	Core.destroy(d)
 end
 
-local function spawnDragon(anchors: Anchors): Dragon
+local function dragonParent(anchors: Anchors): Instance
+	if anchors.temporary then
+		return anchors.temporary
+	end
+	-- Shots hit the hitboxes; every "is this a wall?" query skips this folder (see DragonCore header).
+	local gadgets = workspace:FindFirstChild("BlacklineGadgets")
+	if gadgets then
+		return gadgets
+	end
+	return anchors.folder.Parent or anchors.folder
+end
+
+local function spawnDragon(anchors: Anchors, variantOverride: string?): Dragon
 	clear("respawn")
+	local variant = variantOverride or anchors.variant
+	-- Body inset is opt-in per arena (zone BodyInset attribute, else the arena's own variant: Monastery 1,
+	-- Ashwater 0), read before a dev override swaps the variant. Core.clampAir, DragonWild.pounce and the
+	-- client read the model attributes.
+	local airShare = DC.zoneInset(anchors.airspace, anchors.variant)
+	local courtShare = DC.zoneInset(anchors.courtyard, anchors.variant)
+	if variant ~= anchors.variant then
+		-- A dev override (/cwdragon spawn <variant> on another arena): take Claw Snatch from the chosen
+		-- variant, not the arena folder (Ashwater's ClawSnatch=true must not reach a Roof Gnawer test).
+		anchors = table.clone(anchors)
+		anchors.variant = variant
+		anchors.clawSnatch = DC.variant(variant).clawSnatch
+	end
+	local look = DC.variant(variant)
 	local perch = anchors.perch
-	local point = standPoint(perch)
-	local look = Vector3.new(perch.CFrame.LookVector.X, 0, perch.CFrame.LookVector.Z)
-	local yaw = if look.Magnitude > 0.01 then yawOf(look.Unit) else 0
-	local pivot = pivotAt(point, yaw)
-	local model = RoofGnawerModel.build(pivot)
+	local point = Core.standPoint(perch)
+	local perchLook = Core.flat(perch.CFrame.LookVector)
+	local yaw = if perchLook then Core.yawOf(perchLook) else 0
+	local perchPivot = Core.pivotAt(point, yaw)
+	local startPivot = perchPivot
+	local entrance = anchors.entrance
+	if entrance then
+		local toPerch = Core.flat(point - entrance.Position)
+		startPivot = Core.pivotAt(entrance.Position, if toPerch then Core.yawOf(toPerch) else yaw)
+	end
+	local model = RoofGnawerModel.build(startPivot, variant)
 	local seat = model:FindFirstChild("Seat") :: Seat
-	model:SetAttribute("MaxHealth", CFG.MaxHealth)
-	model:SetAttribute("Health", CFG.MaxHealth)
+	model:SetAttribute("Variant", variant)
+	model:SetAttribute("ClawSnatch", anchors.clawSnatch)
+	model:SetAttribute("MaxHealth", WILD.MaxHealth)
+	model:SetAttribute("Health", WILD.MaxHealth)
 	model:SetAttribute("WingsFolded", false)
 	model:SetAttribute("AirCFrame", anchors.airspace.CFrame)
 	model:SetAttribute("AirSize", anchors.airspace.Size)
 	model:SetAttribute("AirMargin", CFG.AirspaceMargin)
+	model:SetAttribute("AirBodyShare", airShare)
+	model:SetAttribute("CourtBodyShare", courtShare)
+	state.serial += 1
+	local arena = ArenaSystem.active()
 	local d: Dragon = {
+		serial = state.serial,
 		model = model,
 		seat = seat,
 		anchors = anchors,
-		phase = "Perched",
-		health = CFG.MaxHealth,
+		variant = variant,
+		look = look,
+		lava = Core.collectLava(if arena then arena.model else nil),
+		phase = "",
+		where = if entrance then "air" else "perch",
+		health = WILD.MaxHealth,
 		token = 0,
 		damage = { Teal = 0, Amber = 0 },
 		lastHitTeam = nil,
+		recent = {},
+		exposedUntil = 0,
+		passive = false,
+		frozen = false,
+		benchTally = nil,
+		forcedMove = nil,
+		forcedTarget = nil,
+		groundMoves = 0,
+		moveReadyAt = {},
+		snatch = nil,
 		claimTeam = nil,
 		claimOpenedAt = 0,
+		claimEndsAt = 0,
 		claimed = false,
+		hold = nil,
 		rider = nil,
 		rideEndsAt = 0,
 		autopilot = false,
-		flameReadyAt = 0,
-		flameWindupUntil = 0,
-		lastFlameReport = {},
-		perchPivot = pivot,
+		crashing = false,
+		crashTarget = Vector3.zero,
+		crashEndsAt = 0,
+		mountedHealth = 0,
+		recoveryUntil = 0,
+		ready = {},
+		sightUsed = false,
+		busyUntil = 0,
+		motionUntil = 0,
+		benchHold = false,
+		burns = {},
+		breathing = false,
+		scanned = {},
+		perchPivot = perchPivot,
 		padPoint = Vector3.zero,
-		position = point,
-		yaw = yaw,
-		updatedAt = now(),
+		position = startPivot.Position,
+		yaw = Core.yawOf(startPivot.LookVector),
+		updatedAt = Core.now(),
 		budget = 0,
 		verticalBudget = 0,
 		correctSeq = 0,
 		controlCount = 0,
 		controlWindow = os.clock(),
 		blockClock = 0,
+		idSeq = 0,
+		telegraphs = {},
+		lastReport = {},
 	}
-	d.padPoint = standPoint(anchors.pad, model)
-	model:SetAttribute("PadPoint", d.padPoint) -- the rider HUD marks the landing pad during "Landing soon"
-	model.Parent = if anchors.temporary then anchors.temporary else anchors.folder.Parent or anchors.folder
-	CollectionService:AddTag(model, TAG)
-	dragon = d
-	setPhase(d, "Perched")
-	task.spawn(fightLoop, d, d.token)
+	d.padPoint = Core.standPoint(anchors.pad, model)
+	model:SetAttribute("PadPoint", d.padPoint)
+	model.Parent = dragonParent(anchors)
+	CollectionService:AddTag(model, Core.TAG)
+	state.dragon = d
+	Core.setPhase(d, if entrance then "Arriving" else "Perched")
+	task.spawn(Wild.run, d, d.token, entrance ~= nil)
 	return d
 end
 
@@ -1142,14 +624,15 @@ local function ensureSpawned()
 		return
 	end
 	local index = State.get("MatchIndex")
-	if spawnedMatch ~= nil and spawnedMatch == index then
+	local key = if typeof(index) == "number" then index else -1
+	if spawnedMatch ~= nil and spawnedMatch == key then
 		return -- once per round (MatchIndex), however the phases move
 	end
 	local anchors = activeAnchors()
 	if anchors == nil then
 		return
 	end
-	spawnedMatch = if typeof(index) == "number" then index else -1
+	spawnedMatch = key
 	spawnDragon(anchors)
 end
 
@@ -1161,6 +644,8 @@ local function onPhase(phase: any)
 	end
 end
 
+-- Remotes -------------------------------------------------------------------------------------------------
+
 local function rateOk(player: Player): boolean
 	local clock = os.clock()
 	local window = actionWindows[player]
@@ -1170,43 +655,74 @@ local function rateOk(player: Player): boolean
 	end
 	local w = window :: { at: number, count: number }
 	w.count += 1
-	return w.count <= CFG.ActionRate
+	return w.count <= DC.Flight.ActionRate
 end
 
-local function onAction(player: Player, action: any)
-	if typeof(action) ~= "string" or not rateOk(player) then
+local function onAction(player: Player, action: any, skillId: any, aim: any)
+	if typeof(action) ~= "string" or #action > 16 or not rateOk(player) then
 		return
 	end
-	local d = dragon
+	local d = state.dragon
 	if d == nil then
 		return
 	end
 	if action == "Claim" then
-		-- "Claim Dragon" is a hold prompt (ClaimHoldSeconds) that only appears once the window is open
-		-- here, so a claim arriving sooner than most of the hold came from a modified client racing it.
-		if d.phase == "Claimable" and now() < d.claimOpenedAt + CFG.ClaimHoldSeconds * 0.75 then
-			notify(player, "DragonClaimError", "Hold the prompt to claim the dragon.")
+		local ok, message = startClaim(d, player)
+		if not ok then
+			Core.notify(player, "DragonClaimError", message)
+		end
+	elseif action == "ClaimCancel" then
+		if d.hold and d.hold.player == player then
+			breakHold(d, "released")
+		end
+	elseif action == "Dismount" then
+		if d.rider and d.rider.player == player and not d.crashing then
+			Ride.endRide(d, "dismount")
+		end
+	elseif action == "Skill" or action == "Flame" then
+		local id = if action == "Flame" then "breath" else skillId
+		if typeof(id) ~= "string" or table.find(DC.SkillIds, id) == nil then
 			return
 		end
-		local ok, message = tryClaim(d, player)
-		if not ok then
-			notify(player, "DragonClaimError", message)
+		if aim ~= nil and typeof(aim) ~= "Vector3" then
+			aim = nil
 		end
-	elseif action == "Flame" then
-		requestFlame(d, player)
-	elseif action == "Dismount" then
-		if d.rider and d.rider.player == player then
-			endRide(d, "dismount")
-		end
+		Ride.requestSkill(d, player, id, aim)
 	end
 end
 
 local function riderIs(player: Player): Dragon?
-	local d = dragon
+	local d = state.dragon
 	if d and d.rider and d.rider.player == player then
 		return d
 	end
 	return nil
+end
+
+local function onPlayerGone(player: Player, reason: string)
+	local d = state.dragon
+	if d == nil then
+		return
+	end
+	if d.rider and d.rider.player == player then
+		Ride.endRide(d, reason)
+	end
+	if d.hold and d.hold.player == player then
+		breakHold(d, reason)
+	end
+	if d.snatch and d.snatch.player == player then
+		Wild.releaseSnatch(d, if reason == "died" then "died" else "cancel")
+	end
+end
+
+-- Heartbeat: ride step, claim hold, snatch safety net.
+local function step(dt: number)
+	Ride.step(dt)
+	holdStep()
+	local d = state.dragon
+	if d and d.snatch and d.phase ~= "Snatching" then
+		Wild.releaseSnatch(d, "cancel")
+	end
 end
 
 -- Public -------------------------------------------------------------------------------------------------
@@ -1221,27 +737,19 @@ end
 
 function RoofGnawerSystem.init()
 	Net.event("DragonAction").OnServerEvent:Connect(onAction)
-	Net.unreliable("DragonControl").OnServerEvent:Connect(onControl)
+	Net.unreliable("DragonControl").OnServerEvent:Connect(Ride.onControl)
 	WeaponSystem.addWorldHandler(onWorldHit)
+	WeaponSystem.setShieldHook(Ride.shieldHit)
 	TeamSystem.CharacterDied:Connect(function(player: Player)
-		local d = riderIs(player)
-		if d then
-			endRide(d, "died")
-		end
+		onPlayerGone(player, "died")
 	end)
 	ReviveSystem.Downed:Connect(function(player: Player)
-		local d = riderIs(player)
-		if d then
-			endRide(d, "downed")
-		end
+		onPlayerGone(player, "downed")
 	end)
 	local function watch(player: Player)
 		player:GetAttributeChangedSignal("FlowState"):Connect(function()
 			if player:GetAttribute("FlowState") ~= "InMatch" then
-				local d = riderIs(player)
-				if d then
-					endRide(d, "left")
-				end
+				onPlayerGone(player, "left")
 			end
 		end)
 	end
@@ -1250,13 +758,10 @@ function RoofGnawerSystem.init()
 		watch(player)
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
-		local d = riderIs(player)
-		if d then
-			endRide(d, "left")
-		end
+		onPlayerGone(player, "left")
 		actionWindows[player] = nil
 	end)
-	RunService.Heartbeat:Connect(rideStep)
+	RunService.Heartbeat:Connect(step)
 end
 
 function RoofGnawerSystem.start()
@@ -1267,6 +772,18 @@ function RoofGnawerSystem.start()
 		onPhase(State.get("Phase"))
 	end)
 	onPhase(State.get("Phase"))
+	-- Arenas can stream their Encounters folder in after the phase change: look again for a while.
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			if state.dragon == nil then
+				local phase = State.get("Phase")
+				if phase == "PreMatch" or phase == "Active" or phase == "SuddenDeath" then
+					ensureSpawned()
+				end
+			end
+		end
+	end)
 end
 
 -- Dev (Studio only, through DevCommands /cwdragon) -----------------------------------------------------
@@ -1290,6 +807,12 @@ local function parseTeam(word: string?, player: Player?): string?
 end
 
 local function devDummy(team: string, name: string, position: Vector3): Model
+	-- One of each: an old dummy (possibly on the other team from an earlier round) would confuse tests.
+	local old = MapSystem.dummies:FindFirstChild(name)
+	while old do
+		old:Destroy()
+		old = MapSystem.dummies:FindFirstChild(name)
+	end
 	local dummy =
 		Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 	dummy.Name = name
@@ -1310,21 +833,21 @@ local function devDummy(team: string, name: string, position: Vector3): Model
 	return dummy
 end
 
--- Temporary anchors around the player (any map), for testing without the Monastery.
-local function devAnchors(player: Player?): Anchors?
+-- Temporary anchors around the player (any map), for testing without the Monastery / Ashwater.
+local function devAnchors(player: Player?, variant: string): Anchors?
 	local root = rootOf(player)
 	if root == nil then
 		return nil
 	end
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -20, 0), geometryParams())
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -20, 0), Core.geometryParams())
 	local ground = if hit then hit.Position else root.Position - Vector3.new(0, 3, 0)
-	local flatLook = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-	flatLook = if flatLook.Magnitude > 0.01 then flatLook.Unit else Vector3.new(0, 0, -1)
+	local flatLook = Core.flat(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	local basis = CFrame.lookAt(ground, ground + flatLook)
 	local holder = Instance.new("Folder")
 	holder.Name = "RoofGnawerDevAnchors"
 	local folder = Instance.new("Folder")
 	folder.Name = "RoofGnawer"
+	folder:SetAttribute("Variant", variant)
 	folder.Parent = holder
 	local function part(name: string, size: Vector3, cf: CFrame, visible: boolean, collide: boolean): Part
 		local p = Instance.new("Part")
@@ -1339,7 +862,6 @@ local function devAnchors(player: Player?): Anchors?
 		p.Parent = folder
 		return p
 	end
-	-- A pillar 30 studs ahead with the perch on top, facing back toward the player.
 	local pillar = part("DevPerchPillar", Vector3.new(6, 12, 6), basis * CFrame.new(0, 6, -30), true, true)
 	pillar.Color = Color3.fromRGB(90, 88, 96)
 	part("Perch", Vector3.new(1, 1, 1), basis * CFrame.new(0, 12.5, -30) * CFrame.Angles(0, math.pi, 0), false, false)
@@ -1353,7 +875,7 @@ local function devAnchors(player: Player?): Anchors?
 		true
 	)
 	pad.Shape = Enum.PartType.Cylinder
-	pad.Color = Config.RoofGnawer.CircleColor
+	pad.Color = CFG.CircleColor
 	part("RestSpot", Vector3.new(1, 1, 1), basis * CFrame.new(0, 0.5, -12), false, false)
 	holder.Parent = workspace
 	local anchors = anchorsIn(folder)
@@ -1367,39 +889,80 @@ local function describe(d: Dragon?): string
 	if d == nil then
 		local anchors = activeAnchors()
 		return string.format(
-			"no dragon (arena anchors: %s, spawnedMatch=%s, devLive=%s)",
+			"no dragon (arena anchors: %s%s, spawnedMatch=%s, devLive=%s)",
 			if anchors then "yes" else "no",
+			if anchors
+				then string.format(
+					" variant=%s lane=%d %s",
+					anchors.variant,
+					#anchors.flightPoints,
+					if anchors.authoredLane then "authored" else "generated"
+				)
+				else "",
 			tostring(spawnedMatch),
-			tostring(devLive)
+			tostring(state.devLive)
 		)
 	end
 	local rider = d.rider
-	local t = now()
-	return string.format(
-		"phase=%s hp=%.0f/%d dmg Teal=%.0f Amber=%.0f lastHit=%s claimTeam=%s claimed=%s rider=%s riderTeam=%s rideLeft=%s autopilot=%s flameReadyIn=%.1f flameBlocked=%s live=%s devLive=%s",
-		d.phase,
-		d.health,
-		CFG.MaxHealth,
-		d.damage.Teal or 0,
-		d.damage.Amber or 0,
-		tostring(d.lastHitTeam),
-		tostring(d.claimTeam),
-		tostring(d.claimed),
-		if rider then (if rider.player then rider.player.Name else rider.character.Name) else "none",
-		if rider then rider.team else "-",
-		if rider then string.format("%.1f", d.rideEndsAt - t) else "-",
-		tostring(d.autopilot),
-		math.max(0, d.flameReadyAt - t),
-		tostring(flameBlockReason(d)),
-		tostring(State.isCombatLive()),
-		tostring(devLive)
-	)
+	local t = Core.now()
+	local parts = {
+		string.format(
+			"%s (%s) phase=%s where=%s body=%.1f size=%.2f claw=%s",
+			d.look.displayName,
+			d.variant,
+			d.phase,
+			d.where,
+			Core.halfLength(d) * 2,
+			Core.sizeFactor(d),
+			tostring(d.anchors.clawSnatch)
+		),
+		string.format("wild hp=%.0f/%d exposed=%.1fs", d.health, WILD.MaxHealth, math.max(0, d.exposedUntil - t)),
+		string.format(
+			"dmg Teal=%.0f Amber=%.0f lastHit=%s claimTeam=%s claimed=%s",
+			d.damage.Teal or 0,
+			d.damage.Amber or 0,
+			tostring(d.lastHitTeam),
+			tostring(d.claimTeam),
+			tostring(d.claimed)
+		),
+		string.format(
+			"hold=%s snatch=%s lane=%d",
+			if d.hold then d.hold.character.Name else "none",
+			if d.snatch then d.snatch.victim.Name else "none",
+			#d.anchors.flightPoints
+		),
+	}
+	if rider then
+		local ready: { string } = {}
+		for _, id in DC.SkillIds do
+			table.insert(ready, string.format("%s=%.1f", id, math.max(0, (d.ready[id] or 0) - t)))
+		end
+		table.insert(
+			parts,
+			string.format(
+				"rider=%s team=%s mountedHp=%.0f/%d rideLeft=%.1f autopilot=%s crashing=%s recovery=%.1f sightUsed=%s blocked=%s ready[%s]",
+				if rider.player then rider.player.Name else rider.character.Name,
+				rider.team,
+				d.mountedHealth,
+				DC.Mounted.MaxHealth,
+				d.rideEndsAt - t,
+				tostring(d.autopilot),
+				tostring(d.crashing),
+				math.max(0, d.recoveryUntil - t),
+				tostring(d.sightUsed),
+				tostring(Ride.blockReason(d)),
+				table.concat(ready, " ")
+			)
+		)
+	end
+	table.insert(parts, string.format("live=%s devLive=%s", tostring(State.isCombatLive()), tostring(state.devLive)))
+	return table.concat(parts, " | ")
 end
 
 local function waitForPhase(d: Dragon, phase: string, seconds: number): boolean
 	local untilT = os.clock() + seconds
 	while os.clock() < untilT do
-		if dragon ~= d then
+		if state.dragon ~= d then
 			return false
 		end
 		if d.phase == phase then
@@ -1410,9 +973,8 @@ local function waitForPhase(d: Dragon, phase: string, seconds: number): boolean
 	return d.phase == phase
 end
 
--- Defeat crediting `team` (tie: both teams equal, the final hit by `team`).
 local function devDefeat(d: Dragon, team: string, tie: boolean): string
-	if not FIGHT_PHASES[d.phase] then
+	if not DC.FightPhases[d.phase] then
 		return "dragon is not fighting (phase " .. d.phase .. "); /cwdragon spawn first"
 	end
 	local other = TeamUtil.other(team :: any)
@@ -1432,54 +994,102 @@ local function devDefeat(d: Dragon, team: string, tie: boolean): string
 end
 
 local function ensureClaimable(player: Player?, team: string): (Dragon?, string?)
-	local d = dragon
+	local d = state.dragon
 	if d == nil then
 		return nil, "no dragon; /cwdragon spawn first"
 	end
 	if d.phase ~= "Claimable" then
-		if FIGHT_PHASES[d.phase] then
+		if DC.FightPhases[d.phase] then
 			devDefeat(d, team, false)
 		end
-		if not waitForPhase(d, "Claimable", CFG.DefeatFlightSeconds + 2) then
+		if not waitForPhase(d, "Claimable", WILD.DefeatFlightSeconds + 3) then
 			return nil, "dragon did not become claimable (phase " .. d.phase .. ")"
 		end
 	end
 	local root = rootOf(player)
 	if root then
-		root.CFrame = CFrame.new(d.seat.Position + d.seat.CFrame.RightVector * 4 + Vector3.new(0, -2, 0))
+		-- Beside the body at standing height (the saddle can sit well above the floor on an imported kit).
+		local point = Core.claimPoint(d)
+		root.CFrame = CFrame.new(point + d.seat.CFrame.RightVector * (4 * Core.sizeFactor(d)) + Vector3.new(0, 0.5, 0))
 	end
 	return d, nil
 end
 
+-- Waits for a hold to finish (or break). Returns a report.
+local function waitHold(d: Dragon): string
+	local untilT = os.clock() + CLAIM.HoldSeconds + 1
+	while os.clock() < untilT and d.hold ~= nil do
+		task.wait(0.1)
+	end
+	if d.rider then
+		return "MOUNTED: rider=" .. d.rider.character.Name
+	end
+	return "hold did not finish (phase " .. d.phase .. ")"
+end
+
 function RoofGnawerSystem.dev(player: Player?, args: { string }): string
 	local sub = string.lower(args[2] or "state")
-	local d = dragon
+	local d = state.dragon
 	if sub == "state" then
 		return describe(d)
 	elseif sub == "spawn" then
-		local anchors = if string.lower(args[3] or "") == "here" then devAnchors(player) else activeAnchors()
+		local w3, w4 = string.lower(args[3] or ""), string.lower(args[4] or "")
+		local here = w3 == "here" or w4 == "here"
+		local variant: string? = if w3 == "basalt" or w4 == "basalt"
+			then "basalt"
+			elseif w3 == "default" or w4 == "default" then "default"
+			else nil
+		local anchors = if here then devAnchors(player, variant or "default") else activeAnchors()
 		if anchors == nil then
-			return "no anchors: the active arena has no Encounters.RoofGnawer (use /cwdragon spawn here)"
+			return "no anchors: the active arena has no Encounters.RoofGnawer (use /cwdragon spawn here [basalt])"
 		end
-		spawnDragon(anchors)
-		return "spawned on the perch. "
-			.. (if fightLive() then "Fight is live." else "Combat is not live: /cwdragon live on to let it fight.")
+		local spawned = spawnDragon(anchors, variant)
+		return string.format(
+			"spawned %s (%s), lane %d points (%s). %s",
+			spawned.look.displayName,
+			spawned.variant,
+			#anchors.flightPoints,
+			if anchors.authoredLane then "authored" else "generated",
+			if Core.fightLive() then "Fight is live." else "Combat is not live: /cwdragon live on to let it fight."
+		)
 	elseif sub == "live" then
-		devLive = string.lower(args[3] or "on") ~= "off"
-		return "devLive=" .. tostring(devLive)
+		state.devLive = string.lower(args[3] or "on") ~= "off"
+		return "devLive=" .. tostring(state.devLive)
 	elseif sub == "clear" then
 		clear("dev")
 		return "cleared"
+	elseif sub == "ride" then
+		local word = string.lower(args[3] or "")
+		if word == "default" or word == "" then
+			state.devRideSeconds = nil
+			return "ride length back to " .. DC.Mounted.RideSeconds .. " s"
+		end
+		local seconds = tonumber(word)
+		if seconds == nil or seconds <= 0 or seconds > 600 then
+			return "usage: /cwdragon ride <seconds|default>"
+		end
+		state.devRideSeconds = seconds
+		if d and d.rider then
+			d.rideEndsAt = Core.now() + seconds
+			d.model:SetAttribute("RideEndsAt", d.rideEndsAt)
+			return string.format("next rides last %.1f s; current ride now ends in %.1f s", seconds, seconds)
+		end
+		return string.format("next rides last %.1f s", seconds)
 	elseif d == nil then
-		return "no dragon; /cwdragon spawn [here] first"
+		return "no dragon; /cwdragon spawn [here] [basalt] first"
 	elseif sub == "hp" then
 		local value = tonumber(args[3] or "")
 		if value == nil then
 			return "usage: /cwdragon hp <n>"
 		end
-		d.health = math.clamp(value, 1, CFG.MaxHealth)
+		if d.rider then
+			d.mountedHealth = math.clamp(value, 1, DC.Mounted.MaxHealth)
+			d.model:SetAttribute("Health", math.floor(d.mountedHealth))
+			return "mounted hp=" .. d.mountedHealth
+		end
+		d.health = math.clamp(value, 1, WILD.MaxHealth)
 		d.model:SetAttribute("Health", math.floor(d.health))
-		return "hp=" .. d.health
+		return "wild hp=" .. d.health
 	elseif sub == "defeat" then
 		local tie = string.lower(args[3] or "") == "tie"
 		local team = parseTeam(if tie then args[4] else args[3], player)
@@ -1500,10 +1110,13 @@ function RoofGnawerSystem.dev(player: Player?, args: { string }): string
 			return err or "?"
 		end
 		task.wait(0.2)
-		local ok, message = tryClaim(ready, player)
-		return (if ok then "claimed: " else "refused: ") .. message
+		local ok, message = startClaim(ready, player)
+		if not ok then
+			return "refused: " .. message
+		end
+		return "hold started (" .. CLAIM.HoldSeconds .. " s): " .. waitHold(ready)
 	elseif sub == "race" then
-		-- Two teammates claim in the same server frame: you and a friendly bot (or dummy stand-in).
+		-- Two teammates start a claim in the same server frame: you and a friendly bot (or dummy stand-in).
 		if player == nil then
 			return "needs a player"
 		end
@@ -1525,58 +1138,46 @@ function RoofGnawerSystem.dev(player: Player?, args: { string }): string
 		end
 		local mateKind = "bot"
 		if mate == nil then
-			mate = devDummy(team, "FriendlyClaimer", ready.seat.Position)
+			mate = devDummy(team, "FriendlyClaimer", Core.claimPoint(ready))
 			mateKind = "dummy stand-in (no friendly bot alive)"
 		end
 		local teammate = mate :: Model
-		teammate:PivotTo(CFrame.new(ready.seat.Position + ready.seat.CFrame.RightVector * -4 + Vector3.new(0, -2, 0)))
+		teammate:PivotTo(
+			CFrame.new(
+				Core.claimPoint(ready)
+					+ ready.seat.CFrame.RightVector * (-4 * Core.sizeFactor(ready))
+					+ Vector3.new(0, 0.5, 0)
+			)
+		)
 		task.wait(0.2)
 		local order = string.lower(args[3] or "")
 		local meFirst = if order == "me" then true elseif order == "bot" then false else math.random() < 0.5
 		local first: Player | Model = if meFirst then player else teammate
 		local second: Player | Model = if meFirst then teammate else player
-		-- Same frame, no yield between the two claims (like two remote events in one server step).
-		local ok1, m1 = tryClaim(ready, first)
-		local ok2, m2 = tryClaim(ready, second)
+		local ok1, m1 = startClaim(ready, first)
+		local ok2, m2 = startClaim(ready, second)
 		if not ok2 and second == player then
-			notify(player, "DragonClaimError", m2)
+			Core.notify(player, "DragonClaimError", m2)
 		end
+		local result = waitHold(ready)
 		return string.format(
-			"claim race (%s): first=%s -> %s (%s); second=%s -> %s (%s); rider=%s",
+			"claim race (%s): first=%s -> %s (%s); second=%s -> %s (%s); %s",
 			mateKind,
 			first.Name,
-			if ok1 then "ACCEPTED" else "refused",
+			if ok1 then "HOLDING" else "refused",
 			m1,
 			second.Name,
-			if ok2 then "ACCEPTED" else "refused",
+			if ok2 then "HOLDING" else "refused",
 			m2,
-			if ready.rider then ready.rider.character.Name else "none"
+			result
 		)
-	elseif sub == "ride" then
-		local word = string.lower(args[3] or "")
-		if word == "default" or word == "" then
-			devRideSeconds = nil
-			return "ride length back to " .. CFG.RideSeconds .. " s"
-		end
-		local seconds = tonumber(word)
-		if seconds == nil or seconds <= 0 then
-			return "usage: /cwdragon ride <seconds|default>"
-		end
-		devRideSeconds = seconds
-		if d.rider then
-			d.rideEndsAt = now() + seconds
-			d.model:SetAttribute("RideEndsAt", d.rideEndsAt)
-			return string.format("next rides last %.1f s; current ride now ends in %.1f s", seconds, seconds)
-		end
-		return string.format("next rides last %.1f s", seconds)
 	elseif sub == "targets" then
-		-- An enemy and a friendly target under the flight path (16 studs ahead of the dragon, 5 apart).
 		local team = TeamUtil.teamOf(player) or "Teal"
 		if d.rider then
-			team = d.rider.team
+			team = d.rider.team :: any
 		end
-		local pivot = pivotAt(d.position, d.yaw)
-		local params = geometryParams({ d.model })
+		local pivot = Core.pivotAt(d.position, d.yaw)
+		local params = Core.geometryParams({ d.model })
 		local function ground(offset: Vector3): Vector3
 			local p = pivot:PointToWorldSpace(offset)
 			local hit = workspace:Raycast(p + Vector3.new(0, 30, 0), Vector3.new(0, -120, 0), params)
@@ -1603,34 +1204,84 @@ function RoofGnawerSystem.dev(player: Player?, args: { string }): string
 		devDummy(TeamUtil.other(team :: any), "EnemyTarget", ground(Vector3.new(-2.5, 0, -16)))
 		devDummy(team, "FriendlyTarget", ground(Vector3.new(2.5, 0, -16)))
 		return string.format(
-			"EnemyTarget (%s) and FriendlyTarget (%s) placed 16 studs ahead; fly over them and Flame Burst, or /cwdragon flame",
+			"EnemyTarget (%s) and FriendlyTarget (%s) placed 16 studs ahead; use /cwdragon skill <id>",
 			TeamUtil.other(team :: any),
 			team
 		)
-	elseif sub == "flame" then
+	elseif sub == "bench" then
+		local mode = string.lower(args[3] or "")
+		return Bench.run(player, mode == "mounted", mode == "live")
+	elseif sub == "wild" then
+		local id = string.lower(args[3] or "")
+		if table.find(DC.MoveIds, id) == nil then
+			return "usage: /cwdragon wild <" .. table.concat(DC.MoveIds, "|") .. ">"
+		end
+		if not DC.FightPhases[d.phase] then
+			return "the dragon is not fighting (phase " .. d.phase .. ")"
+		end
+		d.forcedMove = id
+		return "next move: " .. id .. (if Core.fightLive() then "" else " (combat not live: /cwdragon live on)")
+	elseif sub == "snatch" then
+		if not DC.FightPhases[d.phase] then
+			return "the dragon is not fighting (phase " .. d.phase .. ")"
+		end
+		local character = if player then player.Character else nil
+		if character == nil or TeamUtil.teamOf(player) == nil then
+			return "be alive and on a team (/cwsolo): the next move snatches you"
+		end
+		d.forcedMove = "snatch"
+		d.forcedTarget = character
+		return "next move: Claw Snatch on you. Stand in the courtyard; it drops you beside a living teammate (or your spawn side)."
+			.. (if Core.fightLive() then "" else " (combat not live: /cwdragon live on)")
+	elseif sub == "expose" then
+		d.exposedUntil = Core.now() + WILD.ExposedSeconds
+		d.model:SetAttribute("ExposedUntil", d.exposedUntil)
+		Core.fx(d, "Expose", d.exposedUntil)
+		return string.format("throat exposed for %.1f s", WILD.ExposedSeconds)
+	elseif sub == "skill" or sub == "flame" then
+		local id = if sub == "flame" then "breath" else string.lower(args[3] or "")
+		if table.find(DC.SkillIds, id) == nil then
+			return "usage: /cwdragon skill <" .. table.concat(DC.SkillIds, "|") .. ">"
+		end
 		if player == nil or d.rider == nil or d.rider.player ~= player then
-			return "you are not riding the dragon"
+			return "you are not riding the dragon (/cwdragon claim)"
 		end
-		local result = requestFlame(d, player)
-		if result ~= "windup" then
-			return "flame refused: " .. result
+		d.lastReport = {}
+		-- `/cwdragon skill <id> at`: aim at the EnemyTarget dummy (as a rider's camera would), so breath,
+		-- bomb and dive can be tested from a perch without driving the client camera.
+		local aim: Vector3? = nil
+		if string.lower(args[4] or "") == "at" then
+			local best = math.huge
+			for _, m in MapSystem.dummies:GetChildren() do
+				if m:IsA("Model") and m.Name == "EnemyTarget" and m:GetAttribute("CrosswireTeam") ~= d.rider.team then
+					local distance = (m:GetPivot().Position - d.position).Magnitude
+					if distance < best then
+						best = distance
+						aim = m:GetPivot().Position
+					end
+				end
+			end
+			if aim == nil then
+				return "no EnemyTarget: /cwdragon targets first"
+			end
 		end
-		d.lastFlameReport = {}
-		task.wait(CFG.FlameWindup + 0.1)
-		return "flame burst: "
-			.. (
-				if #d.lastFlameReport > 0
-					then table.concat(d.lastFlameReport, "; ")
-					else "no burst (ride ended during the windup?)"
-			)
+		local result = Ride.requestSkill(d, player, id, aim)
+		if result ~= "ok" then
+			return id .. " refused: " .. result
+		end
+		local def = (DC.Mounted.Skills :: any)[id]
+		task.wait((def.windup or 0) + (def.active or 0) + (def.flight or 0) + 0.15)
+		return id
+			.. ": "
+			.. (if #d.lastReport > 0 then table.concat(d.lastReport, "; ") else "no targets checked (no combatants?)")
 	elseif sub == "end" then
 		if d.rider then
-			endRide(d, "dismount")
+			Ride.endRide(d, "dismount")
 			return "ride ended"
 		end
 		return "nobody riding"
 	end
-	return "usage: /cwdragon [state|spawn [here]|live on|off|hp <n>|defeat [tie] <team>|claim|race [me|bot]|ride <s|default>|targets [bots]|flame|end|clear]"
+	return "usage: /cwdragon [state|spawn [here] [basalt|default]|live on|off|hp <n>|defeat [tie] <team>|claim|race [me|bot]|ride <s|default>|targets [bots]|bench [mounted|live]|wild <move>|snatch|expose|skill <id>|flame|end|clear]"
 end
 
 return RoofGnawerSystem

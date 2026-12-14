@@ -6,10 +6,10 @@
 --     axle, and the lens rides with the gimbal. A scan ring pulses on each LastScan, and the drone sparks out when destroyed.
 --   Breaching Charge (tag BlacklineCharge): the clamps swing shut about their hinges, the screen
 --     blinks faster until ArmedAt, then a breach flash on DetonatedAt.
---   Decoy Projector (tag BlacklineDecoy): an activation beam fans from the owner's projector while
---     the hologram builds up from the feet (formSeconds), then it idles and slowly looks around,
---     with an occasional glitch. On DissipatedAt it breaks into drifting strips and fades.
---     The pose changes are local CFrames on the anchored server parts; the server never moves them.
+--   Decoy Projector (tag BlacklineDecoy): [GadgetsV2] drawn by DecoyFx (started from here): the
+--     copy forms, runs and strafes along the server's plan, faces its target, flinches on hits,
+--     pops; the owner's team sees a blue tint. The pose changes are local CFrames on the anchored
+--     server parts; the server never moves them.
 --   Ghost Module (character attributes GhostStart / GhostUntil / GhostBroken): the bodies, the
 --     local viewmodel hologram, ripples and quieter footsteps are CloakFx (started from here). This
 --     module draws the local player's cyan screen edge and CLOAKED timer.
@@ -40,6 +40,7 @@ local Net = require(Shared.Net)
 local TeamUtil = require(Shared.Util.TeamUtil)
 local Gadgets = require(Shared.Weapons.Gadgets)
 local CloakFx = require(script.Parent.CloakFx)
+local DecoyFx = require(script.Parent.DecoyFx) -- [GadgetsV2]
 local EffectsController = require(script.Parent.EffectsController)
 local InputController = require(script.Parent.InputController)
 local Sfx = require(script.Parent.Parent.Util.Sfx)
@@ -54,7 +55,6 @@ local SCAN_BLUE = Color3.fromRGB(70, 190, 255)
 local MARK_RED = Color3.fromRGB(255, 60, 60)
 local HOLO = Color3.fromRGB(63, 208, 224)
 
-local DECOY_DEF = Gadgets.get("decoy_projector")
 local GHOST_DEF = Gadgets.get("ghost_module")
 local RECON_DEF = Gadgets.get("recon_pulse")
 local BARRIER_DEF = Gadgets.get("kinetic_barrier")
@@ -316,120 +316,9 @@ local function animateCharge(model: Model, t: number)
 	end
 end
 
--- Decoy hologram ----------------------------------------------------------------------------------
-
-type DecoyView = {
-	parts: { BasePart },
-	rel: { [BasePart]: CFrame }, -- each part relative to the anchor, as the server placed it
-	head: { [BasePart]: boolean },
-	root: CFrame, -- the anchor (HumanoidRootPart) as the server placed it
-	neck: Vector3, -- head-turn pivot, relative to the anchor
-	bottom: number, -- world Y of the lowest and highest part centres (forming sweep)
-	top: number,
-	childCount: number,
-	phase: number,
-	nextGlitch: number,
-	glitchUntil: number,
-	beam: { BasePart },
-	scan: BasePart?,
-	dissolved: boolean,
-}
-local decoyViews: { [Model]: DecoyView } = {}
-
-local function clearDecoyFx(view: DecoyView)
-	for _, part in view.beam do
-		part:Destroy()
-	end
-	table.clear(view.beam)
-	local scan = view.scan
-	if scan then
-		scan:Destroy()
-		view.scan = nil
-	end
-end
-
--- `previous` is the view being rebuilt (more parts streamed in): parts it already knows keep
--- their recorded server pose, because this client has since moved them (sway, head turn) and
--- re-reading their CFrame would bake that offset in.
-local function buildDecoyView(model: Model, previous: DecoyView?): DecoyView?
-	local anchor = model:FindFirstChild("HumanoidRootPart")
-	if not (anchor and anchor:IsA("BasePart")) then
-		return nil
-	end
-	local root = anchor.CFrame -- the anchor is never moved on the client
-	local parts: { BasePart } = {}
-	local rel: { [BasePart]: CFrame } = {}
-	local placedAt: { [BasePart]: CFrame } = {} -- each part's server-placed world CFrame
-	local bottom, top = math.huge, -math.huge
-	for _, child in model:GetChildren() do
-		if child:IsA("BasePart") and child ~= anchor then
-			table.insert(parts, child)
-			local known = if previous then previous.rel[child] else nil
-			local r = known or root:ToObjectSpace(child.CFrame)
-			rel[child] = r
-			local world = root * r
-			placedAt[child] = world
-			bottom = math.min(bottom, world.Position.Y - child.Size.Y / 2)
-			top = math.max(top, world.Position.Y + child.Size.Y / 2)
-		end
-	end
-	if #parts == 0 then
-		return nil
-	end
-	-- The head and whatever sits on it (hair, hats, visor) turn together about the neck.
-	local head: { [BasePart]: boolean } = {}
-	local neck = Vector3.new(0, 1.5, 0)
-	local headPart = model:FindFirstChild("Head")
-	if headPart and headPart:IsA("BasePart") then
-		local headAt = (placedAt[headPart] or headPart.CFrame).Position
-		local neckWorld = headAt - Vector3.new(0, headPart.Size.Y / 2, 0)
-		neck = root:PointToObjectSpace(neckWorld)
-		for _, part in parts do
-			local at = placedAt[part].Position
-			local offset = at - headAt
-			if at.Y >= neckWorld.Y - 0.05 and Vector3.new(offset.X, 0, offset.Z).Magnitude <= 1.6 then
-				head[part] = true
-			end
-		end
-	end
-	return {
-		parts = parts,
-		rel = rel,
-		head = head,
-		root = root,
-		neck = neck,
-		bottom = bottom,
-		top = top,
-		childCount = #model:GetChildren(),
-		phase = if previous then previous.phase else math.random() * math.pi * 2,
-		nextGlitch = os.clock() + 1 + math.random() * 1.5,
-		glitchUntil = 0,
-		beam = {},
-		scan = nil,
-		dissolved = false,
-	}
-end
-
--- Where the owner's projector emits from: its Emitter socket, else the owner's hip.
-local function emitterOf(model: Model): Vector3?
-	local ownerId = model:GetAttribute("OwnerId")
-	local owner = if typeof(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
-	local character = if owner then owner.Character else nil
-	if character == nil then
-		return nil
-	end
-	local device = character:FindFirstChild(Gadgets.DEVICE_PREFIX .. "decoy_projector")
-	local handle = if device then device:FindFirstChild("Handle") else nil
-	local emitter = if handle then handle:FindFirstChild("Emitter") else nil
-	if emitter and emitter:IsA("Attachment") then
-		return emitter.WorldPosition
-	end
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		return root.Position - Vector3.new(0, 0.6, 0)
-	end
-	return nil
-end
+-- Decoy -------------------------------------------------------------------------------------------
+-- [GadgetsV2] The decoy (running body, formation beam, flinch, pop, team tint, the shooter's flash)
+-- lives in DecoyFx, started from GadgetController.start.
 
 local function placeLine(part: BasePart, from: Vector3, to: Vector3)
 	local length = (to - from).Magnitude
@@ -437,143 +326,6 @@ local function placeLine(part: BasePart, from: Vector3, to: Vector3)
 	part.CFrame = CFrame.lookAt((from + to) / 2, to)
 end
 
--- Breaks the hologram into strips that drift up and sideways as it fades.
-local function dissolveBits(view: DecoyView, color: Color3)
-	local folder = EffectsController.folder()
-	local bits: { { part: BasePart, from: Vector3, drift: Vector3 } } = {}
-	for i = 1, 16 do
-		local source = view.parts[math.random(1, #view.parts)]
-		local at = source.Position + Vector3.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 0.8, (math.random() - 0.5) * 0.6)
-		local bit = fxPart("DecoyBit", Vector3.new(0.3 + math.random() * 0.7, 0.07, 0.07), color, 0.2)
-		bit.CFrame = CFrame.new(at)
-		bit.Parent = folder
-		local side = if i % 2 == 0 then 1 else -1
-		table.insert(bits, { part = bit, from = at, drift = Vector3.new(side * (0.4 + math.random() * 1.2), 1 + math.random() * 1.6, (math.random() - 0.5) * 0.8) })
-	end
-	local start = os.clock()
-	local seconds = 0.8
-	local connection: RBXScriptConnection
-	connection = RunService.RenderStepped:Connect(function()
-		local k = math.clamp((os.clock() - start) / seconds, 0, 1)
-		for _, bit in bits do
-			bit.part.CFrame = CFrame.new(bit.from + bit.drift * k)
-			bit.part.Transparency = 0.2 + 0.8 * k
-		end
-		if k >= 1 then
-			connection:Disconnect()
-			for _, bit in bits do
-				bit.part:Destroy()
-			end
-		end
-	end)
-end
-
-local function animateDecoy(model: Model, t: number)
-	local current = decoyViews[model]
-	local childCount = #model:GetChildren()
-	if current == nil or (childCount ~= current.childCount and not current.dissolved) then
-		-- First sight, or more parts streamed in: (re)read the pose the server placed.
-		if current then
-			clearDecoyFx(current)
-		end
-		current = buildDecoyView(model, current)
-		if current == nil then
-			return
-		end
-		decoyViews[model] = current
-	end
-	local v = current :: DecoyView
-	local def = DECOY_DEF
-	local formSeconds = if def and def.formSeconds then def.formSeconds else 0.5
-	local fadeSeconds = if def and def.fadeSeconds then def.fadeSeconds else 0.6
-	local lookDegrees = if def and def.lookDegrees then def.lookDegrees else 40
-	local lookPeriod = if def and def.lookPeriod then def.lookPeriod else 4.5
-	local color = if def and def.hologramColor then def.hologramColor else HOLO
-	local now = serverNow()
-	local bornAt = model:GetAttribute("BornAt")
-	local age = if typeof(bornAt) == "number" then now - bornAt else formSeconds
-	local dissipatedAt = model:GetAttribute("DissipatedAt")
-	local fade = if typeof(dissipatedAt) == "number" then math.clamp((now - dissipatedAt) / fadeSeconds, 0, 1) else 0
-
-	-- Activation: a beam fans from the projector while the hologram builds up from the feet.
-	local forming = math.clamp(age / formSeconds, 0, 1)
-	if forming < 1 and fade == 0 then
-		local emitter = emitterOf(model)
-		if emitter then
-			local targets = {
-				Vector3.new(0, v.top - v.root.Position.Y, 0),
-				Vector3.new(-0.9, 0.2, 0),
-				Vector3.new(0.9, 0.2, 0),
-				Vector3.new(-0.5, v.bottom - v.root.Position.Y, 0),
-				Vector3.new(0.5, v.bottom - v.root.Position.Y, 0),
-			}
-			for index, offset in targets do
-				local line = v.beam[index]
-				if line == nil then
-					line = fxPart("DecoyBeam", Vector3.new(0.05, 0.05, 1), color, 0.25)
-					line.Parent = EffectsController.folder()
-					v.beam[index] = line
-				end
-				placeLine(line, emitter, v.root:PointToWorldSpace(offset))
-				line.Transparency = 0.25 + 0.6 * forming
-			end
-		end
-		local scanY = v.bottom + (v.top - v.bottom) * forming
-		local scan = v.scan
-		if scan == nil then
-			local created = fxPart("DecoyScan", Vector3.new(2.6, 0.06, 1.6), color, 0.3)
-			created.Parent = EffectsController.folder()
-			v.scan = created
-			scan = created
-			Sfx.play("Switch", v.root.Position, 0.5)
-		end
-		if scan then
-			scan.CFrame = CFrame.new(v.root.Position.X, scanY, v.root.Position.Z) * v.root.Rotation
-		end
-	elseif #v.beam > 0 or v.scan then
-		clearDecoyFx(v)
-	end
-
-	-- Idle: the body sways a little, the head looks around and holds at each side.
-	local cycle = t * 2 * math.pi / lookPeriod + v.phase
-	local bodyYaw = math.sin(cycle * 0.6) * math.rad(8)
-	local headYaw = math.clamp(math.sin(cycle) * 1.35, -1, 1) * math.rad(lookDegrees)
-	local root = v.root * CFrame.Angles(0, bodyYaw, 0)
-	local headTurn = CFrame.new(v.neck) * CFrame.Angles(0, headYaw, 0) * CFrame.new(-v.neck)
-
-	-- Glitch: now and then the hologram flickers for a moment.
-	if t >= v.nextGlitch then
-		v.glitchUntil = t + 0.08
-		v.nextGlitch = t + 1.2 + math.random() * 1.6
-	end
-	local glitch = t < v.glitchUntil
-
-	if fade > 0 and not v.dissolved then
-		v.dissolved = true
-		clearDecoyFx(v)
-		dissolveBits(v, color)
-		Sfx.play("Eliminate", v.root.Position, 0.3)
-	end
-
-	for index, part in v.parts do
-		if part.Parent == nil then
-			continue
-		end
-		local rel = v.rel[part]
-		local frame = if v.head[part] then root * headTurn * rel else root * rel
-		if fade > 0 then
-			-- Strips slide apart sideways and up as they fade.
-			local side = if index % 2 == 0 then 1 else -1
-			frame = frame + Vector3.new(0, fade * 0.5, 0) + v.root.RightVector * side * fade * 0.6
-		end
-		part.CFrame = frame
-		local centreY = v.rel[part].Position.Y + v.root.Position.Y
-		local hidden = forming < 1 and centreY > v.bottom + (v.top - v.bottom) * forming
-		local shimmer = 0.08 + 0.07 * math.sin(t * 9 + index)
-		local ltm = if hidden then 1 elseif glitch then 0.55 else shimmer
-		part.LocalTransparencyModifier = math.max(ltm, fade)
-	end
-end
 
 -- Ghost cloak --------------------------------------------------------------------------------------
 -- The 3D look (other players' bodies, the local viewmodel, ripples, footsteps) lives in CloakFx.
@@ -1379,15 +1131,7 @@ function GadgetController.start()
 			seenDetonation[instance] = nil
 		end
 	end)
-	CollectionService:GetInstanceRemovedSignal(Gadgets.DECOY_TAG):Connect(function(instance)
-		if instance:IsA("Model") then
-			local view = decoyViews[instance]
-			if view then
-				clearDecoyFx(view)
-				decoyViews[instance] = nil
-			end
-		end
-	end)
+	DecoyFx.start() -- [GadgetsV2] decoy v2 visuals and the shooter's pop flash
 	-- Live barriers / EMP charges, kept by tag signals (no GetTagged table every frame).
 	local function track(tag: string, set: { [Model]: boolean }, views: { [Model]: any })
 		local function add(instance: Instance)
@@ -1433,11 +1177,6 @@ function GadgetController.start()
 		for _, charge in CollectionService:GetTagged("BlacklineCharge") do
 			if charge:IsA("Model") then
 				animateCharge(charge, t)
-			end
-		end
-		for _, decoy in CollectionService:GetTagged(Gadgets.DECOY_TAG) do
-			if decoy:IsA("Model") then
-				animateDecoy(decoy, t)
 			end
 		end
 		updateOverlay(t)

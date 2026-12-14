@@ -11,6 +11,12 @@
 --     CALL FOR HELP button (mouse with Alt to free the cursor, touch, H, gamepad Y), jumping disabled
 --     (the server anchors the body; the camera still turns). BellvineInvite opens Roblox's friend invite.
 --   * Teammates: BellvineRescuePing shows a "RESCUE AT GREENHOUSE" waypoint until the trap ends.
+--   * [BellvineV2] (src/shared/Encounters/BellvineConfig.luau): the head and stems turn toward ObjectValue
+--     "Focus" (or the grab footprint / lunge lane while those run); Alert = head snap + one ring; HitSeq =
+--     flinch; Chime2 = one red ring before the reverse sweep (SweepDir -1); LungeWindup = a big lane painted
+--     on the floor that fills toward the far end; Lunge = the whip; EruptSeq = an ember disc filling under a
+--     player who stood still, then a root burst. Fury brightens the clappers and adds a tremble. All
+--     warnings read with the sound off (shape + colour + flash).
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -25,8 +31,12 @@ local Shared = ReplicatedStorage:WaitForChild("CrosswireShared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 
+local BellvineConfig = require(Shared:WaitForChild("Encounters"):WaitForChild("BellvineConfig"))
+
 local B = Config.Bellvine
 local player = Players.LocalPlayer
+local TURN_RATE = math.rad(220) -- [BellvineV2] head turn speed toward the focus (radians / s)
+local SNAP_RATE = math.rad(720) -- during Alert / lunge windup
 
 local BellvineController = {}
 
@@ -43,8 +53,13 @@ type PlantView = {
 	stateStart: number,
 	stateDuration: number,
 	fx: { Instance },
-	stems: { { part: BasePart, color: Color3, material: Enum.Material } },
+	stems: { { part: BasePart, color: Color3, material: Enum.Material, rest: CFrame } },
 	conns: { RBXScriptConnection },
+	-- [BellvineV2]
+	t: any, -- BellvineConfig.resolve(Variant): merged tuning (colours, lunge width, ...)
+	yaw: number,
+	flinchAt: number,
+	clapperLights: { PointLight },
 }
 
 local plants: { [Model]: PlantView } = {}
@@ -141,7 +156,7 @@ local function bellPosition(view: PlantView): Vector3
 end
 
 -- One bell ring: sound plus an expanding glow shell around the bell.
-local function ring(view: PlantView)
+local function ring(view: PlantView, color: Color3?)
 	local at = bellPosition(view)
 	playSound(B.BellSound :: SoundSpec, at)
 	for i = 0, 1 do
@@ -150,7 +165,7 @@ local function ring(view: PlantView)
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.new(3, 3, 3),
 				CFrame = CFrame.new(at),
-				Color = B.ClapperColor,
+				Color = color or view.t.ClapperColor,
 				Transparency = 0.45,
 				Material = Enum.Material.ForceField,
 			})
@@ -244,16 +259,17 @@ local function snapRoots(at: Vector3, radius: number)
 	end
 end
 
-local function startSweep(view: PlantView, duration: number)
+local function startSweep(view: PlantView, duration: number, dir: number)
 	local radius = (view.model:GetAttribute("SweepRadius") :: number?) or B.SweepRadius
-	local blade = fxPart({ Size = Vector3.new(0.35, 0.9, radius), Color = B.SweepColor, Transparency = 0.25 })
+	local color = if dir < 0 then view.t.ReverseColor else view.t.SweepColor
+	local blade = fxPart({ Size = Vector3.new(0.35, 0.9, radius), Color = color, Transparency = 0.25 })
 	local a0 = make("Attachment", { Position = Vector3.new(0, -0.4, -radius / 2) }, blade)
 	local a1 = make("Attachment", { Position = Vector3.new(0, 0.4, -radius / 2) }, blade)
 	make("Trail", {
 		Attachment0 = a0,
 		Attachment1 = a1,
 		Lifetime = 0.3,
-		Color = ColorSequence.new(B.SweepColor),
+		Color = ColorSequence.new(color),
 		Transparency = NumberSequence.new(0.2, 1),
 		LightEmission = 1,
 		FaceCamera = true,
@@ -265,19 +281,21 @@ local function startSweep(view: PlantView, duration: number)
 		while blade.Parent and os.clock() - t0 <= duration do
 			local alpha = math.clamp((os.clock() - t0) / duration, 0, 1)
 			-- Same angle convention as the server hit test: CFrame.Angles(0, a, 0) from the plant's facing.
-			blade.CFrame = view.base * CFrame.Angles(0, math.rad(360 * alpha), 0) * CFrame.new(0, 1.2, -radius / 2)
+			blade.CFrame = view.base
+				* CFrame.Angles(0, math.rad(360 * alpha * dir), 0)
+				* CFrame.new(0, 1.2, -radius / 2)
 			RunService.RenderStepped:Wait()
 		end
 		blade:Destroy()
 	end)
 end
 
-local function radiusRing(view: PlantView, radius: number, duration: number)
+local function radiusRing(view: PlantView, radius: number, duration: number, color: Color3?)
 	local disc = fxPart({
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.08, radius * 2, radius * 2),
 		CFrame = view.base * CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = B.SweepColor,
+		Color = color or view.t.SweepColor,
 		Transparency = 0.82,
 	})
 	table.insert(view.fx, disc)
@@ -286,7 +304,152 @@ local function radiusRing(view: PlantView, radius: number, duration: number)
 	end)
 end
 
+-- [BellvineV2] lunge lane: a pulsing outline over the whole lane plus a fill that grows from the plant to the
+-- far end over the windup, with bright edge lines. Big and coloured so it reads on a phone with no sound.
+local function paintLane(view: PlantView, from: Vector3, to: Vector3, width: number, duration: number)
+	local a = Vector3.new(from.X, from.Y + 0.09, from.Z)
+	local b = Vector3.new(to.X, from.Y + 0.09, to.Z)
+	local len = (b - a).Magnitude
+	if len < 0.5 then
+		return
+	end
+	local frame = CFrame.lookAt(a, b)
+	local color = view.t.LungeColor
+	local outline = fxPart({
+		Size = Vector3.new(width, 0.06, len),
+		CFrame = frame * CFrame.new(0, 0, -len / 2),
+		Color = color,
+		Transparency = 0.75,
+	})
+	local fill = fxPart({
+		Size = Vector3.new(width * 0.9, 0.08, 0.1),
+		CFrame = frame * CFrame.new(0, 0.01, -0.05),
+		Color = color,
+		Transparency = 0.35,
+	})
+	tween(fill, duration, {
+		Size = Vector3.new(width * 0.9, 0.08, len),
+		CFrame = frame * CFrame.new(0, 0.01, -len / 2),
+	}, Enum.EasingStyle.Linear)
+	table.insert(view.fx, outline)
+	table.insert(view.fx, fill)
+	for _, side in { -1, 1 } do
+		local edge = fxPart({
+			Size = Vector3.new(0.25, 0.12, len),
+			CFrame = frame * CFrame.new(side * width / 2, 0.02, -len / 2),
+			Color = color,
+			Transparency = 0.05,
+		})
+		table.insert(view.fx, edge)
+	end
+	task.spawn(function()
+		local t0 = os.clock()
+		while outline.Parent and os.clock() - t0 < duration + 0.4 do
+			outline.Transparency = 0.6 + 0.3 * math.sin((os.clock() - t0) * 18)
+			task.wait()
+		end
+	end)
+end
+
+-- [BellvineV2] the whip down the lane: a rod shooting out from the plant and snapping back.
+local function lash(view: PlantView, from: Vector3, to: Vector3, duration: number)
+	local a = from + Vector3.new(0, 2, 0)
+	local b = Vector3.new(to.X, a.Y - 0.8, to.Z)
+	local len = (b - a).Magnitude
+	if len < 0.5 then
+		return
+	end
+	local frame = CFrame.lookAt(a, b)
+	local whip = fxPart({
+		Size = Vector3.new(1.1, 1.1, 0.2),
+		CFrame = frame,
+		Color = view.t.RootColor,
+		Material = view.t.RootMaterial,
+		Transparency = 0,
+	})
+	local tip = fxPart({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1.6, 1.6, 1.6),
+		CFrame = frame,
+		Color = view.t.LungeColor,
+	})
+	playSound(B.SweepSound :: SoundSpec, a)
+	local strike = math.max(0.08, duration)
+	tween(
+		whip,
+		strike,
+		{ Size = Vector3.new(1.1, 1.1, len), CFrame = frame * CFrame.new(0, 0, -len / 2) },
+		Enum.EasingStyle.Linear
+	)
+	tween(tip, strike, { CFrame = frame * CFrame.new(0, 0, -len) }, Enum.EasingStyle.Linear)
+	task.delay(strike + 0.25, function()
+		tween(whip, 0.25, { Size = Vector3.new(1.1, 1.1, 0.2), CFrame = frame, Transparency = 1 })
+		tween(tip, 0.25, { CFrame = frame, Transparency = 1 })
+		task.delay(0.3, function()
+			whip:Destroy()
+			tip:Destroy()
+		end)
+	end)
+end
+
+-- [BellvineV2] root eruption under a player who stood still: a filling ember disc, then a burst of spikes.
+-- Not tied to the plant state (it can overlap a sweep), so it cleans itself up.
+local function eruption(view: PlantView, at: Vector3, radius: number, warn: number)
+	local color = view.t.EruptColor
+	local flat = CFrame.new(at + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	local outer = fxPart({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.1, radius * 2, radius * 2),
+		CFrame = flat,
+		Color = color,
+		Transparency = 0.6,
+	})
+	local fill = fxPart({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.12, 0.2, 0.2),
+		CFrame = flat * CFrame.new(0.02, 0, 0),
+		Color = color,
+		Transparency = 0.3,
+	})
+	tween(fill, warn, { Size = Vector3.new(0.12, radius * 2, radius * 2) }, Enum.EasingStyle.Linear)
+	playSound({ Id = B.BellSound.Id, Volume = 0.45, Speed = 1.3 }, at)
+	task.spawn(function()
+		local t0 = os.clock()
+		while outer.Parent and os.clock() - t0 < warn do
+			outer.Transparency = 0.45 + 0.35 * math.sin((os.clock() - t0) * 22)
+			task.wait()
+		end
+		outer:Destroy()
+		fill:Destroy()
+		playSound(B.RootSound :: SoundSpec, at)
+		for i = 1, 9 do
+			local a = (i / 9) * math.pi * 2
+			local foot = at + Vector3.new(math.cos(a), 0, math.sin(a)) * radius * (if i % 2 == 0 then 0.35 else 0.75)
+			local spike = fxPart({
+				Size = Vector3.new(0.7, 0.7, 0.2),
+				CFrame = CFrame.lookAt(foot, foot + Vector3.new(0, 1, 0)),
+				Color = view.t.RootColor,
+				Material = view.t.RootMaterial,
+			})
+			tween(spike, 0.12, {
+				Size = Vector3.new(0.7, 0.7, 6),
+				CFrame = CFrame.lookAt(foot + Vector3.new(0, 3, 0), foot + Vector3.new(0, 7, 0)),
+			})
+			task.delay(0.5, function()
+				tween(spike, 0.25, { Transparency = 1 })
+				task.delay(0.3, function()
+					spike:Destroy()
+				end)
+			end)
+		end
+	end)
+end
+
 local POSES: { [string]: CFrame } = {
+	Alert = CFrame.new(0, 0.8, 0.8) * CFrame.Angles(math.rad(-20), 0, 0), -- [BellvineV2]
+	Chime2 = CFrame.identity,
+	LungeWindup = CFrame.new(0, 1.2, 2.2) * CFrame.Angles(math.rad(-45), 0, 0),
+	Lunge = CFrame.new(0, -4, -3) * CFrame.Angles(math.rad(50), 0, 0),
 	Idle = CFrame.identity,
 	Chime = CFrame.identity,
 	Sweep = CFrame.new(0, -5, 1) * CFrame.Angles(math.rad(40), 0, 0),
@@ -319,7 +482,28 @@ local function onState(view: PlantView)
 			end
 		end)
 	elseif state == "Sweep" then
-		startSweep(view, duration)
+		local dir = if model:GetAttribute("SweepDir") == -1 then -1 else 1
+		view.yaw = 0 -- the arc starts and ends at the plant's facing
+		startSweep(view, duration, dir)
+	elseif state == "Alert" then
+		-- [BellvineV2] it noticed you: head snap, one ring, a short reach flash on the floor.
+		ring(view)
+		radiusRing(view, (model:GetAttribute("SweepRadius") :: number?) or B.SweepRadius, 0.2)
+	elseif state == "Chime2" then
+		-- [BellvineV2] one red ring: the arc comes straight back the other way.
+		radiusRing(view, (model:GetAttribute("SweepRadius") :: number?) or B.SweepRadius, duration, view.t.ReverseColor)
+		ring(view, view.t.ReverseColor)
+	elseif state == "LungeWindup" then
+		local from, to = model:GetAttribute("LungeFrom"), model:GetAttribute("LungeTo")
+		if typeof(from) == "Vector3" and typeof(to) == "Vector3" then
+			paintLane(view, from, to, (model:GetAttribute("LungeWidth") :: number?) or view.t.LungeWidth, duration)
+		end
+		ring(view, view.t.LungeColor)
+	elseif state == "Lunge" then
+		local from, to = model:GetAttribute("LungeFrom"), model:GetAttribute("LungeTo")
+		if typeof(from) == "Vector3" and typeof(to) == "Vector3" then
+			lash(view, from, to, duration)
+		end
 	elseif state == "GrabWindup" then
 		ring(view)
 		task.delay(math.max(0.15, duration * 0.5), function()
@@ -371,6 +555,15 @@ local function watchPlant(model: Model)
 	end
 	local head = model:FindFirstChild("Head")
 	local headModel = if head and head:IsA("Model") then head else nil
+	local variant = model:GetAttribute("Variant")
+	local clapperLights: { PointLight } = {}
+	if headModel then
+		for _, d in headModel:GetDescendants() do
+			if d:IsA("PointLight") then
+				table.insert(clapperLights, d)
+			end
+		end
+	end
 	local view: PlantView = {
 		model = model,
 		head = headModel,
@@ -387,13 +580,45 @@ local function watchPlant(model: Model)
 		fx = {},
 		stems = {},
 		conns = {},
+		t = BellvineConfig.resolve(if typeof(variant) == "string" then variant else nil),
+		yaw = 0,
+		flinchAt = -math.huge,
+		clapperLights = clapperLights,
 	}
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d.Name == "Stem" then
-			table.insert(view.stems, { part = d, color = d.Color, material = d.Material })
+			table.insert(view.stems, { part = d, color = d.Color, material = d.Material, rest = d.CFrame })
 		end
 	end
 	plants[model] = view
+	-- [BellvineV2] flinch, eruption warnings, fury glow.
+	table.insert(
+		view.conns,
+		model:GetAttributeChangedSignal("HitSeq"):Connect(function()
+			view.flinchAt = os.clock()
+		end)
+	)
+	table.insert(
+		view.conns,
+		model:GetAttributeChangedSignal("EruptSeq"):Connect(function()
+			local at = model:GetAttribute("EruptAt")
+			local radius = model:GetAttribute("EruptRadius")
+			local warn = model:GetAttribute("EruptWarn")
+			if typeof(at) == "Vector3" and typeof(radius) == "number" and typeof(warn) == "number" then
+				eruption(view, at, radius, warn)
+			end
+		end)
+	)
+	local function applyFury()
+		local fury = model:GetAttribute("Fury")
+		local level = if typeof(fury) == "number" then fury else 0
+		for _, l in view.clapperLights do
+			l.Brightness = 1.2 + 0.7 * level
+			l.Range = 10 + 2 * level
+		end
+	end
+	table.insert(view.conns, model:GetAttributeChangedSignal("Fury"):Connect(applyFury))
+	applyFury()
 	table.insert(
 		view.conns,
 		model:GetAttributeChangedSignal("StateSeq"):Connect(function()
@@ -421,6 +646,30 @@ local function unwatchPlant(model: Model)
 	clearFx(view)
 end
 
+-- [BellvineV2] where the head should look: the grab footprint / lunge lane while those run, else the focus.
+local function lookTarget(view: PlantView): Vector3?
+	local model = view.model
+	local state = view.state
+	if state == "GrabWindup" or state == "GrabWarn" or state == "GrabClose" then
+		local at = model:GetAttribute("GrabAt")
+		if typeof(at) == "Vector3" then
+			return at
+		end
+	elseif state == "LungeWindup" or state == "Lunge" then
+		local to = model:GetAttribute("LungeTo")
+		if typeof(to) == "Vector3" then
+			return to
+		end
+	end
+	local focus = model:FindFirstChild("Focus")
+	local target = if focus and focus:IsA("ObjectValue") then focus.Value else nil
+	local root = if target then target:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		return root.Position
+	end
+	return nil
+end
+
 local function animatePlants(dt: number)
 	for _, view in plants do
 		local head, rest = view.head, view.rest
@@ -428,17 +677,47 @@ local function animatePlants(dt: number)
 			view.pose = view.pose:Lerp(view.target, math.min(1, dt * 9))
 			local extra = CFrame.identity
 			local t = os.clock() - view.stateStart
-			if view.state == "Chime" or view.state == "GrabWindup" then
+			local state = view.state
+			if state == "Chime" or state == "GrabWindup" or state == "Chime2" or state == "LungeWindup" then
 				extra = CFrame.Angles(0, 0, math.rad(9) * math.sin(t * 38))
+			else
+				local fury = view.model:GetAttribute("Fury")
+				if typeof(fury) == "number" and fury > 0 then
+					extra = CFrame.Angles(0, 0, math.rad(1.4 * fury) * math.sin(os.clock() * 21))
+				end
 			end
-			local pivot = rest
-			if view.state == "Sweep" and view.stateDuration > 0 then
-				-- The head swings round the trunk with the blade.
+			-- flinch when shot
+			local k = 1 - (os.clock() - view.flinchAt) / 0.25
+			if k > 0 then
+				extra = extra * CFrame.Angles(math.rad(-18) * k, 0, math.rad(7) * k)
+			end
+			local turn: number
+			if state == "Sweep" and view.stateDuration > 0 then
+				-- The head swings round the trunk with the blade (SweepDir -1: the other way).
 				local alpha = math.clamp(t / view.stateDuration, 0, 1)
-				local local0 = view.base:ToObjectSpace(rest)
-				pivot = view.base * CFrame.Angles(0, math.rad(360 * alpha), 0) * local0
+				local dir = if view.model:GetAttribute("SweepDir") == -1 then -1 else 1
+				turn = math.rad(360 * alpha * dir)
+			else
+				-- Turn toward what it is watching, at a capped rate.
+				local target = lookTarget(view)
+				if target then
+					local rel = view.base:PointToObjectSpace(target)
+					local desired = math.atan2(-rel.X, -rel.Z)
+					local diff = (desired - view.yaw + math.pi) % (2 * math.pi) - math.pi
+					local rate = if state == "Alert" or state == "LungeWindup" then SNAP_RATE else TURN_RATE
+					local step = rate * dt
+					view.yaw += math.clamp(diff, -step, step)
+				end
+				turn = view.yaw
 			end
-			head:PivotTo(pivot * view.pose * extra)
+			local spin = view.base * CFrame.Angles(0, turn, 0)
+			head:PivotTo(spin * view.base:ToObjectSpace(rest) * view.pose * extra)
+			-- the neck turns with the head
+			for _, s in view.stems do
+				if s.part.Parent then
+					s.part.CFrame = spin * view.base:ToObjectSpace(s.rest)
+				end
+			end
 		end
 	end
 end

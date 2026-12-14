@@ -260,21 +260,31 @@ function RigBuilder.build(asset: string, options: BuildOptions?): Built
 	}
 end
 
+-- Third-person aim convergence (gun hold): the barrel points at the spot HOLD_CONVERGE studs down
+-- the aim line from the eyes, so a tracer from the muzzle to the hit leaves along the barrel.
+local HOLD_CONVERGE = 40
+local EYE_ABOVE_SHOULDER = 1 -- R15: eyes (head centre) above the hold's shoulder pivot, studs
+
 -- Third-person hold, relative to the UpperTorso: a pivot on the shoulder line, the aim pitch,
 -- then the weapon out in front. Shared so every client can re-pose other players' weapons.
+-- Guns are turned (a degree or two) so the barrel meets the eye's aim line HOLD_CONVERGE out.
 function RigBuilder.worldHoldC0(def: Registry.Def, pitch: number): CFrame
 	local shoulder = CFrame.new(0, 0.5, 0)
-	local out: CFrame
+	local aim = CFrame.Angles(math.clamp(pitch, -1.45, 1.45), 0, 0) -- never straight up/down (lookAt)
 	if def.slot == "Melee" then
-		out = CFrame.new(0.85, -0.95, -0.75) * CFrame.Angles(math.rad(-25), 0, 0)
-	elseif def.category == "Sidearm" then
-		out = CFrame.new(0.15, -0.25, -1.45)
+		return shoulder * aim * CFrame.new(0.85, -0.95, -0.75) * CFrame.Angles(math.rad(-25), 0, 0)
+	end
+	local out: Vector3
+	if def.category == "Sidearm" then
+		out = Vector3.new(0.15, -0.25, -1.45)
 	else
 		-- Close to the chest so a blocky R15 left arm (about 2.4 studs) reaches the Support socket
 		-- 1.2-1.6 studs ahead of the Grip.
-		out = CFrame.new(0.32, -0.32, -0.55) * CFrame.Angles(0, math.rad(6), 0)
+		out = Vector3.new(0.32, -0.32, -0.55)
 	end
-	return shoulder * CFrame.Angles(pitch, 0, 0) * out
+	local grip = aim:PointToWorldSpace(out)
+	local target = Vector3.new(0, EYE_ABOVE_SHOULDER, 0) + aim.LookVector * HOLD_CONVERGE
+	return shoulder * CFrame.lookAt(grip, target)
 end
 
 return RigBuilder

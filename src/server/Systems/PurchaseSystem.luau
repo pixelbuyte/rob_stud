@@ -14,12 +14,16 @@
 --
 -- Player attribute StarterPackOwned (true once any Starter Pack receipt is in the profile).
 --
--- Revive token packs (shared/ReviveShop.luau, docs/blackline/REVIVE_SHOP.md): repeatable developer
--- products revive_1 (1 token) and revive_3 (3 tokens). The receipt and the tokens go into the profile
--- in one update (the receipt key is the idempotency key), and FlowNotice ReviveGranted is sent only
--- after the save succeeded. ProductId 0 = not created yet: no receipt can match it.
+-- Revive tokens (shared/ReviveShop.luau, docs/blackline/REVIVE_SHOP.md): developer products
+-- revive_1, revive_3, revive_special_1, revive_special_2 and revive_loyal. The receipt, the tokens
+-- and the counters (reviveRobuxBuys for loyalty, reviveSpecials for the one-time offers) go into the
+-- profile in ONE update (the receipt key is the idempotency key). A revive receipt is always
+-- granted, even when the player was not eligible for that offer: money already taken is never
+-- refused. FlowNotice ReviveGranted and the ReviveGranted signal (ReviveTokenSystem: use the token
+-- at once when the purchase came from the downed / death panel) fire only after the save succeeded.
+-- ProductId 0 = not created yet: no receipt can match it.
 -- Studio test stub: PurchaseSystem.devReceipt(player, sku, purchaseId) runs a fake receipt through
--- this same handler (no Robux, Studio only; DevCommands /cwrevive receipt).
+-- this same handler (no Robux, Studio only; DevCommands /cwrevive receipt | now).
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -32,13 +36,22 @@ local Net = require(Shared.Net)
 local DataService = require(script.Parent.DataService)
 local Season = require(Shared.Season)
 local ReviveShop = require(Shared.ReviveShop)
+local Signal = require(Shared.Util.Signal)
 
 local PurchaseSystem = {}
 
+-- (player, product: ReviveShop.Product, isTest: boolean) after a revive receipt is granted AND saved
+-- (also on a Roblox retry of a receipt granted earlier). Handlers run in their own thread.
+PurchaseSystem.ReviveGranted = Signal.new()
+
 local PACK = Config.StarterPack
 
--- Studio-only fake product ids for devReceipt (negative, so they can never be a real product).
+-- Studio-only fake product ids for devReceipt: negative and unique per sku, so they can never be a
+-- real product and never collide (several products grant 1 token).
 local testProducts: { [number]: ReviveShop.Product } = {}
+local function testIdFor(product: ReviveShop.Product): number
+	return -(100 + (table.find(ReviveShop.Order, product.sku) or 0))
+end
 
 local function packOwned(profile: any): boolean
 	if PACK.ProductId == 0 then
@@ -75,7 +88,9 @@ local function processReceipt(info: any): Enum.ProductPurchaseDecision
 		-- Also on a Roblox retry whose grant is already in the profile (an earlier saveNow failed):
 		-- the client line waits for ReviveGranted, and this is the one PurchaseGranted for the receipt.
 		local product = revive :: ReviveShop.Product
-		reviveNotice = if profile.receipts[purchaseId] == nil then string.format("+%d revive token%s added", product.tokens, if product.tokens == 1 then "" else "s") else "Revive token purchase delivered"
+		reviveNotice = if profile.receipts[purchaseId] == nil
+			then string.format("+%d %srevive token%s added", product.tokens, if product.tag then product.tag .. " " else "", if product.tokens == 1 then "" else "s")
+			else "Revive token purchase delivered"
 		if testProducts[info.ProductId] then
 			-- The Studio stub must never read like a real paid purchase.
 			reviveNotice = "STUDIO TEST RECEIPT (no Robux): " .. (reviveNotice :: string)
@@ -83,9 +98,16 @@ local function processReceipt(info: any): Enum.ProductPurchaseDecision
 	end
 	if revive and profile.receipts[purchaseId] == nil then
 		local product = revive :: ReviveShop.Product
+		-- Always granted (eligibility only limits what the shop offers). Counters in the same update.
 		DataService.update(player, function(p)
 			p.receipts[purchaseId] = info.ProductId
 			p.reviveTokens = math.min(p.reviveTokens + product.tokens, 1e6)
+			if ReviveShop.countsForLoyalty(product) then
+				p.reviveRobuxBuys = math.min(p.reviveRobuxBuys + 1, 1e6)
+			end
+			if product.kind == "Special" then
+				p.reviveSpecials[product.sku] = true
+			end
 		end)
 	elseif profile.receipts[purchaseId] == nil then
 		-- Season premium (shared/Season.luau): the receipt itself is the grant; SeasonSystem sees it
@@ -118,6 +140,7 @@ local function processReceipt(info: any): Enum.ProductPurchaseDecision
 	if DataService.saveNow(player) then
 		if reviveNotice and player.Parent == Players then
 			Net.event("FlowNotice"):FireClient(player, "ReviveGranted", reviveNotice)
+			PurchaseSystem.ReviveGranted:Fire(player, revive, testProducts[info.ProductId] ~= nil)
 		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
@@ -132,13 +155,25 @@ function PurchaseSystem.devReceipt(player: Player, sku: string, purchaseId: stri
 	end
 	local product = ReviveShop.product(sku)
 	if product == nil then
-		return "Unknown sku (revive_1 | revive_3)"
+		return "Unknown sku (" .. table.concat(ReviveShop.Order, " | ") .. ")"
 	end
-	local fakeId = -product.tokens
+	local fakeId = testIdFor(product)
 	testProducts[fakeId] = product
-	local decision = processReceipt({ PlayerId = player.UserId, PurchaseId = "studio-test-" .. purchaseId, ProductId = fakeId, CurrencySpent = 0 })
+	-- Receipt keys over 64 characters are dropped when a profile loads, which would let a repeated
+	-- test id grant again after a rejoin: keep the id short and plain.
+	local cleanId = string.sub(string.gsub(purchaseId, "[^%w%-_]", ""), 1, 40)
+	if cleanId == "" then
+		cleanId = "1"
+	end
+	local decision = processReceipt({ PlayerId = player.UserId, PurchaseId = "studio-test-" .. cleanId, ProductId = fakeId, CurrencySpent = 0 })
 	local profile = DataService.get(player)
-	return string.format("%s -> %s (tokens now %s)", sku, decision.Name, if profile then tostring(profile.reviveTokens) else "?")
+	return string.format(
+		"%s -> %s (tokens now %s, Robux revive buys %s)",
+		sku,
+		decision.Name,
+		if profile then tostring(profile.reviveTokens) else "?",
+		if profile then tostring(profile.reviveRobuxBuys) else "?"
+	)
 end
 
 function PurchaseSystem.init()

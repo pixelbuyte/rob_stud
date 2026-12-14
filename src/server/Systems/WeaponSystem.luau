@@ -146,8 +146,20 @@ end
 -- Other systems (gadgets) can claim world hits first: return true to consume the hit.
 -- [RoofGnawer] The third argument is the validated shooter (nil for bot bullets); handlers that
 -- don't need it can take two parameters.
-type WorldHandler = (Instance, number, Player?) -> boolean
+-- [DragonV2] The fourth argument is the shooting bot's model (nil for players), so a bot's hit can be
+-- credited to its team.
+type WorldHandler = (Instance, number, Player?, Model?) -> boolean
 local worldHandlers: { WorldHandler } = {}
+
+-- [DragonV2] Dragon rider shield (RoofGnawerSystem): a hit on a character with DragonRider goes to the
+-- dragon's mounted HP instead. (character, amount, attacker, attackerTeam, origin, ignoreTeam) -> true
+-- when the hook took the hit.
+type ShieldHook = (Model, number, (Player | Model)?, Types.TeamName, Vector3, boolean) -> boolean
+local shieldHook: ShieldHook? = nil
+
+function WeaponSystem.setShieldHook(hook: ShieldHook?)
+	shieldHook = hook
+end
 
 function WeaponSystem.addWorldHandler(handler: WorldHandler)
 	table.insert(worldHandlers, handler)
@@ -332,6 +344,11 @@ local function shotParams(shooterTeam: Types.TeamName, shooterCharacter: Model):
 			table.insert(exclude, drone)
 		end
 	end
+	-- Map colliders tagged ShotThrough (chain fence, pylon frame, boat rails) block movement but
+	-- not shots. CanQuery=false alone is ignored while CanCollide is true, so exclude them here.
+	for _, part in CollectionService:GetTagged("ShotThrough") do
+		table.insert(exclude, part)
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = exclude
@@ -401,7 +418,12 @@ local function resolve(shooter: Player?, shooterTeam: Types.TeamName, params: Ra
 					+ (claimedPart :: BasePart).Size.Magnitude / 2
 				local nearPart = ((claimedPart :: BasePart).Position - claimed).Magnitude <= allowance
 				local toTarget = root.Position - claimed
-				local covered = toTarget.Magnitude > 0.05 and workspace:Raycast(claimed, toTarget, MapSystem.geometryParams()) ~= nil
+				local coverParams = MapSystem.geometryParams()
+				local shotThrough = CollectionService:GetTagged("ShotThrough")
+				if #shotThrough > 0 then
+					coverParams:AddToFilter(shotThrough)
+				end
+				local covered = toTarget.Magnitude > 0.05 and workspace:Raycast(claimed, toTarget, coverParams) ~= nil
 				if nearPart and not covered then
 					return { position = claimed, normal = -direction, instance = claimedPart, character = model, victim = victim, victimTeam = victimTeam }
 				end
@@ -443,6 +465,15 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 	if character:FindFirstChildOfClass("ForceField") then
 		confirm(shooter, "Shielded")
 		return false
+	end
+	-- [DragonV2] A dragon rider takes no damage: the hit lands on the dragon's mounted HP.
+	local shield = shieldHook
+	if shield and character:GetAttribute("DragonRider") and shield(character, amount, if shooter then shooter else attackerModel, shooterTeam, origin, ignoreTeam == true) then
+		if victim then
+			Net.event("Damaged"):FireClient(victim, origin)
+		end
+		confirm(shooter, "Hit")
+		return true
 	end
 	-- A downed player (ReviveSystem) is finished by any hit; their elimination was credited at the down.
 	if character:GetAttribute("Downed") then
@@ -491,13 +522,13 @@ local function damageCharacter(shooter: Player?, shooterName: string, shooterTea
 end
 
 -- World hits: switches, then the environment (destructibles, glass, props).
-local function hitWorld(shooter: Player?, hit: Resolution, amount: number, switched: { boolean })
+local function hitWorld(shooter: Player?, hit: Resolution, amount: number, switched: { boolean }, shooterModel: Model?)
 	local instance = hit.instance
 	if instance == nil then
 		return
 	end
 	for _, handler in worldHandlers do
-		if handler(instance, amount, shooter) then -- [RoofGnawer] shooter passed for damage credit
+		if handler(instance, amount, shooter, shooterModel) then -- [RoofGnawer] [DragonV2] shooter / bot model for damage credit
 			confirm(shooter, "Hit")
 			return
 		end
@@ -562,6 +593,9 @@ end
 -- Bots fire through the same resolution and damage rules as players. The caller (BotSystem)
 -- owns the bot's cadence, magazine and reload.
 function WeaponSystem.npcFire(shooterModel: Model, shooterTeam: Types.TeamName, origin: Vector3, direction: Vector3): Instance?
+	if shooterModel:GetAttribute("BellvineHeld") then
+		return nil -- [TrapPlants] a bot held by a Claw Cage (or Bellvine) can't shoot
+	end
 	if not State.isCombatLive() or direction.Magnitude < 0.01 then
 		return nil
 	end
@@ -580,18 +614,40 @@ function WeaponSystem.npcFire(shooterModel: Model, shooterTeam: Types.TeamName, 
 		local head = hit.instance and hit.instance.Name == "Head"
 		damageCharacter(nil, shooterModel.Name, shooterTeam, origin, hit.character, hit.victim, hit.victimTeam, math.floor(amount * (if head then def.headMultiplier else 1) + 0.5), shooterModel, nil, def.id)
 	else
-		hitWorld(nil, hit, amount, { false })
+		hitWorld(nil, hit, amount, { false }, shooterModel) -- [DragonV2]
 	end
 	broadcastShot(nil, shooterModel, origin, { hit.position }, shooterTeam, def.id)
 	return hit.instance
 end
+
+-- Head -> last position the server saw at a shot, for the origin check's movement allowance.
+local headSamples: { [BasePart]: { pos: Vector3, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function validOrigin(origin: any, head: BasePart): boolean
 	if not Validate.finiteVector3(origin) then
 		return false
 	end
 	local offset = (origin :: Vector3) - head.Position
-	if offset.Magnitude > Config.Blaster.MaxOriginOffset then
+	-- Replication lag: a fast shooter's client head is ahead of the server's copy. The allowance comes
+	-- from how far the server itself saw the head move since the last shot (never from the velocity the
+	-- client replicates), and only along that movement: sideways the limit stays MaxOriginOffset. The
+	-- wall check below still applies to the whole offset.
+	local B = Config.Blaster :: any
+	local nowAt = os.clock()
+	local sample = headSamples[head]
+	headSamples[head] = { pos = head.Position, at = nowAt }
+	local excess = offset
+	if sample then
+		local dt = nowAt - sample.at
+		local moved = head.Position - sample.pos
+		if dt > 0.02 and dt < 0.6 and moved.Magnitude > 0.05 then
+			local dir = moved.Unit
+			local slack = math.min(moved.Magnitude / dt * (B.OriginLagSeconds or 0), B.OriginSpeedSlackMax or 0)
+			local along = offset:Dot(dir)
+			excess = offset - dir * math.clamp(along, 0, slack)
+		end
+	end
+	if excess.Magnitude > Config.Blaster.MaxOriginOffset then
 		return false
 	end
 	-- The origin may not sit on the far side of a wall or shutter from the head.
@@ -602,6 +658,10 @@ local function validOrigin(origin: any, head: BasePart): boolean
 		local gadgets = workspace:FindFirstChild("BlacklineGadgets")
 		if gadgets then
 			params:AddToFilter(gadgets)
+		end
+		local shotThrough = CollectionService:GetTagged("ShotThrough")
+		if #shotThrough > 0 then
+			params:AddToFilter(shotThrough)
 		end
 		if workspace:Raycast(head.Position, offset, params) then
 			return false

@@ -72,6 +72,15 @@ local HQ_SHIELD = "HQShield"
 local FlowConfig: any = Config.Flow
 local HQ_RESPAWN_SECONDS: number = if typeof(FlowConfig.HQRespawnSeconds) == "number" then FlowConfig.HQRespawnSeconds else 2
 
+-- Dead character -> server time its respawn waits for (ReviveTokenSystem: a Robux revive checkout).
+local respawnHolds: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+--- Holds a dead character's automatic respawn until `untilAt` (server time); nil releases it (the
+--- respawn then follows at once if its normal delay has passed). Only ever delays, never speeds up.
+function TeamSystem.holdRespawn(character: Model, untilAt: number?)
+	respawnHolds[character] = untilAt
+end
+
 local teamObjects: { [string]: Team } = {}
 
 local PICK_ATTR = "PickedTeam"
@@ -225,6 +234,11 @@ local function setupCharacter(player: Player, character: Model)
 		TeamSystem.CharacterDied:Fire(player, character)
 		local respawnIn = if TeamSystem.inMatch(player) then Config.Match.RespawnSeconds else HQ_RESPAWN_SECONDS
 		task.delay(respawnIn, function()
+			-- A Robux revive checkout holds the respawn (TeamSystem.holdRespawn) until it closes.
+			while player.Parent == Players and player.Character == character and (respawnHolds[character] or 0) > workspace:GetServerTimeNow() do
+				task.wait(0.2)
+			end
+			respawnHolds[character] = nil
 			if player.Parent == Players and player.Character == character then
 				player:LoadCharacter()
 			end

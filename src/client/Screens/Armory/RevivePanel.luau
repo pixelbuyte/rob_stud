@@ -3,7 +3,10 @@
 -- Opened from the Armory's DAILY tab (REVIVES). Server: ReviveTokenSystem (Credits) and
 -- PurchaseSystem (Robux receipts); config shared/ReviveShop.luau.
 --
--- Offers (left): 1 Revive Token for Credits or Robux, 3 Revive Tokens for Robux. Tapping a price adds
+-- Offers (left): 1 Revive Token for Credits or Robux (the Robux price is the LOYAL R$3 product once
+-- the player has made ReviveShop.LoyalAfterPurchases Robux revive purchases), 3 Revive Tokens for
+-- Robux, and a SPECIAL row: after the first Robux revive purchase two one-time offers (R$1, R$2)
+-- unlock, each usable once (attributes ReviveRobuxBuys / ReviveSpecials). Tapping a price adds
 -- that pack to the cart (one line per pack and currency). Cart (right): every line is reviewed and
 -- checked out on its own; Credits and Robux subtotals are shown separately and never charged as one.
 --   Credits line: BUY -> CONFIRM (a second tap) -> ReviveBuy(opId, sku, price, PriceVersion). The
@@ -53,8 +56,10 @@ local ROBUX = "\u{E002}"
 
 local RevivePanel = {}
 
-local MODAL_SIZE = Vector2.new(620, 350)
+local MODAL_SIZE = Vector2.new(620, 384)
 local LEFT_W = 330
+local ROW_H = 78
+local SPECIAL_GOLD = Color3.fromRGB(255, 196, 64)
 local CART_X = 338
 local CART_W = 254
 local LINE_H = 58
@@ -68,6 +73,8 @@ local lines: { Line } = {}
 local livePrice: { [string]: number } = {}
 local rowOutlines: { [string]: Frame } = {}
 local robuxButtons: { [string]: Kit.Button } = {}
+local specialButtons: { [string]: Kit.Button } = {}
+local specialNote: TextLabel? = nil
 local balanceLabel: TextLabel? = nil
 local cartList: Frame? = nil
 local emptyLabel: TextLabel? = nil
@@ -100,6 +107,27 @@ local function tokens(): number
 	return if typeof(value) == "number" and value == value then math.max(0, math.floor(value)) else 0
 end
 
+-- Loyalty / specials as the server mirrors them (offer eligibility; the server re-checks nothing it
+-- would refuse: a receipt always grants).
+local function robuxBuys(): number
+	local value = player:GetAttribute("ReviveRobuxBuys")
+	return if typeof(value) == "number" and value == value then math.max(0, math.floor(value)) else 0
+end
+
+local function canBuy(sku: Sku): boolean
+	return ReviveShop.canBuy(sku, robuxBuys(), ReviveShop.parseSpecials(player:GetAttribute("ReviveSpecials")))
+end
+
+-- The single-token Robux product in the first row: LOYAL once earned, else the standard one.
+local function singleRobuxSku(): Sku
+	return if canBuy("revive_loyal") then "revive_loyal" else "revive_1"
+end
+
+-- Which product a row's Robux button sells right now.
+local function rowRobuxSku(rowSku: Sku): Sku
+	return if rowSku == "revive_1" then singleRobuxSku() else rowSku
+end
+
 local function findLine(key: string): Line?
 	for _, line in lines do
 		if line.key == key then
@@ -129,6 +157,8 @@ local function paintLine(line: Line)
 		enabled = not robuxBusy and not crBusy
 		if line.currency == "Robux" and not robuxReady(line.sku) then
 			text, button, enabled = "ROBUX PACK NOT CREATED YET", "COMING SOON", false
+		elseif line.currency == "Robux" and not canBuy(line.sku) then
+			text, button, enabled = "THIS OFFER IS NO LONGER AVAILABLE \u{00B7} REMOVE IT", "USED", false
 		elseif robuxBusy then
 			text = "ANOTHER ROBLOX PURCHASE IS OPEN"
 		end
@@ -161,18 +191,49 @@ local function paintLine(line: Line)
 end
 
 local function paintOffers()
-	for _, sku in ReviveShop.Order do
-		local outline = rowOutlines[sku]
-		if outline then
-			outline.Visible = findLine(sku .. ":CR") ~= nil or findLine(sku .. ":Robux") ~= nil
-		end
-		local button = robuxButtons[sku]
-		if button and robuxReady(sku) then
-			button:setLabel(priceText(sku, "Robux"))
+	for rowSku, outline in rowOutlines do
+		local robuxSku = rowRobuxSku(rowSku :: Sku)
+		outline.Visible = findLine(rowSku .. ":CR") ~= nil or findLine(robuxSku .. ":Robux") ~= nil
+	end
+	for rowSku, button in robuxButtons do
+		local sku = rowRobuxSku(rowSku :: Sku)
+		local tag = product(sku).tag
+		local prefix = if tag then tag .. " " else ""
+		if robuxReady(sku) then
+			button:setLabel(prefix .. priceText(sku, "Robux"))
 			button:setEnabled(true)
-		elseif button then
-			button:setLabel(ROBUX .. " " .. tostring(product(sku).displayRobux) .. " \u{00B7} SOON")
+		else
+			button:setLabel(prefix .. ROBUX .. " " .. tostring(product(sku).displayRobux) .. " \u{00B7} SOON")
 			button:setEnabled(false)
+		end
+	end
+	-- SPECIAL row: the one-time offers this player has unlocked and not used yet.
+	local anyOpen = false
+	for sku, button in specialButtons do
+		local open = canBuy(sku :: Sku)
+		anyOpen = anyOpen or open
+		button.root.Visible = open
+		if robuxReady(sku :: Sku) then
+			button:setLabel(priceText(sku :: Sku, "Robux"))
+			button:setEnabled(open)
+		else
+			button:setLabel(ROBUX .. " " .. tostring(product(sku :: Sku).displayRobux) .. " \u{00B7} SOON")
+			button:setEnabled(false)
+		end
+	end
+	local note = specialNote
+	if note then
+		if anyOpen then
+			note.Text = "ONE-TIME THANK-YOU OFFERS \u{00B7} EACH CAN BE BOUGHT ONCE"
+		elseif robuxBuys() >= 1 then
+			note.Text = "BOTH SPECIAL OFFERS USED \u{00B7} THANK YOU"
+		else
+			note.Text = "BUY ANY ROBUX REVIVE TO UNLOCK TWO ONE-TIME OFFERS: " .. ROBUX .. " 1 AND " .. ROBUX .. " 2"
+		end
+		if robuxBuys() < ReviveShop.LoyalAfterPurchases then
+			note.Text ..= string.format("\nLOYALTY: %d/%d ROBUX REVIVES \u{2192} " .. ROBUX .. " %d SINGLE REVIVES", robuxBuys(), ReviveShop.LoyalAfterPurchases, product("revive_loyal").displayRobux)
+		else
+			note.Text ..= "\nLOYAL PRICE ACTIVE ON SINGLE REVIVES"
 		end
 	end
 	local balance = balanceLabel
@@ -470,7 +531,7 @@ end
 
 local function buildOffer(body: Frame, sku: Sku, y: number)
 	local p = product(sku)
-	local row = Kit.panel(body, UDim2.fromOffset(LEFT_W, 92), UDim2.fromOffset(0, y), nil, { name = "Offer_" .. sku, style = "fill", color = COLORS.GraphiteRaised })
+	local row = Kit.panel(body, UDim2.fromOffset(LEFT_W, ROW_H), UDim2.fromOffset(0, y), nil, { name = "Offer_" .. sku, style = "fill", color = COLORS.GraphiteRaised })
 	local outline: Frame = Kit.new("Frame", {
 		Name = "InCart",
 		Size = UDim2.fromScale(1, 1),
@@ -494,15 +555,15 @@ local function buildOffer(body: Frame, sku: Sku, y: number)
 	Kit.new("UICorner", { CornerRadius = UDim.new(0.3, 0) }, well)
 	Kit.new("UIStroke", { Color = COLORS.Border, Thickness = 1.5, Transparency = 0.3 }, well)
 	Kit.text(well, if p.tokens > 1 then "+" .. p.tokens else "+", UDim2.fromScale(1, 1), UDim2.new(), nil, { name = "Plus", font = FONTS.Heavy, textSize = 20, zIndex = 3 })
-	Kit.text(row, p.title, UDim2.new(1, -84, 0, 20), UDim2.fromOffset(76, 8), nil, { name = "Title", font = FONTS.Heavy, textSize = 16, alignX = Enum.TextXAlignment.Left, zIndex = 2 })
-	Kit.text(row, p.subtitle, UDim2.new(1, -84, 0, 14), UDim2.fromOffset(76, 28), nil, { name = "Subtitle", font = FONTS.Bold, textSize = 10, color = COLORS.Muted, alignX = Enum.TextXAlignment.Left, zIndex = 2 })
+	Kit.text(row, p.title, UDim2.new(1, -84, 0, 18), UDim2.fromOffset(76, 6), nil, { name = "Title", font = FONTS.Heavy, textSize = 16, alignX = Enum.TextXAlignment.Left, zIndex = 2 })
+	Kit.text(row, p.subtitle, UDim2.new(1, -84, 0, 12), UDim2.fromOffset(76, 22), nil, { name = "Subtitle", font = FONTS.Bold, textSize = 10, color = COLORS.Muted, alignX = Enum.TextXAlignment.Left, zIndex = 2 })
 
 	if p.creditPrice then
 		local crButton = Kit.button(row, Common.cr(p.creditPrice), {
 			name = "AddCredits",
 			variant = "primary",
-			size = UDim2.fromOffset(118, 40),
-			position = UDim2.fromOffset(76, 46),
+			size = UDim2.fromOffset(118, 44),
+			position = UDim2.fromOffset(76, 30),
 			textSize = 14,
 			zIndex = 2,
 		})
@@ -512,18 +573,54 @@ local function buildOffer(body: Frame, sku: Sku, y: number)
 	end
 	local robuxButton = Kit.button(row, ROBUX .. " " .. tostring(p.displayRobux), {
 		name = "AddRobux",
-		size = UDim2.fromOffset(122, 40),
-		position = UDim2.new(1, -6, 0, 46),
+		size = UDim2.fromOffset(130, 44),
+		position = UDim2.new(1, -6, 0, 30),
 		anchor = Vector2.new(1, 0),
 		textSize = 14,
 		zIndex = 2,
 	})
 	robuxButton.Activated:Connect(function()
-		if robuxReady(sku) then
-			addLine(sku, "Robux")
+		local robuxSku = rowRobuxSku(sku) -- revive_1 becomes revive_loyal once earned
+		if robuxReady(robuxSku) and canBuy(robuxSku) then
+			addLine(robuxSku, "Robux")
 		end
 	end)
 	robuxButtons[sku] = robuxButton
+end
+
+-- SPECIAL row: R$1 and R$2 one-time offers (shown once unlocked, hidden once used).
+local function buildSpecials(body: Frame, y: number)
+	local row = Kit.panel(body, UDim2.fromOffset(LEFT_W, ROW_H), UDim2.fromOffset(0, y), nil, { name = "Offer_Special", style = "fill", color = COLORS.GraphiteRaised })
+	Kit.new("UIStroke", { Color = SPECIAL_GOLD, Thickness = 1.5, Transparency = 0.2 }, row)
+	Kit.text(row, "SPECIAL", UDim2.fromOffset(64, 18), UDim2.fromOffset(8, 6), nil, { name = "Tag", font = FONTS.Heavy, textSize = 14, color = SPECIAL_GOLD, alignX = Enum.TextXAlignment.Left, zIndex = 2 })
+	specialNote = Kit.text(row, "", UDim2.new(1, -84, 0, 24), UDim2.fromOffset(76, 4), nil, {
+		name = "Note",
+		font = FONTS.Bold,
+		textSize = 9,
+		color = COLORS.Muted,
+		alignX = Enum.TextXAlignment.Left,
+		alignY = Enum.TextYAlignment.Top,
+		wrap = true,
+		zIndex = 2,
+	})
+	for i, sku in ReviveShop.SpecialOrder do
+		local p = product(sku)
+		local button = Kit.button(row, ROBUX .. " " .. tostring(p.displayRobux), {
+			name = "AddSpecial_" .. sku,
+			variant = "primary",
+			fill = Color3.fromRGB(46, 184, 92),
+			size = UDim2.fromOffset(118, 44),
+			position = UDim2.fromOffset(76 + (i - 1) * 126, 30),
+			textSize = 14,
+			zIndex = 2,
+		})
+		button.Activated:Connect(function()
+			if robuxReady(sku) and canBuy(sku) then
+				addLine(sku, "Robux")
+			end
+		end)
+		specialButtons[sku] = button
+	end
 end
 
 local function build(): Kit.Modal
@@ -542,14 +639,21 @@ local function build(): Kit.Modal
 		color = Common.CreditColor,
 		alignX = Enum.TextXAlignment.Left,
 	})
-	buildOffer(body, "revive_1", 22)
-	buildOffer(body, "revive_3", 120)
-	local anyLive = robuxReady("revive_1") or robuxReady("revive_3")
+	buildOffer(body, "revive_1", 20)
+	buildOffer(body, "revive_3", 20 + (ROW_H + 4))
+	buildSpecials(body, 20 + 2 * (ROW_H + 4))
+	local anyLive = false
+	for _, sku in ReviveShop.Order do
+		anyLive = anyLive or robuxReady(sku)
+	end
 	Kit.text(
 		body,
-		"CHECKOUT (HQ): purchases add revive tokens to your account. Using a token when you're downed or eliminated is a separate action in the match: full health, one per match, eligible modes only." .. (if anyLive then "" else "\nROBUX PACKS: COMING SOON (the developer products are not created yet)."),
-		UDim2.fromOffset(LEFT_W, 64),
-		UDim2.fromOffset(0, 218),
+		string.format(
+			"CHECKOUT (HQ): purchases add revive tokens to your account. Using one when you're downed or eliminated is a separate action in the match: full health, up to %d revives per match, eligible modes only.",
+			ReviveShop.MaxUsesPerMatch
+		) .. (if anyLive then "" else "\nROBUX: COMING SOON (the developer products are not created yet)."),
+		UDim2.fromOffset(LEFT_W, 50),
+		UDim2.fromOffset(0, 20 + 3 * (ROW_H + 4)),
 		nil,
 		{ name = "Note", font = FONTS.Bold, textSize = 10, color = COLORS.Muted, alignX = Enum.TextXAlignment.Left, alignY = Enum.TextYAlignment.Top, wrap = true }
 	)
@@ -590,6 +694,9 @@ local function build(): Kit.Modal
 	MarketplaceService.PromptProductPurchaseFinished:Connect(onPromptFinished)
 	for _, name in { "Credits", "ReviveTokens" } do
 		player:GetAttributeChangedSignal(name):Connect(paintOffers)
+	end
+	for _, name in { "ReviveRobuxBuys", "ReviveSpecials" } do
+		player:GetAttributeChangedSignal(name):Connect(paintCart) -- offers and line eligibility
 	end
 	task.spawn(function()
 		while true do

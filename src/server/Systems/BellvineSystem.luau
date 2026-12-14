@@ -32,9 +32,29 @@
 --     player's team while the same trap is still running they get the waypoint too. Full server, locked
 --     round or a trap that ends first: nothing special, the countdown resolves normally.
 --
+-- [BellvineV2] aware + fiercer (tuning: src/shared/Encounters/BellvineConfig.luau; the folder attribute
+-- Variant picks a variant, e.g. "volcanic" on Ashwater's Ash Greenhouse):
+--   * Aware: every FocusTick the plant picks a focus (whoever shot it within ProvokeSeconds, else the
+--     nearest living combatant in the zone) and replicates it as ObjectValue "Focus"; clients turn the
+--     head and stems toward it. Empty -> occupied zone plays "Alert" (one ring, head snap).
+--   * Shot reaction: a CanQuery hitbox round the trunk (Workspace.BellvineTargets, outside the runtime
+--     folder) claimed through WeaponSystem.addWorldHandler: flinch (HitSeq), provoke (focus the shooter,
+--     cut the idle pause), fury +1 (FuryShotCooldown), and while Exposed a stagger (+StaggerSeconds).
+--   * Fury 0..FuryMax: rises while the zone stays occupied and when shot, decays when empty; shortens the
+--     idle pause and raises the second-sweep and lunge chances.
+--   * Second sweep: after a sweep, sometimes "Chime2" (one red ring) then a reverse arc (SweepDir -1).
+--   * Lunge: "LungeWindup" paints a locked lane (LungeFrom, LungeTo, LungeWidth) toward the focus, then
+--     "Lunge" whips down it (LungeDamage). Never aimed at, and never hits, anyone near the cage.
+--   * Root eruption: someone who stays within StillRadius for StillSeconds gets a filling warning disc
+--     (EruptAt, EruptRadius, EruptWarn, EruptSeq) then a burst (EruptDamage). Never under the held
+--     player, a ForceField player, or near the cage; paused during grabs, Alert and Exposed.
+--   Trap rules are unchanged: two rings + a root warning before any hold, 20 s hold, Call for Help,
+--   Cut Roots 1.5 s, auto release, 3 s immunity, one held player at a time, cleanup on reset.
+--
 -- Replicated for clients (BellvineController):
 --   plant Model attributes State, StateSeq, StateEndsAt, StateDuration, GrabAt, SweepRadius, GrabRadius,
---     HeldUserId, ReleaseSeq, ReleaseReason, ReleaseAt
+--     HeldUserId, ReleaseSeq, ReleaseReason, ReleaseAt; [BellvineV2] Variant, SweepDir, LungeFrom, LungeTo,
+--     LungeWidth, EruptAt, EruptRadius, EruptWarn, EruptSeq, HitSeq, Fury, FuryMax; ObjectValue Focus
 --   Player attributes BellvineHeldUntil (server time, 0 / nil when free), BellvineImmuneUntil
 --   Character attribute BellvineHeld
 --   tags "BellvinePlant", "BellvineCage", "BellvineKnot" (knot attributes HeldTeam, HeldUserId)
@@ -57,11 +77,15 @@ local SessionSystem = require(script.Parent.SessionSystem)
 local TeamSystem = require(script.Parent.TeamSystem)
 local WeaponSystem = require(script.Parent.WeaponSystem)
 
-local B = Config.Bellvine
+local BellvineConfig = require(Shared.Encounters.BellvineConfig)
+local CreatureCommon = require(script.Parent.CreatureCommon)
+
+-- Tuning of the current encounter (base until one spawns; replaced by spawnEncounter for its variant).
+local B: BellvineConfig.Tuning = BellvineConfig.resolve(nil)
 
 local BellvineSystem = {}
 
-type Anchors = { root: BasePart, zone: BasePart, waypoint: BasePart? }
+type Anchors = { root: BasePart, zone: BasePart, waypoint: BasePart?, variant: string? }
 
 type Hold = {
 	id: number,
@@ -89,6 +113,20 @@ type Encounter = {
 	stateSeq: number,
 	releaseSeq: number,
 	dev: boolean,
+	-- [BellvineV2]
+	variant: string?,
+	hitbox: BasePart?,
+	focus: ObjectValue,
+	fury: number,
+	provoker: Model?,
+	provokedUntil: number,
+	provokeKick: boolean,
+	lastFuryShot: number,
+	staggerAdded: number,
+	eruptReadyAt: number,
+	eruptSeq: number,
+	hitSeq: number,
+	lastFlinch: number,
 }
 
 type Arrival = { holdId: number, name: string, joinedAt: number }
@@ -199,10 +237,12 @@ local function findAnchors(): Anchors?
 		warn("[Bellvine] Encounters.Bellvine is missing BellvineRoot or GreenhouseZone; encounter dormant")
 		return nil
 	end
+	local variant = folder:GetAttribute("Variant") -- [BellvineV2]
 	return {
 		root = root,
 		zone = zone,
 		waypoint = if waypoint and waypoint:IsA("BasePart") then waypoint else nil,
+		variant = if typeof(variant) == "string" then variant else nil,
 	}
 end
 
@@ -246,7 +286,7 @@ end
 local function buildPlant(parent: Instance, base: CFrame): Model
 	local model = Instance.new("Model")
 	model.Name = "Bellvine"
-	model:SetAttribute("VisualKit", "bellvine")
+	model:SetAttribute("VisualKit", B.VisualKit) -- [BellvineV2] "bellvine" / "bellvine_volcanic"
 
 	local function at(x: number, y: number, z: number): Vector3
 		return base:PointToWorldSpace(Vector3.new(x, y, z))
@@ -266,13 +306,29 @@ local function buildPlant(parent: Instance, base: CFrame): Model
 	for i = 0, 5 do
 		local a = math.rad(i * 60 + 15)
 		local tip = at(math.cos(a) * 3.6, 0.15, math.sin(a) * 3.6)
-		rod(model, "Root", at(0, 0.9, 0), tip, 0.7, B.RootColor, Enum.Material.Wood)
+		rod(model, "Root", at(0, 0.9, 0), tip, 0.7, B.RootColor, B.RootMaterial)
 	end
 	-- Twisted trunk.
 	local p0, p1, p2, p3 = at(0, 0.4, 0), at(0.5, 3.2, 0.3), at(-0.4, 6, -0.2), at(0.2, 8.6, 0.4)
 	rod(model, "Trunk", p0, p1, 1.5, B.TrunkColor, Enum.Material.Wood)
 	rod(model, "Trunk", p1, p2, 1.25, B.TrunkColor, Enum.Material.Wood)
-	rod(model, "Trunk", p2, p3, 1.0, B.TrunkColor, Enum.Material.Wood)
+	local top = rod(model, "Trunk", p2, p3, 1.0, B.TrunkColor, Enum.Material.Wood)
+	if B.Embers then
+		-- [BellvineV2] volcanic: scorched trunk drifting embers, and ember cracks up the trunk.
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "Embers"
+		emitter.Color = ColorSequence.new(B.ClapperColor, Color3.fromRGB(255, 60, 20))
+		emitter.LightEmission = 1
+		emitter.Size = NumberSequence.new(0.25, 0)
+		emitter.Lifetime = NumberRange.new(1.2, 2.2)
+		emitter.Rate = 10
+		emitter.Speed = NumberRange.new(1.5, 3)
+		emitter.SpreadAngle = Vector2.new(35, 35)
+		emitter.Acceleration = Vector3.new(0, 2, 0)
+		emitter.Parent = top
+		rod(model, "EmberCrack", at(0.72, 0.6, 0.1), at(1.15, 3.2, 0.35), 0.22, B.ClapperColor, Enum.Material.Neon)
+		rod(model, "EmberCrack", at(1.1, 3.2, 0.35), at(0.2, 6, -0.1), 0.2, B.ClapperColor, Enum.Material.Neon)
+	end
 	-- Curved neck toward the bell: the exposed weak point during recovery.
 	local s1, s2 = at(0.1, 10, -1.2), at(0, 10.2, -2.8)
 	rod(model, "Stem", p3, s1, 0.7, B.TrunkColor, Enum.Material.Wood)
@@ -347,10 +403,33 @@ local function buildPlant(parent: Instance, base: CFrame): Model
 	end
 	head.Parent = model
 
+	-- Real mesh (ServerStorage.CrosswireCreatures.bellvine / bellvine_volcanic) when the kit exists: the
+	-- placeholder trunk, roots, leaves and cracks go invisible; the bell Head stays (the client rings and
+	-- droops it, and it is the weak point players aim at). Embers keep emitting from the hidden trunk.
+	local imported = CreatureCommon.importVisual(B.VisualKit, base, model, nil)
+	if imported then
+		imported.Name = "Mesh"
+		for _, d in model:GetChildren() do
+			if d:IsA("BasePart") and d ~= collider then
+				d.Transparency = 1
+			end
+		end
+	end
+
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the client animates the whole thing
 	model:SetAttribute("BaseCFrame", base) -- plant base on the floor (sweep centre, client blade frame)
 	model:SetAttribute("SweepRadius", B.SweepRadius)
 	model:SetAttribute("GrabRadius", B.GrabRadius)
+	-- [BellvineV2]
+	model:SetAttribute("LungeWidth", B.LungeWidth)
+	model:SetAttribute("Fury", 0)
+	model:SetAttribute("FuryMax", B.FuryMax)
+	model:SetAttribute("SweepDir", 1)
+	model:SetAttribute("HitSeq", 0)
+	model:SetAttribute("EruptSeq", 0)
+	local focus = Instance.new("ObjectValue")
+	focus.Name = "Focus"
+	focus.Parent = model
 	model:SetAttribute("State", "Idle")
 	model:SetAttribute("StateSeq", 0)
 	model:SetAttribute("ReleaseSeq", 0)
@@ -465,7 +544,7 @@ local function buildCage(
 ): (Model, { BasePart })
 	local cage = Instance.new("Model")
 	cage.Name = "BellvineCage"
-	cage:SetAttribute("VisualKit", "bellvine_roots")
+	cage:SetAttribute("VisualKit", B.CageVisualKit) -- [BellvineV2] "bellvine_roots" / "bellvine_roots_volcanic"
 	local r = B.CageRadius
 	local h = B.CageHeight
 	for i = 1, B.CageBars do
@@ -474,8 +553,8 @@ local function buildCage(
 		local foot = centre + dir * r
 		local knee = centre + dir * (r * 0.95) + UP * (h * 0.55)
 		local tip = centre + dir * (r * 0.2) + UP * h
-		local lower = rod(cage, "Bar", foot, knee, 0.55, B.RootColor, Enum.Material.Wood)
-		local upper = rod(cage, "Bar", knee, tip, 0.45, B.RootColor, Enum.Material.Wood)
+		local lower = rod(cage, "Bar", foot, knee, 0.55, B.RootColor, B.RootMaterial)
+		local upper = rod(cage, "Bar", knee, tip, 0.45, B.RootColor, B.RootMaterial)
 		lower:SetAttribute("CageGrow", true)
 		upper:SetAttribute("CageGrow", true)
 	end
@@ -753,29 +832,51 @@ release = function(reason: string, byName: string?)
 	end
 	if reason ~= "reset" then
 		e.recoverUntil = now() + B.ReleaseRecoverSeconds
+		e.staggerAdded = 0 -- [BellvineV2] new exposed window
 		setState("Exposed", B.ReleaseRecoverSeconds)
 	end
 end
 
 -- ===== attacks =====
 
-local function doSweep(token: number)
-	local e = enc :: Encounter
-	setState("Chime", B.ChimeSeconds)
-	if not waitFor(token, B.ChimeSeconds) or exposed() then
-		return
+-- [BellvineV2] near the cage: rescuers kneeling at a knot are never lunged at or erupted under.
+local function inRescueZone(e: Encounter, pos: Vector3): boolean
+	local h = e.hold
+	if h == nil then
+		return false
 	end
+	local flat = Vector3.new(pos.X - h.centre.X, 0, pos.Z - h.centre.Z).Magnitude
+	return flat <= B.CageRadius + B.KnotOffset + 3
+end
+
+-- [BellvineV2] fury scaling.
+local function furyOf(e: Encounter): number
+	return math.clamp(e.fury, 0, B.FuryMax)
+end
+
+local function setFury(e: Encounter, level: number)
+	local v = math.clamp(math.floor(level), 0, B.FuryMax)
+	if v ~= e.fury then
+		e.fury = v
+		e.plant:SetAttribute("Fury", v)
+	end
+end
+
+-- One arc. `dir` 1 = the classic clockwise sweep from the facing, -1 = the reverse second sweep.
+-- Returns false when the encounter ended or went exposed mid-arc.
+local function sweepArc(token: number, dir: number): boolean
+	local e = enc :: Encounter
 	local base = e.anchors.root.CFrame
-	setState("Sweep", B.SweepSeconds)
+	setState("Sweep", B.SweepSeconds, { SweepDir = dir })
 	local hit: { [Model]: boolean } = {}
 	local elapsed = 0
-	local prevAngle = 0
+	local prevP = 0
 	while elapsed < B.SweepSeconds do
 		elapsed += task.wait(B.SweepTick)
 		if not isLive(token) or exposed() then
-			return
+			return false
 		end
-		local angle = math.min(360, 360 * elapsed / B.SweepSeconds)
+		local p = math.min(360, 360 * elapsed / B.SweepSeconds) -- degrees swept so far
 		local held = if e.hold then e.hold.character else nil
 		for _, c in livingCombatants() do
 			local root = rootOf(c.model)
@@ -785,17 +886,300 @@ local function doSweep(token: number)
 				if flat <= B.SweepRadius and rel.Y <= B.SweepHitHeight and rel.Y > -3 then
 					-- Angle from the plant's facing, same convention as the client blade.
 					local theta = math.deg(math.atan2(-rel.X, -rel.Z)) % 360
-					if theta >= prevAngle and theta <= angle then
+					local swept = if dir >= 0
+						then theta >= prevP and theta <= p
+						else theta >= 360 - p and theta <= 360 - prevP
+					if swept then
 						hit[c.model] = true
 						WeaponSystem.hazardDamage(c.model, B.SweepDamage, B.DamageSourceId, base.Position + UP * 1.5)
 					end
 				end
 			end
 		end
-		prevAngle = angle
+		prevP = p
+	end
+	return true
+end
+
+-- Chime + sweep; sometimes a red single ring and a reverse second sweep right after (DoubleSweepChance).
+-- `forceDouble`: dev only.
+local function doSweep(token: number, forceDouble: boolean?)
+	local e = enc :: Encounter
+	setState("Chime", B.ChimeSeconds)
+	if not waitFor(token, B.ChimeSeconds) or exposed() then
+		return
+	end
+	if not sweepArc(token, 1) then
+		return
+	end
+	local double = forceDouble or math.random() < B.DoubleSweepChance + B.FuryChanceBonus * furyOf(e)
+	if double then
+		setState("Chime2", B.ReverseChimeSeconds)
+		if not waitFor(token, B.ReverseChimeSeconds) or exposed() then
+			return
+		end
+		if not sweepArc(token, -1) then
+			return
+		end
 	end
 	setState("Recover", B.SweepRecoverSeconds)
 	waitFor(token, B.SweepRecoverSeconds)
+end
+
+-- [BellvineV2] lunge target: the focus when it is a living combatant inside the zone, within LungeRange,
+-- not held and not near the cage.
+local function lungeTarget(e: Encounter): Model?
+	local model = e.focus.Value
+	if model == nil or not model:IsA("Model") then
+		return nil
+	end
+	local m = model :: Model
+	local root = rootOf(m)
+	if root == nil or aliveHumanoid(m) == nil or m:GetAttribute("Downed") or m:GetAttribute("BellvineHeld") then
+		return nil
+	end
+	if not insideBox(e.anchors.zone, root.Position) or inRescueZone(e, root.Position) then
+		return nil
+	end
+	local base = e.anchors.root.Position
+	local flat = Vector3.new(root.Position.X - base.X, 0, root.Position.Z - base.Z).Magnitude
+	if flat > B.LungeRange or flat < 2 then
+		return nil
+	end
+	return m
+end
+
+-- [BellvineV2] lunge: lock a lane toward `target`, paint it (LungeWindup), then whip down it (Lunge).
+local function doLunge(token: number, target: Model): string
+	local e = enc :: Encounter
+	local root = rootOf(target)
+	if root == nil then
+		return "no target"
+	end
+	local base = e.anchors.root.Position
+	local flat = Vector3.new(root.Position.X - base.X, 0, root.Position.Z - base.Z)
+	if flat.Magnitude < 0.5 then
+		return "target on the plant"
+	end
+	local dir = flat.Unit
+	local from = Vector3.new(base.X, base.Y, base.Z)
+	local to = from + dir * B.LungeRange
+	setState("LungeWindup", B.LungeWindupSeconds, { LungeFrom = from, LungeTo = to, LungeWidth = B.LungeWidth })
+	if not waitFor(token, B.LungeWindupSeconds) or exposed() then
+		return "lunge aborted"
+	end
+	setState("Lunge", B.LungeStrikeSeconds, { LungeFrom = from, LungeTo = to })
+	local hit: { [Model]: boolean } = {}
+	local elapsed = 0
+	local caught = 0
+	while elapsed < B.LungeStrikeSeconds do
+		elapsed += task.wait(0.03)
+		if not isLive(token) then
+			return "lunge aborted"
+		end
+		local reach = B.LungeRange * math.clamp(elapsed / B.LungeStrikeSeconds, 0, 1)
+		local held = if e.hold then e.hold.character else nil
+		for _, c in livingCombatants() do
+			local r = rootOf(c.model)
+			if r and not hit[c.model] and c.model ~= held and not inRescueZone(e, r.Position) then
+				local rel = r.Position - from
+				local along = rel:Dot(dir)
+				local side = math.abs(rel.X * dir.Z - rel.Z * dir.X)
+				if
+					along >= 0
+					and along <= reach
+					and side <= B.LungeWidth / 2 + 1
+					and rel.Y <= B.LungeHitHeight
+					and rel.Y > -3
+				then
+					hit[c.model] = true
+					caught += 1
+					WeaponSystem.hazardDamage(c.model, B.LungeDamage, B.DamageSourceId, from + UP * 2)
+				end
+			end
+		end
+	end
+	setState("Recover", B.LungeRecoverSeconds)
+	waitFor(token, B.LungeRecoverSeconds)
+	return string.format("lunge hit %d", caught)
+end
+
+-- [BellvineV2] root eruption at `floorPos`: warning disc for EruptWarnSeconds, then a burst.
+local function erupt(token: number, floorPos: Vector3)
+	local e = enc :: Encounter
+	e.eruptSeq += 1
+	e.eruptReadyAt = now() + B.EruptWarnSeconds + B.EruptCooldown
+	e.plant:SetAttribute("EruptAt", floorPos)
+	e.plant:SetAttribute("EruptRadius", B.EruptRadius)
+	e.plant:SetAttribute("EruptWarn", B.EruptWarnSeconds)
+	e.plant:SetAttribute("EruptSeq", e.eruptSeq) -- written last: clients react to this one
+	task.spawn(function()
+		if not waitFor(token, B.EruptWarnSeconds) or not State.isCombatLive() then
+			return
+		end
+		local cur = enc :: Encounter
+		local held = if cur.hold then cur.hold.character else nil
+		for _, c in livingCombatants() do
+			local r = rootOf(c.model)
+			if r and c.model ~= held and not inRescueZone(cur, r.Position) then
+				local flat = Vector3.new(r.Position.X - floorPos.X, 0, r.Position.Z - floorPos.Z).Magnitude
+				local dy = r.Position.Y - floorPos.Y
+				if flat <= B.EruptRadius and dy >= -1 and dy <= B.EruptMaxHeight then
+					WeaponSystem.hazardDamage(c.model, B.EruptDamage, B.DamageSourceId, floorPos + UP)
+				end
+			end
+		end
+	end)
+end
+
+local ERUPT_BLOCKED_STATES = { GrabWindup = true, GrabWarn = true, GrabClose = true, Exposed = true, Alert = true }
+
+-- [BellvineV2] awareness + fury + eruption watcher (one thread per encounter).
+local function watchLoop(token: number)
+	local still: { [Model]: { pos: Vector3, since: number } } = {}
+	local occupiedFor = 0
+	local emptyFor = 0
+	local last = os.clock()
+	while isLive(token) do
+		local e = enc :: Encounter
+		local t = now()
+		local dt = os.clock() - last
+		last = os.clock()
+		local live = B.Enabled and State.isCombatLive()
+		local held = if e.hold then e.hold.character else nil
+		-- who is in the zone
+		local inside: { { model: Model, pos: Vector3 } } = {}
+		for _, c in livingCombatants() do
+			local r = rootOf(c.model)
+			if r and insideBox(e.anchors.zone, r.Position) then
+				table.insert(inside, { model = c.model, pos = r.Position })
+			end
+		end
+		-- focus: the provoker while provoked, else the nearest (not the held player when anyone else is there)
+		local focus: Model? = nil
+		local provoker = e.provoker
+		if provoker and e.provokedUntil > t then
+			for _, c in inside do
+				if c.model == provoker then
+					focus = provoker
+				end
+			end
+		end
+		if focus == nil then
+			local base = e.anchors.root.Position
+			local bestDist = math.huge
+			for _, c in inside do
+				local d = Vector3.new(c.pos.X - base.X, 0, c.pos.Z - base.Z).Magnitude
+					+ (if c.model == held then 1000 else 0)
+				if d < bestDist then
+					bestDist = d
+					focus = c.model
+				end
+			end
+		end
+		if e.focus.Value ~= focus then
+			e.focus.Value = focus
+		end
+		-- fury
+		if live and #inside > 0 then
+			emptyFor = 0
+			occupiedFor += dt
+			if occupiedFor >= B.FuryPerOccupiedSeconds then
+				occupiedFor = 0
+				setFury(e, e.fury + 1)
+			end
+		else
+			occupiedFor = 0
+			emptyFor += dt
+			if emptyFor >= B.FuryDecaySeconds then
+				emptyFor = 0
+				setFury(e, e.fury - 1)
+			end
+		end
+		-- eruption under whoever stands still
+		local state = e.plant:GetAttribute("State")
+		local canErupt = live
+			and B.EruptEnabled
+			and not exposed()
+			and not ERUPT_BLOCKED_STATES[state :: string]
+			and t >= e.eruptReadyAt
+		local seen: { [Model]: boolean } = {}
+		for _, c in inside do
+			seen[c.model] = true
+			local skip = c.model == held or c.model:FindFirstChildOfClass("ForceField") ~= nil or inRescueZone(e, c.pos)
+			local rec = still[c.model]
+			if skip then
+				still[c.model] = nil
+			elseif rec == nil or Vector3.new(c.pos.X - rec.pos.X, 0, c.pos.Z - rec.pos.Z).Magnitude > B.StillRadius then
+				still[c.model] = { pos = c.pos, since = t }
+			elseif canErupt and t - rec.since >= B.StillSeconds then
+				still[c.model] = nil
+				canErupt = false
+				erupt(token, floorUnder(c.pos))
+			end
+		end
+		for model in still do
+			if not seen[model] then
+				still[model] = nil
+			end
+		end
+		task.wait(B.FocusTick)
+	end
+end
+
+-- [BellvineV2] a shot on the trunk hitbox. `shooter` nil = a bot (flinch only).
+local shotAt: { [Player]: number } = {}
+local function onShot(e: Encounter, shooter: Player?)
+	local t = now()
+	if shooter then
+		if t - (shotAt[shooter] or -math.huge) < B.ShotRateLimit then
+			return
+		end
+		shotAt[shooter] = t
+	end
+	if t - e.lastFlinch >= B.FlinchMinGap then
+		e.lastFlinch = t
+		e.hitSeq += 1
+		e.plant:SetAttribute("HitSeq", e.hitSeq)
+	end
+	if shooter == nil then
+		return
+	end
+	local character = shooter.Character
+	if character and aliveHumanoid(character) and TeamUtil.teamOf(shooter) ~= nil then
+		e.provoker = character
+		e.provokedUntil = t + B.ProvokeSeconds
+		e.provokeKick = true
+	end
+	if t - e.lastFuryShot >= B.FuryShotCooldown then
+		e.lastFuryShot = t
+		setFury(e, e.fury + 1)
+	end
+	if exposed() and e.staggerAdded < B.StaggerMaxPerWindow then
+		local add = math.min(B.StaggerSeconds, B.StaggerMaxPerWindow - e.staggerAdded)
+		e.staggerAdded += add
+		e.recoverUntil += add
+		setState("Exposed", e.recoverUntil - t)
+	end
+end
+
+-- [BellvineV2] idle pause, scaled by fury and cut short (ProvokeIdleCut) when the plant is shot.
+local function idlePause(token: number, seconds: number): boolean
+	local e = enc :: Encounter
+	local total = seconds * (1 - B.FuryIdleScale * furyOf(e))
+	local t = 0
+	while t < total do
+		if not isLive(token) then
+			return false
+		end
+		local cur = enc :: Encounter
+		if cur.provokeKick and t >= B.ProvokeIdleCut then
+			cur.provokeKick = false
+			break
+		end
+		t += task.wait(0.1)
+	end
+	return isLive(token)
 end
 
 -- `instant`: dev only, skips the windup and warning and holds the target where they stand.
@@ -868,18 +1252,37 @@ local function runLoop(token: number)
 			task.wait(0.4)
 		elseif wasEmpty then
 			wasEmpty = false
-			waitFor(token, B.FirstAttackDelay)
+			-- [BellvineV2] Alert: one ring and a head snap toward whoever walked in, then the first attack.
+			if e.hold == nil then
+				setState("Alert", B.AlertSeconds)
+			end
+			if waitFor(token, math.min(B.AlertSeconds, B.FirstAttackDelay)) and e.hold == nil and not exposed() then
+				setState("Idle", 0)
+			end
+			waitFor(token, math.max(0, B.FirstAttackDelay - B.AlertSeconds))
 		else
 			local target = if e.hold == nil then pickGrabTarget(e) else nil
+			-- [BellvineV2] lunge at the focus: likely when it hangs outside the sweep, sometimes inside it.
+			local lunge = lungeTarget(e)
+			local lungeChance = 0
+			if lunge then
+				local lr = rootOf(lunge)
+				local base = e.anchors.root.Position
+				local flat = if lr then Vector3.new(lr.Position.X - base.X, 0, lr.Position.Z - base.Z).Magnitude else 0
+				lungeChance = (if flat > B.SweepRadius then B.LungeOutsideChance else B.LungeChance)
+					+ B.FuryChanceBonus * furyOf(e)
+			end
 			if target and math.random() < B.GrabChance then
 				doGrab(token, target, false)
+			elseif lunge and math.random() < lungeChance then
+				doLunge(token, lunge)
 			else
 				doSweep(token)
 			end
 			if isLive(token) and not exposed() then
 				setState(if e.hold then "Holding" else "Idle", 0)
 			end
-			waitFor(token, if e.hold then B.HoldingIdleSeconds else B.IdleSeconds)
+			idlePause(token, if e.hold then B.HoldingIdleSeconds else B.IdleSeconds)
 		end
 	end
 end
@@ -894,18 +1297,58 @@ local function clear(reason: string)
 	release("reset")
 	enc = nil
 	e.folder:Destroy()
+	if e.hitbox then
+		e.hitbox:Destroy() -- [BellvineV2]
+	end
+	table.clear(shotAt)
 	clearPings()
 	logLine("encounter cleared (" .. reason .. ")")
 end
 
+-- [BellvineV2] shootable trunk volume. Lives outside MapSystem.runtime (shots never query the runtime folder).
+local function targetsFolder(): Folder
+	local f = workspace:FindFirstChild("BellvineTargets")
+	if f and f:IsA("Folder") then
+		return f
+	end
+	local created = Instance.new("Folder")
+	created.Name = "BellvineTargets"
+	created.Parent = workspace
+	return created
+end
+
+local function buildHitbox(base: CFrame): BasePart
+	local p = Instance.new("Part")
+	p.Name = "BellvineHitbox"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = true
+	p.CastShadow = false
+	p.Transparency = 1
+	p.Size = B.HitboxSize
+	p.CFrame = base * CFrame.new(0, B.HitboxSize.Y / 2, 0)
+	p.Parent = targetsFolder()
+	return p
+end
+
+local variantOverride: string? = nil -- dev: /cwbellvine variant <name|base>
+
 local function spawnEncounter(anchors: Anchors, arenaModel: Model?, dev: boolean, extra: Instance?)
 	tokenSeq += 1
+	local variant = variantOverride or anchors.variant
+	if variant == "base" then
+		variant = nil
+	end
+	B = BellvineConfig.resolve(variant) -- [BellvineV2] the whole encounter uses its variant's tuning
 	local folder = Instance.new("Folder")
 	folder.Name = "BellvineEncounter"
 	if extra then
 		extra.Parent = folder
 	end
 	local plant = buildPlant(folder, anchors.root.CFrame)
+	plant:SetAttribute("Variant", variant or "base")
+	local focus = plant:FindFirstChild("Focus") :: ObjectValue
 	folder.Parent = MapSystem.runtime
 	enc = {
 		token = tokenSeq,
@@ -918,10 +1361,28 @@ local function spawnEncounter(anchors: Anchors, arenaModel: Model?, dev: boolean
 		stateSeq = 0,
 		releaseSeq = 0,
 		dev = dev,
+		variant = variant,
+		hitbox = buildHitbox(anchors.root.CFrame),
+		focus = focus,
+		fury = 0,
+		provoker = nil,
+		provokedUntil = 0,
+		provokeKick = false,
+		lastFuryShot = -math.huge,
+		staggerAdded = 0,
+		eruptReadyAt = 0,
+		eruptSeq = 0,
+		hitSeq = 0,
+		lastFlinch = -math.huge,
 	}
 	local token = tokenSeq
 	task.spawn(runLoop, token)
-	logLine("encounter spawned" .. (if dev then " (dev, in front of the player)" else ""))
+	task.spawn(watchLoop, token)
+	logLine(
+		"encounter spawned"
+			.. (if variant then " [" .. variant .. "]" else "")
+			.. (if dev then " (dev, in front of the player)" else "")
+	)
 end
 
 local function refresh()
@@ -1071,10 +1532,14 @@ local function describe(): string
 		table.insert(
 			parts,
 			string.format(
-				"state=%s exposed=%s dev=%s",
+				"state=%s exposed=%s dev=%s variant=%s fury=%d/%d focus=%s",
 				tostring(e.plant:GetAttribute("State")),
 				tostring(exposed()),
-				tostring(e.dev)
+				tostring(e.dev),
+				tostring(e.variant or "base"),
+				e.fury,
+				B.FuryMax,
+				if e.focus.Value then e.focus.Value.Name else "-"
 			)
 		)
 		if h then
@@ -1215,7 +1680,7 @@ local function devFriend(caller: Player?, delay: number, flag: string): string
 end
 
 -- A test Bellvine 14 studs in front of the caller (any arena), with a 70 x 30 x 70 greenhouse zone.
-local function devSpawnHere(caller: Player?): string
+local function devSpawnHere(caller: Player?, variant: string?): string
 	local root = rootOf(if caller then caller.Character else nil)
 	if root == nil then
 		return "No character"
@@ -1240,12 +1705,66 @@ local function devSpawnHere(caller: Player?): string
 	)
 	local ok, arena = pcall(ArenaSystem.active)
 	spawnEncounter(
-		{ root = anchorPart, zone = zone, waypoint = waypoint },
+		{ root = anchorPart, zone = zone, waypoint = waypoint, variant = variant },
 		if ok and arena then arena.model else nil,
 		true,
 		holder
 	)
-	return "Test Bellvine spawned 14 studs ahead (it only attacks while combat is live)"
+	return "Test Bellvine"
+		.. (if variant then " [" .. variant .. "]" else "")
+		.. " spawned 14 studs ahead (it only attacks while combat is live)"
+end
+
+-- [BellvineV2] dev helpers.
+local function devAttack(caller: Player?, kind: string): string
+	local e = enc
+	if e == nil then
+		return "No Bellvine (use /cwbellvine here [volcanic], or play the Monastery / Ashwater)"
+	end
+	local token = e.token
+	local character = if caller then caller.Character else nil
+	if kind == "lunge" then
+		if character == nil or rootOf(character) == nil then
+			return "No character"
+		end
+		task.spawn(function()
+			logLine("dev lunge: " .. doLunge(token, character :: Model))
+		end)
+		return "Lunge windup toward " .. (character :: Model).Name .. " (step out of the painted lane)"
+	elseif kind == "reverse" then
+		task.spawn(doSweep, token, true)
+		return "Chime + sweep + red ring + reverse sweep"
+	elseif kind == "erupt" then
+		local root = rootOf(character)
+		if root == nil then
+			return "No character"
+		end
+		erupt(token, floorUnder(root.Position))
+		return string.format("Eruption under you in %.1fs (move off the disc)", B.EruptWarnSeconds)
+	elseif kind == "provoke" then
+		if character == nil then
+			return "No character"
+		end
+		e.provoker = character
+		e.provokedUntil = now() + B.ProvokeSeconds
+		e.provokeKick = true
+		return "Provoked: focus on " .. character.Name .. " for " .. B.ProvokeSeconds .. "s"
+	end
+	return "unknown"
+end
+
+local function devTeleport(caller: Player?): string
+	local e = enc
+	local character = if caller then caller.Character else nil
+	if e == nil or character == nil then
+		return "No Bellvine or no character"
+	end
+	local spot = if e.anchors.waypoint
+		then e.anchors.waypoint.Position
+		else (e.anchors.root.CFrame * CFrame.new(0, 3, -20)).Position
+	character:SetAttribute("CrosswireDevMove", os.clock())
+	character:PivotTo(CFrame.lookAt(spot, Vector3.new(e.anchors.root.Position.X, spot.Y, e.anchors.root.Position.Z)))
+	return "Teleported to the Bellvine rescue waypoint"
 end
 
 function BellvineSystem.dev(caller: Player?, args: { string }): string
@@ -1253,7 +1772,34 @@ function BellvineSystem.dev(caller: Player?, args: { string }): string
 	if sub == "state" then
 		return describe()
 	elseif sub == "here" then
-		return devSpawnHere(caller)
+		local v = string.lower(args[3] or "")
+		return devSpawnHere(caller, if BellvineConfig.Variants[v] then v else nil)
+	elseif sub == "variant" then
+		-- [BellvineV2] respawn the arena's Bellvine with another variant (sticks until "variant arena")
+		local v = string.lower(args[3] or "")
+		if v == "arena" or v == "" then
+			variantOverride = nil
+		elseif v == "base" or BellvineConfig.Variants[v] then
+			variantOverride = v
+		else
+			return "Usage: /cwbellvine variant <volcanic|base|arena>"
+		end
+		clear("dev variant")
+		refresh()
+		return "Variant override: "
+			.. tostring(variantOverride or "arena default")
+			.. (if enc then "" else " (no Bellvine spawned)")
+	elseif sub == "lunge" or sub == "reverse" or sub == "erupt" or sub == "provoke" then
+		return devAttack(caller, sub)
+	elseif sub == "fury" then
+		local e = enc
+		if e == nil then
+			return "No Bellvine"
+		end
+		setFury(e, tonumber(args[3] or "") or B.FuryMax)
+		return string.format("Fury %d/%d", e.fury, B.FuryMax)
+	elseif sub == "tp" then
+		return devTeleport(caller)
 	elseif sub == "clear" then
 		clear("dev")
 		return "Cleared"
@@ -1291,7 +1837,8 @@ function BellvineSystem.dev(caller: Player?, args: { string }): string
 		local delay = tonumber(args[3] or "") or 25
 		return devFriend(caller, delay, string.lower(args[4] or ""))
 	end
-	return "Usage: /cwbellvine [state | here | grab [now] | rescue | friend <seconds> [locked|full|enemy] | release | clear]"
+	return "Usage: /cwbellvine [state | here [volcanic] | variant <volcanic|base|arena> | grab [now] | lunge | reverse"
+		.. " | erupt | provoke | fury <n> | tp | rescue | friend <seconds> [locked|full|enemy] | release | clear]"
 end
 
 -- ===== public =====
@@ -1308,6 +1855,15 @@ end
 function BellvineSystem.init()
 	Net.event("BellvineHelp").OnServerEvent:Connect(function(player: Player)
 		onHelp(player)
+	end)
+	-- [BellvineV2] shots on the trunk hitbox: flinch, provoke, fury, stagger. Only our hitbox is claimed.
+	WeaponSystem.addWorldHandler(function(instance: Instance, _amount: number, shooter: Player?): boolean
+		local e = enc
+		if e == nil or e.hitbox == nil or instance ~= e.hitbox then
+			return false
+		end
+		onShot(e, shooter)
+		return true
 	end)
 	State.changed("Phase", function()
 		refresh()
@@ -1346,6 +1902,7 @@ function BellvineSystem.init()
 		immuneUntil[player] = nil
 		helpAt[player] = nil
 		arrivals[player] = nil
+		shotAt[player] = nil -- [BellvineV2] shot rate-limit entry
 	end)
 end
 

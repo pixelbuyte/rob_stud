@@ -1,236 +1,131 @@
 --!strict
--- [RoofGnawer] Client side of the Monastery rooftop dragon (server: RoofGnawerSystem; spec:
--- docs/blackline/ENCOUNTERS.md). Everything here is presentation or prediction; the server owns the
--- fight, damage, the claim, the ride timer, Flame Burst and the landing.
---   * Every dragon (tag BlacklineRoofGnawer): procedural wingbeats / folded wings / crouch / flame
---     rear through the model's Motor6D.Transform (local only), downstroke wing sounds, a health bar
---     while it fights, the purple landing circle (fill grows until the pounce lands), the impact
---     shockwave, flame windup glow and the Flame Burst cone.
---   * Claim window: a local "Claim Dragon" ProximityPrompt at the saddle, created only for eligible
---     players (alive, on ClaimTeam, not downed / held / seated); everyone sees a countdown billboard.
---   * Riding (model RiderId = the local player): InputController "Bike" mode (weapons hidden, joystick
---     kept), camera suspended into a chase camera (the previous CameraType / subject / FOV come back
---     exactly afterwards), jumping off. WASD / stick steer, Space / pad A / ASCEND climb,
---     Ctrl / C / pad L1 / DESCEND drop, F / LMB / pad R1 / R2 / FLAME BURST breathe fire,
---     X / pad B / DISMOUNT get off. The client predicts like the server (speed, body sphere sweep,
---     AirspaceZone box) and sends DragonControl ~20 Hz; Correct + CorrectSeq snap it back. During
---     the server's autopilot (last seconds) it only follows the model.
---   * Rider HUD: a big ride timer, a "LANDING SOON" banner for the last seconds, FLAME BURST with a
---     cooldown fill (greyed with the reason when the server blocks it), large touch buttons.
+-- [DragonV2] Client side of the dragons (Monastery Roof Gnawer, Ashwater Ash Dragon). Server:
+-- RoofGnawerSystem (+ src/server/Systems/Dragon/*), tuning: src/shared/Encounters/DragonConfig.luau.
+-- Everything here is presentation, input or prediction; the server owns the fight, damage, the claim,
+-- the ride timer, every skill and the landing.
+--   * Every dragon (tags BlacklineRoofGnawer / BlacklineDragon): DragonAnimator (procedural joints or
+--     Animator clips), DragonVfx (breath, projectiles, burns, impacts, dash / dive / burst / roar /
+--     snatch), DragonTelegraphs (floor warnings for every move), DragonStatusHud (boss bar, MOVE! /
+--     SCANNED / SNATCHED banners, claim board with the hold ring).
+--   * Claim: a local "Claim Dragon" ProximityPrompt on the model's ClaimPoint (under the saddle, standing
+--     height; range Claim.Distance x SizeFactor), only for eligible players (alive, on
+--     ClaimTeam, in the match, not downed / held / seated). Holding sends DragonAction("Claim"),
+--     releasing early sends ("ClaimCancel"); the server times the hold (ClaimHoldEndsAt) and mounts.
+--   * Riding (model RiderId = the local player): InputController "Bike" mode, a chase camera (the old
+--     camera comes back exactly), DragonRiderHud with three skill slots. The client predicts flight like
+--     the server and sends DragonControl ~20 Hz; while the server drives (autopilot, Dive Strike, Dash)
+--     it follows the model. Skills: DragonAction("Skill", id, aimPoint) where aimPoint is where the
+--     centre crosshair hits.
+--   * Snatched (character DragonSnatched): a follow camera on the carried character until dropped.
+--   * Camera shake from impacts / roars / bursts, scaled by Reduce Motion.
+-- Cleans up on dismount, death, respawn, model removal, round end and arena change.
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.CrosswireShared
-local Config = require(Shared.Config)
-local Net = require(Shared.Net)
-local TeamUtil = require(Shared.Util.TeamUtil)
-local CameraController = require(script.Parent.CameraController)
-local EffectsController = require(script.Parent.EffectsController)
-local InputController = require(script.Parent.InputController)
+local Config = require(Shared.Config) :: any
+local Net = require(Shared.Net) :: any
+local State = require(Shared.State) :: any
+local CameraController = require(script.Parent.CameraController) :: any
+local InputController = require(script.Parent.InputController) :: any
+local DragonKit = require(script.Parent.DragonKit)
+local DragonTelegraphs = require(script.Parent.DragonTelegraphs)
+local DragonVfx = require(script.Parent.DragonVfx)
+local DragonAnimator = require(script.Parent.DragonAnimator)
+local DragonRiderHud = require(script.Parent.DragonRiderHud)
+local DragonStatusHud = require(script.Parent.DragonStatusHud)
 
 local RoofGnawerController = {}
 
+local K = DragonKit
 local CFG = Config.RoofGnawer
-local TAG = "BlacklineRoofGnawer"
 local RENDER_NAME = "BlacklineDragonRide"
+local SNATCH_RENDER = "BlacklineDragonSnatchCam"
+local SHAKE_RENDER = "BlacklineDragonShake"
 local SEND_INTERVAL = 1 / 20
 local SURFACE_GAP = 0.05
 local ACTION_PRIORITY = Enum.ContextActionPriority.High.Value + 50
-local FLYING = { Pounce = true, Return = true, Riding = true, Landing = true, Defeated = true, Departing = true }
-local FIGHTING = { Perched = true, Crouch = true, Pounce = true, Recovery = true, Return = true }
-local PANEL = Color3.fromRGB(14, 15, 18)
-local WHITE = Color3.new(1, 1, 1)
-local RED = Color3.fromRGB(239, 90, 90)
+local SKILL_GUARD = 0.3
+
+-- The model's SizeFactor attribute (DragonConfig.Size; the server scales the same ranges with it).
+local function sizeFactor(model: Model): number
+	local v = K.numberAttr(model, "SizeFactor")
+	return if v and v > 0 then math.clamp(v, 1, 3) else 1
+end
+local ACTIONS = {
+	"DragonAscend",
+	"DragonDescend",
+	"DragonBreath",
+	"DragonMobility",
+	"DragonUtility",
+	"DragonCycleMobility",
+	"DragonCycleUtility",
+	"DragonDismount",
+}
 
 local player = Players.LocalPlayer
 
-local function serverNow(): number
-	return workspace:GetServerTimeNow()
-end
-
-local function numberAttr(model: Instance, key: string): number?
-	local value = model:GetAttribute(key)
-	return if typeof(value) == "number" then value else nil
-end
-
-local function make(className: string, props: { [string]: any }, parent: Instance?): any
-	local inst = Instance.new(className)
-	for k, v in props do
-		(inst :: any)[k] = v
+local function topReserve(): number
+	local ok, hud = pcall(function()
+		return require(script.Parent.HudController) :: any
+	end)
+	if ok and type(hud) == "table" and type(hud.topReserve) == "function" then
+		local ok2, value = pcall(hud.topReserve)
+		if ok2 and type(value) == "number" then
+			return value
+		end
 	end
-	if parent then
-		inst.Parent = parent
+	return 64
+end
+
+-- Warn once per section instead of spamming the output every frame.
+local warned: { [string]: boolean } = {}
+local function guarded(name: string, fn: (...any) -> (), ...: any)
+	local ok, err = pcall(fn, ...)
+	if not ok and not warned[name] then
+		warned[name] = true
+		warn(string.format("[DragonV2] %s failed: %s", name, tostring(err)))
 	end
-	return inst
 end
 
-local function playSound(spec: { Id: string, Volume: number, Speed: number }, at: Vector3, scale: number?)
-	local holder = Instance.new("Attachment")
-	holder.Name = "DragonSfx"
-	holder.Parent = workspace.Terrain
-	holder.WorldPosition = at
-	local sound = Instance.new("Sound")
-	sound.SoundId = spec.Id
-	sound.Volume = spec.Volume * (scale or 1)
-	sound.PlaybackSpeed = spec.Speed * (0.94 + math.random() * 0.12)
-	sound.RollOffMinDistance = 14
-	sound.RollOffMaxDistance = 260
-	sound.Parent = holder
-	sound:Play()
-	Debris:AddItem(holder, 4)
-end
+-- Dragons --------------------------------------------------------------------------------------------------
 
-local function fxPart(
-	name: string,
-	size: Vector3,
-	cframe: CFrame,
-	color: Color3,
-	transparency: number,
-	shape: Enum.PartType?
-): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	if shape then
-		p.Shape = shape
-	end
-	p.Size = size
-	p.CFrame = cframe
-	p.Color = color
-	p.Transparency = transparency
-	p.Material = Enum.Material.Neon
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Parent = EffectsController.folder()
-	return p
-end
-
-local FLAT = CFrame.Angles(0, 0, math.rad(90)) -- a cylinder's axis is X: this lays it flat
-
--- Rigs (every dragon) ------------------------------------------------------------------------------------
-
-type Rig = {
+type Dragon = {
 	model: Model,
-	joints: { [string]: Motor6D },
-	current: { [string]: CFrame },
-	flapClock: number,
-	lastFlap: number,
-	burstUntil: number,
-	circle: { Part }?,
-	circleFill: Part?,
-	circleCenter: Vector3?,
 	prompt: ProximityPrompt?,
-	claimBoard: BillboardGui?,
-	healthBoard: BillboardGui?,
+	holding: boolean,
+	completed: boolean,
 	connections: { RBXScriptConnection },
 }
 
-local rigs: { [Model]: Rig } = {}
+local dragons: { [Model]: Dragon } = {}
 
-local function joint(model: Model, name: string): Motor6D?
-	local found = model:FindFirstChild(name, true)
-	return if found and found:IsA("Motor6D") then found else nil
+local function humanoidOf(): Humanoid?
+	local character = player.Character
+	return if character then character:FindFirstChildOfClass("Humanoid") else nil
 end
 
-local function clearCircle(rig: Rig)
-	if rig.circle then
-		for _, part in rig.circle do
-			part:Destroy()
-		end
+local function claimable(model: Model): boolean
+	if model:GetAttribute("RiderId") ~= nil then
+		return false
 	end
-	rig.circle = nil
-	rig.circleFill = nil
-	rig.circleCenter = nil
-end
-
-local function buildCircle(rig: Rig, center: Vector3, radius: number)
-	clearCircle(rig)
-	local color = CFG.CircleColor
-	local base = CFrame.new(center + Vector3.new(0, 0.07, 0))
-	local parts: { Part } = {}
-	table.insert(
-		parts,
-		fxPart(
-			"DragonCircleRing",
-			Vector3.new(0.1, radius * 2, radius * 2),
-			base * FLAT,
-			color,
-			0.35,
-			Enum.PartType.Cylinder
-		)
-	)
-	table.insert(
-		parts,
-		fxPart(
-			"DragonCircleHole",
-			Vector3.new(0.12, radius * 2 - 1.2, radius * 2 - 1.2),
-			(base + Vector3.new(0, 0.01, 0)) * FLAT,
-			Color3.fromRGB(30, 10, 45),
-			0.55,
-			Enum.PartType.Cylinder
-		)
-	)
-	local fill = fxPart(
-		"DragonCircleFill",
-		Vector3.new(0.14, 0.5, 0.5),
-		(base + Vector3.new(0, 0.02, 0)) * FLAT,
-		color,
-		0.45,
-		Enum.PartType.Cylinder
-	)
-	table.insert(parts, fill)
-	for i = 0, 1 do
-		local bar = fxPart(
-			"DragonCircleStar",
-			Vector3.new(radius * 1.5, 0.14, 0.35),
-			(base + Vector3.new(0, 0.03, 0)) * CFrame.Angles(0, math.rad(45 + i * 90), 0),
-			color,
-			0.2
-		)
-		table.insert(parts, bar)
+	if model:GetAttribute("Phase") == "Claimable" then
+		return true
 	end
-	rig.circle = parts
-	rig.circleFill = fill
-	rig.circleCenter = center
-end
-
-local function updateCircle(rig: Rig)
-	local center = rig.model:GetAttribute("CircleCenter")
-	local radius = numberAttr(rig.model, "CircleRadius") or CFG.CircleRadius
-	if typeof(center) ~= "Vector3" then
-		if rig.circle then
-			clearCircle(rig)
-		end
-		return
-	end
-	if rig.circleCenter ~= center then
-		buildCircle(rig, center, radius)
-	end
-	local fill = rig.circleFill
-	local endsAt = numberAttr(rig.model, "CircleEndsAt")
-	if fill and endsAt then
-		local total = CFG.CrouchSeconds + CFG.PounceSeconds
-		local a = math.clamp(1 - (endsAt - serverNow()) / total, 0.03, 1)
-		local d = radius * 2 * a
-		fill.Size = Vector3.new(0.14, d, d)
-		fill.Transparency = 0.6 - 0.3 * a + 0.1 * math.sin(os.clock() * 18)
-	end
+	local endsAt = K.numberAttr(model, "ClaimEndsAt")
+	return endsAt ~= nil and endsAt > K.serverNow() and model:GetAttribute("ClaimTeam") ~= nil
 end
 
 local function claimEligible(model: Model): boolean
-	if model:GetAttribute("Phase") ~= "Claimable" then
+	if not claimable(model) then
 		return false
 	end
-	local team = TeamUtil.teamOf(player)
+	local team = K.myTeam()
 	if team == nil or team ~= model:GetAttribute("ClaimTeam") then
 		return false
 	end
@@ -239,391 +134,134 @@ local function claimEligible(model: Model): boolean
 		return false
 	end
 	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local humanoid = humanoidOf()
 	if not (character and humanoid and humanoid.Health > 0) then
 		return false
 	end
-	if character:GetAttribute("Downed") or character:GetAttribute("BellvineHeld") or humanoid.Sit then
+	if
+		character:GetAttribute("Downed")
+		or character:GetAttribute("BellvineHeld")
+		or character:GetAttribute("DragonSnatched")
+		or humanoid.Sit
+	then
 		return false
 	end
 	return true
 end
 
-local function updateClaim(rig: Rig)
-	local model = rig.model
-	local seat = model:FindFirstChild("Seat")
-	if not (seat and seat:IsA("BasePart")) then
-		return
+local function destroyPrompt(d: Dragon)
+	if d.prompt then
+		if d.holding and not d.completed and d.model.Parent then
+			Net.event("DragonAction"):FireServer("ClaimCancel")
+		end
+		d.prompt:Destroy()
+		d.prompt = nil
 	end
-	local claimable = model:GetAttribute("Phase") == "Claimable"
+	d.holding = false
+	d.completed = false
+end
+
+local function updateClaim(d: Dragon)
+	local model = d.model
 	local eligible = claimEligible(model)
-	-- The prompt exists only for eligible players; the server re-checks every claim.
-	if eligible and rig.prompt == nil then
-		local prompt = make("ProximityPrompt", {
+	-- The prompt hangs on ClaimPoint (standing height under the saddle; the server measures the claim
+	-- distance from it), so it shows from the ground however high the saddle sits. Older models: the Seat.
+	local seat = model:FindFirstChild("ClaimPoint") or model:FindFirstChild("Seat", true)
+	if eligible and d.prompt == nil and seat and seat:IsA("BasePart") then
+		local holdSeconds = K.claimValue("HoldSeconds", 3)
+		local prompt = K.make("ProximityPrompt", {
 			Name = "ClaimDragon",
 			ActionText = "Claim Dragon",
-			ObjectText = "Roof Gnawer",
-			HoldDuration = CFG.ClaimHoldSeconds,
-			MaxActivationDistance = CFG.ClaimDistance - 1,
+			ObjectText = string.upper(tostring(K.variant(model).displayName or "Dragon")),
+			HoldDuration = holdSeconds,
+			MaxActivationDistance = math.max(K.claimValue("Distance", 12) * sizeFactor(model) - 1, 4),
 			RequiresLineOfSight = false,
 			KeyboardKeyCode = Enum.KeyCode.E,
+			GamepadKeyCode = Enum.KeyCode.ButtonX,
 		}, seat) :: ProximityPrompt
-		prompt.Triggered:Connect(function()
+		prompt.PromptButtonHoldBegan:Connect(function()
+			d.holding = true
+			d.completed = false
 			Net.event("DragonAction"):FireServer("Claim")
 		end)
-		rig.prompt = prompt
-	elseif not eligible and rig.prompt then
-		rig.prompt:Destroy()
-		rig.prompt = nil
-	end
-	if claimable then
-		local board = rig.claimBoard
-		if board == nil then
-			board = make("BillboardGui", {
-				Name = "DragonClaimBoard",
-				Size = UDim2.fromOffset(240, 46),
-				StudsOffset = Vector3.new(0, 4.5, 0),
-				AlwaysOnTop = true,
-				MaxDistance = 300,
-				LightInfluence = 0,
-				ResetOnSpawn = false,
-			}, seat) :: BillboardGui
-			make("TextLabel", {
-				Name = "Text",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = PANEL,
-				BackgroundTransparency = 0.25,
-				Font = Enum.Font.GothamBlack,
-				TextSize = 20,
-				TextColor3 = WHITE,
-				Text = "",
-			}, board)
-			rig.claimBoard = board
+		prompt.Triggered:Connect(function()
+			d.completed = true
+		end)
+		local function released()
+			task.defer(function()
+				if d.holding and not d.completed and model.Parent then
+					Net.event("DragonAction"):FireServer("ClaimCancel")
+				end
+				d.holding = false
+			end)
 		end
-		local label = (board :: BillboardGui):FindFirstChild("Text") :: TextLabel
-		local endsAt = numberAttr(model, "ClaimEndsAt") or serverNow()
-		local left = math.max(0, math.ceil(endsAt - serverNow()))
-		local team = model:GetAttribute("ClaimTeam")
-		local teamName = if team == "Teal" or team == "Amber" then Config.Teams[team].DisplayName else "?"
-		label.Text = if eligible
-			then string.format("CLAIM DRAGON · %d", left)
-			else string.format("%s CAN CLAIM · %d", teamName, left)
-		label.TextColor3 = TeamUtil.color(if typeof(team) == "string" then team else nil)
-	elseif rig.claimBoard then
-		rig.claimBoard:Destroy()
-		rig.claimBoard = nil
+		prompt.PromptButtonHoldEnded:Connect(released)
+		prompt.PromptHidden:Connect(released)
+		d.prompt = prompt
+	elseif not eligible and d.prompt then
+		destroyPrompt(d)
 	end
+	DragonStatusHud.updateClaim(model, eligible)
 end
 
-local function updateHealth(rig: Rig)
-	local model = rig.model
-	local fighting = FIGHTING[model:GetAttribute("Phase") :: string] == true
-	if fighting and rig.healthBoard == nil then
-		local root = model.PrimaryPart
-		if root == nil then
-			return
-		end
-		local board = make("BillboardGui", {
-			Name = "DragonHealth",
-			Size = UDim2.fromOffset(170, 30),
-			StudsOffset = Vector3.new(0, 11, 0),
-			AlwaysOnTop = true,
-			MaxDistance = 220,
-			LightInfluence = 0,
-			ResetOnSpawn = false,
-		}, root) :: BillboardGui
-		make("TextLabel", {
-			Size = UDim2.new(1, 0, 0, 14),
-			BackgroundTransparency = 1,
-			Font = Enum.Font.GothamBlack,
-			TextSize = 12,
-			TextColor3 = CFG.EyeColor,
-			Text = "ROOF GNAWER",
-			TextStrokeTransparency = 0.4,
-		}, board)
-		local track = make("Frame", {
-			Name = "Track",
-			Size = UDim2.new(1, 0, 0, 8),
-			Position = UDim2.fromOffset(0, 18),
-			BackgroundColor3 = Color3.fromRGB(30, 26, 36),
-			BorderSizePixel = 0,
-		}, board)
-		make(
-			"Frame",
-			{ Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = CFG.EyeColor, BorderSizePixel = 0 },
-			track
-		)
-		rig.healthBoard = board
-	elseif not fighting and rig.healthBoard then
-		rig.healthBoard:Destroy()
-		rig.healthBoard = nil
-	end
-	local board = rig.healthBoard
-	if board then
-		local hp = numberAttr(model, "Health") or 0
-		local max = numberAttr(model, "MaxHealth") or CFG.MaxHealth
-		local track = board:FindFirstChild("Track")
-		local fill = if track then track:FindFirstChild("Fill") else nil
-		if fill and fill:IsA("Frame") then
-			fill.Size = UDim2.fromScale(math.clamp(hp / math.max(max, 1), 0, 1), 1)
-			fill.BackgroundColor3 = if model:GetAttribute("Phase") == "Recovery"
-				then Color3.fromRGB(255, 220, 90)
-				else CFG.EyeColor
-		end
-	end
-end
+local removeDragon: (model: Model) -> ()
 
-local function lerpJoint(rig: Rig, name: string, target: CFrame, alpha: number)
-	local motor = rig.joints[name]
-	if motor == nil then
-		return
-	end
-	local current = (rig.current[name] or CFrame.identity):Lerp(target, alpha)
-	rig.current[name] = current
-	motor.Transform = current
-end
-
-local function animate(rig: Rig, dt: number)
-	local model = rig.model
-	local phase = model:GetAttribute("Phase")
-	local folded = model:GetAttribute("WingsFolded") == true
-	local t = os.clock()
-	local flying = not folded and FLYING[phase :: string] == true
-	local theta, psi = math.rad(18) + math.rad(3) * math.sin(t * 1.5), math.rad(30)
-	if folded then
-		theta, psi = math.rad(48), math.rad(64)
-	elseif flying then
-		local rate = if phase == "Riding" then 2.1 else 2.8
-		rig.flapClock += dt * rate
-		local s = math.sin(rig.flapClock * 2 * math.pi)
-		theta, psi = math.rad(10) + math.rad(40) * s, math.rad(6)
-		-- Downstroke: one wingbeat sound per cycle.
-		if rig.lastFlap > 0 and s <= 0 then
-			local root = model.PrimaryPart
-			if root then
-				playSound(CFG.Sounds.Wingbeat, root.Position, if phase == "Riding" then 0.8 else 1)
-			end
-		end
-		rig.lastFlap = s
-	elseif phase == "Crouch" then
-		theta, psi = math.rad(38) + math.rad(5) * math.sin(t * 14), math.rad(4)
-	end
-	local alpha = 1 - math.exp(-dt * 12)
-	lerpJoint(rig, "WingLJoint", CFrame.Angles(0, psi, 0) * CFrame.Angles(0, 0, -theta), if flying then 1 else alpha)
-	lerpJoint(rig, "WingRJoint", CFrame.Angles(0, -psi, 0) * CFrame.Angles(0, 0, theta), if flying then 1 else alpha)
-	local body = CFrame.identity
-	if phase == "Crouch" then
-		body = CFrame.new(0, -1.3, 0.5) * CFrame.Angles(math.rad(-14), 0, 0)
-	elseif phase == "Recovery" then
-		body = CFrame.new(0, -1.5, 0) * CFrame.Angles(math.rad(-6), 0, math.rad(4) * math.sin(t * 3))
-	elseif folded then
-		body = CFrame.new(0, -1.1, 0)
-	elseif flying then
-		body = CFrame.new(0, 0.35 * math.sin(rig.flapClock * 2 * math.pi + 1), 0)
-	end
-	lerpJoint(rig, "BodyJoint", body, alpha)
-	local neck = CFrame.identity
-	local windupUntil = numberAttr(model, "FlameWindupUntil")
-	if windupUntil and serverNow() < windupUntil then
-		neck = CFrame.Angles(math.rad(28), 0, 0)
-	elseif t < rig.burstUntil then
-		neck = CFrame.Angles(math.rad(-18), 0, 0)
-	elseif phase == "Recovery" then
-		neck = CFrame.Angles(math.rad(-22), 0, 0)
-	elseif phase == "Crouch" then
-		neck = CFrame.Angles(math.rad(-8), 0, 0)
-	end
-	lerpJoint(rig, "NeckJoint", neck, alpha)
-	-- Eyes dim while it recovers.
-	local head = model:FindFirstChild("Head", true)
-	local glow = if head then head:FindFirstChild("EyeGlow") else nil
-	if glow and glow:IsA("PointLight") then
-		glow.Brightness = if phase == "Recovery" then 0.4 else 1.4
-	end
-end
-
-local function removeRig(model: Model)
-	local rig = rigs[model]
-	if rig == nil then
-		return
-	end
-	rigs[model] = nil
-	for _, connection in rig.connections do
-		connection:Disconnect()
-	end
-	clearCircle(rig)
-	if rig.prompt then
-		rig.prompt:Destroy()
-	end
-	if rig.claimBoard then
-		rig.claimBoard:Destroy()
-	end
-	if rig.healthBoard then
-		rig.healthBoard:Destroy()
-	end
-end
-
-local function addRig(instance: Instance)
-	if not instance:IsA("Model") or rigs[instance] then
+local function addDragon(instance: Instance)
+	if not instance:IsA("Model") or dragons[instance] then
 		return
 	end
 	local model = instance
-	local rig: Rig = {
-		model = model,
-		joints = {},
-		current = {},
-		flapClock = 0,
-		lastFlap = 0,
-		burstUntil = 0,
-		circle = nil,
-		circleFill = nil,
-		circleCenter = nil,
-		prompt = nil,
-		claimBoard = nil,
-		healthBoard = nil,
-		connections = {},
-	}
-	for _, name in { "WingLJoint", "WingRJoint", "BodyJoint", "NeckJoint" } do
-		local motor = joint(model, name)
-		if motor then
-			rig.joints[name] = motor
-		end
-	end
+	local d: Dragon = { model = model, prompt = nil, holding = false, completed = false, connections = {} }
+	dragons[model] = d
+	DragonAnimator.add(model)
 	table.insert(
-		rig.connections,
+		d.connections,
 		model.AncestryChanged:Connect(function(_, parent)
 			if parent == nil then
-				removeRig(model)
+				removeDragon(model)
 			end
 		end)
 	)
-	rigs[model] = rig
-end
-
--- Effects (DragonFx) -------------------------------------------------------------------------------------
-
-local function mouthOf(model: Model): Vector3
-	local mouth = model:FindFirstChild("Mouth", true)
-	if mouth and mouth:IsA("Attachment") then
-		return mouth.WorldPosition
-	end
-	return model:GetPivot():PointToWorldSpace(Vector3.new(0, 6.2, -8.6))
-end
-
-local function impactFx(center: Vector3, radius: number)
-	local ring = fxPart(
-		"DragonShock",
-		Vector3.new(0.2, 2, 2),
-		CFrame.new(center + Vector3.new(0, 0.2, 0)) * FLAT,
-		CFG.CircleColor,
-		0.2,
-		Enum.PartType.Cylinder
-	)
-	TweenService:Create(
-		ring,
-		TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.2, radius * 2.6, radius * 2.6), Transparency = 1 }
-	):Play()
-	Debris:AddItem(ring, 0.6)
-	local dustHolder = fxPart("DragonDust", Vector3.new(1, 1, 1), CFrame.new(center + Vector3.new(0, 0.5, 0)), WHITE, 1)
-	local dust = make("ParticleEmitter", {
-		Texture = "rbxasset://textures/particles/smoke_main.dds",
-		Color = ColorSequence.new(Color3.fromRGB(150, 140, 150)),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) }),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) }),
-		Lifetime = NumberRange.new(0.8, 1.4),
-		Speed = NumberRange.new(10, 22),
-		SpreadAngle = Vector2.new(180, 15),
-		EmissionDirection = Enum.NormalId.Top,
-		Rate = 0,
-		Drag = 4,
-	}, dustHolder) :: ParticleEmitter
-	dust:Emit(36)
-	Debris:AddItem(dustHolder, 2)
-	playSound(CFG.Sounds.Impact, center)
-end
-
-local function windupFx(model: Model, seconds: number)
-	local at = mouthOf(model)
-	local orb =
-		fxPart("DragonWindup", Vector3.new(0.4, 0.4, 0.4), CFrame.new(at), CFG.FlameColor, 0.1, Enum.PartType.Ball)
-	local light = make("PointLight", { Color = CFG.FlameColor, Range = 4, Brightness = 2 }, orb) :: PointLight
-	TweenService:Create(
-		orb,
-		TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Size = Vector3.new(2.2, 2.2, 2.2) }
-	):Play()
-	TweenService:Create(light, TweenInfo.new(seconds), { Range = 16, Brightness = 5 }):Play()
-	local start = os.clock()
-	local connection: RBXScriptConnection? = nil
-	connection = RunService.RenderStepped:Connect(function()
-		if os.clock() - start > seconds or model.Parent == nil then
-			if connection then
-				connection:Disconnect()
+	-- The rigged visual kit may be swapped in after the model streams in: re-scan joints / clips.
+	table.insert(
+		d.connections,
+		model.ChildAdded:Connect(function(child)
+			if child:IsA("Model") or child:IsA("AnimationController") or child:IsA("Folder") then
+				task.defer(function()
+					if dragons[model] then
+						DragonAnimator.remove(model)
+						DragonAnimator.add(model)
+					end
+				end)
 			end
-			orb:Destroy()
-			return
-		end
-		orb.CFrame = CFrame.new(mouthOf(model))
-	end)
-	playSound(CFG.Sounds.Screech, at, 0.6)
+		end)
+	)
 end
 
-local function burstFx(model: Model, origin: Vector3, direction: Vector3)
-	local rig = rigs[model]
-	if rig then
-		rig.burstUntil = os.clock() + 0.5
-	end
-	local holder = fxPart("DragonFlame", Vector3.new(1, 1, 1), CFrame.lookAt(origin, origin + direction), WHITE, 1)
-	local speed = CFG.FlameRange / 0.6
-	local flame = make("ParticleEmitter", {
-		Texture = "rbxasset://textures/particles/fire_main.dds",
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 230, 140)),
-			ColorSequenceKeypoint.new(0.4, CFG.FlameColor),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 20, 10)),
-		}),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4), NumberSequenceKeypoint.new(1, 7.5) }),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.75, 0.4),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-		Lifetime = NumberRange.new(0.5, 0.65),
-		Speed = NumberRange.new(speed * 0.85, speed),
-		SpreadAngle = Vector2.new(CFG.FlameConeDegrees * 0.8, CFG.FlameConeDegrees * 0.8),
-		EmissionDirection = Enum.NormalId.Front,
-		Rate = 0,
-		LightEmission = 0.85,
-		Drag = 1.5,
-		RotSpeed = NumberRange.new(-120, 120),
-		Rotation = NumberRange.new(0, 360),
-	}, holder) :: ParticleEmitter
-	flame:Emit(150)
-	local light = make("PointLight", { Color = CFG.FlameColor, Range = 24, Brightness = 6 }, holder) :: PointLight
-	TweenService:Create(light, TweenInfo.new(0.8), { Brightness = 0 }):Play()
-	Debris:AddItem(holder, 2)
-	playSound(CFG.Sounds.Flame, origin)
-end
+local exit: (reason: string) -> ()
+local riding: Model? = nil
 
-local function onFx(kind: any, model: any, a: any, b: any)
-	if not (typeof(model) == "Instance" and model:IsA("Model")) then
+removeDragon = function(model: Model)
+	local d = dragons[model]
+	if d == nil then
 		return
 	end
-	if kind == "Impact" and typeof(a) == "Vector3" then
-		impactFx(a, if typeof(b) == "number" then b else CFG.CircleRadius)
-	elseif kind == "Screech" then
-		playSound(CFG.Sounds.Screech, model:GetPivot().Position)
-	elseif kind == "FlameWindup" then
-		windupFx(model, if typeof(a) == "number" then math.clamp(a, 0.05, 3) else CFG.FlameWindup)
-	elseif kind == "FlameBurst" and typeof(a) == "Vector3" and typeof(b) == "Vector3" then
-		burstFx(model, a, b)
+	dragons[model] = nil
+	for _, c in d.connections do
+		c:Disconnect()
+	end
+	destroyPrompt(d)
+	DragonAnimator.remove(model)
+	DragonTelegraphs.clearFor(model)
+	DragonVfx.clearFor(model)
+	DragonStatusHud.removeModel(model)
+	if riding == model then
+		exit("server")
 	end
 end
 
--- Riding ---------------------------------------------------------------------------------------------------
+-- Riding state -----------------------------------------------------------------------------------------------
 
-local riding: Model? = nil
 local leftModel: Model? = nil -- the dragon we just got off: no re-entry until the server clears RiderId
 local position = Vector3.zero
 local yaw = 0
@@ -631,9 +269,13 @@ local speed = 0
 local lookYaw = 0
 local lookPitch = math.rad(-14)
 local sendClock = 0
-local flameGuard = 0
+local skillGuard = 0
+local serverDrivenUntil = 0 -- os.clock(): the server moves the dragon (Dive Strike / Dash)
+local wasServerDriven = false
 local params: RaycastParams? = nil
 local paramsClock = 0
+local aimParams: RaycastParams? = nil
+local aimClock = 0
 local controls: any = nil
 local saved: { cameraType: Enum.CameraType, subject: Instance?, fov: number }? = nil
 local connections: { RBXScriptConnection } = {}
@@ -643,11 +285,8 @@ local padLook = Vector2.zero
 local keyAscend, keyDescend = false, false
 local touchAscend: InputObject? = nil
 local touchDescend: InputObject? = nil
-local hud: ScreenGui? = nil
-local hudRefs: { [string]: any } = {}
-local rideTotal = CFG.RideSeconds
-
-local exit: (reason: string) -> ()
+local rideTotal = 30
+local lastCamera = CFrame.identity
 
 local function held(input: InputObject?): boolean
 	return input ~= nil
@@ -684,13 +323,8 @@ local function moveVector(): Vector3
 	return Vector3.zero
 end
 
-local function humanoidOf(): Humanoid?
-	local character = player.Character
-	return if character then character:FindFirstChildOfClass("Humanoid") else nil
-end
-
 local function collisionParams(model: Model): RaycastParams
-	local list: { Instance } = { model, EffectsController.folder() }
+	local list: { Instance } = { model, K.folder() }
 	for _, other in Players:GetPlayers() do
 		if other.Character then
 			table.insert(list, other.Character)
@@ -710,21 +344,21 @@ local function collisionParams(model: Model): RaycastParams
 	return p
 end
 
--- The server's sweep (RoofGnawerSystem): stop short of the first surface, never cross one.
-local function sweep(from: Vector3, path: Vector3, p: RaycastParams): Vector3
+-- The server's sweep: stop short of the first surface, never cross one. `radius` = the body sphere's.
+local function sweep(from: Vector3, path: Vector3, p: RaycastParams, radius: number): Vector3
 	local length = path.Magnitude
 	if length < 0.0005 then
 		return from
 	end
 	local unit = path.Unit
 	local allowed = length
-	local sphere = workspace:Spherecast(from, CFG.BodyRadius, path, p)
+	local sphere = workspace:Spherecast(from, radius, path, p)
 	if sphere then
 		allowed = math.max(0, sphere.Distance - SURFACE_GAP)
 	end
-	local ray = workspace:Raycast(from, unit * (allowed + CFG.BodyRadius + SURFACE_GAP), p)
+	local ray = workspace:Raycast(from, unit * (allowed + radius + SURFACE_GAP), p)
 	if ray then
-		allowed = math.min(allowed, math.max(0, ray.Distance - CFG.BodyRadius - SURFACE_GAP))
+		allowed = math.min(allowed, math.max(0, ray.Distance - radius - SURFACE_GAP))
 	end
 	local to = from + unit * allowed
 	if allowed > 0.001 and workspace:Raycast(to, from - to, p) then
@@ -733,304 +367,175 @@ local function sweep(from: Vector3, path: Vector3, p: RaycastParams): Vector3
 	return to
 end
 
+-- Same clamp as the server's DragonCore.clampAir: AirMargin everywhere plus AirBodyShare (the arena's
+-- AirspaceZone BodyInset, 0 when missing) x half the body length on X / Z.
 local function clampAirspace(model: Model, p: Vector3): Vector3
 	local cf = model:GetAttribute("AirCFrame")
 	local size = model:GetAttribute("AirSize")
-	local margin = numberAttr(model, "AirMargin") or CFG.AirspaceMargin
+	local margin = K.numberAttr(model, "AirMargin") or CFG.AirspaceMargin
 	if typeof(cf) ~= "CFrame" or typeof(size) ~= "Vector3" then
 		return p
 	end
 	local o = cf:PointToObjectSpace(p)
 	local h = (size / 2 - Vector3.one * margin):Max(Vector3.zero)
+	local dc = K.config()
+	if dc and type(dc.airHalf) == "function" then
+		local bodyLength = K.numberAttr(model, "BodyLength")
+		local share = K.numberAttr(model, "AirBodyShare") or 0
+		local ok, result = pcall(dc.airHalf, size, margin, if bodyLength then bodyLength / 2 else 10, share)
+		if ok and typeof(result) == "Vector3" then
+			h = result
+		end
+	end
 	return cf:PointToWorldSpace(
 		Vector3.new(math.clamp(o.X, -h.X, h.X), math.clamp(o.Y, -h.Y, h.Y), math.clamp(o.Z, -h.Z, h.Z))
 	)
 end
 
-local function requestFlame()
+-- Aim: where the centre of the screen points (enemies included), excluding the dragon, me and fx.
+local function aimPoint(model: Model): Vector3
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return model:GetPivot().Position + model:GetPivot().LookVector * 40
+	end
+	if aimParams == nil or os.clock() > aimClock then
+		local p = RaycastParams.new()
+		p.FilterType = Enum.RaycastFilterType.Exclude
+		local list: { Instance } = { model, K.folder() }
+		if player.Character then
+			table.insert(list, player.Character)
+		end
+		p.FilterDescendantsInstances = list
+		p.IgnoreWater = false
+		aimParams = p
+		aimClock = os.clock() + 1
+	end
+	local vp = camera.ViewportSize
+	local ray = camera:ViewportPointToRay(vp.X / 2, vp.Y / 2)
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 400, aimParams)
+	return if hit then hit.Position else ray.Origin + ray.Direction * 300
+end
+
+local function skillReason(model: Model, id: string): string?
+	local blocked = model:GetAttribute("SkillsBlocked")
+	if type(blocked) == "string" and blocked ~= "" then
+		return blocked
+	end
+	if model:GetAttribute("Autopilot") == true then
+		return "Landing"
+	end
+	local endsAt = K.numberAttr(model, "RideEndsAt")
+	if endsAt and K.serverNow() >= endsAt then
+		return "Ride over"
+	end
+	local left, _, spent = DragonRiderHud.cooldown(model, id)
+	if spent then
+		return "Used"
+	end
+	if left > 0.05 then
+		return "Cooldown"
+	end
+	return nil
+end
+
+local function previewSkill(model: Model, id: string)
+	local color = K.teamColor(model:GetAttribute("RiderTeam"))
+	local pivot = model:GetPivot()
+	local skill = K.skill(id)
+	local aim = aimPoint(model)
+	local origin = pivot.Position
+	local flatTo = Vector3.new(aim.X - origin.X, 0, aim.Z - origin.Z)
+	if id == "bomb" or id == "dive" then
+		local range = K.num(skill, "range", 60)
+		local target = if flatTo.Magnitude > range
+			then origin + flatTo.Unit * range + Vector3.new(0, aim.Y - origin.Y, 0)
+			else aim
+		if id == "bomb" then
+			DragonTelegraphs.preview(
+				model,
+				{ shape = "circle", center = target, radius = K.num(skill, "radius", 9) },
+				0.7,
+				color
+			)
+		else
+			local floor = K.ground(origin, 80) or origin
+			DragonTelegraphs.preview(
+				model,
+				{
+					shape = "path",
+					center = floor,
+					to = target,
+					width = K.num(skill, "pathWidth", 7),
+					radius = K.num(skill, "radius", 10),
+				},
+				0.7,
+				color
+			)
+		end
+	elseif id == "burst" then
+		local floor = K.ground(origin, 60) or origin
+		DragonTelegraphs.preview(
+			model,
+			{
+				shape = "fan",
+				center = floor,
+				dir = pivot.LookVector,
+				radius = K.num(skill, "radius", 20),
+				angle = K.num(skill, "angle", 120),
+			},
+			0.7,
+			color
+		)
+	elseif id == "dash" then
+		local floor = K.ground(origin, 60) or origin
+		DragonTelegraphs.preview(
+			model,
+			{
+				shape = "line",
+				center = floor,
+				to = floor + K.flat(pivot.LookVector) * K.num(skill, "distance", 26),
+				width = 3,
+			},
+			0.6,
+			color
+		)
+	elseif id == "breath" then
+		DragonTelegraphs.preview(
+			model,
+			{
+				shape = "cone",
+				center = DragonVfx.mouthPoint(model),
+				dir = (aim - origin),
+				radius = K.num(skill, "range", 34),
+				angle = K.num(skill, "angle", 44),
+			},
+			0.6,
+			color
+		)
+	end
+end
+
+local function requestSkill(slot: string)
 	local model = riding
-	if model == nil or os.clock() < flameGuard then
+	if model == nil or os.clock() < skillGuard then
 		return
 	end
-	local t = serverNow()
-	local blocked = model:GetAttribute("FlameBlocked")
-	local readyAt = math.max(numberAttr(model, "FlameReadyAt") or 0, numberAttr(model, "FlameWindupUntil") or 0)
-	local endsAt = numberAttr(model, "RideEndsAt") or 0
-	if typeof(blocked) == "string" or t < readyAt or t >= endsAt then
+	local id = DragonRiderHud.selected(slot)
+	if skillReason(model, id) ~= nil then
 		return
 	end
-	flameGuard = os.clock() + 0.35
-	Net.event("DragonAction"):FireServer("Flame")
-end
-
--- HUD -----------------------------------------------------------------------------------------------------
-
-local function roundButton(
-	gui: Instance,
-	name: string,
-	text: string,
-	size: number,
-	at: UDim2,
-	color: Color3
-): TextButton
-	local button = make("TextButton", {
-		Name = name,
-		AnchorPoint = Vector2.new(1, 1),
-		Position = at,
-		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = color,
-		BackgroundTransparency = 0.15,
-		Text = text,
-		Font = Enum.Font.GothamBlack,
-		TextSize = math.floor(size / 6.5),
-		TextColor3 = WHITE,
-		AutoButtonColor = false,
-		TextWrapped = true,
-	}, gui) :: TextButton
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, button)
-	make(
-		"UIStroke",
-		{ Color = WHITE, Thickness = 2, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border },
-		button
-	)
-	return button
-end
-
-local function buildHud()
-	local gui = make(
-		"ScreenGui",
-		{ Name = "BlacklineDragonHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 7 }
-	)
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	-- Ride timer, top centre.
-	local timer = make("Frame", {
-		Name = "Timer",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(230, 92),
-		BackgroundColor3 = PANEL,
-		BackgroundTransparency = 0.2,
-		BorderSizePixel = 0,
-	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, timer)
-	hudRefs.stroke = make("UIStroke", { Color = CFG.EyeColor, Thickness = 2, Transparency = 0.2 }, timer)
-	make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 18),
-		Position = UDim2.fromOffset(0, 4),
-		BackgroundTransparency = 1,
-		Text = "DRAGON RIDE",
-		Font = Enum.Font.GothamBlack,
-		TextSize = 14,
-		TextColor3 = CFG.EyeColor,
-	}, timer)
-	hudRefs.seconds = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 50),
-		Position = UDim2.fromOffset(0, 20),
-		BackgroundTransparency = 1,
-		Text = "30",
-		Font = Enum.Font.GothamBlack,
-		TextSize = 48,
-		TextColor3 = WHITE,
-	}, timer)
-	local track = make("Frame", {
-		Size = UDim2.new(1, -24, 0, 8),
-		Position = UDim2.new(0, 12, 1, -14),
-		BackgroundColor3 = Color3.fromRGB(40, 38, 46),
-		BorderSizePixel = 0,
-	}, timer)
-	hudRefs.bar =
-		make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = CFG.EyeColor, BorderSizePixel = 0 }, track)
-	hudRefs.banner = make("TextLabel", {
-		Name = "LandingSoon",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 108),
-		Size = UDim2.fromOffset(300, 44),
-		BackgroundColor3 = Color3.fromRGB(150, 30, 30),
-		BackgroundTransparency = 0.1,
-		Text = "LANDING SOON",
-		Visible = false,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 26,
-		TextColor3 = WHITE,
-	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, hudRefs.banner)
-	hudRefs.reason = make("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 156),
-		Size = UDim2.fromOffset(320, 22),
-		BackgroundTransparency = 1,
-		Text = "",
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		TextColor3 = Color3.fromRGB(220, 220, 225),
-		TextStrokeTransparency = 0.4,
-		Visible = false,
-	}, gui)
-	if touch then
-		-- Large thumb buttons on the right; the BLACKLINE joystick (left) steers.
-		local flame = roundButton(gui, "FlameBurst", "FLAME\nBURST", 132, UDim2.new(1, -26, 1, -30), CFG.FlameColor)
-		hudRefs.flame = flame
-		hudRefs.flameFill = make("Frame", {
-			Name = "Cooldown",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.fromScale(1, 0),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BackgroundTransparency = 0.45,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		}, flame)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, hudRefs.flameFill)
-		flame.Activated:Connect(requestFlame)
-		local ascend = roundButton(gui, "Ascend", "ASCEND", 100, UDim2.new(1, -40, 1, -180), PANEL)
-		local descend = roundButton(gui, "Descend", "DESCEND", 100, UDim2.new(1, -176, 1, -40), PANEL)
-		ascend.InputBegan:Connect(function(input: InputObject)
-			if
-				input.UserInputType == Enum.UserInputType.Touch
-				or input.UserInputType == Enum.UserInputType.MouseButton1
-			then
-				touchAscend = input
-			end
-		end)
-		descend.InputBegan:Connect(function(input: InputObject)
-			if
-				input.UserInputType == Enum.UserInputType.Touch
-				or input.UserInputType == Enum.UserInputType.MouseButton1
-			then
-				touchDescend = input
-			end
-		end)
-		local dismount = make("TextButton", {
-			Name = "Dismount",
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -18, 0, 14),
-			Size = UDim2.fromOffset(120, 54),
-			BackgroundColor3 = PANEL,
-			BackgroundTransparency = 0.15,
-			Text = "DISMOUNT",
-			Font = Enum.Font.GothamBlack,
-			TextSize = 16,
-			TextColor3 = WHITE,
-			AutoButtonColor = true,
-		}, gui) :: TextButton
-		make("UICorner", { CornerRadius = UDim.new(0, 10) }, dismount)
-		make("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.4 }, dismount)
-		dismount.Activated:Connect(function()
-			exit("dismount")
-		end)
-	else
-		local panel = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -18),
-			Size = UDim2.fromOffset(380, 58),
-			BackgroundColor3 = PANEL,
-			BackgroundTransparency = 0.2,
-			BorderSizePixel = 0,
-		}, gui)
-		make("UICorner", { CornerRadius = UDim.new(0, 6) }, panel)
-		local flame = make("TextLabel", {
-			Name = "FlameBurst",
-			Size = UDim2.new(1, -16, 0, 26),
-			Position = UDim2.fromOffset(8, 4),
-			BackgroundColor3 = CFG.FlameColor,
-			BackgroundTransparency = 0.1,
-			Text = "FLAME BURST READY  [F / LMB]",
-			Font = Enum.Font.GothamBlack,
-			TextSize = 14,
-			TextColor3 = WHITE,
-		}, panel)
-		make("UICorner", { CornerRadius = UDim.new(0, 4) }, flame)
-		hudRefs.flame = flame
-		hudRefs.flameFill = make("Frame", {
-			Name = "Cooldown",
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromScale(0, 1),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BackgroundTransparency = 0.45,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		}, flame)
-		make("TextLabel", {
-			Size = UDim2.new(1, 0, 0, 20),
-			Position = UDim2.fromOffset(0, 34),
-			BackgroundTransparency = 1,
-			Text = "W/S fly  A/D turn  Space up  Ctrl/C down  F/LMB flame  X dismount",
-			Font = Enum.Font.Gotham,
-			TextSize = 12,
-			TextColor3 = Color3.fromRGB(170, 174, 182),
-		}, panel)
-	end
-	gui.Parent = player:WaitForChild("PlayerGui")
-	hud = gui
-end
-
-local function updateHud(model: Model)
-	if hud == nil then
+	skillGuard = os.clock() + SKILL_GUARD
+	local aim = aimPoint(model)
+	if not K.finiteVector(aim) then
 		return
 	end
-	local t = serverNow()
-	local endsAt = numberAttr(model, "RideEndsAt") or t
-	local remaining = math.max(0, endsAt - t)
-	local landing = model:GetAttribute("Autopilot") == true or remaining <= CFG.LandingWarnSeconds
-	hudRefs.seconds.Text = tostring(math.ceil(remaining))
-	hudRefs.seconds.TextColor3 = if landing then RED else WHITE
-	hudRefs.bar.Size = UDim2.fromScale(math.clamp(remaining / math.max(rideTotal, 0.1), 0, 1), 1)
-	hudRefs.bar.BackgroundColor3 = if landing then RED else CFG.EyeColor
-	hudRefs.stroke.Color = if landing then RED else CFG.EyeColor
-	hudRefs.banner.Visible = landing
-	hudRefs.banner.BackgroundTransparency = if landing then 0.1 + 0.3 * (0.5 + 0.5 * math.sin(os.clock() * 8)) else 1
-	-- Mark the safe landing pad while the server's autopilot flies the dragon onto it.
-	local padPoint = model:GetAttribute("PadPoint")
-	if landing and hudRefs.padMarker == nil and typeof(padPoint) == "Vector3" then
-		local anchor = make("Attachment", { Name = "BlacklineDragonPad", Position = padPoint }, workspace.Terrain)
-		local board = make("BillboardGui", {
-			Name = "DragonPadMarker",
-			Adornee = anchor,
-			Size = UDim2.fromOffset(150, 40),
-			StudsOffset = Vector3.new(0, 4, 0),
-			AlwaysOnTop = true,
-			LightInfluence = 0,
-		}, hud)
-		make("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = PANEL,
-			BackgroundTransparency = 0.2,
-			Text = "LANDING PAD",
-			Font = Enum.Font.GothamBlack,
-			TextSize = 18,
-			TextColor3 = CFG.CircleColor,
-		}, board)
-		hudRefs.padMarker = anchor
-	end
-	local blocked = model:GetAttribute("FlameBlocked")
-	local readyAt = math.max(numberAttr(model, "FlameReadyAt") or 0, numberAttr(model, "FlameWindupUntil") or 0)
-	local cooldown = math.max(0, readyAt - t)
-	local over = t >= endsAt
-	local reason: string? = if typeof(blocked) == "string" then blocked elseif over then "Ride over" else nil
-	hudRefs.reason.Visible = reason ~= nil
-	hudRefs.reason.Text = if reason then "Flame Burst disabled: " .. reason else ""
-	local flame = hudRefs.flame
-	local fill = hudRefs.flameFill
-	if flame and fill then
-		local total = CFG.FlameWindup + CFG.FlameCooldown
-		local fraction = if reason then 1 else math.clamp(cooldown / total, 0, 1)
-		if fill.AnchorPoint.X == 1 then
-			fill.Size = UDim2.fromScale(fraction, 1)
-		else
-			fill.Size = UDim2.fromScale(1, fraction)
-		end
-		flame.BackgroundColor3 = if reason then Color3.fromRGB(90, 90, 96) else CFG.FlameColor
-		local touchButton = flame:IsA("TextButton")
-		if reason then
-			flame.Text = if touchButton then "FLAME\nOFF" else "FLAME BURST OFF"
-		elseif cooldown > 0 then
-			flame.Text = if touchButton
-				then string.format("%.0f", math.ceil(cooldown))
-				else string.format("FLAME BURST  %.0f s", math.ceil(cooldown))
-		else
-			flame.Text = if touchButton then "FLAME\nBURST" else "FLAME BURST READY  [F / LMB]"
-		end
+	Net.event("DragonAction"):FireServer("Skill", id, aim)
+end
+
+local function cycleSlot(slot: string, dir: number)
+	DragonRiderHud.cycle(slot, dir)
+	if riding then
+		previewSkill(riding, DragonRiderHud.selected(slot))
 	end
 end
 
@@ -1085,21 +590,26 @@ local function step(frameDt: number)
 		looked = true
 	end
 	if not looked then
-		lookYaw *= math.exp(-dt * 1.5)
+		lookYaw *= math.exp(-dt * 1.2)
 	end
 	lookYaw = math.clamp(lookYaw, -2.6, 2.6)
-	lookPitch = math.clamp(lookPitch, math.rad(-60), math.rad(25))
+	lookPitch = math.clamp(lookPitch, math.rad(-70), math.rad(25))
 
-	local autopilot = model:GetAttribute("Autopilot") == true
-	local bank, pitch = 0, 0
-	if autopilot then
-		-- The server flies to the landing pad; follow it.
+	local serverDriven = model:GetAttribute("Autopilot") == true or os.clock() < serverDrivenUntil
+	if serverDriven then
+		-- The server flies (landing autopilot, Dive Strike, Dash): follow it.
 		local pivot = model:GetPivot()
 		position = pivot.Position
 		local look = pivot.LookVector
 		yaw = math.atan2(-look.X, -look.Z)
-		speed = 0
+		speed = if os.clock() < serverDrivenUntil then CFG.Speed else 0
+		wasServerDriven = true
 	else
+		if wasServerDriven then
+			wasServerDriven = false
+			local pivot = model:GetPivot()
+			position = pivot.Position
+		end
 		local stick = InputController.stickVector()
 		local move = moveVector() + Vector3.new(stick.X, 0, stick.Y)
 		if move.Magnitude < 0.05 and UserInputService:GetFocusedTextBox() == nil then
@@ -1122,14 +632,16 @@ local function step(frameDt: number)
 			- (if keyDescend or held(touchDescend) then 1 else 0)
 		local forward = CFrame.Angles(0, yaw, 0).LookVector
 		local wanted = forward * speed * dt + Vector3.new(0, up * CFG.VerticalSpeed * dt, 0)
-		local lift = Vector3.new(0, CFG.BodyHeight, 0)
-		local swept = sweep(position + lift, wanted, p) - lift
+		-- Wall-check sphere: the kit-fitted BodyRadius / BodyCenterY attributes, else the placeholder's.
+		local bodyRadius = K.numberAttr(model, "BodyRadius") or CFG.BodyRadius
+		local lift = Vector3.new(0, K.numberAttr(model, "BodyCenterY") or CFG.BodyHeight, 0)
+		local swept = sweep(position + lift, wanted, p, bodyRadius) - lift
 		if wanted.Magnitude > 0.01 and (swept - position).Magnitude < wanted.Magnitude * 0.9 then
 			speed *= 0.4 -- hit a wall
 		end
 		position = clampAirspace(model, swept)
-		bank = -steer * math.clamp(math.abs(speed) / CFG.Speed, 0, 1) * 0.35
-		pitch = up * 0.18 - math.clamp(speed / CFG.Speed, -1, 1) * 0.06
+		local bank = -steer * math.clamp(math.abs(speed) / CFG.Speed, 0, 1) * 0.35
+		local pitch = up * 0.18 - math.clamp(speed / CFG.Speed, -1, 1) * 0.06
 		model:PivotTo(CFrame.new(position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, bank))
 		sendClock -= dt
 		if sendClock <= 0 then
@@ -1138,75 +650,110 @@ local function step(frameDt: number)
 		end
 	end
 
-	-- Chase camera.
+	-- Chase camera (shake is added on top by the shake step).
 	local speedFraction = math.clamp(math.abs(speed) / CFG.Speed, 0, 1)
-	camera.CFrame = CFrame.new(position + Vector3.new(0, 6.5, 0))
+	-- Look from at least saddle height (the imported kits sit their saddle higher than the placeholder's).
+	local seatPart = model:FindFirstChild("Seat")
+	local eye = 6.5
+	if seatPart and seatPart:IsA("BasePart") then
+		eye = math.max(eye, model:GetPivot():PointToObjectSpace(seatPart.Position).Y)
+	end
+	local target = CFrame.new(position + Vector3.new(0, eye, 0))
 		* CFrame.Angles(0, yaw + lookYaw, 0)
 		* CFrame.Angles(lookPitch, 0, 0)
-		* CFrame.new(0, 3, 22 + speedFraction * 4)
-	camera.FieldOfView = 70 + speedFraction * 10
+		* CFrame.new(0, 3, 22 + speedFraction * 4) -- the play-tested distance for both variants
+	-- Light smoothing so server-driven dashes do not snap the view.
+	lastCamera = if serverDriven then lastCamera:Lerp(target, 1 - math.exp(-dt * 14)) else target
+	camera.CFrame = lastCamera
+	camera.FieldOfView = 70 + speedFraction * 10 + (if os.clock() < serverDrivenUntil then 8 else 0)
 
 	if InputController.droneFiring() then
-		requestFlame()
+		requestSkill("breath")
 	end
-	updateHud(model)
+	DragonRiderHud.update(model, rideTotal)
 end
 
 local function bindActions()
+	local function bind(name: string, fn: (state: Enum.UserInputState, input: InputObject) -> (), ...: Enum.KeyCode)
+		ContextActionService:BindActionAtPriority(
+			name,
+			function(_n: string, state: Enum.UserInputState, input: InputObject)
+				fn(state, input)
+				return Enum.ContextActionResult.Sink
+			end,
+			false,
+			ACTION_PRIORITY,
+			...
+		)
+	end
+	local function onBegin(fn: () -> ()): (Enum.UserInputState, InputObject) -> ()
+		return function(state: Enum.UserInputState, _input: InputObject)
+			if state == Enum.UserInputState.Begin then
+				fn()
+			end
+		end
+	end
 	-- High priority so Space never reaches the default jump (a seated jump would unseat the rider).
-	ContextActionService:BindActionAtPriority(
-		"DragonAscend",
-		function(_name: string, state: Enum.UserInputState, _input: InputObject)
-			keyAscend = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
-			return Enum.ContextActionResult.Sink
-		end,
-		false,
-		ACTION_PRIORITY,
-		Enum.KeyCode.Space,
-		Enum.KeyCode.ButtonA
-	)
-	ContextActionService:BindActionAtPriority(
-		"DragonDescend",
-		function(_name: string, state: Enum.UserInputState, _input: InputObject)
-			keyDescend = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
-			return Enum.ContextActionResult.Sink
-		end,
-		false,
-		ACTION_PRIORITY,
-		Enum.KeyCode.LeftControl,
-		Enum.KeyCode.C,
-		Enum.KeyCode.ButtonL1
-	)
-	ContextActionService:BindActionAtPriority(
-		"DragonFlame",
-		function(_name: string, state: Enum.UserInputState, _input: InputObject)
-			if state == Enum.UserInputState.Begin then
-				requestFlame()
-			end
-			return Enum.ContextActionResult.Sink
-		end,
-		false,
-		ACTION_PRIORITY,
+	bind("DragonAscend", function(state)
+		keyAscend = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
+	end, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+	bind("DragonDescend", function(state)
+		keyDescend = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
+	end, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonL2)
+	bind(
+		"DragonBreath",
+		onBegin(function()
+			requestSkill("breath")
+		end),
+		Enum.KeyCode.One,
 		Enum.KeyCode.F,
-		Enum.KeyCode.ButtonR2
+		Enum.KeyCode.ButtonR2,
+		Enum.KeyCode.ButtonR1
 	)
-	ContextActionService:BindActionAtPriority(
+	bind(
+		"DragonMobility",
+		onBegin(function()
+			requestSkill("mobility")
+		end),
+		Enum.KeyCode.Two,
+		Enum.KeyCode.ButtonX
+	)
+	bind(
+		"DragonUtility",
+		onBegin(function()
+			requestSkill("utility")
+		end),
+		Enum.KeyCode.Three,
+		Enum.KeyCode.ButtonY
+	)
+	bind(
+		"DragonCycleMobility",
+		onBegin(function()
+			cycleSlot("mobility", 1)
+		end),
+		Enum.KeyCode.Q,
+		Enum.KeyCode.DPadLeft
+	)
+	bind(
+		"DragonCycleUtility",
+		onBegin(function()
+			cycleSlot("utility", 1)
+		end),
+		Enum.KeyCode.E,
+		Enum.KeyCode.DPadRight
+	)
+	bind(
 		"DragonDismount",
-		function(_name: string, state: Enum.UserInputState, _input: InputObject)
-			if state == Enum.UserInputState.Begin then
-				task.defer(exit, "dismount")
-			end
-			return Enum.ContextActionResult.Sink
-		end,
-		false,
-		ACTION_PRIORITY,
+		onBegin(function()
+			task.defer(exit, "dismount")
+		end),
 		Enum.KeyCode.X,
 		Enum.KeyCode.ButtonB
 	)
 end
 
 local function unbindActions()
-	for _, name in { "DragonAscend", "DragonDescend", "DragonFlame", "DragonDismount" } do
+	for _, name in ACTIONS do
 		ContextActionService:UnbindAction(name)
 	end
 	keyAscend, keyDescend = false, false
@@ -1232,16 +779,36 @@ local function enter(model: Model)
 	lookYaw = 0
 	lookPitch = math.rad(-14)
 	sendClock = 0
-	flameGuard = 0
+	skillGuard = 0
+	serverDrivenUntil = 0
+	wasServerDriven = false
 	params = nil
+	aimParams = nil
+	lastCamera = camera.CFrame
 	table.clear(lookTouches)
 	pendingLook = Vector2.zero
-	rideTotal = math.max(1, (numberAttr(model, "RideEndsAt") or (serverNow() + CFG.RideSeconds)) - serverNow())
+	rideTotal = math.max(
+		1,
+		(K.numberAttr(model, "RideEndsAt") or (K.serverNow() + K.mountedValue("RideSeconds", 30))) - K.serverNow()
+	)
 	InputController.setMode("Bike")
 	CameraController.setSuspended(true)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	bindActions()
-	buildHud()
+	DragonRiderHud.resetSelection()
+	DragonRiderHud.build(model, {
+		skill = requestSkill,
+		cycle = cycleSlot,
+		dismount = function()
+			exit("dismount")
+		end,
+		ascend = function(input: InputObject?)
+			touchAscend = input
+		end,
+		descend = function(input: InputObject?)
+			touchDescend = input
+		end,
+	}, topReserve())
 	table.insert(
 		connections,
 		model:GetAttributeChangedSignal("CorrectSeq"):Connect(function()
@@ -1255,17 +822,9 @@ local function enter(model: Model)
 	table.insert(
 		connections,
 		model:GetAttributeChangedSignal("RideEndsAt"):Connect(function()
-			local endsAt = numberAttr(model, "RideEndsAt")
+			local endsAt = K.numberAttr(model, "RideEndsAt")
 			if endsAt then
-				rideTotal = math.max(rideTotal, endsAt - serverNow())
-			end
-		end)
-	)
-	table.insert(
-		connections,
-		model.AncestryChanged:Connect(function(_, parent)
-			if parent == nil then
-				exit("server")
+				rideTotal = math.max(rideTotal, endsAt - K.serverNow())
 			end
 		end)
 	)
@@ -1275,7 +834,24 @@ local function enter(model: Model)
 			exit("died")
 		end)
 	)
-	RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 3, step)
+	RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 3, function(dt)
+		guarded("ride step", step, dt)
+	end)
+end
+
+local function restoreCamera(before: { cameraType: Enum.CameraType, subject: Instance?, fov: number }?)
+	local camera = workspace.CurrentCamera
+	local humanoid = humanoidOf()
+	if camera then
+		camera.CameraType = if before then before.cameraType else Enum.CameraType.Custom
+		local subject = if before then before.subject else nil
+		if subject and subject.Parent ~= nil then
+			camera.CameraSubject = subject
+		elseif humanoid then
+			camera.CameraSubject = humanoid
+		end
+		camera.FieldOfView = if before then before.fov else Config.Blaster.DefaultFov
+	end
 end
 
 exit = function(reason: string)
@@ -1292,33 +868,16 @@ exit = function(reason: string)
 	table.clear(connections)
 	table.clear(lookTouches)
 	unbindActions()
-	if hud then
-		hud:Destroy()
-		hud = nil
-	end
-	if hudRefs.padMarker then
-		hudRefs.padMarker:Destroy()
-	end
-	table.clear(hudRefs)
+	DragonRiderHud.destroy()
+	DragonStatusHud.clearSight()
 	if reason == "dismount" and model.Parent and model:GetAttribute("RiderId") == player.UserId then
 		Net.event("DragonAction"):FireServer("Dismount")
 	end
-	-- Camera back exactly as it was before the ride.
-	local camera = workspace.CurrentCamera
 	local before = saved
 	saved = nil
-	local humanoid = humanoidOf()
-	if camera then
-		camera.CameraType = if before then before.cameraType else Enum.CameraType.Custom
-		local subject = if before then before.subject else nil
-		if subject and subject.Parent ~= nil then
-			camera.CameraSubject = subject
-		elseif humanoid then
-			camera.CameraSubject = humanoid
-		end
-		camera.FieldOfView = if before then before.fov else Config.Blaster.DefaultFov
-	end
+	restoreCamera(before)
 	CameraController.setSuspended(false)
+	local humanoid = humanoidOf()
 	if humanoid then
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 	end
@@ -1332,54 +891,273 @@ function RoofGnawerController.isRiding(): boolean
 	return riding ~= nil
 end
 
+-- Snatched camera ------------------------------------------------------------------------------------------
+
+local snatchSaved: { cameraType: Enum.CameraType, subject: Instance?, fov: number }? = nil
+local snatchYaw = 0
+
+local function snatchStep(dt: number)
+	local camera = workspace.CurrentCamera
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if camera == nil or not (root and root:IsA("BasePart")) then
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	snatchYaw += dt * 0.6
+	local focus = root.Position
+	local offset = CFrame.Angles(0, snatchYaw, 0) * Vector3.new(0, 7, 16)
+	local want = CFrame.lookAt(focus + offset, focus)
+	camera.CFrame = camera.CFrame:Lerp(want, 1 - math.exp(-dt * 8))
+end
+
+local function setSnatchCamera(on: boolean)
+	if on and snatchSaved == nil and riding == nil then
+		local camera = workspace.CurrentCamera
+		if camera == nil then
+			return
+		end
+		snatchSaved = { cameraType = camera.CameraType, subject = camera.CameraSubject, fov = camera.FieldOfView }
+		snatchYaw = 0
+		CameraController.setSuspended(true)
+		RunService:BindToRenderStep(SNATCH_RENDER, Enum.RenderPriority.Camera.Value + 3, function(dt)
+			guarded("snatch camera", snatchStep, dt)
+		end)
+	elseif not on and snatchSaved ~= nil then
+		RunService:UnbindFromRenderStep(SNATCH_RENDER)
+		local before = snatchSaved
+		snatchSaved = nil
+		restoreCamera(before)
+		if riding == nil then
+			CameraController.setSuspended(false)
+		end
+	end
+end
+
+local function snatchedNow(): boolean
+	local character = player.Character
+	if character == nil then
+		return false
+	end
+	local v = character:GetAttribute("DragonSnatched")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	return v ~= nil and v ~= false and humanoid ~= nil and humanoid.Health > 0
+end
+
+-- Effects (DragonFx) -------------------------------------------------------------------------------------
+
+local function isModel(v: any): boolean
+	return typeof(v) == "Instance" and v:IsA("Model")
+end
+
+local function onMove(model: Model, moveId: string, info: any)
+	if type(info) ~= "table" then
+		return
+	end
+	local phase = info.phase
+	if phase ~= "windup" and phase ~= "active" and phase ~= "recover" then
+		return
+	end
+	local now = K.serverNow()
+	local endsAt = if type(info.endsAt) == "number" and info.endsAt == info.endsAt then info.endsAt else now + 1
+	local seconds = math.clamp(endsAt - now, 0, 10)
+	DragonAnimator.setMove(model, moveId, phase, endsAt)
+	if phase == "windup" then
+		-- My dragon: the server ignores flight input from the request until a Dive Strike / Dash ends,
+		-- so hold position through the windup instead of predicting movement it will throw away.
+		if model == riding and (moveId == "dive" or moveId == "dash") then
+			serverDrivenUntil = os.clock() + seconds + K.num(K.skill(moveId), "active", 0.5) + 0.15
+		end
+		if moveId == "breath" or moveId == "bomb" or moveId == "spit" then
+			DragonVfx.charge(model, seconds, if moveId == "breath" then K.FLAME_CORE else K.FLAME, "mouth")
+		elseif moveId == "dive" or moveId == "pounce" or moveId == "snatch" then
+			K.playSound("Screech", model:GetPivot().Position, 0.7, 1.1)
+		end
+	elseif phase == "active" then
+		if moveId == "dive" or moveId == "snatch" then
+			DragonVfx.dive(model, seconds)
+		elseif moveId == "burst" then
+			DragonVfx.burst(model, K.num(K.skill("burst"), "radius", 20))
+		elseif moveId == "shove" then
+			DragonVfx.burst(model, K.num(K.move("shove"), "radius", 14))
+		elseif moveId == "tail" then
+			K.playSound("Wingbeat", model:GetPivot().Position, 1.4, 0.7)
+		end
+		-- My dragon: the server moves it during Dive Strike / Dash.
+		if model == riding and (moveId == "dive" or moveId == "dash") then
+			serverDrivenUntil = os.clock() + seconds + 0.15
+		end
+	end
+end
+
+local function onFx(kind: any, model: any, a: any, b: any)
+	if type(kind) ~= "string" then
+		return
+	end
+	local m: Model? = if isModel(model) then model :: Model else nil
+	if kind == "Telegraph" then
+		DragonTelegraphs.show(m, a)
+	elseif kind == "TelegraphClear" then
+		DragonTelegraphs.clear(a)
+		DragonVfx.endBurn(a) -- burning patches end early through the same id
+	elseif kind == "Impact" and K.finiteVector(a) then
+		local color = if m then K.variantColor(m, "telegraphColor", K.FLAME) else K.FLAME
+		DragonVfx.impact(a, if type(b) == "number" then b else 8, color)
+	elseif kind == "Projectile" then
+		DragonVfx.projectile(a)
+	elseif kind == "Burn" then
+		DragonVfx.burn(a)
+	elseif kind == "Scanned" then
+		if type(a) == "number" then
+			DragonStatusHud.setScanned(a)
+		end
+	elseif m == nil then
+		return
+	elseif kind == "Move" and type(a) == "string" then
+		onMove(m, a, b)
+	elseif kind == "Breath" then
+		if a == "start" then
+			DragonVfx.breathStart(m, b)
+		elseif a == "stop" then
+			DragonVfx.breathStop(m)
+		end
+	elseif kind == "Dash" and type(a) == "table" then
+		DragonVfx.dash(m, a.from, a.to)
+	elseif kind == "Expose" and type(a) == "number" then
+		DragonVfx.expose(m, a)
+	elseif kind == "Roar" or kind == "Screech" then
+		DragonVfx.roar(m)
+		DragonAnimator.roar(m)
+	elseif kind == "SightScan" then
+		if m:GetAttribute("RiderId") == player.UserId then
+			DragonStatusHud.sightScan(a)
+		end
+	elseif kind == "Snatch" then
+		DragonVfx.snatch(m, a, b)
+	elseif kind == "FlameWindup" then -- legacy server
+		DragonVfx.charge(m, if type(a) == "number" then a else 0.6, K.FLAME, "mouth")
+	elseif kind == "FlameBurst" and K.finiteVector(a) and K.finiteVector(b) then -- legacy server
+		DragonVfx.breathStart(m, { origin = a, dir = b, range = CFG.FlameRange, angle = CFG.FlameConeDegrees * 2 })
+		task.delay(0.6, function()
+			DragonVfx.breathStop(m)
+		end)
+	end
+end
+
 -- Lifecycle -----------------------------------------------------------------------------------------------
+
+local function resetAll()
+	exit("server")
+	setSnatchCamera(false)
+	DragonTelegraphs.clearAll()
+	DragonVfx.clearAll()
+	DragonStatusHud.clearSight()
+end
 
 local claimClock = 0
 
 local function frame(dt: number)
+	guarded("animator", DragonAnimator.step, dt)
+	guarded("telegraphs", DragonTelegraphs.step, dt)
+	guarded("vfx", DragonVfx.step, dt)
 	claimClock -= dt
 	local refresh = claimClock <= 0
 	if refresh then
 		claimClock = 0.2
 	end
-	for model, rig in rigs do
+	local models: { Model } = {}
+	for model, d in dragons do
 		if model.Parent == nil then
-			removeRig(model)
+			removeDragon(model)
 			continue
 		end
-		animate(rig, dt)
-		updateCircle(rig)
+		table.insert(models, model)
 		if refresh then
-			updateClaim(rig)
-			updateHealth(rig)
+			guarded("claim", updateClaim, d)
 			local mine = model:GetAttribute("RiderId") == player.UserId
 			if leftModel == model and not mine then
 				leftModel = nil
 			end
 			if riding == nil and mine and leftModel ~= model then
+				setSnatchCamera(false)
 				enter(model)
 			end
 		end
 	end
+	if refresh then
+		setSnatchCamera(snatchedNow())
+	end
+	local danger, left, name = false, 0, nil
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if riding == nil and root and root:IsA("BasePart") then
+		danger, left, name = DragonTelegraphs.dangerAt(root.Position, K.myTeam())
+	end
+	guarded("status hud", DragonStatusHud.step, {
+		models = models,
+		topReserve = topReserve(),
+		danger = danger,
+		dangerLeft = left,
+		dangerName = name,
+		riding = riding ~= nil,
+	})
+end
+
+local function shakeStep(dt: number)
+	local offset = K.shakeOffset(dt)
+	if offset == CFrame.identity then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local mode = CameraController.getMode()
+	if riding ~= nil or snatchSaved ~= nil or mode == "Match" then
+		camera.CFrame = camera.CFrame * offset
+	end
 end
 
 function RoofGnawerController.init()
-	Net.event("DragonFx").OnClientEvent:Connect(onFx)
+	Net.event("DragonFx").OnClientEvent:Connect(function(kind, model, a, b)
+		guarded("fx " .. tostring(kind), onFx, kind, model, a, b)
+	end)
 end
 
 function RoofGnawerController.start()
-	for _, model in CollectionService:GetTagged(TAG) do
-		addRig(model)
-	end
-	CollectionService:GetInstanceAddedSignal(TAG):Connect(addRig)
-	CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(instance: Instance)
-		if instance:IsA("Model") then
-			removeRig(instance)
+	for _, tag in K.TAGS do
+		for _, model in CollectionService:GetTagged(tag) do
+			addDragon(model)
 		end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(addDragon)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(instance: Instance)
+			if instance:IsA("Model") then
+				removeDragon(instance)
+			end
+		end)
+	end
+	RunService.RenderStepped:Connect(frame)
+	RunService:BindToRenderStep(SHAKE_RENDER, Enum.RenderPriority.Camera.Value + 4, function(dt)
+		guarded("shake", shakeStep, dt)
 	end)
-	RunService.PreSimulation:Connect(frame)
 	player.CharacterRemoving:Connect(function()
 		exit("died")
+		setSnatchCamera(false)
+	end)
+	task.spawn(function()
+		local ok = pcall(function()
+			State.changed("Phase", function(phase)
+				if phase == "PostMatch" or phase == "Waiting" or phase == "PreMatch" then
+					resetAll()
+				end
+			end)
+			State.changed("ArenaId", function()
+				resetAll()
+			end)
+		end)
+		if not ok then
+			warn("[DragonV2] could not watch match state for cleanup")
+		end
 	end)
 	UserInputService.TouchStarted:Connect(function(input, processed)
 		local camera = workspace.CurrentCamera

@@ -47,6 +47,8 @@ local WeaponController = require(script.Parent.WeaponController)
 local GadgetController = require(script.Parent.GadgetController)
 local DroneController = require(script.Parent.DroneController)
 local HudController = require(script.Parent.HudController)
+local SwingController = require(script.Parent.SwingController)
+local SwimController = require(script.Parent.SwimController)
 
 local player = Players.LocalPlayer
 
@@ -358,6 +360,22 @@ local function drawFallback(box: Instance, kind: string)
 		-- A hood with a visor slit.
 		ring(box, 0.8, 2)
 		bar(box, 0.5, 0.13, 0.5, 0.48)
+	elseif kind == "recon_pulse" then
+		-- Sonar: a source dot and two rings spreading from it.
+		dot(box, 0.16, 0.24, 0.5)
+		ring(box, 0.5, 1.5, 0.36, 0.5)
+		ring(box, 0.84, 1.5, 0.44, 0.5)
+	elseif kind == "kinetic_barrier" then
+		-- A shield plate.
+		round(bar(box, 0.56, 0.7, 0.5, 0.5), UDim.new(0.3, 0))
+	elseif kind == "emp_overcharge" then
+		-- A bolt inside a ring.
+		ring(box, 0.8, 2)
+		bar(box, 0.46, 0.1, 0.5, 0.5, -60)
+	elseif kind == "warp_grapple" then
+		-- A tether line and its hook.
+		bar(box, 0.78, 0.08, 0.46, 0.54, -40)
+		ring(box, 0.3, 2, 0.78, 0.24)
 	elseif kind == "jump" or kind == "up" then
 		chevron(box, "up", 0.5, 0.36, 0.7)
 		chevron(box, "up", 0.5, 0.62, 0.7)
@@ -1550,6 +1568,13 @@ local function buildCluster(gui: ScreenGui)
 		local h = humanoid()
 		if h and h.Health > 0 then
 			InputController.setCrouch(false)
+			-- On a swing bar JUMP lets go (Humanoid.Jump is often already true there, so no change fires).
+			if SwingController.isSwinging() then
+				SwingController.requestRelease()
+				return
+			end
+			SwingController.noteJump()
+			SwimController.noteJump()
 			h.Jump = true
 		end
 	end)
@@ -2055,6 +2080,12 @@ local function stickStep()
 	if gui and not gui.Enabled and stickValue.Magnitude > 0 then
 		releaseStick() -- hidden controls never steer (the default thumbstick may own movement now)
 	end
+	-- A cancelled touch (system gesture, notification shade, incoming call) may never send TouchEnded:
+	-- drop the stick when its input is finished, as the buttons and the power hold already do.
+	local held = stickInput
+	if held and (held.UserInputState == Enum.UserInputState.End or held.UserInputState == Enum.UserInputState.Cancel) then
+		releaseStick()
+	end
 	local moving = stickValue.Magnitude > 0
 	if moving or stickWasMoving then
 		player:Move(Vector3.new(stickValue.X, 0, stickValue.Y), true)
@@ -2142,6 +2173,9 @@ function ControlsController.start()
 	end
 	InputController.ModeChanged:Connect(releaseAll)
 	GuiService.MenuOpened:Connect(releaseAll)
+	-- The app lost focus (home swipe, call): InputController.clear zeroes its stick, but stickStep
+	-- drives player:Move from stickValue here, so drop ours too or the character keeps walking.
+	UserInputService.WindowFocusReleased:Connect(releaseAll)
 	-- FlowController disables this gui outside the match view: a finger still on the stick or FIRE
 	-- must not keep walking the character (stickStep) or turning the camera behind the new screen.
 	gui:GetPropertyChangedSignal("Enabled"):Connect(function()

@@ -1,35 +1,50 @@
 --!strict
--- BLACKLINE ARMORY (client screen; docs/blackline/EQUIPMENT_SPEC.md section 5, targets
--- ui_armory_weapon.png, ui_armory_gadgets.png, ui_armory_shop_cart.png and ui_daily_supplies.png).
+-- BLACKLINE ARMORY / SHOP (client screen; docs/blackline/EQUIPMENT_SPEC.md section 5). The look
+-- follows the "Direction FORGE" shop mockup (near-black graphite panels, thin orange outlines,
+-- orange "/" accents, rounded corners) with the "Arcade Armory" structure.
 -- Credits only: every price is Credits, nothing is ever sold for Robux, no developer products.
+-- (The separate Design Shop, Screens/DesignShopScreen, offers real Roblox catalog items through
+-- Roblox's own purchase window; it sells no game items.)
 --
--- One Kit.modal, laid out in base pixels and scaled to the screen (Kit.scale fill: 90% of a desktop
--- screen's width, 98% of a phone's, always fitted):
---   * top bar: ARMORY, the wallet (CR chip + balance) and close;
---   * tab row: PRIMARY / SECONDARY / MELEE / GADGETS / COSMETICS / DAILY (a dot when the daily
---     claim is ready), and on phones a CART button with the item count;
---   * left: a compact list of small item cards (icon, name, price / OWNED / EQUIPPED / IN CART,
---     a lock on locked items);
---   * centre: the large preview of the REAL model (Armory/Preview.luau: RigBuilder in a
---     ViewportFrame, drag to rotate, ZOOM, RESET, MODEL / EQUIPPED with the player's own avatar
---     holding it, a looping demo and numbered usage steps for gadgets and melee powers);
---   * right: name, slot and role, rarity, a one-line description, stat bars (damage, fire rate,
---     accuracy, mobility; from the Registry def) or the usage steps, PERMANENT UNLOCK / price, and
---     the primary button: ADD TO CART, REMOVE FROM CART, EQUIP, EQUIPPED;
---   * the cart: items with remove buttons, total, balance after purchase and CONFIRM. Docked as a
---     right-hand column on desktop; on phones it is collapsible and slides over the detail column;
---   * the DAILY tab (Armory/DailyPanel.luau): seven day cards and CLAIM.
+-- One Kit.modal with an orange outline, laid out in base pixels (PANEL) and scaled to the screen
+-- (Kit.scale fill: 90% of a desktop screen's width, 98% of a phone's, always fitted; phones get a
+-- shorter 720 x 396 panel with taller touch controls, picked on the first build; landscape only):
+--   * header: a round "<" back button (closes), "SHOP /", and on the right the wallet (CR coin +
+--     balance) and a square cart button (item count badge, a "B" key badge on keyboards) that opens
+--     and closes the cart panel; key B does the same while the Armory is open. No TAB button: the scoreboard is a hold-to-peek layer drawn under
+--     this modal, so a button for it here would show nothing;
+--   * a slim, quiet tab row: PRIMARY / SECONDARY / MELEE / GADGETS / COSMETICS / DAILY (a dot when
+--     the daily claim is ready), with SEASON and MY ITEMS at its right end;
+--   * the stage (a dark warehouse backdrop) under three columns:
+--       left: a narrow column of landscape item tiles (icon only; orange outline when selected; a
+--         lock, owned tick, equipped dot or in-cart mark), with up / down chevrons when it scrolls;
+--       centre: the large preview of the REAL model (Armory/Preview.luau, opened with
+--         hideModeToggle: drag to rotate, ROTATE / ZOOM / RESET, gadget demos and usage steps).
+--         Weapons, melee and gadgets show on the player's own avatar by default;
+--       right: the detail card: "NAME /", slot and rarity, a one-line description behind an orange
+--         bar, quiet stat bars (weapons, melee) or usage steps (gadgets), the segmented
+--         ON MY AVATAR | MODEL ONLY toggle, the price box (CR coin + price, a small +CART / -CART
+--         button) and the wide orange main button: PURCHASE (adds the item to the cart when needed
+--         and checks the cart out), EQUIP, EQUIPPED, CART FULL, the reward line for earned items;
+--         a wishlist star in the card's corner for items not owned;
+--   * the bottom cart bar: "CART (NAME)" or "CART (n ITEMS)", a strip of cart chips (thumbnail,
+--     name, CR price, an x to remove), the total with the balance after purchase (or the purchase
+--     message; shown only for 2+ items or a message) and CHECKOUT. "Cart empty" when there is nothing in it;
+--   * the cart panel (header cart button): every cart line with a remove button, the total, the
+--     balance after purchase, the message and CHECKOUT, over the detail card;
+--   * the DAILY tab (Armory/DailyPanel.luau): seven day cards and CLAIM, in place of the columns.
 --
 -- The server owns every result. This screen only sends
 --   ShopBuy({ ids })   the cart, all or nothing (ShopSystem)
 --   ShopEquip(id)      put an owned item in its slot (ShopSystem -> LoadoutSystem)
+--   ShopWishlist(id, starred)
 --   DailyClaim()       (DailyPanel)
 -- and reads the answers from the Player attributes DataService mirrors: Credits, Owned (comma list,
--- free items included), Equipped_<slot> / Loadout_<slot>, Tracer, Charm, DailyDay / DailyReadyAt /
--- DailyResetAt. A purchase is done when every bought id shows up in Owned; a ShopError FlowNotice
--- ends the wait with the server's text; with no answer in PURCHASE_TIMEOUT seconds the cart says so.
--- Buying works in any flow state. Equipping during live play applies from the next spawn (the
--- button says so); in HQ or the briefing it applies at once.
+-- free items included), Equipped_<slot> / Loadout_<slot>, Tracer, Charm, Wishlist, DailyDay /
+-- DailyReadyAt / DailyResetAt. A purchase is done when every bought id shows up in Owned; a
+-- ShopError FlowNotice ends the wait with the server's text; with no answer in PURCHASE_TIMEOUT
+-- seconds the cart says so. Buying works in any flow state. Equipping during live play applies from
+-- the next spawn (the button says so); in HQ or the briefing it applies at once.
 --
 -- Opening or closing clears held fire and aim (InputController.clear()) and frees / restores the
 -- mouse. The Armory closes itself when the player's FlowState changes, the session or match phase
@@ -49,6 +64,7 @@
 --   ShopScreen.isOwned(id), ShopScreen.dailyReady()   for badges elsewhere.
 -- Nothing here yields; the UI is built on the first open.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -73,6 +89,7 @@ local COLORS = Kit.Colors
 local FONTS = Kit.Fonts
 local LEFT = Enum.TextXAlignment.Left
 local RIGHT = Enum.TextXAlignment.Right
+local CENTER = Enum.TextXAlignment.Center
 
 local ShopScreen = {}
 
@@ -81,27 +98,88 @@ ShopScreen.Closed = SignalModule.new() -- (reason: "user" | "external")
 
 -- Layout, base pixels before Kit's scale ---------------------------------------------------------
 
-local COMPACT = Vector2.new(680, 372) -- phones: the cart collapses over the detail column
-local DOCKED = Vector2.new(864, 372) -- desktop: the cart is its own column
 local FILL: Kit.ScaleFill = { width = 0.9, compactWidth = 0.98 }
-local MAIN_W = 652 -- tabs, list, preview, detail (the body width at COMPACT)
-local BODY_H = 372 - 64
-local CART_X = MAIN_W + 8
-local CART_W = 176
-local TAB_H = 44
-local CONTENT_Y = 52
-local CONTENT_H = BODY_H - CONTENT_Y
-local LIST_W = 150
-local CARD_H = 50
-local PREVIEW_X = LIST_W + 8
-local PREVIEW_W = 268
-local DETAIL_X = PREVIEW_X + PREVIEW_W + 8
-local DETAIL_W = MAIN_W - DETAIL_X
-local CART_BOTTOM = 136 -- summary, balance after, message and CONFIRM under the cart list
+local HEADER_Y = 26 -- header row centre (panel coordinates)
+local INSET = 6 -- columns sit this far inside the stage
+local RAIL_W = 96
+local TILE_W = 88 -- landscape item tiles, like the mockup's gun pictures
+local TILE_H = 52
+local TILE_ICON = 64 -- square icon box, centred; the tile clips its transparent margins
+local TILE_GAP = 6
+local DETAIL_W = 214
+local CARD_PAD = 10
+local BUY_H = 44 -- the main button (Kit.button never renders under Kit.Layout.MinTouch)
+local PRICE_H = 32
+local CLOAK_H = 44 -- the Ghost Module upgrade panel, in the price box's place
+-- Detail card, top-aligned: the toggle sits right under the description; what follows it (power
+-- line, stats or steps, price box, main button) is stacked in refreshDetail and the card's height
+-- follows what is shown.
+local NAME_Y = 6
+local NAME_H = 34
+local SLOT_Y = 40
+local DESC_Y = 54
+local DESC_H = 24
+local TOGGLE_Y = 82
+local STATS_H = 40
+local STEPS_H = 54
+local CART_LABEL_W = 100
+local CHIP_W = 188
+local CHIP_H = 38
+local SUMMARY_W = 132
+local CHECKOUT_W = 118
+local CHECKOUT_H = 44 -- Kit.button's real minimum height
+local OVERLAY_BOTTOM = 132 -- summary, balance after, message and CHECKOUT under the cart panel list
+local RADIUS = 8
+
+-- Two sizes, picked when the Armory is first built (applyLayout): the desktop panel, and a shorter,
+-- narrower one for phones (touch, or a screen whose short side is under Kit.Layout.CompactShortSide)
+-- so a landscape phone keeps a scale near 0.9 and the touch targets stay usable.
+local COMPACT = false
+local PANEL = Vector2.new(760, 450)
+local BODY_W, BODY_H = 0, 0 -- Kit.modal's body: 14 px each side, 52 px header, 12 px foot
+local TAB_H, CONTENT_Y, CONTENT_H = 0, 0, 0
+local CART_H, CART_Y, STRIP_H = 0, 0, 0
+local CHEVRON_H, RAIL_H = 0, 0
+local DETAIL_X, DETAIL_H = 0, 0
+local PREVIEW_X, PREVIEW_W = 0, 0
+local TOGGLE_H = 0
+local OVERLAY_Y, OVERLAY_H = 0, 0
+
+local function applyLayout(compact: boolean)
+	COMPACT = compact
+	PANEL = if compact then Vector2.new(720, 396) else Vector2.new(760, 450)
+	BODY_W = PANEL.X - 28
+	BODY_H = PANEL.Y - 64
+	TAB_H = if compact then 30 else 32
+	CONTENT_Y = TAB_H + (if compact then 4 else 6)
+	CART_H = if compact then 52 else 56
+	CART_Y = BODY_H - CART_H
+	STRIP_H = CART_H - 4
+	-- Phones drop the bottom cart bar (the header cart button and the cart panel still check out):
+	-- its height goes to the columns, so the detail card has room for a gun's stat bars.
+	CONTENT_H = if compact then BODY_H - 2 - CONTENT_Y else CART_Y - 8 - CONTENT_Y
+	CHEVRON_H = if compact then 32 else 24
+	RAIL_H = CONTENT_H - INSET * 2
+	DETAIL_X = BODY_W - INSET - DETAIL_W
+	DETAIL_H = CONTENT_H - INSET * 2 -- the most the card may grow to
+	PREVIEW_X = INSET + RAIL_W + INSET
+	PREVIEW_W = DETAIL_X - INSET - PREVIEW_X
+	TOGGLE_H = if compact then 38 else 30
+	OVERLAY_Y = CONTENT_Y + INSET
+	OVERLAY_H = BODY_H - OVERLAY_Y
+end
+applyLayout(false)
 -- Above Kit's default modal order (30), so it can sit over a briefing, and one above the loadout
 -- picker (34): opened from the HUD while the picker is up, the Armory must draw on top of it.
 local DISPLAY_ORDER = 35
 local SCROLLBAR = 4
+
+-- Look (presentation only).
+local ORANGE_HEX = "#FF7A1A"
+local INK = Color3.fromRGB(16, 18, 23) -- card fill
+local TILE_BG = Color3.fromRGB(22, 25, 31)
+local TILE_SELECTED = Color3.fromRGB(42, 33, 26)
+local LINE_FAINT = 0.86 -- UIStroke transparency of quiet outlines
 
 -- Client-side waits. Not gameplay tuning: the server decides every result.
 local PURCHASE_TIMEOUT = 8
@@ -112,12 +190,12 @@ local MOUSE_STEP = "BlacklineArmoryMouse"
 
 type TabSpec = { id: string, label: string, width: number }
 local TABS: { TabSpec } = {
-	{ id = "Primary", label = "PRIMARY", width = 96 },
-	{ id = "Secondary", label = "SECONDARY", width = 104 },
-	{ id = "Melee", label = "MELEE", width = 76 },
-	{ id = "Gadgets", label = "GADGETS", width = 92 },
-	{ id = "Cosmetics", label = "COSMETICS", width = 104 },
-	{ id = "Daily", label = "DAILY", width = 76 },
+	{ id = "Primary", label = "PRIMARY", width = 70 },
+	{ id = "Secondary", label = "SECONDARY", width = 86 },
+	{ id = "Melee", label = "MELEE", width = 56 },
+	{ id = "Gadgets", label = "GADGETS", width = 70 },
+	{ id = "Cosmetics", label = "COSMETICS", width = 86 },
+	{ id = "Daily", label = "DAILY", width = 60 },
 }
 -- "" = the Armory itself: the last item tab.
 local TAB_ALIASES: { [string]: string } = {
@@ -163,20 +241,22 @@ local SLOT_TAB: { [string]: string } = {
 type Status = "Equipped" | "Equipping" | "Owned" | "InCart" | "Locked" | "Reward"
 type Purchase = { ids: { string }, total: number, state: string, message: string } -- pending | error | done
 type StatRow = { label: TextLabel, track: Frame, fill: Frame }
-type Card = {
+type Tile = {
 	id: string,
-	button: Button,
-	sub: TextLabel,
-	price: Frame,
-	priceLabel: TextLabel,
+	root: TextButton,
+	stroke: UIStroke,
 	lock: Frame,
+	check: Frame,
+	dot: Frame,
+	cartMark: GuiObject,
 }
+type TabRef = { button: TextButton, underline: Frame }
 
 local built = false
 local modal: Modal? = nil
 local refs: { [string]: any } = {}
-local tabButtons: { [string]: Button } = {}
-local cards: { Card } = {}
+local tabRefs: { [string]: TabRef } = {}
+local tiles: { Tile } = {}
 local cart: { string } = {}
 local cartSignature = "\0" -- forces the first cart build
 local currentTab = "Primary"
@@ -189,12 +269,13 @@ local closeReason: string? = nil
 local closeCallbacks: { (string) -> () } = {}
 local tickConn: RBXScriptConnection? = nil
 local mouseBound = false
-local docked = false
 local cartOpen = false
+local wantMode: Preview.Mode = "Equipped" -- the player's preview choice ("On My Avatar" first)
 local preview: Preview.View? = nil
 local daily: DailyPanel.Panel? = nil
 local watchers: { RBXScriptConnection } = {}
 local watcherCleanups: { () -> () } = {}
+local openedAt = 0 -- os.clock() of the last open (the B press that opened it is not a cart toggle)
 
 -- Helpers -----------------------------------------------------------------------------------------
 
@@ -203,6 +284,82 @@ local function normalizeTab(tab: string?): string?
 		return nil
 	end
 	return TAB_ALIASES[string.lower((string.gsub(tab, "[^%w]", "")))]
+end
+
+local RICH_ESCAPES: { [string]: string } = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;" }
+local function escapeRich(text: string): string
+	return (string.gsub(text, "[&<>\"']", RICH_ESCAPES))
+end
+
+-- "AR-47 /" with the slash in orange (RichText).
+local function slashTitle(text: string): string
+	return escapeRich(text) .. ' <font color="' .. ORANGE_HEX .. '">/</font>'
+end
+
+local function corner(parent: Instance, radius: number?)
+	Kit.new("UICorner", { CornerRadius = UDim.new(0, radius or RADIUS) }, parent)
+end
+
+-- Border mode, so a stroke on a TextButton outlines the box and not the text.
+local function stroke(parent: Instance, color: Color3, thickness: number?, transparency: number?): UIStroke
+	return Kit.new("UIStroke", {
+		Color = color,
+		Thickness = thickness or 1,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, parent)
+end
+
+-- A rounded flat box.
+local function box(parent: Instance, name: string, size: UDim2, position: UDim2, anchor: Vector2?, color: Color3, transparency: number?, zIndex: number?, radius: number?): Frame
+	local frame: Frame = Kit.new("Frame", {
+		Name = name,
+		Size = size,
+		Position = position,
+		AnchorPoint = anchor or Vector2.zero,
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency or 0,
+		BorderSizePixel = 0,
+		ZIndex = zIndex or 1,
+	}, parent)
+	corner(frame, radius)
+	return frame
+end
+
+-- A rounded flat button (no label; add content to it).
+local function flatButton(parent: Instance, name: string, size: UDim2, position: UDim2, anchor: Vector2?, color: Color3, zIndex: number?): TextButton
+	local button: TextButton = Kit.new("TextButton", {
+		Name = name,
+		Text = "",
+		AutoButtonColor = false,
+		Size = size,
+		Position = position,
+		AnchorPoint = anchor or Vector2.zero,
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		ZIndex = zIndex or 1,
+	}, parent)
+	corner(button)
+	return button
+end
+
+-- A chevron from two bars (no font glyph needed). Returns the bars so they can be dimmed.
+local function chevron(parent: Instance, up: boolean): { Frame }
+	local bars: { Frame } = {}
+	for index, side in { -1, 1 } do
+		local bar: Frame = Kit.new("Frame", {
+			Name = "Bar" .. index,
+			Size = UDim2.fromOffset(9, 2),
+			Position = UDim2.new(0.5, side * 3, 0.5, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = (if up then side else -side) * 40,
+			BackgroundColor3 = COLORS.Text,
+			BorderSizePixel = 0,
+			ZIndex = 4,
+		}, parent)
+		table.insert(bars, bar)
+	end
+	return bars
 end
 
 -- InputController, required lazily (Controllers may require this screen).
@@ -262,6 +419,11 @@ local function liveCombat(): boolean
 	return (flow == nil or flow == "InMatch") and State.isCombatLive()
 end
 
+-- Items the preview can put in the player's hands.
+local function holdable(item: ShopItem?): boolean
+	return item ~= nil and (item.kind == "Weapon" or item.kind == "Melee" or item.kind == "Gadget")
+end
+
 local function statusOf(item: ShopItem): Status
 	if Common.owns(item.id) then
 		if Common.isEquipped(item) then
@@ -313,14 +475,38 @@ local refresh: () -> () = function() end
 
 -- Actions ---------------------------------------------------------------------------------------
 
+-- Shows the item in the preview, on the avatar when the player picked "On My Avatar" and the item
+-- can be held (Preview itself falls back to the model alone for everything else).
+local function showInPreview(id: string?)
+	local view = preview
+	if view == nil or not isOpen() then
+		return
+	end
+	local item = if id then Progression.shopItem(id) else nil
+	if holdable(item) and view:getMode() ~= wantMode then
+		view:setMode(wantMode)
+	end
+	view:show(id)
+end
+
 local function selectItem(id: string?)
 	selectedId = id
 	if id then
 		selectedByTab[currentTab] = id
 	end
+	showInPreview(id)
+	refresh()
+end
+
+local function setPreviewMode(mode: Preview.Mode)
+	local item = if selectedId then Progression.shopItem(selectedId) else nil
+	if mode == "Equipped" and not holdable(item) then
+		return
+	end
+	wantMode = mode
 	local view = preview
-	if view and isOpen() then
-		view:show(id)
+	if view then
+		view:setMode(mode)
 	end
 	refresh()
 end
@@ -356,6 +542,18 @@ local function removeFromCart(id: string)
 	end
 end
 
+local function toggleCartItem()
+	local id = selectedId
+	if id == nil then
+		return
+	end
+	if inCart(id) then
+		removeFromCart(id)
+	else
+		addToCart(id)
+	end
+end
+
 local function equip(item: ShopItem)
 	if not Common.owns(item.id) or Common.isEquipped(item) or isEquipPending(item.id) then
 		return
@@ -364,24 +562,6 @@ local function equip(item: ShopItem)
 	Net.event("ShopEquip"):FireServer(item.id)
 	refresh()
 	task.delay(EQUIP_PENDING_SECONDS + 0.05, refresh) -- falls back to the server's word
-end
-
-local function primaryAction()
-	local id = selectedId
-	local item = if id then Progression.shopItem(id) else nil
-	if item == nil then
-		return
-	end
-	local status = statusOf(item)
-	if status == "Locked" then
-		addToCart(item.id)
-	elseif status == "InCart" then
-		removeFromCart(item.id)
-	elseif status == "Owned" then
-		equip(item)
-	elseif status == "Equipped" and item.kind == "Skin" then
-		Net.event("ShopEquip"):FireServer(item.id) -- the server toggles the skin off
-	end
 end
 
 -- Wishlist (ShopSystem: ShopWishlist). The server mirrors the starred ids to "Wishlist".
@@ -396,6 +576,14 @@ local function toggleWishlist()
 		return
 	end
 	Net.event("ShopWishlist"):FireServer(id, not wishlisted(id))
+end
+
+-- On a phone the cart bar (which shows purchase messages) is hidden: unless the cart panel is open,
+-- a purchase message goes out as a toast so a failed or finished PURCHASE never looks like nothing.
+local function compactNotice(message: string, tone: string)
+	if COMPACT and not cartOpen and message ~= "" then
+		Kit.toast(message, { tone = tone })
+	end
 end
 
 -- Done once every id shows in Owned. Also after the client-side timeout ("error"): a slow answer
@@ -414,6 +602,7 @@ local function checkPurchaseDone()
 	p.state = "done"
 	p.message = "UNLOCKED. TAP EQUIP TO USE IT."
 	refresh()
+	compactNotice(p.message, "good")
 	task.delay(DONE_SECONDS, function()
 		if purchase == p then
 			purchase = nil
@@ -422,6 +611,7 @@ local function checkPurchaseDone()
 	end)
 end
 
+-- CHECKOUT: the whole cart, all or nothing.
 local function confirmPurchase()
 	if isBusy() then
 		return
@@ -444,6 +634,7 @@ local function confirmPurchase()
 	if balance < total then
 		purchase = { ids = ids, total = total, state = "error", message = "NOT ENOUGH CREDITS: " .. Common.cr(total - balance) .. " MORE NEEDED." }
 		refresh()
+		compactNotice((purchase :: Purchase).message, "bad")
 		return
 	end
 	local p: Purchase = { ids = ids, total = total, state = "pending", message = "" }
@@ -455,119 +646,159 @@ local function confirmPurchase()
 			p.state = "error"
 			p.message = "NO ANSWER YET. CHECK OWNED ITEMS BEFORE TRYING AGAIN."
 			refresh()
+			compactNotice(p.message, "bad")
 		end
 	end)
 end
 
--- Layout (docked cart on desktop, collapsible cart on phones) --------------------------------------
-
-local function wantDocked(): boolean
-	if Kit.isTouch() then
-		return false
-	end
-	local camera = workspace.CurrentCamera
-	local size = if camera then camera.ViewportSize else Vector2.new(1100, 600)
-	return math.min(size.X, size.Y) >= Kit.Layout.CompactShortSide and size.X >= 900
-end
-
-local function applyLayout()
-	local m = modal
-	if m == nil then
+-- PURCHASE: one tap buys it. The item joins the cart if it is not there yet, then the cart checks
+-- out (anything else already in the cart is bought with it; the button says so).
+local function purchaseNow(item: ShopItem)
+	if isBusy() then
 		return
 	end
-	docked = wantDocked()
-	local size = if docked then DOCKED else COMPACT
-	m.panel.Size = UDim2.fromOffset(size.X, size.Y)
-	Kit.scale(m.panel, 1, size, FILL)
-	local panel: Frame = refs.cart
-	if docked then
-		panel.Position = UDim2.fromOffset(CART_X, 0)
-		panel.Size = UDim2.fromOffset(CART_W, BODY_H)
-		panel.Visible = true
-	else
-		panel.Position = UDim2.fromOffset(DETAIL_X - 4, CONTENT_Y)
-		panel.Size = UDim2.fromOffset(DETAIL_W + 4, CONTENT_H)
-		panel.Visible = cartOpen
+	local added = false
+	if not inCart(item.id) then
+		addToCart(item.id)
+		if not inCart(item.id) then
+			return -- full, owned or no longer for sale (addToCart said so)
+		end
+		added = true
 	end
-	local toggle: Button = refs.cartToggle
-	toggle.root.Visible = not docked
-	local hide: Button = refs.cartHide
-	hide.root.Visible = not docked
+	confirmPurchase()
+	-- The client-side credit check failed at once (a server answer would still be pending): the
+	-- player never chose to cart this item, so it leaves again. The error message stays.
+	local p = purchase
+	if added and p and p.state == "error" then
+		local index = table.find(cart, item.id)
+		if index then
+			table.remove(cart, index)
+			refresh()
+		end
+	end
+end
+
+local function primaryAction()
+	local id = selectedId
+	local item = if id then Progression.shopItem(id) else nil
+	if item == nil then
+		return
+	end
+	local status = statusOf(item)
+	if status == "Locked" or status == "InCart" then
+		purchaseNow(item)
+	elseif status == "Owned" then
+		equip(item)
+	elseif status == "Equipped" and item.kind == "Skin" then
+		Net.event("ShopEquip"):FireServer(item.id) -- the server toggles the skin off
+	end
 end
 
 local function setCartOpen(open: boolean)
 	cartOpen = open
-	applyLayout()
 	refresh()
 end
 
--- List ------------------------------------------------------------------------------------------
+-- Item tiles ------------------------------------------------------------------------------------
 
-local function buildCard(parent: Instance, item: ShopItem, order: number): Card
-	local button = Kit.button(parent, "", {
-		name = "Item_" .. item.id,
-		size = UDim2.new(1, -SCROLLBAR - 6, 0, CARD_H),
-		layoutOrder = order,
-	})
-	local root = button.root
-	local well: Frame = Kit.new("Frame", {
-		Name = "Well",
-		Size = UDim2.fromOffset(40, 40),
-		Position = UDim2.new(0, 5, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = COLORS.GraphiteRaised,
+local function buildTile(parent: Instance, item: ShopItem, order: number): Tile
+	local root = flatButton(parent, "Item_" .. item.id, UDim2.fromOffset(TILE_W, TILE_H), UDim2.new(), nil, TILE_BG, 2)
+	root.LayoutOrder = order
+	root.ClipsDescendants = true -- the square icon box is taller than the tile
+	local outline = stroke(root, COLORS.Border, 1, LINE_FAINT)
+	Common.itemIcon(root, item, TILE_ICON, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local lock = Common.lock(root, 10, UDim2.new(1, -4, 1, -4), Vector2.new(1, 1))
+	local check = Common.check(root, 11, UDim2.new(1, -4, 1, -4), Vector2.new(1, 1))
+	local dot: Frame = Kit.new("Frame", {
+		Name = "EquippedDot",
+		Size = UDim2.fromOffset(7, 7),
+		Position = UDim2.new(1, -5, 0, 5),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = COLORS.Orange,
 		BorderSizePixel = 0,
-		ZIndex = 1,
+		ZIndex = 3,
 	}, root)
-	Kit.new("UICorner", { CornerRadius = UDim.new(0, 4) }, well)
-	Common.itemIcon(well, item, 32, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	-- Two lines, so long names ("PHANTOM KARAMBIT") read in a 150-px list.
-	Kit.text(root, string.upper(item.displayName), UDim2.new(1, -56, 0, 24), UDim2.fromOffset(51, 4), nil, {
-		name = "ItemName",
-		font = FONTS.Heavy,
-		textSize = 10,
-		alignX = LEFT,
-		alignY = Enum.TextYAlignment.Center,
-		wrap = true,
-		truncate = true,
-		zIndex = 2,
+	corner(dot, 4)
+	local cartMark = Kit.icon(root, "cart", UDim2.fromOffset(11, 11), UDim2.new(1, -4, 1, -4), Vector2.new(1, 1), {
+		name = "CartMark",
+		color = Common.AfterColor,
+		zIndex = 3,
 	})
-	local sub = Kit.text(root, "", UDim2.new(1, -70, 0, 16), UDim2.fromOffset(51, 29), nil, {
-		name = "Status",
-		font = FONTS.Heavy,
-		textSize = 10,
-		color = COLORS.Muted,
-		alignX = LEFT,
-		truncate = true,
-		zIndex = 2,
-	})
-	local price, priceLabel = Common.priceTag(root, UDim2.new(1, -70, 0, 16), UDim2.fromOffset(51, 29), nil, 10, false, "Price")
-	local lock = Common.lock(root, 12, UDim2.new(1, -6, 1, -6), Vector2.new(1, 1))
-	button.Activated:Connect(function()
+	root.Activated:Connect(function()
 		selectItem(item.id)
 	end)
-	return { id = item.id, button = button, sub = sub, price = price, priceLabel = priceLabel, lock = lock }
+	return { id = item.id, root = root, stroke = outline, lock = lock, check = check, dot = dot, cartMark = cartMark }
+end
+
+local function updateChevrons()
+	local list: ScrollingFrame? = refs.list
+	if list == nil then
+		return
+	end
+	local scrollable = list.Visible and list.AbsoluteCanvasSize.Y > list.AbsoluteWindowSize.Y + 1
+	local up: TextButton = refs.chevronUp
+	local down: TextButton = refs.chevronDown
+	up.Visible = scrollable
+	down.Visible = scrollable
+	local atTop = list.CanvasPosition.Y <= 1
+	for _, bar in refs.chevronUpBars :: { Frame } do
+		bar.BackgroundTransparency = if atTop then 0.7 else 0
+	end
+end
+
+local function scrollRail(direction: number)
+	local list: ScrollingFrame = refs.list
+	local y = math.max(0, list.CanvasPosition.Y + direction * (TILE_H + TILE_GAP) * 2)
+	list.CanvasPosition = Vector2.new(0, y) -- the frame clamps the far end itself
 end
 
 local function rebuildList()
-	for _, card in cards do
-		card.button:destroy()
+	for _, tile in tiles do
+		tile.root:Destroy()
 	end
-	table.clear(cards)
+	table.clear(tiles)
 	local list: ScrollingFrame = refs.list
 	if currentTab ~= "Daily" then
 		for index, item in Progression.itemsForTab(currentTab) do
-			table.insert(cards, buildCard(list, item, index))
+			table.insert(tiles, buildTile(list, item, index))
+		end
+	end
+	-- [TrapPlants] One TRAP PLANTS card at the end of the Gadgets tab (opens the Credits-only trap shop).
+	-- Its card is drawn for a wide list; here it becomes one more icon-only tile.
+	local oldTrapCard = list:FindFirstChild("TrapPlantsCard")
+	if oldTrapCard then
+		oldTrapCard:Destroy()
+	end
+	if currentTab == "Gadgets" then
+		local controllers = script.Parent.Parent:FindFirstChild("Controllers")
+		local module = controllers and controllers:FindFirstChild("TrapPlantController")
+		if module and module:IsA("ModuleScript") then
+			local ok, trap = pcall(require, module)
+			if ok and typeof(trap) == "table" and typeof(trap.shopCard) == "function" then
+				local made, card = pcall(trap.shopCard, list, 1000)
+				if made and typeof(card) == "Instance" and card:IsA("GuiObject") then
+					card.Size = UDim2.fromOffset(TILE_W, TILE_H)
+					for _, child in card:GetChildren() do
+						if child:IsA("TextLabel") then
+							child.Visible = false
+						elseif child.Name == "Well" and child:IsA("GuiObject") then
+							child.Position = UDim2.fromScale(0.5, 0.5)
+							child.AnchorPoint = Vector2.new(0.5, 0.5)
+						end
+					end
+				end
+			end
 		end
 	end
 	list.CanvasPosition = Vector2.zero
 	local emptyLabel: TextLabel = refs.listEmpty
-	emptyLabel.Visible = currentTab ~= "Daily" and #cards == 0
+	emptyLabel.Visible = currentTab ~= "Daily" and #tiles == 0
+	task.defer(updateChevrons) -- after the canvas has grown
 end
 
 local function showView()
 	local isDaily = currentTab == "Daily"
-	refs.list.Visible = not isDaily
+	refs.rail.Visible = not isDaily
 	refs.detail.Visible = not isDaily
 	local view = preview
 	if view then
@@ -608,168 +839,491 @@ end
 
 -- Build -----------------------------------------------------------------------------------------
 
+local function buildHeader(m: Modal)
+	local panel = m.panel
+	-- Kit.setOutline draws the panel's own chamfered outline (thin orange border of the mockup).
+	Kit.setOutline(panel, COLORS.Orange)
+	local slash = panel:FindFirstChild("Slash")
+	if slash and slash:IsA("GuiObject") then
+		slash.Visible = false -- the title carries its own "/"
+	end
+	local title = m.titleLabel
+	title.RichText = true
+	title.Text = slashTitle("SHOP")
+	title.TextSize = 24
+	title.Position = UDim2.fromOffset(62, HEADER_Y)
+	title.Size = UDim2.fromOffset(220, 30)
+
+	-- "<" back: closes the Armory (a player's close).
+	local back = flatButton(panel, "Back", UDim2.fromOffset(40, 40), UDim2.new(0, 12, 0, HEADER_Y), Vector2.new(0, 0.5), INK, 3)
+	stroke(back, COLORS.Border, 1, 0.7)
+	Kit.text(back, "<", UDim2.fromScale(1, 1), UDim2.fromOffset(0, -1), nil, {
+		name = "Glyph",
+		font = FONTS.Heavy,
+		textSize = 20,
+		zIndex = 4,
+	})
+	refs.back = back -- wired in build(): closeWith("user")
+
+	-- Cart button: count badge, "B" key badge on keyboards; opens / closes the cart panel.
+	local cartButton = flatButton(panel, "CartButton", UDim2.fromOffset(42, 42), UDim2.new(1, -14, 0, HEADER_Y), Vector2.new(1, 0.5), INK, 3)
+	refs.cartButtonStroke = stroke(cartButton, COLORS.Orange, 1.5, 0)
+	Kit.icon(cartButton, "cart", UDim2.fromOffset(22, 22), UDim2.new(0.5, 0, 0.5, -3), Vector2.new(0.5, 0.5), { name = "Icon", zIndex = 4 })
+	local key = Kit.text(cartButton, "B", UDim2.fromOffset(12, 10), UDim2.new(0.5, 0, 1, -2), Vector2.new(0.5, 1), {
+		name = "Key",
+		font = FONTS.Heavy,
+		textSize = 10,
+		zIndex = 4,
+	})
+	refs.cartKey = key
+	local badge: Frame = Kit.new("Frame", {
+		Name = "Count",
+		Size = UDim2.fromOffset(18, 18),
+		Position = UDim2.new(1, 5, 0, -5),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = COLORS.Orange,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 5,
+	}, cartButton)
+	corner(badge, 9)
+	refs.cartBadge = badge
+	refs.cartBadgeLabel = Kit.text(badge, "0", UDim2.fromScale(1, 1), UDim2.new(), nil, {
+		name = "Value",
+		font = FONTS.Heavy,
+		textSize = 10,
+		zIndex = 6,
+	})
+	cartButton.Activated:Connect(function()
+		setCartOpen(not cartOpen)
+	end)
+	refs.cartButton = cartButton
+
+	-- Wallet: CR coin + balance.
+	local wallet = box(panel, "Wallet", UDim2.fromOffset(132, 34), UDim2.new(1, -66, 0, HEADER_Y), Vector2.new(1, 0.5), INK, 0, 3)
+	stroke(wallet, COLORS.Border, 1, 0.7)
+	Common.creditChip(wallet, 20, UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5))
+	refs.wallet = Kit.text(wallet, "0", UDim2.new(1, -40, 0, 22), UDim2.new(1, -10, 0.5, 0), Vector2.new(1, 0.5), {
+		name = "Balance",
+		font = FONTS.Heavy,
+		textSize = 15,
+		alignX = RIGHT,
+		zIndex = 4,
+	})
+
+	refs.title = title
+	refs.walletBox = wallet
+
+	-- A faint rule under the header.
+	Kit.new("Frame", {
+		Name = "HeaderRule",
+		Size = UDim2.new(1, -24, 0, 1),
+		Position = UDim2.fromOffset(12, 50),
+		BackgroundColor3 = COLORS.Border,
+		BackgroundTransparency = 0.85,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, panel)
+end
+
+-- Roblox draws its own buttons (menu, chat, ...) over the top-left (and sometimes top-right) of the
+-- screen, above every game GUI. The panel is centred and nearly full width, so its header row sits
+-- under them: on a phone the "<" back button could not be tapped. Slide the header's left items
+-- (back, title) right of Roblox's left buttons and its right items (cart, wallet) left of any on the
+-- right, whenever the header row reaches into the top bar.
+local HEADER_LEFT, TITLE_X, CART_RIGHT, WALLET_RIGHT = 12, 62, 14, 66
+local function fitHeaderToTopbar(panel: Frame)
+	local back: GuiObject? = refs.back
+	local title: TextLabel? = refs.title
+	local cartButton: GuiObject? = refs.cartButton
+	local wallet: GuiObject? = refs.walletBox
+	if back == nil or title == nil or cartButton == nil or wallet == nil then
+		return
+	end
+	local inset = GuiService.TopbarInset
+	local scale = panel.AbsoluteSize.X / math.max(PANEL.X, 1)
+	local left, right = 0, 0
+	-- The modal's ScreenGui ignores the GUI inset, so panel coordinates and TopbarInset share the
+	-- screen's top-left origin.
+	if inset.Height > 0 and scale > 0.05 and panel.AbsolutePosition.Y < inset.Max.Y then
+		local panelLeft = panel.AbsolutePosition.X
+		local panelRight = panelLeft + panel.AbsoluteSize.X
+		left = math.max(0, (inset.Min.X + 6 - panelLeft) / scale - HEADER_LEFT)
+		if inset.Width > 0 then
+			right = math.max(0, (panelRight - (inset.Max.X - 6)) / scale - CART_RIGHT)
+		end
+	end
+	back.Position = UDim2.new(0, HEADER_LEFT + left, 0, HEADER_Y)
+	title.Position = UDim2.fromOffset(TITLE_X + left, HEADER_Y)
+	cartButton.Position = UDim2.new(1, -(CART_RIGHT + right), 0, HEADER_Y)
+	wallet.Position = UDim2.new(1, -(WALLET_RIGHT + right), 0, HEADER_Y)
+	-- The title never runs under the wallet.
+	local walletLeft = PANEL.X - (WALLET_RIGHT + right) - wallet.Size.X.Offset
+	title.Size = UDim2.fromOffset(math.clamp(walletLeft - 8 - (TITLE_X + left), 40, 220), 30)
+end
+
+local function quietButton(parent: Instance, name: string, label: string, width: number, color: Color3, order: number): TextButton
+	local button: TextButton = Kit.new("TextButton", {
+		Name = name,
+		Text = label,
+		AutoButtonColor = false,
+		Size = UDim2.fromOffset(width, TAB_H - 4),
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Font = FONTS.Heavy,
+		TextSize = 10,
+		TextColor3 = color,
+		LayoutOrder = order,
+		ZIndex = 2,
+	}, parent)
+	corner(button, 6)
+	stroke(button, COLORS.Border, 1, 0.8)
+	return button
+end
+
 local function buildTabs(body: Frame)
 	local row: Frame = Kit.new("Frame", {
 		Name = "Tabs",
-		Size = UDim2.fromOffset(MAIN_W, TAB_H),
+		Size = UDim2.fromOffset(BODY_W, TAB_H),
 		BackgroundTransparency = 1,
 		ZIndex = 1,
 	}, body)
-	Kit.list(row, Enum.FillDirection.Horizontal, 4, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	Kit.new("Frame", {
+		Name = "Rule",
+		Size = UDim2.new(1, 0, 0, 1),
+		Position = UDim2.new(0, 0, 1, -1),
+		BackgroundColor3 = COLORS.Border,
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, row)
+	local left: Frame = Kit.new("Frame", {
+		Name = "Left",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+	}, row)
+	Kit.list(left, Enum.FillDirection.Horizontal, 2, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 	for index, spec in TABS do
-		local tab = Kit.button(row, spec.label, {
-			name = "Tab_" .. spec.id,
-			size = UDim2.fromOffset(spec.width, TAB_H),
-			textSize = 12,
-			layoutOrder = index,
-		})
-		tab.Activated:Connect(function()
+		local button: TextButton = Kit.new("TextButton", {
+			Name = "Tab_" .. spec.id,
+			Text = spec.label,
+			AutoButtonColor = false,
+			Size = UDim2.fromOffset(spec.width, TAB_H),
+			BackgroundTransparency = 1,
+			Font = FONTS.Heavy,
+			TextSize = 10,
+			TextColor3 = COLORS.Muted,
+			LayoutOrder = index,
+			ZIndex = 2,
+		}, left)
+		local underline: Frame = Kit.new("Frame", {
+			Name = "Underline",
+			Size = UDim2.new(1, -18, 0, 2),
+			Position = UDim2.new(0.5, 0, 1, -1),
+			AnchorPoint = Vector2.new(0.5, 1),
+			BackgroundColor3 = COLORS.Orange,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 3,
+		}, button)
+		button.Activated:Connect(function()
 			if currentTab ~= spec.id then
 				setTab(spec.id)
 			end
 		end)
-		tabButtons[spec.id] = tab
+		tabRefs[spec.id] = { button = button, underline = underline }
 	end
 	local dot: Frame = Kit.new("Frame", {
 		Name = "ReadyDot",
-		Size = UDim2.fromOffset(8, 8),
-		Position = UDim2.new(1, -7, 0, 7),
+		Size = UDim2.fromOffset(6, 6),
+		Position = UDim2.new(1, -4, 0, 7),
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundColor3 = COLORS.Good,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 3,
-	}, tabButtons.Daily.root)
-	Kit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+	}, tabRefs.Daily.button)
+	corner(dot, 3)
 	refs.dailyDot = dot
 
-	local toggle = Kit.button(body, "CART 0", {
-		name = "CartToggle",
-		size = UDim2.fromOffset(76, TAB_H),
-		position = UDim2.fromOffset(MAIN_W, 0),
-		anchor = Vector2.new(1, 0),
-		textSize = 12,
-	})
-	toggle.Activated:Connect(function()
-		setCartOpen(not cartOpen)
+	-- SEASON pass window (SeasonSystem) and MY ITEMS (collections, wishlist, purchase history).
+	local right: Frame = Kit.new("Frame", {
+		Name = "Right",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+	}, row)
+	Kit.list(right, Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
+	local seasonButton = quietButton(right, "Season", "SEASON", 66, COLORS.Orange, 1)
+	seasonButton.Activated:Connect(function()
+		require(script.Parent.Armory.SeasonPanel).open()
 	end)
-	refs.cartToggle = toggle
+	local myItems = quietButton(right, "MyItems", "MY ITEMS", 76, COLORS.Text, 2)
+	myItems.Activated:Connect(function()
+		require(script.Parent.Armory.MyItemsPanel).open()
+	end)
 end
 
-local function buildList(body: Frame)
+-- The dark warehouse backdrop behind the three columns.
+local function buildStage(body: Frame)
+	local stage = box(body, "Stage", UDim2.fromOffset(BODY_W, CONTENT_H), UDim2.fromOffset(0, CONTENT_Y), nil, Color3.new(1, 1, 1), 0, 0)
+	stage.ClipsDescendants = true
+	Kit.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(44, 46, 54)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(22, 23, 28)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 11, 14)),
+		}),
+	}, stage)
+	stroke(stage, COLORS.Border, 1, LINE_FAINT)
+	local function deco(name: string, size: UDim2, position: UDim2, color: Color3, transparency: number, round: number?)
+		local frame: Frame = Kit.new("Frame", {
+			Name = name,
+			Size = size,
+			Position = position,
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundColor3 = color,
+			BackgroundTransparency = transparency,
+			BorderSizePixel = 0,
+			ZIndex = 0,
+		}, stage)
+		if round then
+			corner(frame, round)
+		end
+	end
+	-- Pillars and a floor line.
+	for _, x in { 0.2, 0.47, 0.74 } do
+		deco("Pillar", UDim2.new(0, 22, 1, 0), UDim2.fromScale(x, 0), Color3.fromRGB(6, 7, 9), 0.45)
+	end
+	deco("Floor", UDim2.new(1, 0, 0, 1), UDim2.fromScale(0.5, 0.8), COLORS.Border, 0.9)
+	-- Ceiling lights.
+	for _, x in { 0.3, 0.55, 0.8 } do
+		deco("CeilingLight", UDim2.fromOffset(54, 3), UDim2.new(x, 0, 0, 10), Color3.fromRGB(232, 234, 238), 0.3, 2)
+		deco("CeilingGlow", UDim2.fromOffset(120, 46), UDim2.new(x, 0, 0, 12), Color3.fromRGB(232, 234, 238), 0.95, 23)
+	end
+	-- Warm floor lights.
+	for _, x in { 0.24, 0.62 } do
+		deco("FloorLight", UDim2.fromOffset(44, 4), UDim2.new(x, 0, 0.8, -12), COLORS.Orange, 0.15, 2)
+		deco("FloorGlow", UDim2.fromOffset(110, 30), UDim2.new(x, 0, 0.8, -24), COLORS.Orange, 0.9, 15)
+	end
+	refs.stage = stage
+end
+
+local function buildRail(body: Frame)
+	local rail: Frame = Kit.new("Frame", {
+		Name = "Rail",
+		Position = UDim2.fromOffset(INSET, CONTENT_Y + INSET),
+		Size = UDim2.fromOffset(RAIL_W, RAIL_H),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, body)
+	refs.rail = rail
+	local up = flatButton(rail, "Up", UDim2.new(1, 0, 0, CHEVRON_H), UDim2.new(), nil, INK, 3)
+	up.BackgroundTransparency = 0.25
+	stroke(up, COLORS.Border, 1, LINE_FAINT)
+	refs.chevronUpBars = chevron(up, true)
+	up.Activated:Connect(function()
+		scrollRail(-1)
+	end)
+	refs.chevronUp = up
+	local down = flatButton(rail, "Down", UDim2.new(1, 0, 0, CHEVRON_H), UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), INK, 3)
+	down.BackgroundTransparency = 0.25
+	stroke(down, COLORS.Border, 1, LINE_FAINT)
+	chevron(down, false)
+	down.Activated:Connect(function()
+		scrollRail(1)
+	end)
+	refs.chevronDown = down
+
 	local list: ScrollingFrame = Kit.new("ScrollingFrame", {
 		Name = "Items",
-		Position = UDim2.fromOffset(0, CONTENT_Y),
-		Size = UDim2.fromOffset(LIST_W, CONTENT_H),
+		Position = UDim2.fromOffset(0, CHEVRON_H + 2),
+		Size = UDim2.new(1, 0, 1, -(CHEVRON_H + 2) * 2),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = SCROLLBAR,
-		ScrollBarImageColor3 = COLORS.Border,
-		ScrollBarImageTransparency = 0.4,
-		VerticalScrollBarInset = Enum.ScrollBarInset.None,
-		ZIndex = 1,
-	}, body)
-	-- 3 px of padding keeps the selection outline (drawn outside the card) inside the clip.
-	Kit.pad(list, 3, 0, 3, 3)
-	Kit.list(list, Enum.FillDirection.Vertical, 5)
+		ScrollBarThickness = 0, -- the chevrons stand in for the bar
+		ZIndex = 2,
+	}, rail)
+	-- 3 px of padding keeps the selected tile's 2 px outline inside the clip.
+	Kit.pad(list, 3, 3, 3, 3)
+	Kit.list(list, Enum.FillDirection.Vertical, TILE_GAP, Enum.HorizontalAlignment.Center)
 	refs.list = list
-	local emptyLabel = Kit.text(body, "NOTHING HERE YET", UDim2.fromOffset(LIST_W, 40), UDim2.fromOffset(0, CONTENT_Y + 20), nil, {
+	for _, property in { "AbsoluteCanvasSize", "AbsoluteWindowSize", "CanvasPosition" } do
+		list:GetPropertyChangedSignal(property):Connect(updateChevrons)
+	end
+	local emptyLabel = Kit.text(rail, "NOTHING HERE YET", UDim2.new(1, 0, 0, 60), UDim2.fromOffset(0, CHEVRON_H + 10), nil, {
 		name = "ListEmpty",
 		font = FONTS.Heavy,
-		textSize = 12,
+		textSize = 10,
 		color = COLORS.Muted,
 		wrap = true,
+		zIndex = 3,
 	})
 	emptyLabel.Visible = false
 	refs.listEmpty = emptyLabel
+	up.Visible = false
+	down.Visible = false
+end
+
+-- Preview: the avatar holding the item fills the middle of the stage.
+local function buildPreview(body: Frame)
+	local view = Preview.new(body, UDim2.fromOffset(PREVIEW_W, CONTENT_H), UDim2.fromOffset(PREVIEW_X, CONTENT_Y), { hideModeToggle = true })
+	-- Keep Preview's own dark warehouse backdrop: the ViewportFrame is see-through, so without it
+	-- the game world behind the shop shows through the stage.
+	local empty = view.root:FindFirstChild("Empty")
+	if empty and empty:IsA("TextLabel") then
+		empty.TextColor3 = COLORS.Muted -- readable on the dark stage
+	end
+	preview = view
+end
+
+-- The segmented ON MY AVATAR | MODEL ONLY control.
+local function buildToggle(detail: Frame)
+	local holder = box(detail, "ModeToggle", UDim2.new(1, -CARD_PAD * 2, 0, TOGGLE_H), UDim2.fromOffset(CARD_PAD, TOGGLE_Y), nil, TILE_BG, 0, 3)
+	stroke(holder, COLORS.Border, 1, 0.75)
+	local function half(name: string, label: string, x: number): (TextButton, UIStroke)
+		local button = flatButton(holder, name, UDim2.new(0.5, -3, 1, -4), UDim2.new(x, if x == 0 then 2 else 1, 0, 2), nil, COLORS.OrangeDim, 4)
+		button.Text = label
+		button.Font = FONTS.Heavy
+		button.TextSize = 10
+		button.TextColor3 = COLORS.Text
+		local outline = stroke(button, COLORS.Orange, 1.5, 0)
+		return button, outline
+	end
+	local avatar, avatarStroke = half("OnMyAvatar", "ON MY AVATAR", 0)
+	local model, modelStroke = half("ModelOnly", "MODEL ONLY", 0.5)
+	avatar.Activated:Connect(function()
+		setPreviewMode("Equipped")
+	end)
+	model.Activated:Connect(function()
+		setPreviewMode("Model")
+	end)
+	refs.toggle = holder
+	refs.toggleAvatar = avatar
+	refs.toggleAvatarStroke = avatarStroke
+	refs.toggleModel = model
+	refs.toggleModelStroke = modelStroke
 end
 
 local function buildDetail(body: Frame)
-	local detail: Frame = Kit.new("Frame", {
-		Name = "Detail",
-		Position = UDim2.fromOffset(DETAIL_X, CONTENT_Y),
-		Size = UDim2.fromOffset(DETAIL_W, CONTENT_H),
-		BackgroundTransparency = 1,
-		ZIndex = 1,
-	}, body)
+	local detail = box(body, "Detail", UDim2.fromOffset(DETAIL_W, DETAIL_H), UDim2.fromOffset(DETAIL_X, CONTENT_Y + INSET), nil, INK, 0.06, 2, 10)
+	stroke(detail, COLORS.Border, 1, 0.8)
 	refs.detail = detail
-	Kit.new("Frame", {
-		Name = "Accent",
-		Size = UDim2.fromOffset(3, 36),
-		Position = UDim2.fromOffset(0, 2),
-		BackgroundColor3 = COLORS.Orange,
-		BorderSizePixel = 0,
-	}, detail)
-	refs.name = Kit.text(detail, "", UDim2.new(1, -10, 0, 22), UDim2.fromOffset(10, 0), nil, {
+	local innerW = -CARD_PAD * 2
+
+	refs.name = Kit.text(detail, "", UDim2.new(1, innerW - 32, 0, NAME_H), UDim2.fromOffset(CARD_PAD, NAME_Y), nil, {
 		name = "ItemName",
 		font = FONTS.Heavy,
-		textSize = 18,
+		textSize = 28,
 		alignX = LEFT,
 		truncate = true,
+		rich = true,
+		zIndex = 3,
 	})
-	refs.slot = Kit.text(detail, "", UDim2.new(1, -80, 0, 14), UDim2.fromOffset(10, 24), nil, {
+	-- Long names ("AR-47 VANDAL /") shrink to fit before they truncate.
+	refs.name.TextScaled = true
+	Kit.new("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, refs.name)
+	-- Wishlist star (hidden for owned items).
+	local wish: TextButton = Kit.new("TextButton", {
+		Name = "Wishlist",
+		Text = "\u{2606}",
+		AutoButtonColor = false,
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, -2, 0, 3),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
+		Font = FONTS.Heavy,
+		TextSize = 20,
+		TextColor3 = COLORS.Muted,
+		ZIndex = 4,
+	}, detail)
+	wish.Activated:Connect(toggleWishlist)
+	refs.wishlist = wish
+	refs.slot = Kit.text(detail, "", UDim2.new(1, innerW - 70, 0, 12), UDim2.fromOffset(CARD_PAD, SLOT_Y), nil, {
 		name = "SlotRole",
 		font = FONTS.Heavy,
 		textSize = 10,
 		color = COLORS.Muted,
 		alignX = LEFT,
 		truncate = true,
+		zIndex = 3,
 	})
-	refs.rarity = Kit.text(detail, "", UDim2.fromOffset(70, 14), UDim2.new(1, 0, 0, 24), Vector2.new(1, 0), {
+	refs.rarity = Kit.text(detail, "", UDim2.fromOffset(70, 12), UDim2.new(1, -CARD_PAD, 0, SLOT_Y), Vector2.new(1, 0), {
 		name = "Rarity",
 		font = FONTS.Heavy,
 		textSize = 10,
 		alignX = RIGHT,
+		zIndex = 3,
 	})
-	refs.desc = Kit.text(detail, "", UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 42), nil, {
+	-- One-line description behind a thin orange bar.
+	Kit.new("Frame", {
+		Name = "DescriptionBar",
+		Size = UDim2.fromOffset(2, DESC_H - 2),
+		Position = UDim2.fromOffset(CARD_PAD, DESC_Y + 1),
+		BackgroundColor3 = COLORS.Orange,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, detail)
+	refs.desc = Kit.text(detail, "", UDim2.new(1, innerW - 8, 0, DESC_H), UDim2.fromOffset(CARD_PAD + 8, DESC_Y), nil, {
 		name = "Description",
 		font = FONTS.Bold,
-		textSize = 11,
+		textSize = 10,
+		color = Color3.fromRGB(214, 210, 202),
 		alignX = LEFT,
-		alignY = Enum.TextYAlignment.Top,
+		alignY = Enum.TextYAlignment.Center,
 		wrap = true,
+		truncate = true,
+		zIndex = 3,
 	})
-	refs.power = Kit.text(detail, "", UDim2.new(1, 0, 0, 12), UDim2.fromOffset(0, 72), nil, {
+	refs.power = Kit.text(detail, "", UDim2.new(1, innerW, 0, 12), UDim2.fromOffset(CARD_PAD, TOGGLE_Y), nil, {
 		name = "Power",
 		font = FONTS.Heavy,
 		textSize = 10,
 		alignX = LEFT,
 		truncate = true,
+		zIndex = 3,
 	})
 
-	-- Stat bars (weapons and melee).
+	-- Quiet stat bars (weapons and melee).
 	local stats: Frame = Kit.new("Frame", {
 		Name = "Stats",
-		Size = UDim2.new(1, 0, 0, 60),
-		Position = UDim2.fromOffset(0, 88),
+		Size = UDim2.new(1, innerW, 0, STATS_H),
+		Position = UDim2.fromOffset(CARD_PAD, TOGGLE_Y),
 		BackgroundTransparency = 1,
+		ZIndex = 3,
 	}, detail)
 	local rows: { StatRow } = {}
 	for index = 1, 4 do
-		local y = (index - 1) * 15
-		local label = Kit.text(stats, "", UDim2.fromOffset(78, 12), UDim2.fromOffset(0, y), nil, {
+		local y = (index - 1) * 10
+		local label = Kit.text(stats, "", UDim2.fromOffset(70, 10), UDim2.fromOffset(0, y), nil, {
 			name = "Label" .. index,
 			font = FONTS.Heavy,
-			textSize = 9,
+			textSize = 10,
 			color = COLORS.Muted,
 			alignX = LEFT,
+			zIndex = 3,
 		})
 		local track: Frame = Kit.new("Frame", {
 			Name = "Track" .. index,
-			Size = UDim2.new(1, -84, 0, 5),
-			Position = UDim2.new(0, 82, 0, y + 6),
+			Size = UDim2.new(1, -74, 0, 3),
+			Position = UDim2.new(0, 74, 0, y + 5),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = COLORS.Track,
 			BorderSizePixel = 0,
+			ZIndex = 3,
 		}, stats)
 		local fill: Frame = Kit.new("Frame", {
 			Name = "Fill",
 			Size = UDim2.fromScale(0.5, 1),
-			BackgroundColor3 = COLORS.Text,
+			BackgroundColor3 = COLORS.Orange,
 			BorderSizePixel = 0,
+			ZIndex = 4,
 		}, track)
 		table.insert(rows, { label = label, track = track, fill = fill })
 	end
@@ -779,10 +1333,11 @@ local function buildDetail(body: Frame)
 	-- Usage steps (gadgets).
 	local steps: Frame = Kit.new("Frame", {
 		Name = "Steps",
-		Size = UDim2.new(1, 0, 0, 80),
-		Position = UDim2.fromOffset(0, 72),
+		Size = UDim2.new(1, innerW, 0, STEPS_H),
+		Position = UDim2.fromOffset(CARD_PAD, TOGGLE_Y),
 		BackgroundTransparency = 1,
 		Visible = false,
+		ZIndex = 3,
 	}, detail)
 	Kit.text(steps, "HOW TO USE", UDim2.new(1, 0, 0, 12), UDim2.fromOffset(0, 0), nil, {
 		name = "Header",
@@ -790,92 +1345,242 @@ local function buildDetail(body: Frame)
 		textSize = 10,
 		color = COLORS.Orange,
 		alignX = LEFT,
+		zIndex = 3,
 	})
 	local stepLines: { TextLabel } = {}
 	for index = 1, 3 do
-		Kit.text(steps, tostring(index), UDim2.fromOffset(12, 12), UDim2.fromOffset(0, 14 + (index - 1) * 22), nil, {
+		local y = 12 + (index - 1) * 14
+		Kit.text(steps, tostring(index), UDim2.fromOffset(10, 12), UDim2.fromOffset(0, y + 1), nil, {
 			name = "Number" .. index,
 			font = FONTS.Heavy,
 			textSize = 10,
 			color = COLORS.Orange,
 			alignX = LEFT,
+			zIndex = 3,
 		})
-		table.insert(stepLines, Kit.text(steps, "", UDim2.new(1, -14, 0, 22), UDim2.fromOffset(14, 13 + (index - 1) * 22), nil, {
+		table.insert(stepLines, Kit.text(steps, "", UDim2.new(1, -12, 0, 14), UDim2.fromOffset(12, y), nil, {
 			name = "Step" .. index,
 			font = FONTS.Bold,
-			textSize = 9,
+			textSize = 10,
 			alignX = LEFT,
 			alignY = Enum.TextYAlignment.Top,
 			wrap = true,
+			truncate = true,
+			zIndex = 3,
 		}))
 	end
 	refs.steps = steps
 	refs.stepLines = stepLines
 
-	-- PERMANENT UNLOCK / price.
-	local box = Kit.panel(detail, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, CONTENT_H - 44 - 8 - 44), nil, {
-		name = "PriceBox",
-		style = "fill",
-		color = COLORS.GraphiteRaised,
-	})
-	refs.boxCaption = Kit.text(box, "PERMANENT\nUNLOCK", UDim2.fromOffset(82, 32), UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5), {
+	buildToggle(detail)
+
+	-- Price box: CR coin + price (or OWNED / FREE / the reward line) and +CART / -CART.
+	-- (refreshDetail stacks it, the cloak panel and the main button under what the card shows.)
+	local priceBox = box(detail, "PriceBox", UDim2.new(1, innerW, 0, PRICE_H), UDim2.fromOffset(CARD_PAD, TOGGLE_Y), nil, TILE_BG, 0, 3)
+	stroke(priceBox, COLORS.Border, 1, 0.55)
+	refs.priceBox = priceBox
+	local priceFrame, priceLabel = Common.priceTag(priceBox, UDim2.new(1, 0, 1, 0), UDim2.new(), nil, 18, false, "Price")
+	local priceLayout = priceFrame:FindFirstChildOfClass("UIListLayout")
+	if priceLayout then
+		priceLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	end
+	priceFrame.ZIndex = 4
+	refs.boxPrice = priceFrame
+	refs.boxPriceLabel = priceLabel
+	refs.boxCaption = Kit.text(priceBox, "", UDim2.new(0.5, -8, 1, -6), UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5), {
 		name = "Caption",
 		font = FONTS.Heavy,
 		textSize = 10,
+		color = COLORS.Muted,
 		alignX = LEFT,
+		wrap = true,
+		truncate = true,
+		zIndex = 4,
 	})
-	Kit.text(box, "/", UDim2.fromOffset(14, 30), UDim2.new(0, 92, 0.5, 0), Vector2.new(0, 0.5), {
-		name = "Slash",
-		font = FONTS.Heavy,
-		textSize = 22,
-		color = COLORS.Orange,
-	})
-	local priceFrame, priceLabel = Common.priceTag(box, UDim2.new(1, -116, 0, 28), UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5), 17, true, "Price")
-	priceLabel.TextColor3 = COLORS.Orange
-	refs.boxPrice = priceFrame
-	refs.boxPriceLabel = priceLabel
-	refs.boxState = Kit.text(box, "", UDim2.new(1, -116, 0, 28), UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5), {
+	refs.boxState = Kit.text(priceBox, "", UDim2.new(1, -16, 1, 0), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5), {
 		name = "State",
 		font = FONTS.Heavy,
-		textSize = 16,
-		alignX = RIGHT,
+		textSize = 15,
+		zIndex = 4,
 	})
+	-- + CART / - CART: a small face inside a 56 x 36 transparent hit area (thumb-sized on phones).
+	local cartToggle: TextButton = Kit.new("TextButton", {
+		Name = "CartToggle",
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.fromOffset(56, 36),
+		Position = UDim2.new(1, -2, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, priceBox)
+	local cartFace = box(cartToggle, "Face", UDim2.fromOffset(50, 24), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), INK, 0, 5, 6)
+	refs.cartToggleStroke = stroke(cartFace, COLORS.Border, 1, 0.6)
+	refs.cartToggleLabel = Kit.text(cartFace, "+ CART", UDim2.fromScale(1, 1), UDim2.new(), nil, {
+		name = "Label",
+		font = FONTS.Heavy,
+		textSize = 10,
+		zIndex = 6,
+	})
+	cartToggle.Activated:Connect(toggleCartItem)
+	refs.cartToggle = cartToggle
+	-- [GadgetsV2] Ghost Module cloak upgrades: shown in place of the price box once it is owned.
+	refs.cloakPanel = require(script.Parent.Armory.CloakUpgradePanel).new(detail, UDim2.new(1, innerW, 0, CLOAK_H), UDim2.fromOffset(CARD_PAD, TOGGLE_Y))
 
-	local primary = Kit.button(detail, "ADD TO CART", {
+	local primary = Kit.button(detail, "PURCHASE", {
 		name = "Primary",
 		variant = "primary",
-		size = UDim2.new(1, -52, 0, 44),
-		position = UDim2.new(0, 0, 1, -4),
-		anchor = Vector2.new(0, 1),
+		size = UDim2.new(1, innerW, 0, BUY_H),
+		position = UDim2.fromOffset(CARD_PAD, DETAIL_H - CARD_PAD - BUY_H), -- layoutCard moves it
+		anchor = Vector2.zero,
 		textSize = 14,
+		zIndex = 3,
 	})
 	primary.Activated:Connect(primaryAction)
 	refs.primary = primary
-	-- Wishlist star beside the main button (hidden for owned items).
-	local wish = Kit.button(detail, "\u{2606}", {
-		name = "Wishlist",
-		size = UDim2.fromOffset(46, 44),
-		position = UDim2.new(1, 0, 1, -4),
-		anchor = Vector2.new(1, 1),
-		textSize = 22,
-	})
-	wish.Activated:Connect(toggleWishlist)
-	refs.wishlist = wish
 end
 
-local function buildCart(body: Frame)
-	local panel = Kit.panel(body, UDim2.fromOffset(CART_W, BODY_H), UDim2.fromOffset(CART_X, 0), nil, {
-		name = "Cart",
-		zIndex = 5,
+-- Bottom cart bar: label, chip strip, total / balance after / message, CHECKOUT.
+local function buildCartBar(body: Frame)
+	local bar = box(body, "CartBar", UDim2.fromOffset(BODY_W, CART_H), UDim2.fromOffset(0, CART_Y), nil, INK, 0.1, 1)
+	stroke(bar, COLORS.Border, 1, LINE_FAINT)
+	bar.Visible = not COMPACT -- phones: the columns use this space (see applyLayout)
+	refs.cartBar = bar
+	-- "CART" over "(AR-47)": both lines the same quiet size, as in the mockup.
+	refs.cartLabel = Kit.text(bar, "CART", UDim2.fromOffset(CART_LABEL_W - 12, 14), UDim2.new(0, 12, 0.5, -1), Vector2.new(0, 1), {
+		name = "Title",
+		font = FONTS.Heavy,
+		textSize = 11,
+		color = COLORS.Muted,
+		alignX = LEFT,
+		zIndex = 2,
 	})
-	panel.Active = true -- taps on the cart never reach the detail column underneath
-	refs.cart = panel
-	Kit.slash(panel, { size = UDim2.fromOffset(16, 16), position = UDim2.fromOffset(10, 22) })
-	refs.cartTitle = Kit.text(panel, "CART", UDim2.new(1, -86, 0, 20), UDim2.fromOffset(30, 22), Vector2.new(0, 0.5), {
+	refs.cartSub = Kit.text(bar, "", UDim2.fromOffset(CART_LABEL_W - 12, 14), UDim2.new(0, 12, 0.5, 1), Vector2.new(0, 0), {
+		name = "Sub",
+		font = FONTS.Heavy,
+		textSize = 11,
+		color = COLORS.Muted,
+		alignX = LEFT,
+		truncate = true,
+		zIndex = 2,
+	})
+	Kit.new("Frame", {
+		Name = "Divider",
+		Size = UDim2.fromOffset(1, 34),
+		Position = UDim2.new(0, CART_LABEL_W + 4, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = COLORS.Border,
+		BackgroundTransparency = 0.7,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, bar)
+
+	-- One outlined strip: chips, a divider, the summary column (only for 2+ items or a message;
+	-- refreshCart moves the divider and sizes the chips) and CHECKOUT.
+	local stripX = CART_LABEL_W + 14
+	local strip = box(bar, "Strip", UDim2.new(1, -stripX - 6, 0, STRIP_H), UDim2.new(0, stripX, 0.5, 0), Vector2.new(0, 0.5), Color3.fromRGB(12, 13, 17), 0, 2)
+	stroke(strip, COLORS.Border, 1, 0.65)
+	local chipsW = -(CHECKOUT_W + 18)
+	local chips: ScrollingFrame = Kit.new("ScrollingFrame", {
+		Name = "Chips",
+		Position = UDim2.fromOffset(4, 0),
+		Size = UDim2.new(1, chipsW, 1, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = COLORS.Border,
+		ScrollBarImageTransparency = 0.5,
+		ZIndex = 3,
+	}, strip)
+	Kit.list(chips, Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	Kit.pad(chips, 2, 2, 0, 0)
+	refs.cartChips = chips
+	refs.cartEmpty = Kit.text(strip, "Cart empty", UDim2.new(1, chipsW, 1, 0), UDim2.fromOffset(14, 0), nil, {
+		name = "Empty",
+		font = FONTS.Bold,
+		textSize = 10,
+		color = COLORS.Muted,
+		alignX = LEFT,
+		zIndex = 3,
+	})
+	refs.stripDivider = Kit.new("Frame", {
+		Name = "Divider",
+		Size = UDim2.fromOffset(1, STRIP_H - 16),
+		Position = UDim2.new(1, -(CHECKOUT_W + 12), 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = COLORS.Border,
+		BackgroundTransparency = 0.7,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, strip)
+	local summary: Frame = Kit.new("Frame", {
+		Name = "Summary",
+		Size = UDim2.new(0, SUMMARY_W, 1, 0),
+		Position = UDim2.new(1, -(SUMMARY_W + CHECKOUT_W + 10), 0, 0),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 3,
+	}, strip)
+	refs.cartSummary = summary
+	refs.cartTotal = Kit.text(summary, "", UDim2.fromOffset(SUMMARY_W, 14), UDim2.fromOffset(0, 5), nil, {
+		name = "Total",
+		font = FONTS.Heavy,
+		textSize = 11,
+		alignX = LEFT,
+		truncate = true,
+		zIndex = 3,
+	})
+	refs.cartAfter = Kit.text(summary, "", UDim2.fromOffset(SUMMARY_W, 12), UDim2.fromOffset(0, 22), nil, {
+		name = "After",
+		font = FONTS.Heavy,
+		textSize = 10,
+		color = Common.AfterColor,
+		alignX = LEFT,
+		truncate = true,
+		zIndex = 3,
+	})
+	refs.cartMessage = Kit.text(summary, "", UDim2.fromOffset(SUMMARY_W, 24), UDim2.fromOffset(0, 20), nil, {
+		name = "Message",
+		font = FONTS.Bold,
+		textSize = 10,
+		color = COLORS.Bad,
+		alignX = LEFT,
+		alignY = Enum.TextYAlignment.Top,
+		wrap = true,
+		truncate = true,
+		zIndex = 3,
+	})
+	local checkout = Kit.button(strip, "CHECKOUT", {
+		name = "Checkout",
+		variant = "primary",
+		size = UDim2.fromOffset(CHECKOUT_W, CHECKOUT_H),
+		position = UDim2.new(1, -2, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		textSize = 13,
+		zIndex = 3,
+	})
+	checkout.Activated:Connect(confirmPurchase)
+	refs.checkout = checkout
+end
+
+-- The full cart panel (header cart button), over the detail card.
+local function buildCartPanel(body: Frame)
+	local panel = box(body, "Cart", UDim2.fromOffset(DETAIL_W, OVERLAY_H), UDim2.fromOffset(DETAIL_X, OVERLAY_Y), nil, INK, 0, 6, 10)
+	stroke(panel, COLORS.Orange, 1.5, 0)
+	panel.Active = true -- taps on the cart never reach the columns underneath
+	panel.Visible = false
+	refs.cartPanel = panel
+	refs.cartTitle = Kit.text(panel, "", UDim2.new(1, -80, 0, 22), UDim2.fromOffset(12, 22), Vector2.new(0, 0.5), {
 		name = "Title",
 		font = FONTS.Heavy,
 		textSize = 15,
 		alignX = LEFT,
+		rich = true,
+		zIndex = 7,
 	})
 	local hide = Kit.button(panel, "HIDE", {
 		name = "Hide",
@@ -883,16 +1588,16 @@ local function buildCart(body: Frame)
 		position = UDim2.new(1, -2, 0, 0),
 		anchor = Vector2.new(1, 0),
 		textSize = 11,
+		zIndex = 7,
 	})
 	hide.Activated:Connect(function()
 		setCartOpen(false)
 	end)
-	refs.cartHide = hide
 
 	local list: ScrollingFrame = Kit.new("ScrollingFrame", {
 		Name = "Items",
-		Position = UDim2.fromOffset(6, 44),
-		Size = UDim2.new(1, -12, 1, -44 - CART_BOTTOM),
+		Position = UDim2.fromOffset(6, 46),
+		Size = UDim2.new(1, -12, 1, -46 - OVERLAY_BOTTOM),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
@@ -902,11 +1607,11 @@ local function buildCart(body: Frame)
 		ScrollBarImageColor3 = COLORS.Border,
 		ScrollBarImageTransparency = 0.4,
 		VerticalScrollBarInset = Enum.ScrollBarInset.None,
-		ZIndex = 1,
+		ZIndex = 7,
 	}, panel)
-	Kit.list(list, Enum.FillDirection.Vertical, 2)
+	Kit.list(list, Enum.FillDirection.Vertical, 4)
 	refs.cartList = list
-	refs.cartEmpty = Kit.text(panel, "EMPTY. ADD LOCKED ITEMS TO UNLOCK THEM.", UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 52), nil, {
+	refs.cartListEmpty = Kit.text(panel, "Cart empty. Add items with + CART, or tap PURCHASE.", UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 52), nil, {
 		name = "Empty",
 		font = FONTS.Bold,
 		textSize = 10,
@@ -914,43 +1619,49 @@ local function buildCart(body: Frame)
 		alignX = LEFT,
 		alignY = Enum.TextYAlignment.Top,
 		wrap = true,
+		zIndex = 7,
 	})
 
 	local function bottom(offset: number): UDim2
 		return UDim2.new(0.5, 0, 1, -offset)
 	end
-	refs.cartSummary = Kit.text(panel, "", UDim2.new(1, -16, 0, 16), bottom(CART_BOTTOM - 4), Vector2.new(0.5, 0), {
+	refs.cartPanelSummary = Kit.text(panel, "", UDim2.new(1, -16, 0, 16), bottom(OVERLAY_BOTTOM - 4), Vector2.new(0.5, 0), {
 		name = "Summary",
 		font = FONTS.Heavy,
 		textSize = 12,
+		zIndex = 7,
 	})
-	Kit.text(panel, "AFTER PURCHASE", UDim2.new(1, -16, 0, 12), bottom(CART_BOTTOM - 24), Vector2.new(0.5, 0), {
+	Kit.text(panel, "AFTER PURCHASE", UDim2.new(1, -16, 0, 12), bottom(OVERLAY_BOTTOM - 22), Vector2.new(0.5, 0), {
 		name = "AfterCaption",
 		font = FONTS.Heavy,
 		textSize = 10,
 		color = COLORS.Muted,
+		zIndex = 7,
 	})
-	refs.cartAfter = Kit.text(panel, "", UDim2.new(1, -16, 0, 22), bottom(CART_BOTTOM - 38), Vector2.new(0.5, 0), {
+	refs.cartPanelAfter = Kit.text(panel, "", UDim2.new(1, -16, 0, 22), bottom(OVERLAY_BOTTOM - 34), Vector2.new(0.5, 0), {
 		name = "After",
 		font = FONTS.Heavy,
-		textSize = 20,
+		textSize = 18,
 		color = Common.AfterColor,
+		zIndex = 7,
 	})
-	refs.cartMessage = Kit.text(panel, "", UDim2.new(1, -16, 0, 22), bottom(CART_BOTTOM - 62), Vector2.new(0.5, 0), {
+	refs.cartPanelMessage = Kit.text(panel, "", UDim2.new(1, -16, 0, 22), bottom(OVERLAY_BOTTOM - 58), Vector2.new(0.5, 0), {
 		name = "Message",
 		font = FONTS.Bold,
-		textSize = 9,
+		textSize = 10,
 		color = COLORS.Bad,
 		wrap = true,
-		truncate = true, -- two lines at most: a long server message must not run under CONFIRM
+		truncate = true, -- two lines at most: a long server message must not run under CHECKOUT
+		zIndex = 7,
 	})
-	local confirm = Kit.button(panel, "CONFIRM", {
+	local confirm = Kit.button(panel, "CHECKOUT", {
 		name = "Confirm",
 		variant = "primary",
-		size = UDim2.new(1, -12, 0, 44),
-		position = UDim2.new(0.5, 0, 1, -6),
+		size = UDim2.new(1, -16, 0, 40),
+		position = UDim2.new(0.5, 0, 1, -8),
 		anchor = Vector2.new(0.5, 1),
-		textSize = 16,
+		textSize = 14,
+		zIndex = 7,
 	})
 	confirm.Activated:Connect(confirmPurchase)
 	refs.cartConfirm = confirm
@@ -958,60 +1669,120 @@ end
 
 -- Refresh ---------------------------------------------------------------------------------------
 
-local function refreshCard(card: Card)
-	local item = Progression.shopItem(card.id)
+local function refreshTile(tile: Tile)
+	local item = Progression.shopItem(tile.id)
 	if item == nil then
 		return
 	end
 	local status = statusOf(item)
-	card.button:setSelected(card.id == selectedId)
-	card.lock.Visible = status == "Locked" or status == "InCart" or status == "Reward"
-	local showPrice = status == "Locked"
-	card.price.Visible = showPrice
-	card.sub.Visible = not showPrice
-	if showPrice then
-		card.priceLabel.Text = Common.cr(item.price)
-	elseif status == "Equipped" then
-		card.sub.Text = "EQUIPPED"
-		card.sub.TextColor3 = COLORS.Orange
-	elseif status == "Equipping" then
-		card.sub.Text = "EQUIPPING..."
-		card.sub.TextColor3 = COLORS.Muted
-	elseif status == "InCart" then
-		card.sub.Text = "IN CART"
-		card.sub.TextColor3 = Common.AfterColor
-	elseif status == "Reward" then
-		card.sub.Text = if item.earn then item.earn.card else "REWARD"
-		card.sub.TextColor3 = COLORS.Muted
-	else
-		card.sub.Text = if item.free then "STANDARD ISSUE" else "OWNED"
-		card.sub.TextColor3 = COLORS.Muted
+	local selected = tile.id == selectedId
+	tile.root.BackgroundColor3 = if selected then TILE_SELECTED else TILE_BG
+	tile.stroke.Color = if selected then COLORS.Orange else COLORS.Border
+	tile.stroke.Thickness = if selected then 2 else 1
+	tile.stroke.Transparency = if selected then 0 else LINE_FAINT
+	tile.lock.Visible = status == "Locked" or status == "Reward"
+	tile.check.Visible = status == "Owned"
+	tile.dot.Visible = status == "Equipped" or status == "Equipping"
+	tile.dot.BackgroundColor3 = if status == "Equipped" then COLORS.Orange else COLORS.Muted
+	tile.cartMark.Visible = status == "InCart"
+end
+
+local function refreshToggle(item: ShopItem?)
+	local canHold = holdable(item)
+	local view = preview
+	local mode: Preview.Mode = if canHold and view then view:getMode() else "Model"
+	local avatar: TextButton = refs.toggleAvatar
+	local model: TextButton = refs.toggleModel
+	local avatarStroke: UIStroke = refs.toggleAvatarStroke
+	local modelStroke: UIStroke = refs.toggleModelStroke
+	local onAvatar = mode == "Equipped"
+	avatar.BackgroundTransparency = if onAvatar then 0.15 else 1
+	avatarStroke.Enabled = onAvatar
+	avatar.TextColor3 = if onAvatar then COLORS.Text elseif canHold then COLORS.Muted else COLORS.Track
+	model.BackgroundTransparency = if onAvatar then 1 else 0.15
+	modelStroke.Enabled = not onAvatar
+	model.TextColor3 = if onAvatar then COLORS.Muted else COLORS.Text
+	refs.toggle.Visible = item ~= nil
+end
+
+-- Stacks the card from the top, as in the mockup: the toggle right under the description, then the
+-- power line, stats or steps (each only while it still fits), the price box (or the cloak panel)
+-- and the main button. The card ends under the button, never taller than DETAIL_H.
+local function layoutCard(cloak: boolean)
+	local detail: Frame = refs.detail
+	local toggle: Frame = refs.toggle
+	local powerLabel: TextLabel = refs.power
+	local priceH = if cloak then CLOAK_H else PRICE_H
+	local bottomH = priceH + 4 + BUY_H + CARD_PAD
+	local y = TOGGLE_Y
+	if toggle.Visible then
+		toggle.Position = UDim2.fromOffset(CARD_PAD, y)
+		y += TOGGLE_H + 6
 	end
+	local function place(gui: GuiObject, height: number, gap: number)
+		if gui.Visible and y + height + gap + bottomH <= DETAIL_H then
+			gui.Position = UDim2.fromOffset(CARD_PAD, y)
+			y += height + gap
+		else
+			gui.Visible = false
+		end
+	end
+	powerLabel.Visible = powerLabel.Text ~= ""
+	place(powerLabel, 12, 2)
+	place(refs.stats, STATS_H, 6)
+	place(refs.steps, STEPS_H, 6)
+	local priceBox: Frame = refs.priceBox
+	priceBox.Position = UDim2.fromOffset(CARD_PAD, y)
+	if refs.cloakPanel then
+		refs.cloakPanel.root.Position = UDim2.fromOffset(CARD_PAD, y)
+	end
+	y += priceH + 4
+	local primary: Button = refs.primary
+	primary.root.Position = UDim2.fromOffset(CARD_PAD, y)
+	y += BUY_H + CARD_PAD
+	detail.Size = UDim2.fromOffset(DETAIL_W, math.min(y, DETAIL_H))
 end
 
 local function refreshDetail()
 	local id = selectedId
 	local item = if id then Progression.shopItem(id) else nil
 	local detail: Frame = refs.detail
+	-- [GadgetsV2] The cloak upgrade panel replaces the price box for an owned Ghost Module.
+	local cloak = false
+	if refs.cloakPanel then
+		cloak = item ~= nil and item.id == "ghost_module" and Common.owns(item.id)
+		refs.cloakPanel:setVisible(cloak)
+		refs.priceBox.Visible = not cloak
+	end
+	refreshToggle(item)
+	local primary: Button = refs.primary
+	local wish: TextButton = refs.wishlist
+	local cartToggle: TextButton = refs.cartToggle
+	local caption: TextLabel = refs.boxCaption
+	local priceFrame: Frame = refs.boxPrice
+	local stateLabel: TextLabel = refs.boxState
 	if item == nil then
-		refs.name.Text = if currentTab == "Daily" then "" else "NOTHING SELECTED"
+		refs.name.Text = if currentTab == "Daily" then "" else slashTitle("NOTHING SELECTED")
 		refs.slot.Text = ""
 		refs.rarity.Text = ""
 		refs.desc.Text = ""
 		refs.power.Text = ""
 		refs.stats.Visible = false
 		refs.steps.Visible = false
-		local primary: Button = refs.primary
 		primary:setLabel("SELECT AN ITEM")
 		primary:setPrimary(false)
 		primary:setEnabled(false)
-		refs.boxCaption.Text = ""
-		refs.boxPrice.Visible = false
-		refs.boxState.Text = ""
+		primary:setSelected(false)
+		caption.Text = ""
+		priceFrame.Visible = false
+		stateLabel.Text = ""
+		cartToggle.Visible = false
+		wish.Visible = false
+		layoutCard(cloak)
 		return
 	end
 	detail.Visible = currentTab ~= "Daily"
-	refs.name.Text = string.upper(item.displayName)
+	refs.name.Text = slashTitle(string.upper(item.displayName))
 	refs.slot.Text = Common.slotLine(item)
 	refs.rarity.Text = string.upper(item.rarity)
 	refs.rarity.TextColor3 = Common.RarityColors[item.rarity] or COLORS.Muted
@@ -1032,7 +1803,6 @@ local function refreshDetail()
 	if bars then
 		stats.Visible = true
 		steps.Visible = false
-		stats.Position = UDim2.fromOffset(0, if power then 88 else 76)
 		local rows: { StatRow } = refs.statRows
 		for index, row in rows do
 			local entry = bars[index]
@@ -1051,47 +1821,73 @@ local function refreshDetail()
 	end
 
 	local status = statusOf(item)
-	local caption: TextLabel = refs.boxCaption
-	local priceFrame: Frame = refs.boxPrice
-	local stateLabel: TextLabel = refs.boxState
+	local busy = isBusy()
+	local full = #cart >= Progression.MaxCartItems
+
+	-- Price box.
+	local cartTogglable = status == "Locked" or status == "InCart"
+	cartToggle.Visible = cartTogglable
+	local cartStroke: UIStroke = refs.cartToggleStroke
+	local cartLabel: TextLabel = refs.cartToggleLabel
+	if status == "InCart" then
+		cartLabel.Text = "- CART"
+		cartLabel.TextColor3 = COLORS.Orange
+		cartStroke.Color = COLORS.Orange
+		cartStroke.Transparency = 0
+	else
+		cartLabel.Text = "+ CART"
+		cartLabel.TextColor3 = if full or busy then COLORS.Muted else COLORS.Text
+		cartStroke.Color = COLORS.Border
+		cartStroke.Transparency = 0.6
+	end
+	cartToggle.Active = not busy and (status == "InCart" or not full)
+	priceFrame.Size = if cartTogglable then UDim2.new(1, -58, 1, 0) else UDim2.fromScale(1, 1)
 	if item.free then
-		caption.Text = "STANDARD\nISSUE"
+		caption.Text = "STANDARD ISSUE"
 		priceFrame.Visible = false
 		stateLabel.Text = "FREE"
+		stateLabel.TextXAlignment = RIGHT
 		stateLabel.TextColor3 = COLORS.Text
 	elseif status == "Reward" then
-		caption.Text = if item.earn then item.earn.caption else "REWARD"
+		caption.Text = if item.earn then item.earn.caption else ""
 		priceFrame.Visible = false
-		stateLabel.Text = if item.earn then item.earn.state else ""
+		stateLabel.Text = if item.earn then item.earn.state else "REWARD"
+		stateLabel.TextXAlignment = if caption.Text ~= "" then RIGHT else CENTER
 		stateLabel.TextColor3 = COLORS.Text
 	elseif status == "Equipped" or status == "Owned" or status == "Equipping" then
-		caption.Text = "PERMANENT\nUNLOCK"
+		caption.Text = ""
 		priceFrame.Visible = false
 		stateLabel.Text = "OWNED"
+		stateLabel.TextXAlignment = CENTER
 		stateLabel.TextColor3 = COLORS.Good
 	else
-		caption.Text = "PERMANENT\nUNLOCK"
+		caption.Text = ""
 		priceFrame.Visible = true
-		refs.boxPriceLabel.Text = Common.cr(item.price)
+		refs.boxPriceLabel.Text = Common.commas(item.price)
 		stateLabel.Text = ""
 	end
 
-	local primary: Button = refs.primary
+	-- Main button.
 	primary:setSelected(false)
-	if status == "Locked" then
-		primary:setLabel(if #cart >= Progression.MaxCartItems then "CART FULL" else "ADD TO CART")
+	if status == "Locked" or status == "InCart" then
+		local others = #cart - (if status == "InCart" then 1 else 0)
+		if busy then
+			primary:setLabel("BUYING...")
+			primary:setEnabled(false)
+		elseif status == "Locked" and full then
+			primary:setLabel("CART FULL")
+			primary:setEnabled(false)
+		else
+			primary:setLabel(if others > 0 then "PURCHASE ALL (" .. (others + 1) .. ")" else "PURCHASE")
+			primary:setEnabled(true)
+		end
 		primary:setPrimary(true)
-		primary:setEnabled(not isBusy() and #cart < Progression.MaxCartItems)
-	elseif status == "InCart" then
-		primary:setLabel("REMOVE FROM CART")
-		primary:setPrimary(false)
-		primary:setEnabled(not isBusy())
 	elseif status == "Reward" then
 		primary:setLabel(if item.earn then item.earn.button else "NOT FOR SALE")
 		primary:setPrimary(false)
 		primary:setEnabled(false)
 	elseif status == "Owned" then
-		local later = liveCombat() and (item.kind == "Weapon" or item.kind == "Melee" or item.kind == "Gadget")
+		local later = liveCombat() and holdable(item)
 		primary:setLabel(if later then "EQUIP  ·  NEXT SPAWN" else "EQUIP")
 		primary:setPrimary(true)
 		primary:setEnabled(true)
@@ -1106,61 +1902,107 @@ local function refreshDetail()
 		primary:setSelected(true)
 	end
 
-	local wish: Button = refs.wishlist
 	local starred = wishlisted(item.id)
-	wish.root.Visible = not Common.owns(item.id)
-	wish:setLabel(if starred then "\u{2605}" else "\u{2606}")
-	wish:setSelected(starred)
+	wish.Visible = not Common.owns(item.id)
+	wish.Text = if starred then "\u{2605}" else "\u{2606}"
+	wish.TextColor3 = if starred then COLORS.Orange else COLORS.Muted
+	layoutCard(cloak)
+end
+
+-- One cart line in the bar. A lone item sits straight on the strip (thumbnail, name over price, x),
+-- as in the mockup; several get a faint chip each so they read apart.
+local function buildChip(parent: Instance, item: ShopItem, index: number, busy: boolean, single: boolean)
+	local chip = box(parent, "Chip_" .. item.id, UDim2.fromOffset(CHIP_W, CHIP_H), UDim2.new(), nil, TILE_BG, if single then 1 else 0, 4)
+	chip.LayoutOrder = index
+	if not single then
+		stroke(chip, COLORS.Border, 1, 0.8)
+	end
+	local well = box(chip, "Thumb", UDim2.fromOffset(52, CHIP_H - 8), UDim2.new(0, 4, 0.5, 0), Vector2.new(0, 0.5), COLORS.GraphiteRaised, if single then 1 else 0, 4, 6)
+	Common.itemIcon(well, item, CHIP_H - 6, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	Kit.text(chip, string.upper(item.displayName), UDim2.new(1, -100, 0, 14), UDim2.fromOffset(62, 4), nil, {
+		name = "ItemName",
+		font = FONTS.Heavy,
+		textSize = 10,
+		alignX = LEFT,
+		truncate = true,
+		zIndex = 5,
+	})
+	local priceFrame, priceLabel = Common.priceTag(chip, UDim2.new(1, -100, 0, 14), UDim2.fromOffset(62, CHIP_H - 18), nil, 10, false, "Price")
+	priceFrame.ZIndex = 5
+	priceLabel.Text = Common.commas(item.price)
+	local remove: TextButton = Kit.new("TextButton", {
+		Name = "Remove",
+		Text = "\u{00D7}",
+		AutoButtonColor = false,
+		Size = UDim2.fromOffset(34, CHIP_H),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundTransparency = 1,
+		Font = FONTS.Heavy,
+		TextSize = 16,
+		TextColor3 = if busy then COLORS.Track else COLORS.Text,
+		Active = not busy,
+		ZIndex = 5,
+	}, chip)
+	remove.Activated:Connect(function()
+		removeFromCart(item.id)
+	end)
+end
+
+local function buildPanelRow(parent: Instance, item: ShopItem, index: number, busy: boolean)
+	local row = box(parent, "Row_" .. item.id, UDim2.new(1, -SCROLLBAR - 2, 0, 44), UDim2.new(), nil, TILE_BG, 0, 7)
+	row.LayoutOrder = index
+	Kit.text(row, string.upper(item.displayName), UDim2.new(1, -56, 0, 16), UDim2.fromOffset(8, 5), nil, {
+		name = "ItemName",
+		font = FONTS.Heavy,
+		textSize = 11,
+		alignX = LEFT,
+		truncate = true,
+		zIndex = 8,
+	})
+	Kit.text(row, Common.cr(item.price) .. "  ·  PERMANENT", UDim2.new(1, -56, 0, 14), UDim2.fromOffset(8, 23), nil, {
+		name = "Price",
+		font = FONTS.Bold,
+		textSize = 10,
+		color = COLORS.Orange,
+		alignX = LEFT,
+		truncate = true,
+		zIndex = 8,
+	})
+	local remove = Kit.button(row, "X", {
+		name = "Remove",
+		size = UDim2.fromOffset(44, 44),
+		position = UDim2.new(1, 0, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		textSize = 13,
+		enabled = not busy,
+		zIndex = 8,
+	})
+	remove.Activated:Connect(function()
+		removeFromCart(item.id)
+	end)
 end
 
 local function rebuildCartRows()
-	local signature = table.concat(cart, ",") .. "|" .. tostring(isBusy())
+	local busy = isBusy()
+	local signature = table.concat(cart, ",") .. "|" .. tostring(busy)
 	if signature == cartSignature then
 		return
 	end
 	cartSignature = signature
-	local list: ScrollingFrame = refs.cartList
-	for _, child in list:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
+	for _, holder in { refs.cartChips :: Instance, refs.cartList :: Instance } do
+		for _, child in holder:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
 		end
 	end
+	local single = #cart == 1
 	for index, id in cart do
 		local item = Progression.shopItem(id)
 		if item then
-			local row: Frame = Kit.new("Frame", {
-				Name = "Row_" .. id,
-				Size = UDim2.new(1, -SCROLLBAR - 2, 0, 44),
-				BackgroundTransparency = 1,
-				LayoutOrder = index,
-				ZIndex = 1,
-			}, list)
-			Kit.text(row, string.upper(item.displayName), UDim2.new(1, -50, 0, 16), UDim2.fromOffset(2, 5), nil, {
-				name = "ItemName",
-				font = FONTS.Heavy,
-				textSize = 11,
-				alignX = LEFT,
-				truncate = true,
-			})
-			Kit.text(row, Common.cr(item.price) .. "  ·  PERMANENT", UDim2.new(1, -50, 0, 14), UDim2.fromOffset(2, 23), nil, {
-				name = "Price",
-				font = FONTS.Bold,
-				textSize = 9,
-				color = COLORS.Orange,
-				alignX = LEFT,
-				truncate = true,
-			})
-			local remove = Kit.button(row, "X", {
-				name = "Remove",
-				size = UDim2.fromOffset(44, 44),
-				position = UDim2.new(1, 0, 0.5, 0),
-				anchor = Vector2.new(1, 0.5),
-				textSize = 13,
-				enabled = not isBusy(),
-			})
-			remove.Activated:Connect(function()
-				removeFromCart(id)
-			end)
+			buildChip(refs.cartChips, item, index, busy, single)
+			buildPanelRow(refs.cartList, item, index, busy)
 		end
 	end
 end
@@ -1170,43 +2012,81 @@ local function refreshCart()
 	local count = #cart
 	local total = cartTotal()
 	local balance = Common.credits()
-	refs.cartTitle.Text = "CART (" .. count .. ")"
-	local toggle: Button = refs.cartToggle
-	toggle:setLabel("CART " .. count)
-	toggle:setSelected(cartOpen and not docked)
-	toggle:setPrimary(count > 0 and not cartOpen)
+	local short = total > balance
+
+	-- Header button.
+	refs.cartBadge.Visible = count > 0
+	refs.cartBadgeLabel.Text = tostring(count)
+	refs.cartKey.Visible = not Kit.isTouch()
+	local buttonStroke: UIStroke = refs.cartButtonStroke
+	buttonStroke.Thickness = if cartOpen then 2 else 1.5
+	buttonStroke.Transparency = if cartOpen or count > 0 then 0 else 0.5
+	refs.cartPanel.Visible = cartOpen
+
+	-- Bottom bar.
+	local first = if count >= 1 then Progression.shopItem(cart[1]) else nil
+	refs.cartSub.Text = if count == 1 and first then "(" .. string.upper(first.displayName) .. ")" elseif count > 1 then "(" .. count .. " ITEMS)" else ""
 	refs.cartEmpty.Visible = count == 0
-	refs.cartSummary.Text = if count == 1 then "1 ITEM  ·  " .. Common.cr(total) else count .. " ITEMS  ·  " .. Common.cr(total)
+	refs.cartTotal.Text = if count == 0 then "" else "TOTAL  " .. Common.cr(total)
 	local after: TextLabel = refs.cartAfter
-	after.Text = Common.cr(balance - total)
-	after.TextColor3 = if total > balance then COLORS.Bad else Common.AfterColor
-	if total > balance then
-		after.Text = "-" .. Common.cr(total - balance)
-	end
-	local message: TextLabel = refs.cartMessage
-	local confirm: Button = refs.cartConfirm
+	local panelAfter: TextLabel = refs.cartPanelAfter
+	local afterText = if short then "-" .. Common.cr(total - balance) else Common.cr(balance - total)
+	local afterColor = if short then COLORS.Bad else Common.AfterColor
+	after.Text = if count == 0 then "" else "AFTER  " .. afterText
+	after.TextColor3 = afterColor
+	panelAfter.Text = afterText
+	panelAfter.TextColor3 = afterColor
+	refs.cartTitle.Text = slashTitle("CART (" .. count .. ")")
+	refs.cartListEmpty.Visible = count == 0
+	refs.cartPanelSummary.Text = if count == 1 then "1 ITEM  ·  " .. Common.cr(total) else count .. " ITEMS  ·  " .. Common.cr(total)
+
+	-- Message and CHECKOUT (both cart views).
+	local text = ""
+	local color = COLORS.Bad
+	local label = "CHECKOUT"
+	local enabled = count > 0 and not short
 	local p = purchase
 	if p and p.state == "pending" then
-		message.Text = "UNLOCKING..."
-		message.TextColor3 = COLORS.Muted
-		confirm:setLabel("BUYING...")
-		confirm:setEnabled(false)
+		text = "UNLOCKING..."
+		color = COLORS.Muted
+		label = "BUYING..."
+		enabled = false
 	elseif p and p.state == "done" then
-		message.Text = p.message
-		message.TextColor3 = COLORS.Good
-		confirm:setLabel("CONFIRM")
-		confirm:setEnabled(count > 0 and total <= balance)
+		text = p.message
+		color = COLORS.Good
 	else
-		message.Text = if p then p.message elseif total > balance then "NOT ENOUGH CREDITS." else ""
-		message.TextColor3 = COLORS.Bad
-		confirm:setLabel(if p and p.state == "error" and count > 0 then "TRY AGAIN" else "CONFIRM")
-		confirm:setEnabled(count > 0 and total <= balance)
+		text = if p then p.message elseif short and count > 0 then "NOT ENOUGH CREDITS." else ""
+		if p and p.state == "error" and count > 0 then
+			label = "TRY AGAIN"
+		end
+	end
+	for _, message in { refs.cartMessage :: TextLabel, refs.cartPanelMessage :: TextLabel } do
+		message.Text = text
+		message.TextColor3 = color
+	end
+	after.Visible = text == "" -- the bar's message takes the balance line's place
+	-- The TOTAL / AFTER column only for 2+ items or a message; a lone item already shows its price
+	-- on its chip, so the divider then sits right next to CHECKOUT.
+	local showSummary = count >= 2 or text ~= ""
+	refs.cartSummary.Visible = showSummary
+	local reserved = if showSummary then SUMMARY_W + CHECKOUT_W + 18 else CHECKOUT_W + 18
+	local stripDivider: Frame = refs.stripDivider
+	stripDivider.Position = UDim2.new(1, -(reserved - 6), 0.5, 0)
+	local chips: ScrollingFrame = refs.cartChips
+	chips.Size = UDim2.new(1, -reserved, 1, 0)
+	local emptyLabel: TextLabel = refs.cartEmpty
+	emptyLabel.Size = UDim2.new(1, -reserved, 1, 0)
+	for _, button in { refs.checkout :: Button, refs.cartConfirm :: Button } do
+		button:setLabel(label)
+		button:setEnabled(enabled)
 	end
 end
 
 local function refreshTabs()
-	for id, tab in tabButtons do
-		tab:setSelected(id == currentTab)
+	for id, tab in tabRefs do
+		local selected = id == currentTab
+		tab.button.TextColor3 = if selected then COLORS.Text else COLORS.Muted
+		tab.underline.Visible = selected
 	end
 	local panel = daily
 	refs.dailyDot.Visible = panel ~= nil and panel:isReady()
@@ -1227,9 +2107,9 @@ refresh = function()
 		return
 	end
 	pruneCart()
-	refs.wallet.Text = Common.cr(Common.credits())
-	for _, card in cards do
-		refreshCard(card)
+	refs.wallet.Text = Common.commas(Common.credits())
+	for _, tile in tiles do
+		refreshTile(tile)
 	end
 	refreshDetail()
 	refreshCart()
@@ -1265,6 +2145,7 @@ local function onNotice(kind: any, text: any)
 			p.state = "error"
 			p.message = string.upper(if message ~= "" then message else "The purchase did not go through.")
 			refresh()
+			compactNotice(p.message, "bad")
 		elseif kind == "ShopBought" then
 			task.defer(checkPurchaseDone) -- the notice may arrive before Owned replicates
 		end
@@ -1393,6 +2274,18 @@ local function startWatching()
 		end
 	end
 	watchCharacter(player.Character)
+	-- Key B (the header cart button's key badge) opens and closes the cart. The press that opened
+	-- the Armory (HudController binds B to open it) is ignored.
+	local openedAt = os.clock()
+	table.insert(watchers, UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or input.KeyCode ~= Enum.KeyCode.B or input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return
+		end
+		if UserInputService:GetFocusedTextBox() ~= nil or os.clock() - openedAt < 0.2 then
+			return
+		end
+		setCartOpen(not cartOpen)
+	end))
 	table.insert(watchers, player.CharacterAdded:Connect(function()
 		closeWith("external") -- a respawn means the old life ended
 	end))
@@ -1438,78 +2331,45 @@ local function build()
 	if built then
 		return
 	end
+	-- Phones get the shorter panel (see applyLayout): a touch device, or a small short side.
+	local camera = workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(844, 390)
+	applyLayout(Kit.isTouch() or math.min(viewport.X, viewport.Y) < Kit.Layout.CompactShortSide)
 	local m = Kit.modal("BlacklineArmory", {
-		title = "ARMORY",
-		size = COMPACT,
-		closable = false, -- our own close button, so a player's close can be told from code's
+		title = "SHOP",
+		size = PANEL,
+		closable = false, -- our own back button, so a player's close can be told from code's
 		dismissOnDim = false,
 		exclusive = false, -- sits over HQ, the briefing or the HUD without closing them
 		displayOrder = DISPLAY_ORDER,
 		fill = FILL,
 	})
 	modal = m
-	local panel = m.panel
 	local body = m.body
 
-	local closeButton = Kit.button(panel, "", {
-		name = "Close",
-		icon = "exit",
-		size = UDim2.fromOffset(44, 44),
-		position = UDim2.new(1, -4, 0, 4),
-		anchor = Vector2.new(1, 0),
-	})
-	if closeButton.icon == nil then
-		closeButton:setLabel("X")
-	end
-	closeButton.Activated:Connect(function()
+	buildHeader(m)
+	local back: TextButton = refs.back
+	back.Activated:Connect(function()
 		closeWith("user")
 	end)
-
-	-- Wallet (top right).
-	local pill = Kit.panel(panel, UDim2.fromOffset(150, 34), UDim2.new(1, -56, 0, 26), Vector2.new(1, 0.5), {
-		name = "Wallet",
-		style = "fill",
-		color = COLORS.GraphiteRaised,
-		outline = COLORS.Orange,
-		sliceScale = 0.5,
-	})
-	Common.creditChip(pill, 20, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
-	-- MY ITEMS (collections, wishlist, purchase history) beside the wallet.
-	local myItems = Kit.button(panel, "MY ITEMS", {
-		name = "MyItems",
-		size = UDim2.fromOffset(120, 44),
-		position = UDim2.new(1, -214, 0, 26),
-		anchor = Vector2.new(1, 0.5),
-		textSize = 12,
-	})
-	myItems.Activated:Connect(function()
-		require(script.Parent.Armory.MyItemsPanel).open()
-	end)
-	-- SEASON pass window (SeasonSystem), left of MY ITEMS.
-	local seasonButton = Kit.button(panel, "SEASON", {
-		name = "Season",
-		variant = "primary",
-		size = UDim2.fromOffset(110, 44),
-		position = UDim2.new(1, -342, 0, 26),
-		anchor = Vector2.new(1, 0.5),
-		textSize = 12,
-	})
-	seasonButton.Activated:Connect(function()
-		require(script.Parent.Armory.SeasonPanel).open()
-	end)
-	refs.wallet = Kit.text(pill, "0 CR", UDim2.new(1, -42, 0, 22), UDim2.new(1, -10, 0.5, 0), Vector2.new(1, 0.5), {
-		name = "Balance",
-		font = FONTS.Heavy,
-		textSize = 16,
-		alignX = RIGHT,
-	})
+	local panel = m.panel
+	local function refit()
+		fitHeaderToTopbar(panel)
+	end
+	panel:GetPropertyChangedSignal("AbsolutePosition"):Connect(refit)
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(refit)
+	m.Opened:Connect(refit)
+	task.defer(refit)
 
 	buildTabs(body)
-	buildList(body)
-	preview = Preview.new(body, UDim2.fromOffset(PREVIEW_W, CONTENT_H), UDim2.fromOffset(PREVIEW_X, CONTENT_Y))
+	buildStage(body)
+	buildPreview(body)
+	buildRail(body)
 	buildDetail(body)
-	daily = DailyPanel.new(body, Vector2.new(MAIN_W, CONTENT_H), UDim2.fromOffset(0, CONTENT_Y))
-	buildCart(body)
+	daily = DailyPanel.new(body, Vector2.new(BODY_W, CONTENT_H), UDim2.fromOffset(0, CONTENT_Y))
+	buildCartBar(body)
+	buildCartPanel(body)
 
 	m.Closed:Connect(onModalClosed)
 	Net.event("FlowNotice").OnClientEvent:Connect(onNotice)
@@ -1522,25 +2382,12 @@ local function build()
 			onAttribute(name)
 		end)
 	end
-	local function relayout()
-		if built then
-			applyLayout()
-		end
-	end
-	Kit.ScaleChanged:Connect(relayout)
 	UserInputService.LastInputTypeChanged:Connect(function()
-		task.defer(relayout) -- after Kit has switched between touch and desktop sizing
-	end)
-	local function watchViewport()
-		local camera = workspace.CurrentCamera
-		if camera then
-			camera:GetPropertyChangedSignal("ViewportSize"):Connect(relayout)
+		if built and isOpen() then
+			task.defer(refresh) -- the "B" key badge follows keyboard vs touch
 		end
-	end
-	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchViewport)
-	watchViewport()
+	end)
 	built = true
-	applyLayout()
 end
 
 -- API -------------------------------------------------------------------------------------------

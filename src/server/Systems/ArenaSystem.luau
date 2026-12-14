@@ -195,6 +195,31 @@ function ArenaSystem.init()
 		end
 	end
 
+	-- [AshwaterEncounters] encounter chambers + Encounters anchors on the Studio-owned Ashwater arena
+	-- (Map/AshwaterEncounters.luau). Builds when the folder is missing or older than its VERSION.
+	local ashwater = storage:FindFirstChild("Ashwater") or workspace:FindFirstChild("Ashwater")
+	if ashwater and ashwater:IsA("Model") then
+		local ok, err = pcall(function()
+			require(script.Parent.Parent.Map.AshwaterEncounters).ensure(ashwater)
+		end)
+		if not ok then
+			warn("[Crosswire] Ashwater encounters build failed: " .. tostring(err))
+		end
+	end
+	-- [/AshwaterEncounters]
+
+	-- [EmberIsleEncounters] the Ash Dragon's roost on Ember Isle's south island (Map/EmberIsleEncounters.luau).
+	local emberisle = storage:FindFirstChild("EmberIsle") or workspace:FindFirstChild("EmberIsle")
+	if emberisle and emberisle:IsA("Model") then
+		local ok, err = pcall(function()
+			require(script.Parent.Parent.Map.EmberIsleEncounters).ensure(emberisle)
+		end)
+		if not ok then
+			warn("[Crosswire] Ember Isle encounters build failed: " .. tostring(err))
+		end
+	end
+	-- [/EmberIsleEncounters]
+
 	-- Floodline first: it is already in Workspace and its lighting is whatever the place has.
 	local floodline = MapSystem.refs.model
 	if floodline:FindFirstChild("ArenaLighting") == nil then
