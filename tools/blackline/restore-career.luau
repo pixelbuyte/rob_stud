@@ -94,7 +94,8 @@ replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" t
 		local r: Rig?
 		if item.kind]])
 require("./shop-pass")(cl,sh,sv,put,replace)
-for _,name in {"SkyStage","RealmArt","BondAudio","RealmCairn","RealmAerie","RealmBuoy","RealmBrineback","RealmHangar"} do
+for i=0,7 do put(cl.UI,"Flight"..i,"client/UI") end
+for _,name in {"LivingHangar","FlightBase","SkyStage","RealmArt","BondAudio","RealmCairn","RealmAerie","RealmBuoy","RealmBrineback","RealmHangar"} do
 	put(cl.UI,name,"client/UI")
 end
 replace(cl.Screens.OpeningScreen,'local shade: Frame = Kit.new("Frame", {',[=[local background = require(script.Parent.Parent.UI.RealmArt).mount(gui,"Hangar")

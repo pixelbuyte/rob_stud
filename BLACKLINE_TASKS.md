@@ -1,8 +1,13 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Motion.rbxl. This supersedes Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-Living.rbxl. This supersedes Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
+
+## Living | 14 Dec
+- [x] Opening scene with Aerie flight, Cairn, animated operator, palms, leaves, moving moon and volcano. Preview in Downloads/BLACKLINE-Partners/Living-Hangar.gif.
+- [x] Offline check of the packaged player with a simulated image target verified 64 distinct frames, hidden pause, reduced motion and disposal.
+- [ ] Check frame pacing and opening UI in Studio and on a phone. This loop is for the opening screen only.
 
 ## Motion | 14 Dec
 - [x] Realms Studio preview showed the illustrated environments. Shop client confirmed RealmCairn. Sound assets loaded.

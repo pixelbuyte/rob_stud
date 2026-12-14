@@ -86,14 +86,19 @@ local function animate(bg:ImageLabel,key:string)
 	bg.Destroying:Once(function() tickConnection:Disconnect() end)
 end
 function Art.mount(parent:Instance,key:string):ImageLabel?
-	local ok,image=pcall(texture,key)
-	if not ok then warn("Realm art unavailable",key,image) return nil end
 	local bg=Instance.new("ImageLabel")
 	bg.Name="Realm"..key
 	bg.BackgroundTransparency=1
 	bg.Size=UDim2.fromScale(1,1)
-	bg.ImageContent=Content.fromObject(image)
 	bg.ScaleType=Enum.ScaleType.Crop
+	if key=="Hangar" then
+		local ok,message=pcall(function() require(script.Parent.LivingHangar)(bg) end)
+		if ok then bg.Parent=parent return bg end
+		warn("Hangar still fallback",message)
+	end
+	local ok,image=pcall(texture,key)
+	if not ok then bg:Destroy() warn("Realm art unavailable",key,image) return nil end
+	bg.ImageContent=Content.fromObject(image)
 	bg.ZIndex=0
 	bg.Parent=parent
 	animate(bg,key)

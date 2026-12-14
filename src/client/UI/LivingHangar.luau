@@ -1,0 +1,66 @@
+--!strict
+-- Original game rig renders. Each frame is independent so slow devices skip ahead.
+local Run=game:GetService("RunService")
+local codec=game:GetService("EncodingService")
+local size=Vector2.new(864,486)
+local function unpackFrame(str:string):buffer
+	return codec:DecompressBuffer(codec:Base64Decode(buffer.fromstring(str)),Enum.CompressionAlgorithm.Zstd)
+end
+local function visible(bg:Instance):boolean
+	local parent:Instance?=bg
+	while parent do
+		if parent:IsA("GuiObject") and not parent.Visible then return false end
+		if parent:IsA("ScreenGui") then return parent.Enabled and parent.Parent~=nil end
+		parent=parent.Parent
+	end
+	return false
+end
+return function(bg:ImageLabel)
+	local base=unpackFrame(require(script.Parent.FlightBase))
+	local length=buffer.len(base)
+	assert(length==size.X*size.Y*4)
+	local pixels=buffer.create(length)
+	local image=assert(game:GetService("AssetService"):CreateEditableImage({Size=size}))
+	local previous=-1
+	local function draw(index:number)
+		if index==previous then return end
+		local module=assert(script.Parent:FindFirstChild("Flight"..math.floor(index/8))) :: ModuleScript
+		local group:{string}=require(module)
+		local spans=unpackFrame(group[index%8+1])
+		buffer.copy(pixels,0,base)
+		local pos=0
+		while pos<buffer.len(spans) do
+			local dest=buffer.readu32(spans,pos)
+			local n=buffer.readu16(spans,pos+4)*4
+			buffer.copy(pixels,dest,spans,pos+6,n)
+			pos+=6+n
+		end
+		image:WritePixelsBuffer(Vector2.zero,size,pixels)
+		previous=index
+	end
+	local ok,err=pcall(draw,0)
+	if not ok then image:Destroy() error(tostring(err)) end
+	bg.ImageContent=Content.fromObject(image)
+	local connection:RBXScriptConnection?
+	if Run:IsClient() then
+		local player=game:GetService("Players").LocalPlayer
+		local start=os.clock()
+		local busy=false
+		connection=Run.Heartbeat:Connect(function()
+			if busy or not visible(bg) then return end
+			local frame=if player:GetAttribute("Setting_reduceMotion")==true then 0 else math.floor((os.clock()-start)*16)%64
+			if previous==frame then return end
+			busy=true
+			local success,message=pcall(draw,frame)
+			busy=false
+			if not success then
+				if connection then connection:Disconnect() end
+				warn("Paused hangar film",message)
+			end
+		end)
+	end
+	bg.Destroying:Once(function()
+		if connection then connection:Disconnect() end
+		image:Destroy()
+	end)
+end
