@@ -1,6 +1,6 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-AllMaps.rbxl. The Bonds window was patched in memory for testing. Reopen AllMaps from disk next time. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-Treasure.rbxl. The Bonds window was patched in memory for testing. Reopen Treasure from disk next time. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
 
@@ -49,3 +49,13 @@ Rebuild from repo root with Lune 0.11.2 using a fresh destination path.
 - [ ] Test real queued matches with two players owning the same species, all abilities on all maps, mobile and rejoining. Test Buoy rope geometry, Cairn manual prompt visibility and Brineback timing.
 - [ ] Ride both bikes, review facade and garden collisions, finish functional equipment for Gadget_C, Gadget_D and goggles. Rider armor stand currently gives guidance. Workshop opens inventory pending crafting.
 - [ ] Reconcile separate Gallery/Wolves experiments before merging. No publication. Local Studio CR and unlocks reset on stop.
+
+## Treasure | 14 Dec 2026
+Local build with the AllMaps features plus the following work. The Studio Edit checks are in tools/blackline/checks. These use temporary fixtures and do not replace actual multiplayer or device testing.
+- [x] Two simulated owners per species. Distinct positions, another owner's launch rejected, second owner retained after first cleanup.
+- [x] Flight touch control layout. Eight buttons fit without overlap at five tested resolutions. Check gestures on actual hardware.
+- [x] Seven viewport films with chest jewelry, new effects and partner poses. Studio sampled 49 frames per scene and saw two character meshes at peak in all five partner scenes.
+- [x] Shop alias and skill search. Studio matched wolf, eagle, turtle, robot and VIOLET wolf. A literal malformed query returned zero results.
+- [x] Three local Breakwater tools displayed compass, return pin and 2x optics readings in Studio with simulated input state. Hold R at an exhibit. J uses it and K dismisses it. Touch controls are provided. Navigation and optical zoom only.
+- [x] Four chest designs saved in treasure-chests.png. The films use modeled split chests inspired by the sheet. No PNG uploaded.
+- [ ] Full Play review on Treasure. Check opening, checkout, search and empty states, film timing, gear hotkeys and lens reset, mobile input, queued two-client play and rewards. Local memory was too low for a safe multi-client launch. The earlier backlog remains open unless superseded here.

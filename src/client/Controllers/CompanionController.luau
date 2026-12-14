@@ -48,7 +48,7 @@ local function remove(key: Instance)
 	end
 end
 local function acquire(key: Instance, id: string, source: BasePart): Entry
-	local owner = if key:IsA("Player") then key else Players:GetPlayerByUserId(key:GetAttribute("Tamer") or 0)
+	local owner = if key:IsA("Player") then key else Players:GetPlayerByUserId(key:GetAttribute("FieldOwner") or key:GetAttribute("Tamer") or 0)
 	local style = if owner == localPlayer
 			and key == localPlayer
 			and Controller.trial
@@ -76,7 +76,7 @@ local function acquire(key: Instance, id: string, source: BasePart): Entry
 			return
 		end
 		local targetHeight = if key:IsA("Player") then cfg.FollowerHeight[id] else cfg.WildHeight[id]
-		model:ScaleTo(targetHeight / model:GetExtentsSize().Y)
+		model:ScaleTo(model:GetScale()*targetHeight / model:GetExtentsSize().Y)
 		model.Name = if key:IsA("Player") then "Equipped" .. id else "Wild" .. id
 		local uid=key:GetAttribute("FieldOwner")
 		if uid then model.Name..="_"..uid end
@@ -193,10 +193,10 @@ local function animateWild(m: Model, cam: Camera, t: number, dt: number, reduced
 	local clip = 1
 	if m:GetAttribute("Resting") then
 		clip = #Rig.actions[id]
-	elseif id == "Buoy" and m:GetAttribute("Tamer") and e.last and (e.last - root.Position).Magnitude < 0.01 then
-		clip = 2
 	elseif e.action and t - e.action < cfg.ActionTime then
-		clip = if id == "Cairn" then 3 else 2
+		clip = if id == "Cairn" then (if t-e.action<cfg.ActionTime*.36 then 2 else 3) else 2
+	elseif id~="Aerie" and e.last and (e.last-root.Position).Magnitude<.01 then
+		clip = if id=="Buoy" and m:GetAttribute("Tamer") then 2 else #Rig.actions[id]
 	end
 	draw(e, root.CFrame, clip, if e.action then t - e.action else t, dt, reduced)
 end
@@ -206,7 +206,7 @@ function Controller.init()
 			wild[m] = true
 			local uid=m:GetAttribute("FieldOwner")
 			if uid and uid~=localPlayer.UserId then
-				for _,prompt in m:GetDescendants() do
+				local function suppress(prompt:Instance)
 					if prompt:IsA("ProximityPrompt") then
 						prompt.Enabled=false
 						prompt:GetPropertyChangedSignal("Enabled"):Connect(function()
@@ -214,6 +214,8 @@ function Controller.init()
 						end)
 					end
 				end
+				m.DescendantAdded:Connect(suppress)
+				for _,prompt in m:GetDescendants() do suppress(prompt) end
 			end
 		end
 	end

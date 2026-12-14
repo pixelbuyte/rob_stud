@@ -64,7 +64,32 @@ function Pilot.start()
 	sight.Text,sight.TextSize,sight.TextColor3="+",26,Color3.fromRGB(107,249,255)
 	sight.TextStrokeTransparency=.35
 	sight.Parent=gui
-	gui.IgnoreGuiInset=true
+	gui.ScreenInsets=Enum.ScreenInsets.DeviceSafeInsets
+	local function layout()
+		local size=gui.AbsoluteSize
+		if size.X<=0 or size.Y<=0 then return end
+		local compact=size.X<620
+		hint.Size=UDim2.fromOffset(math.min(size.X-16,520),40)
+		hint.TextWrapped=true
+		if not UIS.TouchEnabled then return end
+		local width=math.clamp(math.floor(size.X*.098),44,60)
+		local x=width+12
+		local y=math.floor(size.Y*.67)
+		local gap=width*.5+4
+		local points={{x,y-48},{x,y+48},{x-gap,y},{x+gap,y},{size.X-x,y-25},{size.X-x,y+25}}
+		for i,pad in pads do
+			pad.Position=UDim2.fromOffset(points[i][1],points[i][2])
+			pad.Size=UDim2.fromOffset(width,44)
+			pad.TextSize=if compact then 11 else 14
+		end
+		local w=math.min(106,math.floor((size.X-24)/2))
+		for i,b in {zoom,dive} do
+			b.Size=UDim2.fromOffset(w,44)
+			b.Position=UDim2.new(.5,(i*2-3)*(w/2+4),1,-29)
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
 	local index,pitch,yaw=1,tune.Pitch,0
 	local oldFov=tune.Fov
 	local oldMouse=UIS.MouseBehavior
@@ -85,7 +110,7 @@ function Pilot.start()
 	zoom.Activated:Connect(function() mag(1) end)
 	dive.Activated:Connect(command)
 	UIS.InputChanged:Connect(function(i,processed)
-		if not flying or processed then return end
+		if not flying or processed or UIS:GetFocusedTextBox() then return end
 		if i.UserInputType==Enum.UserInputType.MouseWheel then mag(math.sign(i.Position.Z))
 		elseif i.UserInputType==Enum.UserInputType.Touch and not held[i] then look(i.Delta.X,i.Delta.Y) end
 	end)
@@ -96,7 +121,7 @@ function Pilot.start()
 		flying=false
 		UIS.MouseBehavior=oldMouse
 		local art=workspace:FindFirstChild("WildAerie_"..player.UserId) or workspace:FindFirstChild("WildAerie")
-		if art and art:IsA("Model") and art.PrimaryPart then art.PrimaryPart.LocalTransparencyModifier=0 end
+		if art and art:IsA("Model") then for _,v in art:GetDescendants() do if v:IsA("BasePart") then v.LocalTransparencyModifier=0 end end end
 		table.clear(held)
 		if input.mode()=="Aerie" then
 			input.setMode("Foot")
@@ -183,7 +208,9 @@ function Pilot.start()
 			remote:FireServer(if axes.Magnitude>1 then axes.Unit else axes)
 		end
 		local art=workspace:FindFirstChild("WildAerie_"..player.UserId) or workspace:FindFirstChild("WildAerie")
-		if art and art:IsA("Model") and art.PrimaryPart then art.PrimaryPart.LocalTransparencyModifier=1 end
+		if art and art:IsA("Model") and art.PrimaryPart and art.PrimaryPart.LocalTransparencyModifier~=1 then
+			for _,v in art:GetDescendants() do if v:IsA("BasePart") then v.LocalTransparencyModifier=1 end end
+		end
 		if UIS.MouseEnabled and not UIS.TouchEnabled then
 			UIS.MouseBehavior=Enum.MouseBehavior.LockCenter
 			local delta=UIS:GetMouseDelta()

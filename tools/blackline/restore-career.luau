@@ -93,6 +93,8 @@ replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" t
 		end
 		local r: Rig?
 		if item.kind]])
+require("./shop-pass")(cl,sh,sv,put,replace)
+require("./reveal-pass")(cl,sh,sv,put,replace)
 local data=rb.serializePlace(g)
 local check=rb.deserializePlace(data)
 assert(not check:GetService("Workspace"):FindFirstChild("Ashwater"))

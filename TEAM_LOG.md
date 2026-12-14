@@ -51,3 +51,8 @@
 - 2026-12-13 | AllMaps personal companions. Studio cart 100250 to 74250 CR, 36/36 simulated spawns, cleanup true. Next two-client queued rounds.
 - 2026-12-13 | Y launches Aerie on Ember Isle. Studio altitude 29.7 to 50.4, 4x FOV 21.34, map switch restored 72. Lune wildlife-smoke passed. Next touch checks.
 - 2026-12-13 | Art interactions in AllMaps. Studio counted 74 distinct sources, 34 prompts and two bikes. R at Monastery fountain gave 25 HP. Three prototype views opened. Next geometry review and functional prototypes.
+
+- 2026-12-14 | Treasure companion controls. Studio Edit owners and flight checks passed for four species and five screen sizes. Next live clients.
+- 2026-12-14 | Storefront progression and search. Studio Edit shop check returned four correct aliases and zero literal malformed matches. Next touch checkout.
+- 2026-12-14 | Three navigation exhibits. Studio Edit gadget fixture returned west bearing, AT PIN and 2x. Next physical R/J/K tests.
+- 2026-12-14 | Seven updated films and chest variants. Studio Edit cinema test 343 frames with paired mesh counts, chest art saved. Next live visual review.

@@ -49,18 +49,60 @@ local function trial()
 	course:Destroy()
 	kit.toast(string.format("HQ CIRCUIT   /   %.2f seconds",os.clock()-began))
 end
+local run=game:GetService("RunService")
+local keys=game:GetService("UserInputService")
+local settings=require(game.ReplicatedStorage.CrosswireShared.PortWildlife)
+local labels: {[string]:string}={
+	Gadget_C="C   /   COMPASS",
+	Gadget_D="D   /   RETURN BEACON",
+	Gadget_SmartReconGoggles="RECON   /   OPTICS",
+}
+local points={"N","NE","E","SE","S","SW","W","NW"}
+local function bearing(direction:Vector3):number
+	return math.deg(math.atan2(direction.X,-direction.Z))%360
+end
+local function turn(current:number,target:number):string
+	local delta=(target-current+180)%360-180
+	if math.abs(delta)<3 then return "AHEAD" end
+	return string.format("%s %d°",if delta>0 then "R" else "L",math.round(math.abs(delta)))
+end
+
+local dismiss: (() -> ())? = nil
 local function exhibit(model:Model)
-	local pg=player:FindFirstChildOfClass("PlayerGui")
-	if not pg or pg:FindFirstChild("PrototypeView") then return end
+	local name=labels[model.Name]
+	local character=player.Character
+	local camera=workspace.CurrentCamera
+	local hum=character and character:FindFirstChildOfClass("Humanoid")
+	if not name or not character or not camera or not hum or hum.Health<=0 then return end
+	local input=require(script.Parent.InputController)
+	if input.mode()~="Foot" then return end
+	if dismiss then dismiss() end
 	local screen=kit.screen("PrototypeView",42)
+	local optics=model.Name=="Gadget_SmartReconGoggles"
+	local beacon=model.Name=="Gadget_D"
+	local anchor=character:GetPivot().Position
+	local savedHeading:number?=nil
+	local index=if optics then 2 else 1
+	local scales=settings.Pilot.Zoom
+	local start=os.clock()
+	local panel=Instance.new("Frame")
+	panel.AnchorPoint=Vector2.new(.5,0)
+	panel.Position=UDim2.fromScale(.5,.145)
+	panel.Size=UDim2.new(.9,0,0,90)
+	panel.BackgroundColor3=Color3.fromRGB(12,28,47)
+	panel.BackgroundTransparency=.08
+	panel.Parent=screen
+	local limit=Instance.new("UISizeConstraint",panel)
+	limit.MaxSize=Vector2.new(390,90)
+	Instance.new("UICorner",panel)
+	local cyan=Color3.fromRGB(96,233,255)
 	local pane=Instance.new("ViewportFrame")
-	pane.Size=UDim2.fromScale(.32,.42)
-	pane.Position=UDim2.fromScale(.66,.28)
-	pane.BackgroundColor3=Color3.fromRGB(12,28,47)
+	pane.Size=UDim2.fromOffset(68,68)
+	pane.Position=UDim2.fromOffset(4,10)
+	pane.BackgroundTransparency=1
 	pane.Ambient=Color3.fromRGB(180,201,222)
 	pane.LightColor=Color3.fromRGB(255,226,197)
-	pane.Parent=screen
-	Instance.new("UICorner",pane)
+	pane.Parent=panel
 	local art=model:Clone()
 	local interaction=art:FindFirstChild("Interaction")
 	if interaction then interaction:Destroy() end
@@ -70,23 +112,98 @@ local function exhibit(model:Model)
 	cam.FieldOfView=36
 	cam.Parent=pane
 	pane.CurrentCamera=cam
-	local title=Instance.new("TextButton")
-	title.Size=UDim2.fromScale(1,.17)
-	title.BackgroundColor3=Color3.fromRGB(24,52,82)
-	title.Font=Enum.Font.GothamBold
-	title.TextColor3=Color3.fromRGB(96,233,255)
-	title.TextSize=14
-	title.Text=string.upper(model.Name:gsub("_"," ")).."   /   CLOSE"
-	title.Parent=pane
-	title.Activated:Connect(function() screen:Destroy() end)
-	local start=os.clock()
-	while screen.Parent and player:GetAttribute("FlowState")=="InMatch" and os.clock()-start<8 do
-		local t=os.clock()-start
-		local d=size.Magnitude*1.9*math.max(1,pane.AbsoluteSize.Y/math.max(1,pane.AbsoluteSize.X))
-		cam.CFrame=CFrame.lookAt(box.Position+Vector3.new(math.sin(t),.38,math.cos(t))*d,box.Position)
-		task.wait(1/30)
+
+	local reading=Instance.new("TextLabel")
+	reading.Size=UDim2.new(1,-84,0,40)
+	reading.Position=UDim2.fromOffset(74,3)
+	reading.BackgroundTransparency=1
+	reading.Font=Enum.Font.GothamBold
+	reading.TextColor3=cyan
+	reading.TextScaled=true
+	reading.TextXAlignment=Enum.TextXAlignment.Left
+	reading.Parent=panel
+	Instance.new("UITextSizeConstraint",reading).MaxTextSize=15
+	local function button(text:string,x:number,width:UDim,callback:()->())
+		local b=Instance.new("TextButton")
+		b.Position=UDim2.new(if x<0 then 1 else 0,x,0,44)
+		b.Size=UDim2.new(width,UDim.new(0,42))
+		b.Font=Enum.Font.GothamBold
+		b.BackgroundColor3=Color3.fromRGB(24,52,82)
+		b.TextColor3=Color3.new(1,1,1)
+		b.Text=text
+		b.TextScaled=true
+		b.Parent=panel
+		Instance.new("UITextSizeConstraint",b).MaxTextSize=13
+		Instance.new("UICorner",b)
+		b.Activated:Connect(callback)
 	end
-	screen:Destroy()
+	local function use()
+		if optics then index=index%#scales+1
+		elseif beacon then anchor=character:GetPivot().Position
+		else savedHeading=bearing(camera.CFrame.LookVector) end
+	end
+
+	-- Let the normal camera update its own FOV each frame. Undo only our last write.
+	local original:number?=nil
+	local written:number?=nil
+	local function restore()
+		if original and written and math.abs(camera.FieldOfView-written)<.01 then
+			camera.FieldOfView=original
+		end
+		original,written=nil,nil
+	end
+	local keyListener:RBXScriptConnection?=nil
+	local closed=false
+	local function close()
+		if closed then return end
+		closed=true
+		dismiss=nil
+		run:UnbindFromRenderStep("IslandRestoreLens")
+		run:UnbindFromRenderStep("IslandReadout")
+		restore()
+		if keyListener then keyListener:Disconnect() end
+		screen:Destroy()
+	end
+	dismiss=close
+	local action=if optics then "ZOOM" elseif beacon then "MOVE PIN" else "SET COURSE"
+	button(if keys.TouchEnabled then action else "[J]  "..action,74,UDim.new(1,-162),use)
+	button(if keys.TouchEnabled then "CLOSE" else "[K]  CLOSE",-84,UDim.new(0,80),close)
+	keyListener=keys.InputBegan:Connect(function(i,processed)
+		if processed or keys:GetFocusedTextBox() then return end
+		if i.KeyCode==Enum.KeyCode.J then use()
+		elseif i.KeyCode==Enum.KeyCode.K then close() end
+	end)
+	if optics then run:BindToRenderStep("IslandRestoreLens",Enum.RenderPriority.Camera.Value-1,restore) end
+	local previous=-math.huge
+	run:BindToRenderStep("IslandReadout",Enum.RenderPriority.Camera.Value+6,function()
+		local elapsed=os.clock()-start
+		if not screen.Parent or not model:IsDescendantOf(workspace) or elapsed>=settings.TrialSeconds
+			or player:GetAttribute("FlowState")~="InMatch" or input.mode()~="Foot"
+			or character~=player.Character or hum.Health<=0 or camera~=workspace.CurrentCamera then
+			close()
+			return
+		end
+		local scale=scales[index]
+		if optics and scale>1 then
+			local base=camera.FieldOfView
+			original=base
+			camera.FieldOfView=math.deg(2*math.atan(math.tan(math.rad(base/2))/scale))
+			written=camera.FieldOfView
+		end
+		if elapsed-previous<settings.PoseStep then return end
+		previous=elapsed
+		local t=if player:GetAttribute("Setting_reduceMotion")==true then 0 else elapsed
+		cam.CFrame=CFrame.lookAt(box.Position+Vector3.new(math.sin(t),.38,math.cos(t))*size.Magnitude*1.8,box.Position)
+		local angle=bearing(camera.CFrame.LookVector)
+		local detail=string.format("%s  %03d°",points[math.round(angle/45)%8+1],math.round(angle)%360)
+		if beacon then
+			local delta=anchor-character:GetPivot().Position
+			local flat=Vector3.new(delta.X,0,delta.Z)
+			detail=if flat.Magnitude<3 then "AT PIN" else string.format("%d STUDS    %s",math.round(flat.Magnitude),turn(angle,bearing(flat)))
+		elseif optics then detail=scale.."×    "..detail
+		elseif savedHeading then detail..="    "..turn(angle,savedHeading) end
+		reading.Text=string.format("%s    %02ds\n%s",name,math.ceil(settings.TrialSeconds-elapsed),detail)
+	end)
 end
 function Actions.activate(id:string,model:Model?)
 	if id=="Heal" then return end
