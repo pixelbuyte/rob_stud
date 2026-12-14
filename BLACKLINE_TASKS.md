@@ -1,6 +1,6 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Vault.rbxl. This supersedes Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-VaultPlus.rbxl. This supersedes Vault and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
 
@@ -62,3 +62,7 @@ Local build with the AllMaps features plus the following work. The Studio Edit c
 
 ## Vault | 14 Dec 2026
 - [x] Companion chest PNG embedded in unlock and preview scenes. Local Studio buy triggered Cairn Relay, Aerie preview rendered. Reduced-motion static version and cleanup passed. In-match purchases retain the existing toast.
+
+## VaultPlus | 14 Dec 2026
+- [x] Single-client local shop tests for all four companion reveals, duplicate rejection, mixed receipts and compact in-match cards. Simulated InMatch to HQ showed queued scenes. The replay queue is local to the session.
+- [ ] Verify a full queued multiplayer round and spectator view on mobile.

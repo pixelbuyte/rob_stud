@@ -57,3 +57,4 @@
 - 2026-12-14 | Three navigation exhibits. Studio Edit gadget fixture returned west bearing, AT PIN and 2x. Next physical R/J/K tests.
 - 2026-12-14 | Seven updated films and chest variants. Studio Edit cinema test 343 frames with paired mesh counts, chest art saved. Next live visual review.
 - 2026-12-14 | Vault companion chest. Studio Play local Cairn purchase 100250 to 91750 CR triggered Relay with artwork visible. Aerie preview screenshot verified. Static variant and cleanup passed in Edit. Next verify physical touch controls.
+- 2026-12-14 | VaultPlus. Studio Play cart yielded Rings, Survey, Surge. Simulated InMatch showed 2 compact cards then HQ Impact and Relay. Verified single pet no duplicate toast, mixed cart receipt retained and duplicate rejected at 72750 CR unchanged. Next two-client testing.

@@ -20,7 +20,7 @@ local function smooth(x: number): number
 	return t*t*(3-2*t)
 end
 
-function Chest.mount(sky: GuiObject, reduced: boolean): ((number) -> ())?
+function Chest.mount(sky: GuiObject, reduced: boolean, compact: boolean?): ((number) -> ())?
 	local ok, asset = pcall(texture)
 	if not ok then return nil end
 	local content = Content.fromObject(asset)
@@ -35,12 +35,12 @@ function Chest.mount(sky: GuiObject, reduced: boolean): ((number) -> ())?
 	local art = Instance.new("Frame")
 	art.Name = "Seal"
 	art.AnchorPoint = Vector2.new(.5,.5)
-	art.Position = if reduced then UDim2.fromScale(.16,.54) else UDim2.fromScale(.5,.485)
+	art.Position = if reduced and not compact then UDim2.fromScale(.16,.54) else UDim2.fromScale(.5,.485)
 	art.BackgroundTransparency = 1
 	art.Parent = veil
 	local function fit()
 		local size = sky.AbsoluteSize
-		local edge = math.min(size.X*.82, size.Y*.60) * (if reduced then .28 else 1)
+		local edge = if compact then math.min(size.X,size.Y)*.87 else math.min(size.X*.82, size.Y*.60) * (if reduced then .28 else 1)
 		art.Size = UDim2.fromOffset(edge, edge*468/512)
 	end
 	fit()

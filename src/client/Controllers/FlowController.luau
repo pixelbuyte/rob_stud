@@ -334,7 +334,9 @@ local function route(force: boolean?)
 	apply(viewFor(flow, phase), force)
 end
 
-local function onNotice(kind: any, text: any)
+local function onNotice(kind: any, text: any, companionsOnly: boolean?)
+	-- The reveal already shows the receipt. ShopScreen still gets the confirmation.
+	if kind=="ShopBought" and companionsOnly==true then return end
 	if typeof(kind) ~= "string" or typeof(text) ~= "string" then
 		return
 	end

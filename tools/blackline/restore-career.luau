@@ -96,6 +96,17 @@ replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" t
 require("./shop-pass")(cl,sh,sv,put,replace)
 require("./reveal-pass")(cl,sh,sv,put,replace)
 for _,name in {"ChestPixels","CompanionChest","CompanionReveal"} do put(cl.UI,name,"client/UI") end
+replace(sv.Systems.ShopSystem,[=[notice(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "))]=],[=[local companionsOnly = true
+		for _, id in cart :: { string } do
+			if not Styles.scenes[id:sub(5)] or id:sub(1,4)~="pet_" then
+				companionsOnly = false
+				break
+			end
+		end
+		Net.event("FlowNotice"):FireClient(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "), companionsOnly)]=])
+replace(cl.Controllers.FlowController,[=[local function onNotice(kind: any, text: any)]=],[=[local function onNotice(kind: any, text: any, companionsOnly: boolean?)
+	-- The reveal already shows the receipt. ShopScreen still gets the confirmation.
+	if kind=="ShopBought" and companionsOnly==true then return end]=])
 local data=rb.serializePlace(g)
 local check=rb.deserializePlace(data)
 assert(not check:GetService("Workspace"):FindFirstChild("Ashwater"))

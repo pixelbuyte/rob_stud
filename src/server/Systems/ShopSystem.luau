@@ -223,7 +223,14 @@ local function onBuy(player: Player, itemIds: any)
 	end)
 	if bought then
 		for _, id in cart :: { string } do reveal(player,id,nil,true) end
-		notice(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "))
+		local companionsOnly = true
+		for _, id in cart :: { string } do
+			if not Styles.scenes[id:sub(5)] or id:sub(1,4)~="pet_" then
+				companionsOnly = false
+				break
+			end
+		end
+		Net.event("FlowNotice"):FireClient(player, "ShopBought", "Unlocked: " .. table.concat(names, ", "), companionsOnly)
 	else
 		notice(player, "ShopError", "The purchase didn't go through. Nothing was charged.")
 	end

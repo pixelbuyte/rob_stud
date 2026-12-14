@@ -20,6 +20,66 @@ local active: ScreenGui? = nil
 local started = false
 local nextScene: { [string]: number } = {}
 local pending: { () -> () } = {}
+-- Keep the match camera live. Purchases are already confirmed by the server.
+local notices: { {owner:string, id:string, mine:boolean} } = {}
+local showing = false
+local function notify(owner: Player, id: string)
+	table.insert(notices, {owner=owner.Name, id=id, mine=owner==localPlayer})
+	if showing then return end
+	showing = true
+	task.spawn(function()
+		while #notices>0 and localPlayer:GetAttribute("FlowState")=="InMatch" do
+			local note = assert(table.remove(notices,1))
+			local item = Progression.shopItem("pet_"..note.id)
+			if not item then continue end
+			local gui = Kit.screen("VaultNotice", 90)
+			local card: Frame = Kit.new("Frame", {
+				Name="Reward", AnchorPoint=Vector2.new(1,0), Position=UDim2.new(1,-10,.21,0),
+				Size=UDim2.fromOffset(270,72), BackgroundColor3=ink, BackgroundTransparency=.08,
+				BorderSizePixel=0, ClipsDescendants=true,
+			},gui)
+			local scale = Instance.new("UIScale",card)
+			local function fit()
+				scale.Scale = math.clamp(gui.AbsoluteSize.X/660,.61,1)
+			end
+			fit()
+			gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+			Kit.new("UICorner",{CornerRadius=UDim.new(0,10)},card)
+			Kit.new("UIStroke",{Color=cyan,Transparency=.45},card)
+			local reduced = localPlayer:GetAttribute("Setting_reduceMotion")==true
+			local icon: Frame = Kit.new("Frame",{
+				Name="Vault",BackgroundTransparency=1,ClipsDescendants=true,Size=UDim2.fromOffset(72,72)
+			},card)
+			local badge = Badge.draw(icon,item.rarity,16,16,40)
+			local animate = Chest.mount(icon,reduced,true)
+			local function caption(y:number,size:number,color:Color3,value:string)
+				Kit.new("TextLabel", {
+					Position=UDim2.fromOffset(75,y), Size=UDim2.fromOffset(184,size+4),
+					Font=Enum.Font.GothamBold, TextSize=size, TextColor3=color, Text=value,
+					TextTruncate=Enum.TextTruncate.AtEnd, TextXAlignment=Enum.TextXAlignment.Left,
+					BackgroundTransparency=1,
+				},card)
+			end
+			caption(6,11,cyan,if note.mine then "COMPANION UNLOCKED" else "@"..note.owner.." UNLOCKED")
+			caption(22,20,white,string.upper(item.displayName))
+			caption(48,11,rgb(218,181,255),string.upper(item.rarity)..(if note.mine then "   /   REVEAL IN HQ" else ""))
+			local t=0
+			repeat
+				if animate then animate(t) end
+				if badge then badge.Visible=not animate or (not reduced and t>=1.16) end
+				t+=Run.RenderStepped:Wait()
+			until t>=2.9 or not gui.Parent or localPlayer:GetAttribute("FlowState")~="InMatch"
+			gui:Destroy()
+		end
+		table.clear(notices)
+		showing=false
+	end)
+end
+local function drain()
+	if active or localPlayer:GetAttribute("FlowState")=="InMatch" then return end
+	local play=table.remove(pending,1)
+	if play then play() end
+end
 local function render(owner: Player, id: string, look: string, scene: string, reason: string)
 	local item = Progression.shopItem("pet_" .. id)
 	if not item then
@@ -160,16 +220,7 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		if active == gui then
 			active = nil
 		end
-		if #pending > 0 then
-			task.defer(function()
-				if not active and #pending > 0 then
-					local nextFilm = table.remove(pending, 1)
-					if nextFilm then
-						nextFilm()
-					end
-				end
-			end)
-		end
+		if #pending > 0 then task.defer(drain) end
 	end)
 	skip.Activated:Connect(close)
 	local arena = string.lower(tostring(State.get("ArenaId")))
@@ -251,6 +302,9 @@ function Reveal.start()
 	end
 	started = true
 	local last = -math.huge
+	localPlayer:GetAttributeChangedSignal("FlowState"):Connect(function()
+		if localPlayer:GetAttribute("FlowState")=="HQ" then task.defer(drain) end
+	end)
 	Net.event("CompanionReveal").OnClientEvent
 		:Connect(function(owner: Player, id: string, look: string, scene: string, purchased: boolean)
 			if not owner or not Styles.allowed(id, look) then
@@ -260,16 +314,22 @@ function Reveal.start()
 			if not mine and (active or os.clock() - last < Styles.revealInterval) then
 				return
 			end
-			if localPlayer:GetAttribute("FlowState") == "InMatch" then
-				Kit.toast("@" .. owner.Name .. (if purchased then " unlocked " else " equipped ") .. id)
-				return
-			end
 			local function play()
 				if not owner.Parent then
 					return
 				end
 				last = os.clock()
 				render(owner, id, look, scene, if purchased then "UNLOCKED" else "EQUIPPED")
+			end
+			if localPlayer:GetAttribute("FlowState")=="InMatch" then
+				last=os.clock()
+				if purchased then
+					notify(owner,id)
+					if mine then table.insert(pending,play) end
+				else
+					Kit.toast("@" .. owner.Name .. " equipped " .. id)
+				end
+				return
 			end
 			if mine and active then
 				table.insert(pending, play)
