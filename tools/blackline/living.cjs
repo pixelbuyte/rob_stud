@@ -216,7 +216,8 @@ for(let f=0;f<N;f++){
 }
 gif.finish()
 fs.writeFileSync(path.join(out,'Living-Hangar.gif'),gif.bytes())
-const save=(id,body)=>fs.writeFileSync('src/client/UI/Flight'+id+'.luau','--!strict\n-- Rendered by living.cjs\nreturn '+JSON.stringify(body).replace(/^\[/,'{').replace(/\]$/,'}')+'\n')
+// Archive the previous prototype separately from the active illustrated film.
+const save=(id,body)=>fs.writeFileSync(path.join(out,'PrototypeFlight'+id+'.luau'),'--!strict\n-- Rendered by living.cjs\nreturn '+JSON.stringify(body).replace(/^\[/,'{').replace(/\]$/,'}')+'\n')
 save('Base',pack(first))
 for(let i=0;i<8;i++)save(i,modules.slice(i*8,i*8+8))
 console.log('packed',modules.join('').length)

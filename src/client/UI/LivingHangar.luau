@@ -1,5 +1,5 @@
 --!strict
--- Original game rig renders. Each frame is independent so slow devices skip ahead.
+-- Illustrated character cels over a separately animated island. Each frame is independent so slow devices skip ahead.
 local Run=game:GetService("RunService")
 local codec=game:GetService("EncodingService")
 local size=Vector2.new(864,486)
@@ -21,6 +21,25 @@ return function(bg:ImageLabel)
 	assert(length==size.X*size.Y*4)
 	local pixels=buffer.create(length)
 	local image=assert(game:GetService("AssetService"):CreateEditableImage({Size=size}))
+	local timing:{number}=require(script.Parent.FlightTiming)
+	local cache:{[number]:buffer}={}
+	local function blit(spans:buffer,shift:number)
+		local pos=0
+		while pos<buffer.len(spans) do
+			local dest=buffer.readu32(spans,pos)+shift
+			local n=buffer.readu16(spans,pos+4)*4
+			buffer.copy(pixels,dest,spans,pos+6,n)
+			pos+=6+n
+		end
+	end
+	local function actor(id:number,shift:number)
+		if not cache[id] then
+			local module=assert(script.Parent:FindFirstChild("FlightPose"..math.floor(id/3))) :: ModuleScript
+			local poses:{string}=require(module)
+			cache[id]=unpackFrame(poses[id%3+1])
+		end
+		blit(cache[id],shift)
+	end
 	local previous=-1
 	local function draw(index:number)
 		if index==previous then return end
@@ -28,13 +47,11 @@ return function(bg:ImageLabel)
 		local group:{string}=require(module)
 		local spans=unpackFrame(group[index%8+1])
 		buffer.copy(pixels,0,base)
-		local pos=0
-		while pos<buffer.len(spans) do
-			local dest=buffer.readu32(spans,pos)
-			local n=buffer.readu16(spans,pos+4)*4
-			buffer.copy(pixels,dest,spans,pos+6,n)
-			pos+=6+n
-		end
+		blit(spans,0)
+		local key=4*index
+		actor(timing[key+1],timing[key+2])
+		actor(timing[key+3],0)
+		actor(timing[key+4],0)
 		image:WritePixelsBuffer(Vector2.zero,size,pixels)
 		previous=index
 	end

@@ -60,6 +60,8 @@ local label={Parent=screen,Visible=true,IsA=function(_,name) return name=="GuiOb
 mount(label)
 for i=1,63 do time=i/16 tick() end
 assert(#hashes==64)
+local expected=string.split(fs.readFile("tools/blackline/checks/illustrated.sha256"):gsub("\r",""),"\n")
+for i,h in hashes do assert(h==expected[i],"Frame mismatch "..i) end
 local seen={}
 for _,h in hashes do assert(not seen[h]) seen[h]=true end
 screen.Enabled=false time=4 tick() assert(#hashes==64)

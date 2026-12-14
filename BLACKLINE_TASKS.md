@@ -1,8 +1,13 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Living.rbxl. This supersedes Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-Dawn.rbxl. This supersedes Living, Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
+
+## Dawn | 14 Dec
+- [x] Illustrated opening movie with 27 character poses, 64 frames and a GIF in Downloads/BLACKLINE-Partners/BLACKLINE-Dawn.gif. Rebuild with illustrated.cjs and restore-career.luau.
+- [x] checks/living.luau verified each packaged frame against the original RGBA hash before GIF palette conversion.
+- [ ] Check frame pacing and opening UI on hardware. Studio remains closed.
 
 ## Living | 14 Dec
 - [x] Opening scene with Aerie flight, Cairn, animated operator, palms, leaves, moving moon and volcano. Preview in Downloads/BLACKLINE-Partners/Living-Hangar.gif.
