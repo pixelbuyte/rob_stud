@@ -190,7 +190,8 @@ function Stage.build(vp: ViewportFrame, id: string, look: string, scene: string,
 		return model
 	end
 	local hero = animal(id, look, if id == "Aerie" then 3.45 else 4.8)
-	local wolf = if id == "Cairn" then animal("Cairn", "CairnDusk", 4.8) else nil
+	local newWolf=look=="CairnFrost" or look=="CairnVolt"
+	local wolf = if id == "Cairn" then animal("Cairn", if newWolf then look else "CairnDusk", 4.8) else nil
 	local bird = if id == "Aerie"
 			or scene == "Relay"
 			or scene == "Perch"
@@ -226,6 +227,9 @@ function Stage.build(vp: ViewportFrame, id: string, look: string, scene: string,
 		if m then
 			m.Parent = world
 			m:PivotTo(C(x, y, z) * A(0, angle, 0) * A(tilt or 0, 0, 0))
+			if m==wolf and newWolf then
+				clip=if clip=="Cairn_DoubleBite" then "LungeBite" elseif clip=="Cairn_HornToss" then "cairn_lunge" elseif clip=="Cairn_SprintLoop" then "cairn_run_loop" else "Idle"
+			end
 			if not Rig.pose(m, clip, math.max(0, clock)) then
 				if m == bird or (m == hero and id == "Aerie") then
 					if not Rig.pose(m, "Aerie_CarryLoop", clock) then

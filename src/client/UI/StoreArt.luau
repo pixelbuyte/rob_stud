@@ -111,7 +111,7 @@ function Art.model(id: string): Model?
 			local encoder = game:GetService("EncodingService")
 			local encoded: { [string]: string } = require(script.Parent.StoreGeometry)
 			local data = encoder:DecompressBuffer(
-				encoder:Base64Decode(buffer.fromstring(encoded[id] or require(script.Parent.PartnerGeometry)[id])),
+				encoder:Base64Decode(buffer.fromstring(encoded[id] or require(script.Parent.PartnerGeometry)[id] or require(script.Parent.WolfGeometry)[id])),
 				Enum.CompressionAlgorithm.Zstd
 			)
 			local assets = game:GetService("AssetService")

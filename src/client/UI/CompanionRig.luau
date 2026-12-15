@@ -27,7 +27,7 @@ Rig.actions = {
 } :: { [string]: { { string } } }
 function Rig.bind(id: string, mesh: EditableMesh, verts: { [number]: number }): number
 	local enc = game:GetService("EncodingService")
-	local packed = encoded[id] or require(script.Parent.PartnerClips)[id]
+	local packed = encoded[id] or require(script.Parent.PartnerClips)[id] or require(script.Parent.WolfClips)[id]
 	local data = enc:DecompressBuffer(enc:Base64Decode(buffer.fromstring(packed)), Enum.CompressionAlgorithm.Zstd)
 	local count = buffer.readu8(data, 0)
 	local bones = {}

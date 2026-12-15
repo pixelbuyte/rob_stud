@@ -609,6 +609,33 @@ local function stomp(p: Player, cf: CFrame, t: number)
 		end
 	end
 end
+local function wolfLook(p:Player):string?
+	local profile=Data.get(p)
+	if not profile or not profile.owned.pet_Cairn or profile.equipped.charm~="pet_Cairn" then return nil end
+	local look=profile.equipped.companionLook
+	return if look=="CairnFrost" or look=="CairnVolt" then look else nil
+end
+local ice=Color3.fromRGB(97,218,255)
+local spark=Color3.fromRGB(255,184,49)
+local function wolfBurst(p:Player,pos:Vector3,look:string,primary:Model)
+	local frost=look=="CairnFrost"
+	local color=if frost then ice else spark
+	local radius=if frost then cfg.FrostRadius else cfg.VoltRadius
+	local power=if frost then cfg.FrostDamage else cfg.VoltDamage
+	local hits=0
+	nearby(p,pos,radius,function(m,b)
+		if m==primary or hits>=cfg.WolfBurstLimit then return end
+		hits+=1
+		effect(pos,b.Position,color,.2)
+		Damage.damage(p,m,power,if frost then "Shatter" else "Discharge",pos)
+	end)
+	for i=1,10 do
+		local a=i*math.pi/5
+		local tip=pos+Vector3.new(math.cos(a),0,math.sin(a))*radius
+		if frost then effect(tip-Vector3.yAxis,tip+Vector3.yAxis*2,color,.32)
+		else effect(tip,pos+Vector3.new(math.cos(a+.2*math.pi),0,math.sin(a+.2*math.pi))*radius,color,.15) end
+	end
+end
 local function gaze(p: Player, cf: CFrame, t: number)
 	if t < gazeAt or (manual and not command) then
 		return
@@ -628,10 +655,27 @@ local function gaze(p: Player, cf: CFrame, t: number)
 	if victim then
 		command = false
 		gazeAt = t + cfg.GazeCooldown
-		for _, k in { -1, 1 } do
-			effect(cf:PointToWorldSpace(Vector3.new(k * 0.5, 1.5, -2.4)), point, Color3.fromRGB(197, 96, 255), 0.14)
+		local look=wolfLook(p)
+		if look=="CairnFrost" then
+			mark(victim,p)
+		elseif look=="CairnVolt" then
+			local arc:Model?=nil
+			local closest=cfg.VoltArcRadius
+			local endpoint=point
+			nearby(p,cf.Position,cfg.GazeRange,function(m,b)
+				local gap=(b.Position-point).Magnitude
+				if m~=victim and gap<closest then arc=m closest=gap endpoint=b.Position end
+			end)
+			if arc then
+				effect(point,endpoint,spark,.18)
+				Damage.damage(p,arc,cfg.VoltArcDamage,"ArcLink",cf.Position)
+			end
 		end
-		Damage.damage(p, victim, math.floor(cfg.GazeDamage * scale(p, "Cairn")), "VioletGaze", cf.Position)
+		local color=if look=="CairnFrost" then ice elseif look=="CairnVolt" then spark else Color3.fromRGB(197,96,255)
+		for _, k in { -1, 1 } do
+			effect(cf:PointToWorldSpace(Vector3.new(k * 0.5, 1.5, -2.4)), point, color, 0.14)
+		end
+		Damage.damage(p, victim, math.floor(cfg.GazeDamage * scale(p, "Cairn")), if look=="CairnFrost" then "IceMark" elseif look=="CairnVolt" then "ArcLink" else "VioletGaze", cf.Position)
 	end
 end
 local function hitPet(part: Instance, amount: number, attacker: Player?): boolean
@@ -702,7 +746,15 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 		nextScout = t + cfg.ScanPeriod
 	end
 	if target and best <= cfg.BiteRange then
-		local horn = level(p, "Cairn") >= 2
+		local look=wolfLook(p)
+		local lv=level(p,"Cairn")
+		local horn=not look and lv>=2
+		if look=="CairnFrost" and lv>=2 then
+			local entry=record(p.UserId,"Cairn")
+			if entry.hp>0 then entry.hp=math.min(cfg.Health.Cairn,entry.hp+cfg.FrostHeal) end
+			effect(goal,pos,ice,.27)
+		end
+		if look and lv>=3 then wolfBurst(p,pos,look,target) end
 		pets.Cairn:SetAttribute("HornStrike",horn)
 		pets.Cairn:SetAttribute("Contact",goal)
 		pets.Cairn:SetAttribute("ActionAt",t)
@@ -720,7 +772,8 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 		wolf = goal
 		return CFrame.new(goal) * cf.Rotation
 	end
-	local step = d.Unit * math.min(d.Magnitude, cfg.ChargeSpeed * dt)
+	local boosted=target~=nil and wolfLook(p)=="CairnVolt" and level(p,"Cairn")>=2
+	local step = d.Unit * math.min(d.Magnitude, cfg.ChargeSpeed * dt * (if boosted then cfg.VoltDash else 1))
 	wolf = pos + step
 	return CFrame.lookAt(pos + step, pos + step + d.Unit)
 end
@@ -820,6 +873,8 @@ local function update()
 			mode.Enabled = p ~= nil
 			mode.ActionText = if manual then "Enable auto gaze" else "Enable manual gaze"
 			fire.Enabled = p ~= nil and manual
+			local look=if p then wolfLook(p) else nil
+			fire.ActionText=if look=="CairnFrost" then "Ice Mark" elseif look=="CairnVolt" then "Arc Link" else "Fire violet gaze"
 			if not p then
 				manual = false
 				command = false

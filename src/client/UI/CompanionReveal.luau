@@ -185,7 +185,7 @@ local function render(owner: Player, id: string, look: string, scene: string, re
 		lv,
 		Rules.Health[id],
 		Rules.Lives,
-		string.upper(item.description)
+		string.upper(Styles.summary(look) or item.description)
 	)
 	local details = text(data, "Skills", stats, 86, 14, white)
 	details.TextScaled=true

@@ -30,10 +30,11 @@ local styles=load("src/shared/CompanionStyles.luau")
 local total=0
 for key,scenes in styles.scenes do
 	for _,scene in scenes do
+		for _,skin in styles.variants[key] or {key} do
 		for _,wide in {true,false} do
 			local vp={AbsoluteSize=if wide then rb.Vector2.new(1280,720) else rb.Vector2.new(400,540),
 				GetAttribute=function() return wide end}
-			local draw,dispose=stage.build(vp,key,key,scene,wide)
+			local draw,dispose=stage.build(vp,key,skin,scene,wide)
 			for i=0,576 do
 				draw(i/60)
 				local camera=vp.CurrentCamera
@@ -42,6 +43,7 @@ for key,scenes in styles.scenes do
 				total+=1
 			end
 			dispose()
+		end
 		end
 	end
 end

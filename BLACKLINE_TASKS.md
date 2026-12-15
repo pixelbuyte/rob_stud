@@ -1,8 +1,14 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Four-Winds.rbxl. This supersedes Dawn, Living, Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-Wolves.rbxl. This supersedes Four Winds, Dawn, Living, Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
+
+## Wolves | 14 Dec
+- [x] Bake the owner-supplied blue FBX and futuristic GLB with 4 motion clips each. Verified the 72-frame Wolf-Duo.gif mesh preview.
+- [x] Shop > Companions > Cairn > Style. Frost is 3/4, Volt is 4/4. Shared purchase and bond. Offline checks/wolves passed three levels, ownership and cooldowns on the packaged server code with simulated targets.
+- [x] All style camera and actor path checks passed 20772 samples in checks/motion.
+- [ ] Open Wolves locally and check visual fit, two-player skill replication and rejoining with saved style. Studio left closed.
 
 ## Four Winds | 14 Dec
 - [x] Four animated backgrounds for the shop and unlock stages. Downloads/BLACKLINE-Partners/Four-Winds.gif shows all four loops.

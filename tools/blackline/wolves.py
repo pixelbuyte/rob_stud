@@ -1,0 +1,94 @@
+"""Blender 5.2, pass the directory containing the two owner supplied assets after --."""
+import bpy, sys, zipfile, tempfile, subprocess, math, base64
+from mathutils import Matrix,Vector
+from pathlib import Path
+from struct import pack
+import numpy as np
+
+source=Path(sys.argv[sys.argv.index('--')+1])
+output=Path('src/client/UI')
+def encode(data):
+    code="const z=require('zlib');process.stdout.write(z.zstdCompressSync(require('fs').readFileSync(0)).toString('base64'))"
+    return subprocess.check_output(['node','-e',code],input=data).decode()
+
+def bake(file,blue):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if blue: bpy.ops.import_scene.fbx(filepath=str(file))
+    else: bpy.ops.import_scene.gltf(filepath=str(file))
+    obj=max((o for o in bpy.context.scene.objects if o.type=='MESH'),key=lambda o:len(o.data.vertices))
+    arm=obj.find_armature()
+    mesh=obj.data
+    img=next(n.image for n in mesh.materials[0].node_tree.nodes if n.type=='TEX_IMAGE')
+    w,h=img.size
+    pixels=np.empty(w*h*4,dtype=np.float32)
+    img.pixels.foreach_get(pixels)
+    def convert(v):return Vector((-v.x,v.z,v.y))*6
+    xyz=[convert(obj.matrix_world@v.co) for v in mesh.vertices]
+    center=Vector((np.max(xyz,axis=0)+np.min(xyz,axis=0))/2)
+    geom=bytearray(pack('<H',len(xyz)))
+    for v in xyz:geom+=pack('<3h',*(round(x*2000) for x in v-center))
+    for face in mesh.loop_triangles:
+        uv=sum((mesh.uv_layers.active.data[i].uv for i in face.loops),Vector((0,0)))/3
+        off=4*((int(uv.y*h)%h)*w+int(uv.x*w)%w)
+        col=[round(255*max(0,min(1,float(c)))**(1/2.2)) for c in pixels[off:off+3]]
+        geom+=pack('<3H3B',*face.vertices,*col)
+    bones=list(arm.data.bones)
+    print([b.name for b in bones])
+    lookup={bone.name:i for i,bone in enumerate(bones)}
+    data=bytearray([len(bones)])
+    for v in mesh.vertices:
+        weights=sorted([(g.weight,lookup[obj.vertex_groups[g.group].name]) for g in v.groups if g.weight>0 and obj.vertex_groups[g.group].name in lookup],reverse=True)[:4] or [(1,0)]
+        total=sum(x for x,_ in weights)
+        data.append(len(weights))
+        for x,i in weights:data+=bytes([i,max(1,round(255*x/total))])
+    # Pose each weighted limb from its actual bind-space joint, with diagonal footfalls.
+    pivots=[convert(arm.matrix_world@b.head_local)-center for b in bones]
+    for clip,ms in [('Idle',2800),('cairn_run_loop',620),('cairn_lunge',530),('LungeBite',750)]:
+        data+=clip.encode()+pack('<BBH',0,24,ms)
+        for frame in range(25):
+            f=frame/24
+            t=f*2*math.pi
+            run=clip=='cairn_run_loop'
+            attack=clip in ('cairn_lunge','LungeBite')
+            snap=math.sin(math.pi*f)**2 if attack else 0
+            poses={}
+            for i,b in enumerate(bones):
+                p=pivots[i]
+                parent=poses.get(b.parent.name if b.parent else '',Matrix.Identity(4))
+                a=y=0
+                if blue:
+                    front=i in (13,14,15,16,17,18,19)
+                    leg= i in range(1,9) or front
+                    head=i in (12,20,21)
+                    tail=i in (22,23)
+                else:
+                    idx=int(b.name[5:]) if b.name.startswith('bone_') and b.name[5:].isdigit() else -1
+                    front=8<=idx<=15
+                    leg=front or 16<=idx<=23
+                    head=idx in (5,6,7)
+                    tail=idx>=24
+                if leg:
+                    axis=arm.matrix_world@b.head_local
+                    phase=t+(math.pi if (axis.x>0)==front else 0)
+                    if axis.z>.34:
+                        a=(.43*math.sin(phase) if run else 0)+(.25 if front else -.18)*snap
+                    elif axis.z>.19 and run:a=-.38*max(0,math.cos(phase))
+                elif head:
+                    a=.032*math.sin(t)-(.12 if clip=='LungeBite' else .07)*snap
+                    y=.075*math.sin(t) if clip=='Idle' else 0
+                elif tail:y=.18*math.sin(t+.25*i)
+                mat=parent@Matrix.Translation(p)@Matrix.Rotation(a,4,'X')@Matrix.Rotation(y,4,'Y')@Matrix.Translation(-p)
+                poses[b.name]=mat
+                q=mat.to_quaternion()
+                d=mat.translation+Vector((0,.095*math.sin(t)**2 if run else .035*math.sin(t) if clip=='Idle' else .14*snap,-.36*snap))
+                data+=pack('<7h',*[round(c*3000) for c in d],*[round(c*32000) for c in (q.x,q.y,q.z,q.w)])
+    print(file.name,len(xyz),len(mesh.loop_triangles),len(bones))
+    return encode(geom),encode(data)
+
+with tempfile.TemporaryDirectory() as tmp:
+    with zipfile.ZipFile(source/'blue wolf 3d model.zip') as z:
+        for n in z.namelist():
+            if n.lower().endswith(('.fbx','.jpg')):z.extract(n,tmp)
+    result={'CairnFrost':bake(next(Path(tmp).glob('*.fbx')),True),'CairnVolt':bake(source/'futuristic wolf 3d model.glb',False)}
+for i,kind in enumerate(('Geometry','Clips')):
+    (output/('Wolf'+kind+'.luau')).write_text('--!strict\n-- Generated by wolves.py\nreturn {\n'+''.join(k+'="'+v[i]+'",\n' for k,v in result.items())+'}\n')

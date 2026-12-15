@@ -17,7 +17,7 @@ local function matches(item:any,query:string):boolean
 	local text=string.lower(table.concat({
 		item.displayName,item.id,item.description or "",item.rarity or "",item.role or "",
 		if pet then roles[n] else "",if pet then skills[n] else "",
-		if pet then ({"eagle bird","robot dog","frog turtle","wolf"})[n] else "",
+		if pet then ({"eagle bird","robot dog","frog turtle","wolf frost volt blue futuristic"})[n] else "",
 	}," "))
 	for token in string.lower(query):gmatch("%S+") do
 		if not text:find(token,1,true) then return false end
@@ -35,7 +35,11 @@ local function build()]=])
 				elseif id=="Buoy" then string.format("Radar every %.1fs",Rules.ScanPeriod/bonus)
 				elseif id=="Brineback" then string.format("Stomp %d   /   Venom %d",math.floor(Rules.StompDamage*bonus),math.floor(Rules.PoisonDamage*bonus))
 				else string.format("Gaze %d   /   %s",math.floor(Rules.GazeDamage*bonus),if lv>=2 then "Horns active" else "Horns at Lv 2")
-			desc.Text=skills[petIndex(item)].."\n"..detail
+			if Styles.skills[selected] then
+				detail=if selected=="CairnFrost" then "Mark   /   Heal on bite   /   Ice burst" else "Chain   /   Fast dash   /   Pulse"
+			end
+			desc.TextSize=if Styles.skills[selected] then 11 else 13
+			desc.Text=(Styles.summary(selected) or skills[petIndex(item)]).."\n"..detail
 			desc.Size=UDim2.fromOffset(228,if pet then 34 else 51)]=])
 	edit("desc.Text = item.description","desc.Size=UDim2.fromOffset(228,51)\n\t\tdesc.Text = item.description")
 	edit('then "MAX BOND"', 'then string.format("MAX BOND   /   %d XP",xp)')

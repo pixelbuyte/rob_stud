@@ -93,6 +93,16 @@ replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" t
 		end
 		local r: Rig?
 		if item.kind]])
+put(sh,"CompanionStyles","shared")
+for _,name in {"WolfClips","WolfGeometry"} do put(cl.UI,name,"client/UI") end
+replace(cl.UI.CompanionRig,"require(script.Parent.PartnerClips)[id]","require(script.Parent.PartnerClips)[id] or require(script.Parent.WolfClips)[id]")
+replace(cl.UI.StoreArt,"require(script.Parent.PartnerGeometry)[id]","require(script.Parent.PartnerGeometry)[id] or require(script.Parent.WolfGeometry)[id]")
+replace(cl.Screens.Storefront,[=[lookButton.Text = if alternate then "STYLE   2 / 2" else "STYLE   1 / 2"]=],[=[lookButton.Text = Styles.counter(id,selected)]=])
+replace(cl.Screens.Storefront,[=[if alternate then
+				clips =]=],[=[if alternate and not Styles.skills[selected] then
+				clips =]=])
+replace(cl.Screens.Storefront,[=[current = if alternate then 5 else 3]=],[=[current = if selected=="CairnDusk" then 5 else 3]=])
+replace(cl.Screens.Storefront,[=[chosen[id] = if chosen[id] == id then Styles.partner[id] else id]=],[=[chosen[id] = Styles.nextLook(id,chosen[id])]=])
 require("./shop-pass")(cl,sh,sv,put,replace)
 for _,name in {"Cairn","Aerie","Buoy","Brineback"} do
 	put(cl.UI,"Breeze"..name.."Base","client/UI")

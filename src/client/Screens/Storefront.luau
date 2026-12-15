@@ -375,9 +375,9 @@ local function build()
 			chosen[id] = selected
 			local alternate = selected ~= id
 			lookText.Text = string.upper(Styles.names[selected] or "")
-			lookButton.Text = if alternate then "STYLE   2 / 2" else "STYLE   1 / 2"
+			lookButton.Text = Styles.counter(id,selected)
 			clips = Rig.actions[id] or {}
-			if alternate then
+			if alternate and not Styles.skills[selected] then
 				clips = table.clone(clips)
 				for _, actionName in
 					(if id == "Cairn"
@@ -425,7 +425,7 @@ local function build()
 					hero.Visible = false
 					mode.Text = "ARTWORK"
 					if id == "Cairn" then
-						current = if alternate then 5 else 3
+						current = if selected=="CairnDusk" then 5 else 3
 						yaw = 0.48
 					end
 				end
@@ -438,7 +438,7 @@ local function build()
 			end)
 			local xp = player:GetAttribute("PetXP_" .. id) or 0
 			code.Text = "BREAKWATER   /   " .. roles[index]
-			desc.Text = skills[index]
+			desc.Text = Styles.summary(selected) or skills[index]
 			local cap = if xp < Rules.Level2 then Rules.Level2 else Rules.Level3
 			local start = if xp < Rules.Level2 then 0 else Rules.Level2
 			fill.Size = UDim2.fromScale(math.clamp((xp - start) / (cap - start), 0, 1), 1)
@@ -466,7 +466,7 @@ local function build()
 	lookButton.Activated:Connect(function()
 		local id = items[index].id:sub(5)
 		if Styles.partner[id] then
-			chosen[id] = if chosen[id] == id then Styles.partner[id] else id
+			chosen[id] = Styles.nextLook(id,chosen[id])
 			selectAt(index)
 		end
 	end)
