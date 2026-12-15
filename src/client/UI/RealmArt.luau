@@ -91,11 +91,12 @@ function Art.mount(parent:Instance,key:string):ImageLabel?
 	bg.BackgroundTransparency=1
 	bg.Size=UDim2.fromScale(1,1)
 	bg.ScaleType=Enum.ScaleType.Crop
-	if key=="Hangar" then
-		local ok,message=pcall(function() require(script.Parent.LivingHangar)(bg) end)
-		if ok then bg.Parent=parent return bg end
-		warn("Hangar still fallback",message)
-	end
+	bg.ZIndex=0
+	local playing,message=pcall(function()
+		require(script.Parent.LivingHangar)(bg,if key=="Hangar" then nil else key)
+	end)
+	if playing then bg.Parent=parent return bg end
+	warn("Still fallback",key,message)
 	local ok,image=pcall(texture,key)
 	if not ok then bg:Destroy() warn("Realm art unavailable",key,image) return nil end
 	bg.ImageContent=Content.fromObject(image)

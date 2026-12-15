@@ -1,8 +1,13 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Dawn.rbxl. This supersedes Living, Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-Four-Winds.rbxl. This supersedes Dawn, Living, Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
+
+## Four Winds | 14 Dec
+- [x] Four animated backgrounds for the shop and unlock stages. Downloads/BLACKLINE-Partners/Four-Winds.gif shows all four loops.
+- [x] Lune checked 192 companion frames and 64 lobby frames in the local place against the rendered sources, including reduced motion, hidden pause and cleanup.
+- [ ] Verify Studio playback, mobile frame pacing and transitions when switching companions. Studio left closed.
 
 ## Dawn | 14 Dec
 - [x] Illustrated opening movie with 27 character poses, 64 frames and a GIF in Downloads/BLACKLINE-Partners/BLACKLINE-Dawn.gif. Rebuild with illustrated.cjs and restore-career.luau.

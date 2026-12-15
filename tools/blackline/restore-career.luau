@@ -94,6 +94,10 @@ replace(arm.Preview,"local r: Rig?\n\t\tif item.kind",[[if item.kind=="Banner" t
 		local r: Rig?
 		if item.kind]])
 require("./shop-pass")(cl,sh,sv,put,replace)
+for _,name in {"Cairn","Aerie","Buoy","Brineback"} do
+	put(cl.UI,"Breeze"..name.."Base","client/UI")
+	for i=0,5 do put(cl.UI,"Breeze"..name..i,"client/UI") end
+end
 for i=0,7 do put(cl.UI,"Flight"..i,"client/UI") end
 for i=0,8 do put(cl.UI,"FlightPose"..i,"client/UI") end
 put(cl.UI,"FlightTiming","client/UI")

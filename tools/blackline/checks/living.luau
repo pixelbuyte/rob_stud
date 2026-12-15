@@ -7,10 +7,16 @@ assert(root.Screens.OpeningScreen.Source:find("RealmArt"))
 local ui=root.UI
 local time,reduced,stopped,destroyed=0,false,false,false
 local tick,cleanup
+local realm=require("@lune/process").args[2]
+local names={"Cairn","Aerie","Buoy","Brineback"}
+local offset=if realm then (assert(table.find(names,realm))-1)*48 else 0
+local count=if realm then 48 else 64
+local width=if realm then 800 else 864
+local height=if realm then 450 else 486
 local hashes={}
 local image={}
 function image:WritePixelsBuffer(_,size,data)
-	assert(size.X==864 and size.Y==486 and buffer.len(data)==864*486*4)
+	assert(size.X==width and size.Y==height and buffer.len(data)==width*height*4)
 	table.insert(hashes,serde.hash("sha256",buffer.tostring(data)))
 end
 function image:Destroy() destroyed=true end
@@ -57,14 +63,14 @@ end
 local mount=luau.load(ui.LivingHangar.Source,{environment=env,injectGlobals=true})()
 local screen={IsA=function(_,name) return name=="ScreenGui" end,Enabled=true,Parent={}}
 local label={Parent=screen,Visible=true,IsA=function(_,name) return name=="GuiObject" end,Destroying={Once=function(_,cb) cleanup=cb end}}
-mount(label)
-for i=1,63 do time=i/16 tick() end
-assert(#hashes==64)
-local expected=string.split(fs.readFile("tools/blackline/checks/illustrated.sha256"):gsub("\r",""),"\n")
-for i,h in hashes do assert(h==expected[i],"Frame mismatch "..i) end
+mount(label,realm)
+for i=1,count-1 do time=(i+.1)*4/count tick() end
+assert(#hashes==count)
+local expected=string.split(fs.readFile(if realm then "tools/blackline/checks/canopy.sha256" else "tools/blackline/checks/illustrated.sha256"):gsub("\r",""),"\n")
+for i,h in hashes do assert(h==expected[i+offset],"Frame mismatch "..i) end
 local seen={}
 for _,h in hashes do assert(not seen[h]) seen[h]=true end
-screen.Enabled=false time=4 tick() assert(#hashes==64)
-screen.Enabled=true reduced=true tick() assert(hashes[65]==hashes[1])
+screen.Enabled=false time=4 tick() assert(#hashes==count)
+screen.Enabled=true reduced=true tick() assert(hashes[count+1]==hashes[1])
 cleanup() assert(destroyed and stopped)
-print("64 unique frames, hidden pause, reduced motion and cleanup passed")
+print(realm or "Hangar",count,"unique frames, hidden pause, reduced motion and cleanup passed")
