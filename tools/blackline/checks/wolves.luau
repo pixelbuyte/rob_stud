@@ -25,7 +25,7 @@ for _,name in {"CairnDusk","CairnFrost","CairnVolt","Cairn"} do
 	look=styles.nextLook("Cairn",look)
 	assert(look==name and styles.allowed("Cairn",look) and not styles.allowed("Aerie",look))
 end
-local function run(id,lv,owned,distance)
+local function run(id,lv,owned,distance,chase)
 	local env=table.clone(rb)
 	local entry={hp=80}
 	local player={UserId=10}
@@ -33,10 +33,12 @@ local function run(id,lv,owned,distance)
 	local marked={}
 	local V=rb.Vector3
 	local function ignore() end
-	local function nearby(_,_,radius,visit)
+	local hidden=false
+	local function nearby(_,origin,radius,visit)
+		if hidden then return end
 		for i=1,3 do
 			local x=distance+i-1
-			if x<=radius then visit(i,{Position=V.new(x,0,0)}) end
+			if math.abs(x-origin.X)<=radius then visit(i,{Position=V.new(x,0,0)}) end
 		end
 	end
 	for k,v in {
@@ -49,6 +51,19 @@ local function run(id,lv,owned,distance)
 	} do env[k]=v end
 	local charge=load(code,env)
 	local cf=charge(player,rb.CFrame.identity,1,.1)
+	if chase then
+		local start=cf.Position.X
+		hidden=true
+		local lost=charge(player,rb.CFrame.identity,1.1,.1)
+		assert(lost.Position.X>start and not hits.Cairn,"chase should continue without blind damage")
+		hidden=false
+		for step=2,25 do
+			charge(player,rb.CFrame.identity,1+step*.1,.1)
+			if hits.Cairn then break end
+		end
+		assert(hits.Cairn==1,"wolf never reached the target")
+		return hits
+	end
 	charge(player,rb.CFrame.identity,1.01,.1)
 	return hits,entry.hp,marked[1],cf.Position.X
 end
@@ -69,5 +84,7 @@ for _,id in {"CairnFrost","CairnVolt"} do
 	end
 	local hits=run(id,3,false,2)
 	assert(hits.VioletGaze and not hits.Shatter and not hits.Discharge)
-	print(id,"levels 1-3, ownership and cooldown OK")
+	assert(cfg.WolfLeash>cfg.ChargeRadius and cfg.ChargeRadius>=52)
+	run(id,3,true,52,true)
+	print(id,"52 stud pursuit, interrupted visibility, levels 1-3, ownership and cooldown OK")
 end

@@ -1,8 +1,13 @@
 # BLACKLINE task board | 13 Dec 2026
 
-Use Downloads/BLACKLINE-Wolves.rbxl. This supersedes Four Winds, Dawn, Living, Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
+Use Downloads/BLACKLINE-WolfHunt.rbxl. This supersedes Wolves. This supersedes Four Winds, Dawn, Living, Motion, Summit, Realms, VaultPlus and Treasure. The older Skyfall-Cups and Career builds omit maps and skills. The active code checkout is ~/.codex/blackline-hq-integration-1213 on codex/hq-cosmetics. Studio-only assets are in the place. Do not overwrite it with a source-only Rojo build.
 
 Check a box only after observing the result. Append the test and next action to TEAM_LOG.md. Keep releases, purchases and new products disabled.
+
+## WolfHunt | 14 Dec
+- [x] Studio live range test with Frost and Volt, both 100 to 79 to 34 HP on enemy bots.
+- [x] WolfHunt packaged logic passed simulated 52-stud pursuit and momentary loss of visibility for both.
+- [ ] Verify follow-through and sight memory in a fresh multiplayer session.
 
 ## Wolves | 14 Dec
 - [x] Bake the owner-supplied blue FBX and futuristic GLB with 4 motion clips each. Verified the 72-frame Wolf-Duo.gif mesh preview.

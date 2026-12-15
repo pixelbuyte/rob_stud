@@ -66,3 +66,4 @@
 - 2026-12-14 | Four Winds. Linked animated trees, vines, waterfalls, flight, moon and harbor motion to RealmArt. Lune checks/living on BLACKLINE-Four-Winds.rbxl passed 4 x 48 background frames and 64 lobby frames. Windows decoded 5 GIFs at 48 frames each. Next check live shop and reveal performance.
 - 2026-12-14 | Frost and Volt rig imports. Blender 5.2 exported 5311 and 3794 vertices. Wolf-Duo.gif decoded 72 frames. Next check live rig fidelity.
 - 2026-12-14 | Wolves shop and three skills each. Lune checks/wolves on BLACKLINE-Wolves.rbxl passed level gates, mocked hits and cooldowns. Wildlife smoke passed and motion checked 20772 samples. Next test two clients and rejoin.
+- 2026-12-14 | WolfHunt. Live local District09 range test confirmed Volt and Frost bites, bot HP 100 to 79 to 34. Packaged checks/wolves passed 52-stud chase and visibility gap. Next check final follow-through in multiplayer.

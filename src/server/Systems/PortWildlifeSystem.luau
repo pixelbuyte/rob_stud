@@ -141,6 +141,9 @@ local nextScan, nextCharge = 0, 0
 local nextScout = 0
 local previous = 0
 local wolf: Vector3? = nil
+local lastSeen: Vector3? = nil
+local seenUntil = 0
+local finishAt = 0
 local function root(p: Player?): BasePart?
 	if not p or p.Parent ~= Players or p:GetAttribute("FlowState") ~= "InMatch" then
 		return nil
@@ -229,6 +232,7 @@ local function clear(keepLives: boolean?)
 	table.clear(pets)
 	table.clear(owners)
 	wolf = nil
+	lastSeen,seenUntil,finishAt=nil,0,0
 	nextScan, nextCharge, previous, nextScout = 0, 0, 0, 0
 end
 local function live()
@@ -728,6 +732,10 @@ local function hitPet(part: Instance, amount: number, attacker: Player?): boolea
 	return false
 end
 local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
+	if not wolf or (wolf-cf.Position).Magnitude>cfg.WolfLeash then
+		wolf=nil
+		lastSeen,seenUntil,finishAt=nil,0,0
+	end
 	local pos = wolf or cf.Position
 	gaze(p, CFrame.new(pos) * cf.Rotation, t)
 	local best = cfg.ChargeRadius
@@ -736,10 +744,19 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 	if t >= nextCharge then
 		nearby(p, pos, cfg.ChargeRadius, function(bot, b)
 			local delta = b.Position - pos
-			if delta.Magnitude < best and math.abs(delta.Y) < 3 then
+			if delta.Magnitude < best and math.abs(delta.Y) < 3 and (b.Position-cf.Position).Magnitude <= cfg.ChargeRadius then
 				best, target, goal = delta.Magnitude, bot, Vector3.new(b.Position.X, pos.Y, b.Position.Z)
 			end
 		end)
+	end
+	-- A brief obstruction should not send the wolf back to heel mid-stride.
+	-- Only freshly visible targets can trigger a hit.
+	if target then
+		lastSeen,seenUntil=goal,t+cfg.WolfMemory
+	elseif lastSeen and (t<finishAt or (t>=nextCharge and t<seenUntil)) then
+		goal=lastSeen
+	else
+		lastSeen=nil
 	end
 	if target and t >= nextScout then
 		mark(target, p)
@@ -759,6 +776,7 @@ local function charge(p: Player, cf: CFrame, t: number, dt: number): CFrame
 		pets.Cairn:SetAttribute("Contact",goal)
 		pets.Cairn:SetAttribute("ActionAt",t)
 		nextCharge = t + cfg.Cooldown
+		finishAt=t+cfg.WolfFollowThrough
 		local amount = cfg.Bite + (if horn then cfg.HornDamage else 0)
 		if horn then
 			for _, k in { -1, 1 } do
@@ -834,7 +852,6 @@ local function update()
 				cf=ground
 				owners[id]=owner
 				if m:GetAttribute("Tamer")~=owner.UserId then m:SetAttribute("Tamer",owner.UserId) end
-				if wolf and (wolf-ground.Position).Magnitude>cfg.WarpDistance then wolf=nil end
 			end
 		end
 		local p = owners[id]
